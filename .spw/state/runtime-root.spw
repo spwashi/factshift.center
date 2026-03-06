@@ -4,6 +4,9 @@
   ~#sources: [
     "../../src/js/spwashi/interface.js",
     "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts",
     "../../src/js/index.js",
     "../../src/js/init/root.js",
@@ -30,9 +33,27 @@
   ~#sources: [
     "../../src/js/spwashi/interface.js",
     "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts"
   ]
-  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, callbacks, session storage, default bindings, and additive state assignment."
+  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, callbacks, storage, simulation controls, default bindings, and additive state assignment."
+}
+
+^"callback_surface"{
+  ~#source: "../../src/js/spwashi/callbacks.js"
+  ~#role: "Centralize arrow handlers, longing acknowledgement, and named callback invocation without direct callback-object mutation in feature code."
+}
+
+^"storage_surface"{
+  ~#source: "../../src/js/spwashi/storage.js"
+  ~#role: "Route stateful local persistence through a small wrapper over the shared getItem/setItem contract."
+}
+
+^"control_surface"{
+  ~#source: "../../src/js/spwashi/controls.js"
+  ~#role: "Expose runtime controls for simulation, selection, editor, node lookup, socket access, and other live app bindings."
 }
 
 ^"use_when"{
