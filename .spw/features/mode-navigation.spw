@@ -21,8 +21,8 @@
   ]
 
   ~#js_sources: [
-    "../../src/js/spwashi/navigation.js",
-    "../../src/js/spwashi/ui.js",
+    "../../src/js/spwashi/navigation.ts",
+    "../../src/js/spwashi/ui.ts",
     "../../src/js/modes/index.js",
     "../../src/js/init/listeners/initListeners.js",
     "../../src/js/init/hotkeys/_.js",

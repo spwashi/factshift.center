@@ -3,18 +3,18 @@
 ^"bootstrap_surface"{
   ~#sources: [
     "../../src/js/spwashi/interface.js",
-    "../../src/js/spwashi/state.js",
-    "../../src/js/spwashi/actions.js",
-    "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/state.ts",
+    "../../src/js/spwashi/actions.ts",
+    "../../src/js/spwashi/callbacks.ts",
     "../../src/js/spwashi/integration.js",
     "../../src/js/spwashi/media.js",
-    "../../src/js/spwashi/navigation.js",
-    "../../src/js/spwashi/node-input.js",
+    "../../src/js/spwashi/navigation.ts",
+    "../../src/js/spwashi/node-input.ts",
     "../../src/js/spwashi/editor-state.js",
-    "../../src/js/spwashi/session.js",
+    "../../src/js/spwashi/session.ts",
     "../../src/js/spwashi/simulation-state.js",
-    "../../src/js/spwashi/ui.js",
-    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/ui.ts",
+    "../../src/js/spwashi/storage.ts",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts",
     "../../src/js/index.js",
@@ -64,18 +64,18 @@
 ^"interface_contract"{
   ~#sources: [
     "../../src/js/spwashi/interface.js",
-    "../../src/js/spwashi/state.js",
-    "../../src/js/spwashi/actions.js",
-    "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/state.ts",
+    "../../src/js/spwashi/actions.ts",
+    "../../src/js/spwashi/callbacks.ts",
     "../../src/js/spwashi/integration.js",
     "../../src/js/spwashi/media.js",
-    "../../src/js/spwashi/navigation.js",
-    "../../src/js/spwashi/node-input.js",
+    "../../src/js/spwashi/navigation.ts",
+    "../../src/js/spwashi/node-input.ts",
     "../../src/js/spwashi/editor-state.js",
-    "../../src/js/spwashi/session.js",
+    "../../src/js/spwashi/session.ts",
     "../../src/js/spwashi/simulation-state.js",
-    "../../src/js/spwashi/ui.js",
-    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/ui.ts",
+    "../../src/js/spwashi/storage.ts",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts"
   ]
@@ -83,12 +83,12 @@
 }
 
 ^"action_surface"{
-  ~#source: "../../src/js/spwashi/actions.js"
+  ~#source: "../../src/js/spwashi/actions.ts"
   ~#role: "Route named high-level verbs like boon, bane, bone, bonk, and honk through a nested runtime surface instead of ad hoc top-level methods."
 }
 
 ^"callback_surface"{
-  ~#source: "../../src/js/spwashi/callbacks.js"
+  ~#source: "../../src/js/spwashi/callbacks.ts"
   ~#role: "Centralize arrow handlers, longing acknowledgement, and named callback invocation without direct callback-object mutation in feature code."
 }
 
@@ -103,7 +103,7 @@
 }
 
 ^"navigation_surface"{
-  ~#source: "../../src/js/spwashi/navigation.js"
+  ~#source: "../../src/js/spwashi/navigation.ts"
   ~#role: "Cluster mode state reads and mode/dataindex routing handlers behind a nested navigation surface while preserving top-level compatibility aliases."
 }
 
@@ -118,22 +118,22 @@
 }
 
 ^"session_surface"{
-  ~#source: "../../src/js/spwashi/session.js"
+  ~#source: "../../src/js/spwashi/session.ts"
   ~#role: "Cluster volatile runtime state like site selection and session counters behind a nested session surface while preserving top-level compatibility aliases."
 }
 
 ^"ui_surface"{
-  ~#source: "../../src/js/spwashi/ui.js"
+  ~#source: "../../src/js/spwashi/ui.ts"
   ~#role: "Cluster hotkey options, reveal order, and minimalism behind a nested UI surface while preserving top-level compatibility aliases."
 }
 
 ^"node_input_surface"{
-  ~#source: "../../src/js/spwashi/node-input.js"
+  ~#source: "../../src/js/spwashi/node-input.ts"
   ~#role: "Expose direct-mode node input refresh/read handlers as a small nested runtime surface instead of top-level bootstrap methods."
 }
 
 ^"storage_surface"{
-  ~#source: "../../src/js/spwashi/storage.js"
+  ~#source: "../../src/js/spwashi/storage.ts"
   ~#role: "Route stateful local persistence through a small wrapper over the nested storage contract and its compatibility aliases."
 }
 

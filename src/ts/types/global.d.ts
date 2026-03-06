@@ -63,9 +63,14 @@ export interface FactshiftParameters {
   height?: number
   canzoom?: boolean
   canpan?: boolean
+  mode?: string | null
   nodes: {
     count?: number
     radiusMultiplier?: number
+    [key: string]: unknown
+  }
+  links: {
+    strength?: number
     [key: string]: unknown
   }
   forces: {

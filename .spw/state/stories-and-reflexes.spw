@@ -2,8 +2,8 @@
 
 ^"story_and_reflex_surface"{
   ~#sources: [
-    "../../src/js/spwashi/actions.js",
-    "../../src/js/spwashi/parameters.js",
+    "../../src/js/spwashi/actions.ts",
+    "../../src/js/spwashi/parameters.ts",
     "../../src/js/modes/reflex/mode-reflex.js",
     "../../src/js/modes/story/mode-story.js",
     "../../src/js/simulation/nodes/management/collection.js",

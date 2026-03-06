@@ -2,7 +2,7 @@
 
 ^"mode_routing"{
   ~#sources: [
-    "../../src/js/spwashi/navigation.js",
+    "../../src/js/spwashi/navigation.ts",
     "../../src/js/init/listeners/initListeners.js",
     "../../src/js/modes/index.js",
     "../../src/js/modes/dataindex/util.js"
@@ -19,8 +19,8 @@
 ^"hotkeys_and_focus"{
   ~#sources: [
     "../../src/js/spwashi/interface.js",
-    "../../src/js/spwashi/callbacks.js",
-    "../../src/js/spwashi/ui.js",
+    "../../src/js/spwashi/callbacks.ts",
+    "../../src/js/spwashi/ui.ts",
     "../../src/js/init/hotkeys/_.js",
     "../../src/js/ui/hotkey-buttons.js",
     "../../src/js/ui/focal-point.js",

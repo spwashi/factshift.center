@@ -13,7 +13,7 @@
 
 ^"force_surface"{
   ~#sources: [
-    "../../src/js/spwashi/parameters.js",
+    "../../src/js/spwashi/parameters.ts",
     "../../src/ts/simulation/forces.ts"
   ]
   ~#keys: [
@@ -132,7 +132,7 @@
 
 ^"navigation_transform"{
   ~#sources: [
-    "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/state.ts",
     "../../src/js/simulation/events.js"
   ]
   ~#keys: ["window.spwashi.zoomTransform"]

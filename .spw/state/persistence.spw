@@ -2,7 +2,7 @@
 
 ^"storage_contract"{
   ~#sources: [
-    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/storage.ts",
     "../../src/js/init/root.js",
     "../../src/js/ui/focal-point.js"
   ]
@@ -17,8 +17,8 @@
 
 ^"stored_payloads"{
   ~#sources: [
-    "../../src/js/spwashi/node-input.js",
-    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/node-input.ts",
+    "../../src/js/spwashi/storage.ts",
     "../../src/js/simulation/nodes/data/store.js",
     "../../src/js/modes/direct/mode-direct.js",
     "../../src/js/modes/mapfilter/mode-mapfilter.js"
@@ -33,7 +33,7 @@
 }
 
 ^"node_input_surface"{
-  ~#source: "../../src/js/spwashi/node-input.js"
+  ~#source: "../../src/js/spwashi/node-input.ts"
   ~#keys: [
     "window.spwashi.nodeInput.refresh",
     "window.spwashi.nodeInput.read",
