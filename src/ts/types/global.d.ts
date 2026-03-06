@@ -130,6 +130,14 @@ export interface FactshiftNodeInputSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftNavigationSurface {
+  modeOrder: string[]
+  initialMode: string | null
+  onModeChange: (mode?: string | null, direct?: boolean) => void
+  onDataIndexChange: (dataindex: unknown) => void
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -156,6 +164,7 @@ export interface FactshiftAppState {
   rects: FactshiftRect[]
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
+  navigation: FactshiftNavigationSurface
   nodeInput: FactshiftNodeInputSurface
   sounds: Record<string, () => HTMLAudioElement>
   selectedNodes: FactshiftSimulationNode[]

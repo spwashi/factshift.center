@@ -1,4 +1,4 @@
-import { getSpwashiState } from "../../spwashi/state";
+import { notifySpwashiDataIndexChange } from "../../spwashi/navigation";
 
 const dataindexPrefix = 'spwashi-datum-';
 
@@ -8,7 +8,7 @@ export function getDataIndexForNumber(index) {
 
 export function setDocumentDataIndex(index) {
   document.body.dataset.dataindex = index;
-  getSpwashiState().onDataIndexChange(index);
+  notifySpwashiDataIndexChange(index);
 
 }
 

@@ -13,6 +13,19 @@ const DEFAULT_MODE_ORDER = [
 const noop = () => {}
 const emptyNodeInputSnapshot = () => ({ nodes: [], links: [] })
 
+function defineSpwashiNavigationAlias(spwashi, key) {
+  Object.defineProperty(spwashi, key, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return spwashi.navigation[key]
+    },
+    set(value) {
+      spwashi.navigation[key] = value
+    },
+  })
+}
+
 function getItemKey(key, category = null) {
   const spwashi = ensureSpwashiInterface()
   const resolvedCategory = category || spwashi.parameterKey
@@ -55,13 +68,12 @@ export function ensureSpwashiInterface() {
   spwashi.values ??= {}
   spwashi.callbacks ??= {}
   spwashi.actions ??= {}
+  spwashi.navigation ??= {}
   spwashi.nodeInput ??= {}
   spwashi.sounds ??= {}
   spwashi.selectedNodes ??= []
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
-  spwashi.modeOrder ??= [...DEFAULT_MODE_ORDER]
   spwashi.__session ??= { i: 0 }
-  spwashi.initialMode ??= null
   spwashi.counter ??= 0
   spwashi.keystrokeOptions ??= []
   spwashi.keystrokeRevealOrder ??= 0
@@ -81,8 +93,17 @@ export function ensureSpwashiInterface() {
   spwashi.actions.bone ??= noop
   spwashi.actions.bonk ??= noop
   spwashi.actions.honk ??= noop
+  spwashi.navigation.modeOrder ??= Array.isArray(spwashi.modeOrder) ? spwashi.modeOrder : [...DEFAULT_MODE_ORDER]
+  spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
+  spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
+  spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
   spwashi.nodeInput.refresh ??= noop
   spwashi.nodeInput.read ??= emptyNodeInputSnapshot
+
+  defineSpwashiNavigationAlias(spwashi, 'modeOrder')
+  defineSpwashiNavigationAlias(spwashi, 'initialMode')
+  defineSpwashiNavigationAlias(spwashi, 'onModeChange')
+  defineSpwashiNavigationAlias(spwashi, 'onDataIndexChange')
 
   return spwashi
 }

@@ -2,11 +2,11 @@ import { initDocumentMousedown } from "./initDocumentMousedown";
 import { attachFocalPointToElementPosition, focalPoint, initFocalSquare, updateFocalPoint } from "../../ui/focal-point";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
-import { assignSpwashiBindings } from "../../spwashi/interface";
 import {
   invokeSpwashiCallback,
   resetSpwashiArrowCallbacks,
 } from "../../spwashi/callbacks";
+import { assignSpwashiNavigation } from "../../spwashi/navigation";
 import { setSpwashiItem } from "../../spwashi/storage";
 
 function resetArrows() {
@@ -64,7 +64,7 @@ const modeActions = {
 export function initListeners() {
   initDocumentMousedown();
 
-  assignSpwashiBindings({
+  assignSpwashiNavigation({
     onModeChange: (mode, direct = false) => {
       if (mode) {
         setSpwashiItem('mode', mode, 'focal.root');
