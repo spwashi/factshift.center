@@ -22,6 +22,7 @@
 
   ~#js_sources: [
     "../../src/js/spwashi/navigation.js",
+    "../../src/js/spwashi/ui.js",
     "../../src/js/modes/index.js",
     "../../src/js/init/listeners/initListeners.js",
     "../../src/js/init/hotkeys/_.js",
@@ -37,9 +38,9 @@
     "window.spwashi.navigation.initialMode",
     "window.spwashi.navigation.onModeChange",
     "window.spwashi.navigation.onDataIndexChange",
-    "window.spwashi.keystrokeOptions",
-    "window.spwashi.keystrokeRevealOrder",
-    "window.spwashi.minimalism",
+    "window.spwashi.ui.keystrokeOptions",
+    "window.spwashi.ui.keystrokeRevealOrder",
+    "window.spwashi.ui.minimalism",
     "window.spwashi.callbacks.arrowLeft",
     "window.spwashi.callbacks.arrowRight",
     "window.spwashi.callbacks.arrowUp",

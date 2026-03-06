@@ -1,5 +1,5 @@
 import {HOTKEY_OPTION, MINIMALISM_OPTION, STANDARD_OPTION, toggleInterfaceDepthOptions} from "../../../util/toggle-interface-depth";
-import {isSpwashiMinimalismEnabled} from "../../../spwashi/controls";
+import {isSpwashiMinimalismEnabled} from "../../../spwashi/ui";
 
 export function toggleHotkeyMenu() {
   toggleInterfaceDepthOptions([

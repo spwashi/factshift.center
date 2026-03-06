@@ -8,6 +8,7 @@
     "../../src/js/spwashi/callbacks.js",
     "../../src/js/spwashi/navigation.js",
     "../../src/js/spwashi/node-input.js",
+    "../../src/js/spwashi/ui.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts",
@@ -29,6 +30,10 @@
     "window.spwashi.navigation.modeOrder",
     "window.spwashi.navigation.initialMode",
     "window.spwashi.nodeInput",
+    "window.spwashi.ui",
+    "window.spwashi.ui.keystrokeOptions",
+    "window.spwashi.ui.keystrokeRevealOrder",
+    "window.spwashi.ui.minimalism",
     "window.spwashi.callbacks",
     "window.spwashi.soundsEnabled",
     "window.spwashi.sounds",
@@ -44,11 +49,12 @@
     "../../src/js/spwashi/callbacks.js",
     "../../src/js/spwashi/navigation.js",
     "../../src/js/spwashi/node-input.js",
+    "../../src/js/spwashi/ui.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts"
   ]
-  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, navigation handlers, node-input handlers, callbacks, storage, simulation controls, default bindings, and additive state assignment."
+  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, navigation handlers, UI state, node-input handlers, callbacks, storage, simulation controls, default bindings, and additive state assignment."
 }
 
 ^"action_surface"{
@@ -64,6 +70,11 @@
 ^"navigation_surface"{
   ~#source: "../../src/js/spwashi/navigation.js"
   ~#role: "Cluster mode state reads and mode/dataindex routing handlers behind a nested navigation surface while preserving top-level compatibility aliases."
+}
+
+^"ui_surface"{
+  ~#source: "../../src/js/spwashi/ui.js"
+  ~#role: "Cluster hotkey options, reveal order, and minimalism behind a nested UI surface while preserving top-level compatibility aliases."
 }
 
 ^"node_input_surface"{

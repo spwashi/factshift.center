@@ -20,8 +20,7 @@
   ~#sources: [
     "../../src/js/spwashi/interface.js",
     "../../src/js/spwashi/callbacks.js",
-    "../../src/js/spwashi/storage.js",
-    "../../src/js/spwashi/controls.js",
+    "../../src/js/spwashi/ui.js",
     "../../src/js/init/hotkeys/_.js",
     "../../src/js/ui/hotkey-buttons.js",
     "../../src/js/ui/focal-point.js",
@@ -30,9 +29,9 @@
     "../../src/js/modes/spw/commands/minimalism.js"
   ]
   ~#keys: [
-    "window.spwashi.keystrokeOptions",
-    "window.spwashi.keystrokeRevealOrder",
-    "window.spwashi.minimalism"
+    "window.spwashi.ui.keystrokeOptions",
+    "window.spwashi.ui.keystrokeRevealOrder",
+    "window.spwashi.ui.minimalism"
   ]
 }
 

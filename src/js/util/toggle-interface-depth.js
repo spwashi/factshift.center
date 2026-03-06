@@ -1,4 +1,4 @@
-import {isSpwashiMinimalismEnabled} from "../spwashi/controls";
+import {isSpwashiMinimalismEnabled} from "../spwashi/ui";
 
 export const HOTKEY_OPTION     = 'hotkey-menu';
 export const STANDARD_OPTION   = 'standard';
