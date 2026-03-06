@@ -8,6 +8,7 @@ import {
   assignSpwashiState,
   ensureSpwashiInterface,
 }                                              from "../spwashi/interface.js";
+import { setSpwashiItem } from "../spwashi/storage.js";
 import {getDefaultRects}                       from "./rects/data/default";
 import {initSvgProperties, simulationElements} from "./basic";
 import {initSvgEvents}                         from "./events";
@@ -16,7 +17,7 @@ function initNodes() {
   const spwashi = ensureSpwashiInterface();
   assignSpwashiBindings({
     clearCachedNodes: () => {
-      spwashi.setItem('nodes', []);
+      setSpwashiItem('nodes', []);
     },
     getNodeImageHref,
     getNode: NODE_MANAGER.getNode,

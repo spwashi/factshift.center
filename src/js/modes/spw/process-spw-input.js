@@ -4,10 +4,11 @@ import {processNode}                 from "../../simulation/nodes/data/process";
 import {NODE_MANAGER}                from "../../simulation/nodes/nodes";
 import {forEachNode}                 from "../../simulation/nodes/data/operate";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { getSpwashiItem } from "../../spwashi/storage";
 
 export function initSpwParseField() {
   const spwashi  = ensureSpwashiInterface();
-  const value    = spwashi.getItem('parameters.spw-parse-field') || '';
+  const value    = getSpwashiItem('parameters.spw-parse-field') || '';
   const spwInput = document.querySelector('#spw-parse-field');
   if (!spwInput) {
     spwashi.callbacks.acknowledgeLonging('wondering about spw input')

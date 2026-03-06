@@ -28,7 +28,7 @@ function defineSpwashiNestedAlias(spwashi, surface, key) {
 
 function getItemKey(key, category = null) {
   const spwashi = ensureSpwashiInterface()
-  const resolvedCategory = category || spwashi.parameterKey
+  const resolvedCategory = category || spwashi.storage.parameterKey
   return resolvedCategory + '@' + key
 }
 
@@ -69,6 +69,7 @@ export function ensureSpwashiInterface() {
   spwashi.callbacks ??= {}
   spwashi.actions ??= {}
   spwashi.navigation ??= {}
+  spwashi.storage ??= {}
   spwashi.ui ??= {}
   spwashi.nodeInput ??= {}
   spwashi.sounds ??= {}
@@ -77,8 +78,6 @@ export function ensureSpwashiInterface() {
   spwashi.__session ??= { i: 0 }
   spwashi.counter ??= 0
   spwashi.soundsEnabled ??= false
-  spwashi.setItem ??= setStoredItem
-  spwashi.getItem ??= getStoredItem
   spwashi.playSound ??= playSound
   spwashi.reinit ??= () => console.log('reinit not yet defined')
 
@@ -96,6 +95,9 @@ export function ensureSpwashiInterface() {
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
   spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
+  spwashi.storage.setItem ??= spwashi.setItem ?? setStoredItem
+  spwashi.storage.getItem ??= spwashi.getItem ?? getStoredItem
+  spwashi.storage.parameterKey ??= spwashi.parameterKey
   spwashi.ui.keystrokeOptions ??= Array.isArray(spwashi.keystrokeOptions) ? spwashi.keystrokeOptions : []
   spwashi.ui.keystrokeRevealOrder ??= typeof spwashi.keystrokeRevealOrder === 'number' ? spwashi.keystrokeRevealOrder : 0
   spwashi.ui.minimalism ??= !!spwashi.minimalism
@@ -106,6 +108,9 @@ export function ensureSpwashiInterface() {
   defineSpwashiNestedAlias(spwashi, 'navigation', 'initialMode')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onModeChange')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onDataIndexChange')
+  defineSpwashiNestedAlias(spwashi, 'storage', 'setItem')
+  defineSpwashiNestedAlias(spwashi, 'storage', 'getItem')
+  defineSpwashiNestedAlias(spwashi, 'storage', 'parameterKey')
   defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeOptions')
   defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeRevealOrder')
   defineSpwashiNestedAlias(spwashi, 'ui', 'minimalism')

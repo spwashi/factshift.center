@@ -5,6 +5,7 @@ import {pushHelpTopics}     from "../modes/spw/commands/help";
 import {setDocumentMode}    from "../modes";
 import {processSpwInput}    from "../modes/spw/process-spw-input";
 import {ensureSpwashiInterface} from "../spwashi/interface";
+import { getSpwashiItem } from "../spwashi/storage";
 
 export function initRoot() {
   const spwashi = ensureSpwashiInterface();
@@ -38,7 +39,7 @@ export function initRoot() {
       break;
     case '/help':
       pushHelpTopics();
-      spwashi.spwEditor.value = spwashi.getItem('help', 'focal.root') || '';
+      spwashi.spwEditor.value = getSpwashiItem('help', 'focal.root') || '';
       setDocumentMode('spw', false, true);
       break;
   }

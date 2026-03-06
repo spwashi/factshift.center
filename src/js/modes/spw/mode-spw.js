@@ -8,6 +8,7 @@ import {initPageImage}                      from "../../ui/page-image";
 import {mapNodes, pushNode}                 from "../../simulation/nodes/data/operate";
 import {getDocumentDataIndex}               from "../dataindex/util";
 import { assignSpwashiState, ensureSpwashiInterface } from "../../spwashi/interface";
+import { setSpwashiItem } from "../../spwashi/storage";
 
 const parseSpw = (text) => {
   const tokens    = [];
@@ -69,7 +70,7 @@ export function initializeSpwParseField() {
     setDocumentMode(nextDocumentMode, false);
     spwInput.value    = valueStrings.join('\n');
     const textToParse = liveStrings.filter(l => typeof l === 'string').join('\n');
-    spwashi.setItem('parameters.spw-parse-field', textToParse);
+    setSpwashiItem('parameters.spw-parse-field', textToParse);
     const parsed   = parseSpw(textToParse);
     const newNodes = JSON.parse(JSON.stringify(parsed));
     newNodes.forEach(NODE_MANAGER.processNode);

@@ -145,6 +145,13 @@ export interface FactshiftUiSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftStorageSurface {
+  setItem: (key: string, item: unknown, category?: string | null) => void
+  getItem: (key: string, category?: string | null) => unknown
+  parameterKey?: string
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -172,6 +179,7 @@ export interface FactshiftAppState {
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
   navigation: FactshiftNavigationSurface
+  storage: FactshiftStorageSurface
   ui: FactshiftUiSurface
   nodeInput: FactshiftNodeInputSurface
   sounds: Record<string, () => HTMLAudioElement>

@@ -11,6 +11,7 @@ import {
   refreshSpwashiNodeInputs,
 } from "../../spwashi/node-input";
 import { getSpwashiState } from "../../spwashi/state";
+import { getSpwashiItem, setSpwashiItem } from "../../spwashi/storage";
 
 export function duplicateNode(d) {
   return {
@@ -63,13 +64,13 @@ export function initializeDirectMode() {
         spwashi.callbacks.acknowledgeLonging('wondering about nodes input');
         return;
       }
-      const nodesInputText    = spwashi.getItem('parameters.nodes-input') || [];
+      const nodesInputText    = getSpwashiItem('parameters.nodes-input') || [];
       nodesInputElement.value = JSON.stringify(nodesInputText);
     },
     read() {
       const input = document.querySelector('#nodes-input')?.value;
       if (!input) {
-        spwashi.setItem('parameters.nodes-input', null);
+        setSpwashiItem('parameters.nodes-input', null);
         console.log('no input')
         return {
           nodes: [],
@@ -118,7 +119,7 @@ export function initializeDirectMode() {
   document.querySelector('#controls button.save-nodes').onclick = () => {
     const nodes = getAllNodes();
     nodes.map(NODE_MANAGER.cacheNode)
-    spwashi.setItem('parameters.nodes-input', nodes);
+    setSpwashiItem('parameters.nodes-input', nodes);
     refreshSpwashiNodeInputs();
   }
 

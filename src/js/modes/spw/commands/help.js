@@ -1,6 +1,7 @@
 import {pushNode} from "../../../simulation/nodes/data/operate";
 import { getSpwashiParameters } from "../../../spwashi/parameters";
 import { getSpwashiState } from "../../../spwashi/state";
+import { setSpwashiItem } from "../../../spwashi/storage";
 
 const helpText = [
   'thoughts are nodes',
@@ -29,7 +30,7 @@ export function runHelpCommand(sideEffects) {
   const spwashi = getSpwashiState();
   const parameters = getSpwashiParameters();
   {
-    spwashi.setItem('help', helpText.join('\n'), 'focal.root')
+    setSpwashiItem('help', helpText.join('\n'), 'focal.root')
     pushNode(
       {
         fx:              parameters.startPos.x,
