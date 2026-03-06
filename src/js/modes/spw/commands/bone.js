@@ -1,6 +1,8 @@
+import {getSpwashiState} from "../../../spwashi/state";
+
 export function runBoneCommand() {
   {
-    window.spwashi.bone();
+    getSpwashiState().bone();
     return;
   }
 }

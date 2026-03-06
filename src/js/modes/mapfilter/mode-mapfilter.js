@@ -6,18 +6,24 @@ import {removeAllNodes}         from "../../simulation/nodes/data/set";
 import {mapNodes, pushNode}     from "../../simulation/nodes/data/operate";
 import {selectOppositeNodes}    from "../../simulation/nodes/data/selectors/multiple";
 import {removeObsoleteEdges}    from "../../simulation/edges/data/set";
+import {
+  acknowledgeSpwashiLonging,
+  assignSpwashiCallbacks,
+}                              from "../../spwashi/callbacks";
+import {reinitSpwashi}         from "../../spwashi/controls";
+import {getSpwashiItem, setSpwashiItem} from "../../spwashi/storage";
 
 function hardResetNodes(nodes) {
   removeAllNodes();
   pushNode(...nodes);
   removeObsoleteEdges(nodes);
-  window.spwashi.reinit();
+  reinitSpwashi();
 }
 
 function initMapEditor() {
   const nodeMapper = document.querySelector('#node-mapper');
   if (!nodeMapper) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about node mapper');
+    acknowledgeSpwashiLonging('wondering about node mapper');
     return;
   }
   return ace.edit('node-mapper');
@@ -26,30 +32,34 @@ function initMapEditor() {
 export function initializeMapFilterMode() {
   const mapEditor = initMapEditor();
   if (!mapEditor) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about map editor');
+    acknowledgeSpwashiLonging('wondering about map editor');
     return;
   }
   const mapKey   = 'map-nodes-fn';
-  const mapValue = window.spwashi.getItem(mapKey) || `d => {
+  const mapValue = getSpwashiItem(mapKey) || `d => {
   d.r = (Math.random() * 30) + (Math.random() * 50);
   return d;
 }`;
   mapEditor.setSession(createEditSession(mapValue, 'ace/mode/javascript'));
-  window.spwashi.callbacks.onMapMode = () => {
-    const mapModeContainer    = document.querySelector('#map-mode-container');
-    mapModeContainer.tabIndex = 0;
-    mapModeContainer.focus();
-  }
+  assignSpwashiCallbacks({
+    onMapMode: () => {
+      const mapModeContainer    = document.querySelector('#map-mode-container');
+      mapModeContainer.tabIndex = 0;
+      mapModeContainer.focus();
+    }
+  })
 
   const filterEditor = ace.edit('node-filter');
   const filterKey    = 'filter-nodes-fn';
-  const filterValue  = window.spwashi.getItem(filterKey) || `d => d.kind === 'nominal'`;
+  const filterValue  = getSpwashiItem(filterKey) || `d => d.kind === 'nominal'`;
   filterEditor.setSession(createEditSession(filterValue, 'ace/mode/javascript'));
-  window.spwashi.callbacks.onFilterMode = () => {
-    const filterModeContainer    = document.querySelector('#filter-mode-container');
-    filterModeContainer.tabIndex = 0;
-    filterModeContainer.focus();
-  }
+  assignSpwashiCallbacks({
+    onFilterMode: () => {
+      const filterModeContainer    = document.querySelector('#filter-mode-container');
+      filterModeContainer.tabIndex = 0;
+      filterModeContainer.focus();
+    }
+  })
 
 
   [filterEditor, mapEditor].forEach((editor) => {
@@ -71,7 +81,7 @@ export function initializeMapFilterMode() {
     const mapFunction = mapFnString ? eval(mapFnString) : d => d;
     const nodes       = mapNodes(mapFunction);
     hardResetNodes(nodes);
-    window.spwashi.setItem(mapKey, mapFnString);
+    setSpwashiItem(mapKey, mapFnString);
     setDocumentMode('')
   }
 
@@ -82,7 +92,7 @@ export function initializeMapFilterMode() {
     const nodes = selectOppositeNodes(fn);
 
     hardResetNodes(nodes);
-    window.spwashi.setItem(filterKey, filterFnString);
+    setSpwashiItem(filterKey, filterFnString);
     setDocumentMode('')
   }
 }

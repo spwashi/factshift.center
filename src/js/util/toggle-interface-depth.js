@@ -1,3 +1,5 @@
+import {isSpwashiMinimalismEnabled} from "../spwashi/controls";
+
 export const HOTKEY_OPTION     = 'hotkey-menu';
 export const STANDARD_OPTION   = 'standard';
 export const MINIMALISM_OPTION = 'minimalism';
@@ -10,7 +12,7 @@ export function toggleInterfaceDepthOptions(options) {
     const otherOptions  = options.filter((_, i) => i !== currentOption);
     nextOption          = otherOptions[currentOption + 1] || otherOptions[0];
   } else {
-    if (window.spwashi.minimalism) {
+    if (isSpwashiMinimalismEnabled()) {
       nextOption = MINIMALISM_OPTION;
     } else {
       nextOption = STANDARD_OPTION;

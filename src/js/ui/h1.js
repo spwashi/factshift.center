@@ -5,6 +5,8 @@ import {getIdentityPath} from "../simulation/nodes/data/process";
 import md5                      from "md5";
 import {processPastedText}      from "../init/hotkeys/handlers/pasted-text";
 import {getNextUrlSearchParams} from "../util/next-url";
+import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
+import {getSpwashiEditor} from "../spwashi/controls";
 
 function getHeaderSideEffects(input, sideEffects = {}) {
   const text                                          = input.value;
@@ -12,7 +14,10 @@ function getHeaderSideEffects(input, sideEffects = {}) {
   if (nextDocumentMode === 'spw') {
     sideEffects.doFocusH1After     = false;
     sideEffects.href               = null;
-    window.spwashi.spwEditor.value = (valueStrings.join('\n'));
+    const spwEditor = getSpwashiEditor();
+    if (spwEditor) {
+      spwEditor.value = valueStrings.join('\n');
+    }
     setDocumentMode('spw', false, true);
     return;
   }
@@ -61,7 +66,7 @@ export function initH1() {
   const md5Element         = document.querySelector('#title-md5');
   const currentLiteralHash = md5(currentText);
   if (!md5Element) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about md5 element')
+    acknowledgeSpwashiLonging('wondering about md5 element')
     return;
   }
   md5Element.innerText = `${currentLiteralHash}`.slice(0, 8);

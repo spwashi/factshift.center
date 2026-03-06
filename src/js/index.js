@@ -60,7 +60,7 @@ export async function app() {
   initH1();
 
   // progressive enhancement
-  initUi(window.spwashi.initialMode);
+  initUi(spwashi.initialMode);
   initWebSocketContainer();
 
   return Promise.all([serviceWorkerRegistered])

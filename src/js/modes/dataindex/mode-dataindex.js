@@ -1,11 +1,15 @@
 import {setDocumentMode}                                                   from "../index";
 import {initializeStorySequence}                                           from "../story/mode-story";
 import {getDataIndexForNumber, getDocumentDataIndex, setDocumentDataIndex} from "./util";
+import {
+  acknowledgeSpwashiLonging,
+  assignSpwashiCallbacks,
+} from "../../spwashi/callbacks";
 
 export function initializeDataindexMode() {
   const colorContainer   = document.querySelector('#colors');
   if (!colorContainer) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about color container');
+    acknowledgeSpwashiLonging('wondering about color container');
     return;
   }
   colorContainer.onclick = function (e) {
@@ -48,32 +52,34 @@ export function onColorModeStart() {
     return group;
   });
 
-  window.spwashi.callbacks.arrowUp    = () => {
+  assignSpwashiCallbacks({
+    arrowUp: () => {
     const column    = parseInt(document.activeElement.dataset.x);
     const colGroup  = sortedButtonsByX[column];
     const index     = colGroup.indexOf(document.activeElement);
     const nextIndex = index ? index - 1 : colGroup.length - 1;
     colGroup[nextIndex].focus();
-  };
-  window.spwashi.callbacks.arrowDown  = () => {
+    },
+    arrowDown: () => {
     const column    = parseInt(document.activeElement.dataset.x);
     const colGroup  = sortedButtonsByX[column];
     const index     = colGroup.indexOf(document.activeElement);
     const nextIndex = index === colGroup.length - 1 ? 0 : index + 1;
     colGroup[nextIndex].focus();
-  };
-  window.spwashi.callbacks.arrowRight = () => {
+    },
+    arrowRight: () => {
     const row       = parseInt(document.activeElement.dataset.y);
     const rowGroup  = sortedButtonsByY[row];
     const index     = rowGroup.indexOf(document.activeElement);
     const nextIndex = index === rowGroup.length - 1 ? 0 : index + 1;
     rowGroup[nextIndex].focus();
-  };
-  window.spwashi.callbacks.arrowLeft  = () => {
+    },
+    arrowLeft: () => {
     const row       = parseInt(document.activeElement.dataset.y);
     const rowGroup  = sortedButtonsByY[row];
     const index     = rowGroup.indexOf(document.activeElement);
     const nextIndex = index ? index - 1 : rowGroup.length - 1;
     rowGroup[nextIndex].focus();
-  };
+    }
+  });
 }

@@ -1,8 +1,9 @@
 import { assignSpwashiState } from "../../../spwashi/interface";
+import {playSpwashiSound} from "../../../spwashi/controls";
 
 function handleSoundEnabler(e) {
   if (['BUTTON', 'A'].includes(e.target.tagName)) return;
-  window.spwashi.playSound('bonk');
+  playSpwashiSound('bonk');
 }
 
 export function runEnableSoundsCommand() {

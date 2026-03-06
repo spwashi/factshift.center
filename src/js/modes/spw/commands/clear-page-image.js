@@ -1,8 +1,9 @@
 import {initPageImage} from "../../../ui/page-image";
+import {setSpwashiItem} from "../../../spwashi/storage";
 
 export function runClearPageImageCommand() {
   {
-    window.spwashi.setItem('parameters.page-image', '');
+    setSpwashiItem('parameters.page-image', '');
     initPageImage();
     return;
   }

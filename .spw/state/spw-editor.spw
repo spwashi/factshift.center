@@ -2,6 +2,8 @@
 
 ^"editor_surface"{
   ~#sources: [
+    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/controls.js",
     "../../src/js/modes/spw/mode-spw.js",
     "../../src/js/modes/spw/process-spw-input.js",
     "../../src/js/ui/h1.js",

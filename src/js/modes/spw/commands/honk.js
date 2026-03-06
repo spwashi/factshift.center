@@ -1,6 +1,8 @@
+import {getSpwashiState} from "../../../spwashi/state";
+
 export function runHonkCommand() {
   {
-    window.spwashi.honk();
+    getSpwashiState().honk();
     return;
   }
 }

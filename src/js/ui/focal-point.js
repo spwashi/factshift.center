@@ -1,4 +1,5 @@
 import { setDocumentMode } from "../modes";
+import { getSpwashiItem, setSpwashiItem } from "../spwashi/storage";
 
 let focalPointElement;
 
@@ -10,7 +11,7 @@ export const focalPoint = {
     x: 0,
     y: 0,
     queuedAction: () => {
-        const mode = window.spwashi.getItem('mode', 'focal.root');
+        const mode = getSpwashiItem('mode', 'focal.root');
         setDocumentMode(mode);
     },
     onFocus: () => {},
@@ -93,7 +94,7 @@ export function initFocalSquare() {
         focalPointElement = document.querySelector('#focal-square');
         if (!focalPointElement) return;
 
-        const prevFocalPoint = window.spwashi.getItem('focalPoint', 'focal.root');
+        const prevFocalPoint = getSpwashiItem('focalPoint', 'focal.root');
         if (prevFocalPoint) updateFocalPoint(prevFocalPoint, true);
 
         focalPointElement.onmousedown = onMouseDownHandler;
@@ -115,7 +116,7 @@ export function updateFocalPoint({ x, y }, fix = false) {
     }
     document.documentElement.style.setProperty('--focal-x', `${x}px`);
     document.documentElement.style.setProperty('--focal-y', `${y}px`);
-    window.spwashi.setItem('focalPoint', { x, y, fx: x, fy: y }, 'focal.root');
+    setSpwashiItem('focalPoint', { x, y, fx: x, fy: y }, 'focal.root');
 }
 
 export function attachFocalPointToElementPosition(element) {

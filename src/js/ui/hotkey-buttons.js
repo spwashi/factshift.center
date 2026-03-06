@@ -1,9 +1,12 @@
 import {toggleHotkeyMenu} from "../init/hotkeys/handlers/toggle-hotkey-menu";
+import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
+import {getSpwashiState} from "../spwashi/state";
 
 export function initHotkeyButtons() {
+  const spwashi = getSpwashiState();
   const keystrokeOptions     = document.querySelector('#keystroke-options');
   if (!keystrokeOptions) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about keystroke options')
+    acknowledgeSpwashiLonging('wondering about keystroke options')
     return;
   }
   keystrokeOptions.innerHTML = '';
@@ -12,8 +15,8 @@ export function initHotkeyButtons() {
     toggleHotkeyMenu();
   }
   const optionList           = keystrokeOptions.appendChild(document.createElement('UL'));
-  window.spwashi.keystrokeOptions
-        .filter(option => option.revealOrder <= window.spwashi.keystrokeRevealOrder)
+  spwashi.keystrokeOptions
+        .filter(option => option.revealOrder <= spwashi.keystrokeRevealOrder)
         .forEach(({shortcut, categories = [], title, callback, shortcutName}) => {
           const handler = () => {
             callback();

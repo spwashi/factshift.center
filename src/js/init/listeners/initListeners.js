@@ -3,13 +3,14 @@ import { attachFocalPointToElementPosition, focalPoint, initFocalSquare, updateF
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
 import { assignSpwashiBindings } from "../../spwashi/interface";
+import {
+  invokeSpwashiCallback,
+  resetSpwashiArrowCallbacks,
+} from "../../spwashi/callbacks";
+import { setSpwashiItem } from "../../spwashi/storage";
 
 function resetArrows() {
-  const noop = () => {};
-  window.spwashi.callbacks.arrowUp = noop;
-  window.spwashi.callbacks.arrowDown = noop;
-  window.spwashi.callbacks.arrowLeft = noop;
-  window.spwashi.callbacks.arrowRight = noop;
+  resetSpwashiArrowCallbacks();
 }
 
 function resetInterfaceDepth() {
@@ -56,8 +57,8 @@ const modeActions = {
     const container = document.querySelector('#node-input-container');
     setFocus(container, true);
   },
-  map: () => window.spwashi.callbacks.onMapMode?.(),
-  filter: () => window.spwashi.callbacks.onFilterMode?.()
+  map: () => invokeSpwashiCallback('onMapMode'),
+  filter: () => invokeSpwashiCallback('onFilterMode')
 };
 
 export function initListeners() {
@@ -66,7 +67,7 @@ export function initListeners() {
   assignSpwashiBindings({
     onModeChange: (mode, direct = false) => {
       if (mode) {
-        window.spwashi.setItem('mode', mode, 'focal.root');
+        setSpwashiItem('mode', mode, 'focal.root');
       }
 
       // Deselect the currently selected mode
