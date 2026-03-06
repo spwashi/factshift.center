@@ -4,7 +4,7 @@ import {
   assignSpwashiBindings,
   assignSpwashiState,
   ensureSpwashiInterface,
-} from "../spwashi/interface.js";
+} from "../spwashi/interface";
 import {
   getSpwashiSimulation,
   getSpwashiSimulationState,

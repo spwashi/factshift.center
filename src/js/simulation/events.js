@@ -3,7 +3,7 @@ import {forEachNode}        from "./nodes/data/operate";
 import {logMainEvent}       from "./nodes/handling/log";
 import {selectNodesInRect}  from "./nodes/data/selectors/multiple";
 import {simulationElements} from "./basic";
-import { assignSpwashiState, ensureSpwashiInterface } from "../spwashi/interface.js";
+import { assignSpwashiState, ensureSpwashiInterface } from "../spwashi/interface";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 
 const nodeG_offset    = {x: 0, y: 0};

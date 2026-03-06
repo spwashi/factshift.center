@@ -1,4 +1,23 @@
-const DEFAULT_MODE_ORDER = [
+import type {
+  FactshiftActionSurface,
+  FactshiftAppState,
+  FactshiftCallbacks,
+  FactshiftEditorStateSurface,
+  FactshiftIntegrationSurface,
+  FactshiftMediaSurface,
+  FactshiftNavigationSurface,
+  FactshiftNodeInputSurface,
+  FactshiftParameters,
+  FactshiftSessionSurface,
+  FactshiftSimulationStateSurface,
+  FactshiftStorageSurface,
+  FactshiftValues,
+  FactshiftWebSocketSurface,
+} from "../../ts/types/global";
+
+type SpwashiRecord = Record<string, unknown>;
+
+const DEFAULT_MODE_ORDER: FactshiftNavigationSurface["modeOrder"] = [
   'reflex',
   'color',
   'map',
@@ -10,52 +29,66 @@ const DEFAULT_MODE_ORDER = [
   'spw',
 ]
 
-const noop = () => {}
-const emptyNodeInputSnapshot = () => ({ nodes: [], links: [] })
+const noop = (): void => {}
+const emptyNodeInputSnapshot = (): ReturnType<FactshiftNodeInputSurface["read"]> => ({
+  nodes: [],
+  links: [],
+})
 
-function defineSpwashiNestedAlias(spwashi, surface, key) {
+function defineSpwashiNestedAlias(
+  spwashi: FactshiftAppState,
+  surface: keyof FactshiftAppState,
+  key: string,
+): void {
   Object.defineProperty(spwashi, key, {
     configurable: true,
     enumerable: true,
     get() {
-      return spwashi[surface][key]
+      return ((spwashi[surface] ?? {}) as unknown as SpwashiRecord)[key]
     },
-    set(value) {
-      spwashi[surface][key] = value
+    set(value: unknown) {
+      ((spwashi[surface] ?? {}) as unknown as SpwashiRecord)[key] = value
     },
   })
 }
 
-function defineSpwashiAlias(spwashi, key, getValue, setValue) {
+function defineSpwashiAlias<T>(
+  spwashi: FactshiftAppState,
+  key: string,
+  getValue: () => T,
+  setValue: (value: T) => void,
+): void {
   Object.defineProperty(spwashi, key, {
     configurable: true,
     enumerable: true,
     get: getValue,
-    set: setValue,
+    set(value: T) {
+      setValue(value)
+    },
   })
 }
 
-function getItemKey(key, category = null) {
+function getItemKey(key: string, category: string | null = null): string {
   const spwashi = ensureSpwashiInterface()
-  const resolvedCategory = category || spwashi.storage.parameterKey
+  const resolvedCategory = category || spwashi.storage.parameterKey || ""
   return resolvedCategory + '@' + key
 }
 
-function setStoredItem(key, item, category = null) {
+function setStoredItem(key: string, item: unknown, category: string | null = null): void {
   try {
     window.localStorage.setItem(getItemKey(key, category), JSON.stringify(item || null))
-  } catch (e) {
+  } catch (e: unknown) {
     console.error({ e, item })
   }
 }
 
-function getStoredItem(key, category = null) {
+function getStoredItem(key: string, category: string | null = null): unknown {
   const out = window.localStorage.getItem(getItemKey(key, category))
   if (out) return JSON.parse(out || '{}')
   return undefined
 }
 
-function playSound(sound) {
+function playSound(sound: string): void {
   const spwashi = ensureSpwashiInterface()
   if (!spwashi.media.soundsEnabled) return
 
@@ -66,26 +99,26 @@ function playSound(sound) {
   audio.play()
 }
 
-export function ensureSpwashiInterface() {
-  const spwashi = window.spwashi || {}
+export function ensureSpwashiInterface(): FactshiftAppState {
+  const spwashi = (window.spwashi || {}) as FactshiftAppState
   window.spwashi = spwashi
 
   spwashi.nodes ??= []
   spwashi.links ??= []
   spwashi.rects ??= []
-  spwashi.parameters ??= {}
-  spwashi.values ??= {}
-  spwashi.callbacks ??= {}
-  spwashi.actions ??= {}
-  spwashi.navigation ??= {}
-  spwashi.integration ??= {}
-  spwashi.media ??= {}
-  spwashi.simulationState ??= {}
-  spwashi.session ??= {}
-  spwashi.storage ??= {}
-  spwashi.ui ??= {}
-  spwashi.nodeInput ??= {}
-  spwashi.editorState ??= {}
+  spwashi.parameters ??= {} as FactshiftParameters
+  spwashi.values ??= {} as FactshiftValues
+  spwashi.callbacks ??= {} as FactshiftCallbacks
+  spwashi.actions ??= {} as FactshiftActionSurface
+  spwashi.navigation ??= {} as FactshiftNavigationSurface
+  spwashi.integration ??= {} as FactshiftIntegrationSurface
+  spwashi.media ??= {} as FactshiftMediaSurface
+  spwashi.simulationState ??= {} as FactshiftSimulationStateSurface
+  spwashi.session ??= {} as FactshiftSessionSurface
+  spwashi.storage ??= {} as FactshiftStorageSurface
+  spwashi.ui ??= {} as FactshiftAppState["ui"]
+  spwashi.nodeInput ??= {} as FactshiftNodeInputSurface
+  spwashi.editorState ??= {} as FactshiftEditorStateSurface
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
   spwashi.reinit ??= () => console.log('reinit not yet defined')
 
@@ -103,7 +136,7 @@ export function ensureSpwashiInterface() {
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
   spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
-  spwashi.integration.websocket ??= {}
+  spwashi.integration.websocket ??= {} as FactshiftWebSocketSurface
   spwashi.integration.websocket.container ??= null
   spwashi.integration.websocket.socket ??= spwashi.socket ?? null
   spwashi.media.sounds ??= spwashi.sounds ?? {}
@@ -196,10 +229,14 @@ export function ensureSpwashiInterface() {
   return spwashi
 }
 
-export function assignSpwashiState(state) {
+export function assignSpwashiState(
+  state: Partial<FactshiftAppState>,
+): FactshiftAppState {
   return Object.assign(ensureSpwashiInterface(), state)
 }
 
-export function assignSpwashiBindings(bindings) {
+export function assignSpwashiBindings(
+  bindings: Partial<FactshiftAppState>,
+): FactshiftAppState {
   return assignSpwashiState(bindings)
 }

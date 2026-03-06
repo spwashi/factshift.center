@@ -7,7 +7,7 @@ import {
   assignSpwashiBindings,
   assignSpwashiState,
   ensureSpwashiInterface,
-}                                              from "../spwashi/interface.js";
+}                                              from "../spwashi/interface";
 import { setSpwashiItem } from "../spwashi/storage";
 import {getDefaultRects}                       from "./rects/data/default";
 import {initSvgProperties, simulationElements} from "./basic";

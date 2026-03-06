@@ -18,7 +18,7 @@
 
 ^"hotkeys_and_focus"{
   ~#sources: [
-    "../../src/js/spwashi/interface.js",
+    "../../src/js/spwashi/interface.ts",
     "../../src/js/spwashi/callbacks.ts",
     "../../src/js/spwashi/ui.ts",
     "../../src/js/init/hotkeys/_.js",

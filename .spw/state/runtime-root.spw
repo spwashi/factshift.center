@@ -2,7 +2,7 @@
 
 ^"bootstrap_surface"{
   ~#sources: [
-    "../../src/js/spwashi/interface.js",
+    "../../src/js/spwashi/interface.ts",
     "../../src/js/spwashi/state.ts",
     "../../src/js/spwashi/actions.ts",
     "../../src/js/spwashi/callbacks.ts",
@@ -63,7 +63,7 @@
 
 ^"interface_contract"{
   ~#sources: [
-    "../../src/js/spwashi/interface.js",
+    "../../src/js/spwashi/interface.ts",
     "../../src/js/spwashi/state.ts",
     "../../src/js/spwashi/actions.ts",
     "../../src/js/spwashi/callbacks.ts",

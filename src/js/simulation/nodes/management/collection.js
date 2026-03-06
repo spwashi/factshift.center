@@ -1,4 +1,4 @@
-import { ensureSpwashiInterface } from "../../../spwashi/interface.js";
+import { ensureSpwashiInterface } from "../../../spwashi/interface";
 
 export function getNodeCollection() {
   const spwashi = ensureSpwashiInterface();
