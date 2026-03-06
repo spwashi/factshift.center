@@ -31,7 +31,7 @@ export function initKeystrokes() {
       return;
     }
     if (key === ' ') {
-      // generateNodes(e.shiftKey ? window.spwashi.parameters.nodes.count : 1);
+      // generateNodes(e.shiftKey ? current node queue count : 1);
     }
     switch (key) {
       case 'ArrowRight':

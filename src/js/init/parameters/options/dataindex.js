@@ -1,9 +1,11 @@
 import {getDataIndexForNumber, setDocumentDataIndex} from "../../../modes/dataindex/util";
+import { getSpwashiParameters } from "../../../spwashi/parameters";
 
 export function dataindex(searchParameters) {
+  const parameters = getSpwashiParameters();
   if (searchParameters.has('dataindex')) {
-    window.spwashi.parameters.dataIndex = +searchParameters.get('dataindex');
-    setDocumentDataIndex(getDataIndexForNumber(window.spwashi.parameters.dataIndex));
+    parameters.dataIndex = +searchParameters.get('dataindex');
+    setDocumentDataIndex(getDataIndexForNumber(parameters.dataIndex));
   }
-  return ['dataindex', window.spwashi.parameters.dataIndex];
+  return ['dataindex', parameters.dataIndex];
 }

@@ -1,7 +1,10 @@
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+
 export function debug(searchParameters) {
+  const parameters = getSpwashiParameters();
   if (searchParameters.has('debug')) {
-    window.spwashi.parameters.debug = true;
+    parameters.debug = true;
     document.body.dataset.debug     = 'debug'
   }
-  return ['debug', window.spwashi.parameters.debug];
+  return ['debug', parameters.debug];
 }

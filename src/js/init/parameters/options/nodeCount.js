@@ -1,7 +1,9 @@
+import { getSpwashiNodeParameters } from "../../../spwashi/parameters";
+
 export function nodeQueue(searchParameters) {
+  const nodeParameters = getSpwashiNodeParameters();
   if (searchParameters.has('nodeCount')) {
-    window.spwashi.parameters.nodes       = window.spwashi.parameters.nodes || {};
-    window.spwashi.parameters.nodes.count = +searchParameters.get('nodeCount');
+    nodeParameters.count = +searchParameters.get('nodeCount');
   }
-  return ['nodeCount', window.spwashi.parameters.nodes.count]
+  return ['nodeCount', nodeParameters.count]
 }

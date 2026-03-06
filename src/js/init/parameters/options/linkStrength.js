@@ -1,6 +1,9 @@
+import { getSpwashiLinkParameters } from "../../../spwashi/parameters";
+
 export function linkStrength(searchParameters) {
+  const linkParameters = getSpwashiLinkParameters();
   if (searchParameters.has('linkStrength')) {
-    window.spwashi.parameters.links.strength = +searchParameters.get('linkStrength');
+    linkParameters.strength = +searchParameters.get('linkStrength');
   }
-  return ['linkStrength', window.spwashi.parameters.links.strength];
+  return ['linkStrength', linkParameters.strength];
 }

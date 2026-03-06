@@ -1,6 +1,9 @@
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+
 export function height(searchParameters) {
+  const parameters = getSpwashiParameters();
   if (searchParameters.has('height')) {
-    window.spwashi.parameters.height = +searchParameters.get('height');
+    parameters.height = +searchParameters.get('height');
   }
-  return ['height', window.spwashi.parameters.height];
+  return ['height', parameters.height];
 }

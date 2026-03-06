@@ -1,6 +1,9 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+
 export function boundingBox(searchParameters) {
+  const forces = getSpwashiForces();
   if (searchParameters.has('boundingBox')) {
-    window.spwashi.parameters.forces.boundingBox = searchParameters.get('boundingBox') === '1'
+    forces.boundingBox = searchParameters.get('boundingBox') === '1'
   }
-  return ['boundingBox', window.spwashi.parameters.forces.boundingBox]
+  return ['boundingBox', forces.boundingBox]
 }

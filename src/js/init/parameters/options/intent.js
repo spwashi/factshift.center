@@ -1,7 +1,10 @@
+import { getSpwashiSuperpower } from "../../../spwashi/parameters";
+
 export function intent(searchParameters) {
+  const superpower = getSpwashiSuperpower();
   if (searchParameters.has('intent')) {
-    window.spwashi.superpower.intent = parseInt(searchParameters.get('intent') || 1);
+    superpower.intent = parseInt(searchParameters.get('intent') || 1);
   }
 
-  return ['intent', window.spwashi.superpower.intent];
+  return ['intent', superpower.intent];
 }

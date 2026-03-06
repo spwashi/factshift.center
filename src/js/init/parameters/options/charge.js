@@ -1,6 +1,9 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+
 export function charge(searchParameters) {
+  const forces = getSpwashiForces();
   if (searchParameters.has('charge')) {
-    window.spwashi.parameters.forces.charge = +searchParameters.get('charge');
+    forces.charge = +searchParameters.get('charge');
   }
-  return ['charge', window.spwashi.parameters.forces.charge];
+  return ['charge', forces.charge];
 }

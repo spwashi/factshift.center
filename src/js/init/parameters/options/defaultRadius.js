@@ -1,6 +1,9 @@
+import { getSpwashiNodeParameters } from "../../../spwashi/parameters";
+
 export function defaultRadius(searchParameters) {
+  const nodeParameters = getSpwashiNodeParameters();
   if (searchParameters.has('defaultRadius')) {
-    window.spwashi.parameters.nodes.radiusMultiplier = +searchParameters.get('defaultRadius');
+    nodeParameters.radiusMultiplier = +searchParameters.get('defaultRadius');
   }
-  return ['defaultRadius', window.spwashi.parameters.nodes.radiusMultiplier];
+  return ['defaultRadius', nodeParameters.radiusMultiplier];
 }

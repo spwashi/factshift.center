@@ -1,8 +1,11 @@
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+
 export function zoom(searchParameters) {
+  const parameters = getSpwashiParameters();
   if (searchParameters.has('zoom')) {
-    window.spwashi.parameters.canzoom = !!(+searchParameters.get('zoom'));
+    parameters.canzoom = !!(+searchParameters.get('zoom'));
   } else {
-    window.spwashi.parameters.canzoom = true;
+    parameters.canzoom = true;
   }
-  return ['zoom', window.spwashi.parameters.canzoom];
+  return ['zoom', parameters.canzoom];
 }

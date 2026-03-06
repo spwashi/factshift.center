@@ -1,6 +1,9 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+
 export function alphaTarget(searchParameters) {
+  const forces = getSpwashiForces();
   if (searchParameters.has('alphaTarget')) {
-    window.spwashi.parameters.forces.alphaTarget = +searchParameters.get('alphaTarget');
+    forces.alphaTarget = +searchParameters.get('alphaTarget');
   }
-  return ['alphaTarget', window.spwashi.parameters.forces.alphaTarget];
+  return ['alphaTarget', forces.alphaTarget];
 }

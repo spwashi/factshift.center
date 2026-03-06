@@ -1,6 +1,9 @@
+import { getSpwashiTextValues } from "../../../spwashi/parameters";
+
 export function fontSize(searchParameters) {
+  const textValues = getSpwashiTextValues();
   if (searchParameters.has('fontSize')) {
-    window.spwashi.values.text.fontSize = searchParameters.get('fontSize').split(',').map(n => +n);
+    textValues.fontSize = searchParameters.get('fontSize').split(',').map(n => +n);
   }
-  return ['fontSize', window.spwashi.values.text.fontSize];
+  return ['fontSize', textValues.fontSize];
 }

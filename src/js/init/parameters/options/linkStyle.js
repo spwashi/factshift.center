@@ -1,8 +1,11 @@
+import { getSpwashiLinkParameters } from "../../../spwashi/parameters";
+
 export function linkStyle(searchParameters) {
+  const linkParameters = getSpwashiLinkParameters();
   if (searchParameters.has('linkStyle')) {
-    window.spwashi.parameters.links.linkPrev = searchParameters.get('linkStyle') === 'prev';
+    linkParameters.linkPrev = searchParameters.get('linkStyle') === 'prev';
   } else {
-    window.spwashi.parameters.links.linkPrev = 0;
+    linkParameters.linkPrev = 0;
   }
-  return ['linkStyle', window.spwashi.parameters.links.linkPrev];
+  return ['linkStyle', linkParameters.linkPrev];
 }

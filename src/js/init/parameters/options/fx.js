@@ -1,6 +1,9 @@
+import { getSpwashiValues } from "../../../spwashi/parameters";
+
 export function fx(searchParameters) {
+  const values = getSpwashiValues();
   if (searchParameters.has('fx')) {
-    window.spwashi.values.fx = searchParameters.get('fx').split(',').map(n => +n);
+    values.fx = searchParameters.get('fx').split(',').map(n => +n);
   }
-  return ['fx', window.spwashi.values.fx];
+  return ['fx', values.fx];
 }

@@ -1,7 +1,10 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+
 export function alphaDecay(searchParameters) {
+  const forces = getSpwashiForces();
   if (searchParameters.has('alphaDecay')) {
-    window.spwashi.parameters.forces.alphaDecay = +searchParameters.get('alphaDecay');
+    forces.alphaDecay = +searchParameters.get('alphaDecay');
   }
 
-  return ['alphaDecay', window.spwashi.parameters.forces.alphaDecay];
+  return ['alphaDecay', forces.alphaDecay];
 }

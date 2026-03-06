@@ -1,6 +1,9 @@
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+
 export function perspective(searchParameters) {
+  const parameters = getSpwashiParameters();
   if (searchParameters.has('perspective')) {
-    window.spwashi.parameters.perspective = searchParameters.get('perspective') !== '0';
+    parameters.perspective = searchParameters.get('perspective') !== '0';
   }
-  return ['perspective', window.spwashi.parameters.perspective];
+  return ['perspective', parameters.perspective];
 }

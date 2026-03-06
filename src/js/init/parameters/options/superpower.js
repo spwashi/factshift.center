@@ -1,6 +1,9 @@
+import { getSpwashiSuperpower } from "../../../spwashi/parameters";
+
 export function superpower(searchParameters) {
+  const currentSuperpower = getSpwashiSuperpower();
   if (searchParameters.has('superpower')) {
-    window.spwashi.superpower.name = searchParameters.get('superpower');
+    currentSuperpower.name = searchParameters.get('superpower');
   }
-  return ['superpower', window.spwashi.superpower.name];
+  return ['superpower', currentSuperpower.name];
 }

@@ -2,6 +2,8 @@
 
 ^"roots"{
   ~#sources: [
+    "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/parameters.js",
     "../../src/js/init/parameters/init.js",
     "../../src/js/init/parameters/read.js",
     "../../src/js/init/parameters/_.js"
@@ -15,6 +17,14 @@
     "window.spwashi.values",
     "window.spwashi.superpower"
   ]
+}
+
+^"parameter_surface"{
+  ~#sources: [
+    "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/parameters.js"
+  ]
+  ~#role: "Expose stable getters for parameters, forces, node/link settings, values, text values, and superpower without reaching through window.spwashi directly."
 }
 
 ^"shape"{

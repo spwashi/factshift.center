@@ -1,6 +1,9 @@
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+
 export function width(searchParameters) {
+  const parameters = getSpwashiParameters();
   if (searchParameters.has('width')) {
-    window.spwashi.parameters.width = +searchParameters.get('width');
+    parameters.width = +searchParameters.get('width');
   }
-  return ['width', window.spwashi.parameters.width];
+  return ['width', parameters.width];
 }
