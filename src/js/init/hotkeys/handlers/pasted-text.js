@@ -3,7 +3,7 @@ import {NODE_MANAGER}          from "../../../simulation/nodes/nodes";
 import {pushNode}              from "../../../simulation/nodes/data/operate";
 import {EDGE_MANAGER}          from "../../../simulation/edges/edges";
 import {appendLinks}           from "../../../simulation/edges/management/index.js";
-import {reinitSpwashi}         from "../../../spwashi/controls";
+import {reinitSpwashi}         from "../../../spwashi/simulation-state";
 
 export function processPastedText(clipboardText) {
   const data = processRawInputAsJson(clipboardText);

@@ -1,5 +1,7 @@
-import { assignSpwashiState } from "../../../spwashi/interface";
-import {playSpwashiSound} from "../../../spwashi/controls";
+import {
+  assignSpwashiMedia,
+  playSpwashiSound,
+} from "../../../spwashi/media";
 
 function handleSoundEnabler(e) {
   if (['BUTTON', 'A'].includes(e.target.tagName)) return;
@@ -8,7 +10,7 @@ function handleSoundEnabler(e) {
 
 export function runEnableSoundsCommand() {
   document.body.dataset.sounds = 'on';
-  assignSpwashiState({
+  assignSpwashiMedia({
     soundsEnabled: true,
     sounds: {
     bonk: () => new Audio(' /assets/sounds/bonk.mp3'),
@@ -19,7 +21,7 @@ export function runEnableSoundsCommand() {
 
 export function runDisableSoundsCommand() {
   document.body.dataset.sounds = 'off';
-  assignSpwashiState({
+  assignSpwashiMedia({
     soundsEnabled: false,
     sounds: {}
   });

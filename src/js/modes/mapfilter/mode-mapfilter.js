@@ -10,7 +10,7 @@ import {
   acknowledgeSpwashiLonging,
   assignSpwashiCallbacks,
 }                              from "../../spwashi/callbacks";
-import {reinitSpwashi}         from "../../spwashi/controls";
+import {reinitSpwashi}         from "../../spwashi/simulation-state";
 import {getSpwashiItem, setSpwashiItem} from "../../spwashi/storage";
 
 function hardResetNodes(nodes) {

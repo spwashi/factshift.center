@@ -4,12 +4,12 @@ import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
-import { reinitSpwashi } from "../../spwashi/controls";
 import {
   assignSpwashiNodeInputSurface,
   readSpwashiNodeInputs,
   refreshSpwashiNodeInputs,
 } from "../../spwashi/node-input";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { getSpwashiState } from "../../spwashi/state";
 import { getSpwashiItem, setSpwashiItem } from "../../spwashi/storage";
 

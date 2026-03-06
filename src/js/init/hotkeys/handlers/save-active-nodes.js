@@ -1,12 +1,17 @@
 import {getAllNodes} from "../../../simulation/nodes/data/selectors/multiple";
 import {forEachNode} from "../../../simulation/nodes/data/operate";
 import {NODE_MANAGER} from "../../../simulation/nodes/nodes";
-import {getSpwashiSocket} from "../../../spwashi/controls";
+import {acknowledgeSpwashiLonging} from "../../../spwashi/callbacks";
+import {getSpwashiSocket} from "../../../spwashi/integration";
 import {refreshSpwashiNodeInputs} from "../../../spwashi/node-input";
 import {setSpwashiItem} from "../../../spwashi/storage";
 
 export function saveActiveNodes() {
   const socket = getSpwashiSocket();
+  if (!socket) {
+    acknowledgeSpwashiLonging('wondering about websocket connection');
+    return;
+  }
   const nodes = getAllNodes();
   forEachNode(NODE_MANAGER.cacheNode);
   setSpwashiItem('parameters.nodes-input', nodes);
