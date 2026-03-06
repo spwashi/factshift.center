@@ -11,8 +11,9 @@ import {
   getSpwashiPerspectiveMap as getEditorPerspectiveMap,
   getSpwashiSelectedNodes as getEditorSelectedNodes,
 } from "./editor-state";
+import { getSpwashiSocket as getIntegrationSocket } from "./integration";
+import { playSpwashiSound as playMediaSound } from "./media";
 import { isSpwashiMinimalismEnabled as getSpwashiMinimalismEnabled } from "./ui";
-import { getSpwashiState } from "./state";
 
 export function getSpwashiSimulation() {
   return getSimulationInstance();
@@ -51,7 +52,7 @@ export function getSpwashiEditor() {
 }
 
 export function playSpwashiSound(sound) {
-  return getSpwashiState().playSound(sound);
+  return playMediaSound(sound);
 }
 
 export function isSpwashiMinimalismEnabled() {
@@ -59,5 +60,5 @@ export function isSpwashiMinimalismEnabled() {
 }
 
 export function getSpwashiSocket() {
-  return getSpwashiState().socket;
+  return getIntegrationSocket();
 }

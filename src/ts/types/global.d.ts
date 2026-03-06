@@ -145,6 +145,24 @@ export interface FactshiftUiSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftMediaSurface {
+  sounds: Record<string, () => HTMLAudioElement>
+  soundsEnabled: boolean
+  playSound: (sound: string) => void
+  [key: string]: unknown
+}
+
+export interface FactshiftWebSocketSurface {
+  container?: (HTMLElement & { ws?: WebSocket | null }) | null
+  socket?: WebSocket | null
+  [key: string]: unknown
+}
+
+export interface FactshiftIntegrationSurface {
+  websocket: FactshiftWebSocketSurface
+  [key: string]: unknown
+}
+
 export interface FactshiftStorageSurface {
   setItem: (key: string, item: unknown, category?: string | null) => void
   getItem: (key: string, category?: string | null) => unknown
@@ -208,6 +226,8 @@ export interface FactshiftAppState {
   rects: FactshiftRect[]
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
+  integration: FactshiftIntegrationSurface
+  media: FactshiftMediaSurface
   navigation: FactshiftNavigationSurface
   simulationState: FactshiftSimulationStateSurface
   session: FactshiftSessionSurface
@@ -227,6 +247,7 @@ export interface FactshiftAppState {
   initialMode: string | null
   keystrokeOptions: Array<Record<string, unknown>>
   keystrokeRevealOrder: number
+  socket?: WebSocket | null
   setItem: (key: string, item: unknown, category?: string | null) => void
   getItem: (key: string, category?: string | null) => unknown
   playSound: (sound: string) => void

@@ -57,9 +57,9 @@ function getStoredItem(key, category = null) {
 
 function playSound(sound) {
   const spwashi = ensureSpwashiInterface()
-  if (!spwashi.soundsEnabled) return
+  if (!spwashi.media.soundsEnabled) return
 
-  const getSound = spwashi.sounds[sound]
+  const getSound = spwashi.media.sounds[sound]
   if (!getSound) return
 
   const audio = getSound()
@@ -78,16 +78,15 @@ export function ensureSpwashiInterface() {
   spwashi.callbacks ??= {}
   spwashi.actions ??= {}
   spwashi.navigation ??= {}
+  spwashi.integration ??= {}
+  spwashi.media ??= {}
   spwashi.simulationState ??= {}
   spwashi.session ??= {}
   spwashi.storage ??= {}
   spwashi.ui ??= {}
   spwashi.nodeInput ??= {}
   spwashi.editorState ??= {}
-  spwashi.sounds ??= {}
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
-  spwashi.soundsEnabled ??= false
-  spwashi.playSound ??= playSound
   spwashi.reinit ??= () => console.log('reinit not yet defined')
 
   spwashi.callbacks.acknowledgeLonging ??= noop
@@ -104,6 +103,12 @@ export function ensureSpwashiInterface() {
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
   spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
+  spwashi.integration.websocket ??= {}
+  spwashi.integration.websocket.container ??= null
+  spwashi.integration.websocket.socket ??= spwashi.socket ?? null
+  spwashi.media.sounds ??= spwashi.sounds ?? {}
+  spwashi.media.soundsEnabled ??= spwashi.soundsEnabled ?? false
+  spwashi.media.playSound ??= spwashi.playSound ?? playSound
   spwashi.simulationState.instance ??= spwashi.simulation
   spwashi.simulationState.reinit ??= spwashi.reinit ?? (() => console.log('reinit not yet defined'))
   spwashi.simulationState.tick ??= spwashi.tick
@@ -130,6 +135,18 @@ export function ensureSpwashiInterface() {
   defineSpwashiNestedAlias(spwashi, 'navigation', 'initialMode')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onModeChange')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onDataIndexChange')
+  defineSpwashiAlias(spwashi, 'socket', () => spwashi.integration.websocket.socket, value => {
+    spwashi.integration.websocket.socket = value
+  })
+  defineSpwashiAlias(spwashi, 'sounds', () => spwashi.media.sounds, value => {
+    spwashi.media.sounds = value
+  })
+  defineSpwashiAlias(spwashi, 'soundsEnabled', () => spwashi.media.soundsEnabled, value => {
+    spwashi.media.soundsEnabled = value
+  })
+  defineSpwashiAlias(spwashi, 'playSound', () => spwashi.media.playSound, value => {
+    spwashi.media.playSound = value
+  })
   defineSpwashiAlias(spwashi, 'simulation', () => spwashi.simulationState.instance, value => {
     spwashi.simulationState.instance = value
   })

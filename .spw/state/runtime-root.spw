@@ -6,6 +6,8 @@
     "../../src/js/spwashi/state.js",
     "../../src/js/spwashi/actions.js",
     "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/integration.js",
+    "../../src/js/spwashi/media.js",
     "../../src/js/spwashi/navigation.js",
     "../../src/js/spwashi/node-input.js",
     "../../src/js/spwashi/editor-state.js",
@@ -25,6 +27,14 @@
   ]
   ~#keys: [
     "window.spwashi.actions",
+    "window.spwashi.integration",
+    "window.spwashi.integration.websocket",
+    "window.spwashi.integration.websocket.container",
+    "window.spwashi.integration.websocket.socket",
+    "window.spwashi.media",
+    "window.spwashi.media.sounds",
+    "window.spwashi.media.soundsEnabled",
+    "window.spwashi.media.playSound",
     "window.spwashi.navigation",
     "window.spwashi.navigation.modeOrder",
     "window.spwashi.navigation.initialMode",
@@ -47,10 +57,7 @@
     "window.spwashi.ui.keystrokeOptions",
     "window.spwashi.ui.keystrokeRevealOrder",
     "window.spwashi.ui.minimalism",
-    "window.spwashi.callbacks",
-    "window.spwashi.soundsEnabled",
-    "window.spwashi.sounds",
-    "window.spwashi.playSound"
+    "window.spwashi.callbacks"
   ]
 }
 
@@ -60,6 +67,8 @@
     "../../src/js/spwashi/state.js",
     "../../src/js/spwashi/actions.js",
     "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/integration.js",
+    "../../src/js/spwashi/media.js",
     "../../src/js/spwashi/navigation.js",
     "../../src/js/spwashi/node-input.js",
     "../../src/js/spwashi/editor-state.js",
@@ -70,7 +79,7 @@
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts"
   ]
-  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, navigation handlers, simulation state, editor state, session state, UI state, node-input handlers, callbacks, storage, and additive compatibility bindings."
+  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, integration/media handlers, navigation handlers, simulation state, editor state, session state, UI state, node-input handlers, callbacks, storage, and additive compatibility bindings."
 }
 
 ^"action_surface"{
@@ -81,6 +90,16 @@
 ^"callback_surface"{
   ~#source: "../../src/js/spwashi/callbacks.js"
   ~#role: "Centralize arrow handlers, longing acknowledgement, and named callback invocation without direct callback-object mutation in feature code."
+}
+
+^"integration_surface"{
+  ~#source: "../../src/js/spwashi/integration.js"
+  ~#role: "Mirror live app-boundary handles like the websocket container and active socket onto a stable nested runtime surface."
+}
+
+^"media_surface"{
+  ~#source: "../../src/js/spwashi/media.js"
+  ~#role: "Cluster sound toggles, named audio factories, and playback behind a nested media surface while preserving top-level compatibility aliases."
 }
 
 ^"navigation_surface"{
@@ -120,7 +139,7 @@
 
 ^"control_surface"{
   ~#source: "../../src/js/spwashi/controls.js"
-  ~#role: "Preserve the older mixed control imports as compatibility wrappers while newer code migrates onto simulation-state, editor-state, ui, and storage surfaces."
+  ~#role: "Preserve the older mixed control imports as compatibility wrappers while newer code migrates onto simulation-state, editor-state, ui, media, integration, and storage surfaces."
 }
 
 ^"use_when"{

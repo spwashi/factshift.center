@@ -1,8 +1,15 @@
 # FactShift integrations
 
 ^"websocket_surface"{
-  ~#source: "../../src/js/ui/websocket-container.js"
-  ~#notes: "The live websocket handle lives on the custom element as this.ws rather than on a stable window.spwashi.socket field."
+  ~#sources: [
+    "../../src/js/spwashi/integration.js",
+    "../../src/js/ui/websocket-container.js"
+  ]
+  ~#keys: [
+    "window.spwashi.integration.websocket.container",
+    "window.spwashi.integration.websocket.socket"
+  ]
+  ~#notes: "The custom element still owns this.ws, but setup now mirrors the container and active socket onto window.spwashi.integration.websocket for other runtime callers."
 }
 
 ^"fetch_toggle"{

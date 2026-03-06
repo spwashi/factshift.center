@@ -11,7 +11,7 @@
     "runtime.rect_count <- window.spwashi.rects.length",
     "runtime.mode <- window.spwashi.parameters.mode",
     "runtime.zoom <- window.spwashi.zoomTransform.k",
-    "runtime.sound_enabled <- window.spwashi.soundsEnabled"
+    "runtime.sound_enabled <- window.spwashi.media.soundsEnabled"
   ]
 }
 

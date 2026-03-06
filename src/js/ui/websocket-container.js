@@ -1,8 +1,12 @@
 // websocket-container.js
 
 import { NODE_MANAGER } from '../simulation/nodes/nodes';
+import {
+  setSpwashiSocket,
+  setSpwashiWebSocketContainer,
+} from '../spwashi/integration';
+import { reinitSpwashi } from '../spwashi/simulation-state';
 import { focalPoint, initFocalSquare } from './focal-point';
-import { reinitSpwashi } from '../spwashi/controls';
 
 /**
  * Base class for different modes.
@@ -279,6 +283,8 @@ class SpwashiWebSocketContainer extends HTMLElement {
     const room = document.getElementById('title-md5').innerText
     console.log('ancient knowledge being used ... title-md5')
     this.ws = new WebSocket(`ws://${window.location.host}/ws/${room}`);
+    setSpwashiWebSocketContainer(this);
+    setSpwashiSocket(this.ws);
     this.setupWebSocket();
   }
 
