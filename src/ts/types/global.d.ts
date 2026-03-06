@@ -112,6 +112,24 @@ export interface FactshiftCallbacks {
   [key: string]: unknown
 }
 
+export interface FactshiftActionSurface {
+  boon: (nodeTimeout?: number, nodeCount?: number) => unknown
+  bane: (data?: FactshiftSimulationNode[]) => unknown
+  bone: () => unknown
+  bonk: (nodes?: FactshiftSimulationNode[]) => unknown
+  honk: () => unknown
+  [key: string]: unknown
+}
+
+export interface FactshiftNodeInputSurface {
+  refresh: () => void
+  read: () => {
+    nodes: FactshiftSimulationNode[]
+    links: FactshiftSimulationLink[]
+  }
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -137,6 +155,8 @@ export interface FactshiftAppState {
   links: FactshiftSimulationLink[]
   rects: FactshiftRect[]
   callbacks: FactshiftCallbacks
+  actions: FactshiftActionSurface
+  nodeInput: FactshiftNodeInputSurface
   sounds: Record<string, () => HTMLAudioElement>
   selectedNodes: FactshiftSimulationNode[]
   superpower: FactshiftSuperpower

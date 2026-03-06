@@ -11,6 +11,7 @@ const DEFAULT_MODE_ORDER = [
 ]
 
 const noop = () => {}
+const emptyNodeInputSnapshot = () => ({ nodes: [], links: [] })
 
 function getItemKey(key, category = null) {
   const spwashi = ensureSpwashiInterface()
@@ -53,6 +54,8 @@ export function ensureSpwashiInterface() {
   spwashi.parameters ??= {}
   spwashi.values ??= {}
   spwashi.callbacks ??= {}
+  spwashi.actions ??= {}
+  spwashi.nodeInput ??= {}
   spwashi.sounds ??= {}
   spwashi.selectedNodes ??= []
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
@@ -73,6 +76,13 @@ export function ensureSpwashiInterface() {
   spwashi.callbacks.arrowLeft ??= noop
   spwashi.callbacks.arrowUp ??= noop
   spwashi.callbacks.arrowDown ??= noop
+  spwashi.actions.boon ??= noop
+  spwashi.actions.bane ??= noop
+  spwashi.actions.bone ??= noop
+  spwashi.actions.bonk ??= noop
+  spwashi.actions.honk ??= noop
+  spwashi.nodeInput.refresh ??= noop
+  spwashi.nodeInput.read ??= emptyNodeInputSnapshot
 
   return spwashi
 }

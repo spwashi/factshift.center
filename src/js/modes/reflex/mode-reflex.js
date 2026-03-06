@@ -11,7 +11,15 @@ import {getAllNodes}           from "../../simulation/nodes/data/selectors/multi
 import {linkToCenter}          from "../../simulation/edges/data/link-center";
 import {getDocumentDataIndex}  from "../dataindex/util";
 import {boonConcept, boonNode} from "../spw/commands/boon";
-import { assignSpwashiBindings } from "../../spwashi/interface";
+import {
+  assignSpwashiActions,
+  runSpwashiBane,
+  runSpwashiBone,
+  runSpwashiBonk,
+  runSpwashiBoon,
+  runSpwashiHonk,
+} from "../../spwashi/actions";
+import { getSpwashiNode, reinitSpwashi } from "../../spwashi/controls";
 import {
   getSpwashiForces,
   getSpwashiLinkParameters,
@@ -39,7 +47,7 @@ export function initializeReflexMode() {
   const linkParameters = getSpwashiLinkParameters();
   const nodeParameters = getSpwashiNodeParameters();
 
-  assignSpwashiBindings({
+  assignSpwashiActions({
     boon(nodeTimeout, nodeCount = nodeParameters.count) {
       async function* loop(timeout = 100, count = nodeParameters.count) {
         for (let i = 0; i < count; i++) {
@@ -53,7 +61,7 @@ export function initializeReflexMode() {
         for await (const i of loop(nodeTimeout, nodeCount)) {
           const node = boonConcept['@node'](i, nodeCount);
           pushNode(node);
-          spwashi.reinit();
+          reinitSpwashi();
           nodes.push(node);
         }
         return nodes;
@@ -96,8 +104,8 @@ export function initializeReflexMode() {
         let first;
         for (let node of arr) {
           first = first || node;
-          let target = spwashi.getNode(prev?.id);
-          let source = spwashi.getNode(node.id);
+          let target = getSpwashiNode(prev?.id);
+          let source = getSpwashiNode(node.id);
           const link = {
             source:     source,
             target:     target,
@@ -113,21 +121,21 @@ export function initializeReflexMode() {
           strength: linkParameters.strength * .3
         })
       });
-      spwashi.reinit();
+      reinitSpwashi();
     },
     bonk(nodes) {
       (nodes || getNodeCollection()).forEach(n => {
         n.color = undefined
         return n.colorindex += 1;
       })
-      spwashi.reinit();
+      reinitSpwashi();
     },
     honk() {
       forEachLinkCollection(link => {
         link.colorindex = link.colorindex ? link.colorindex + 1 : getDocumentDataIndex();
         return link.strength *= 1.5;
       })
-      spwashi.reinit();
+      reinitSpwashi();
     }
   });
 
@@ -140,20 +148,20 @@ export function initializeReflexMode() {
           '*=3.2',
           () => {
             forEachNode(n => n.r *= 3.2);
-            spwashi.reinit()
+            reinitSpwashi()
           },],
         [
           '/=2.3',
           () => {
             forEachNode(n => n.r /= 2.3);
-            spwashi.reinit()
+            reinitSpwashi()
           },
         ],
         [
           '=10',
           () => {
             forEachNode(n => n.r = 10);
-            spwashi.reinit()
+            reinitSpwashi()
           },
         ],
       ]
@@ -167,35 +175,35 @@ export function initializeReflexMode() {
           '-100',
           () => {
             forces.charge = -100;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '0',
           () => {
             forces.charge = 0;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '100',
           () => {
             forces.charge = 100;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '-1k',
           () => {
             forces.charge = -1000;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '-10k',
           () => {
             forces.charge = -10000;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
       ]
@@ -209,35 +217,35 @@ export function initializeReflexMode() {
           '-100',
           () => {
             forces.charge -= 100;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '-10',
           () => {
             forces.charge -= 10;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '*-1',
           () => {
             forces.charge *= -1;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '+10',
           () => {
             forces.charge += 10;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
         [
           '*13',
           () => {
             forces.charge *= 10;
-            spwashi.reinit();
+            reinitSpwashi();
           },
         ],
       ]
@@ -250,32 +258,32 @@ export function initializeReflexMode() {
         [
           'boon',
           () => {
-            spwashi.boon()
+            runSpwashiBoon()
           },
         ],
         [
           'bone',
           () => {
-            spwashi.bone()
+            runSpwashiBone()
           },
         ],
         [
           'honk',
           () => {
-            spwashi.honk()
+            runSpwashiHonk()
           },
         ],
         [
           'bane',
           () => {
-            spwashi.bane();
-            spwashi.reinit()
+            runSpwashiBane();
+            reinitSpwashi()
           },
         ],
         [
           'bonk',
           () => {
-            spwashi.bonk()
+            runSpwashiBonk()
           },
         ],
       ]
@@ -291,7 +299,7 @@ export function initializeReflexMode() {
                  const i               = spwashi.__session.i++;
                  const pattern         = linkingPatterns[i % linkingPatterns.length];
                  replaceLinkCollection(pattern(getNodeCollection()));
-                 spwashi.reinit();
+                 reinitSpwashi();
                }
              ],
              [
@@ -300,14 +308,14 @@ export function initializeReflexMode() {
                  const options                                  = ['0.1', '0.2', '0.3', '0.4', '0.5'];
                  const i                                        = spwashi.__session.i++;
                  forces.velocityDecay                           = options[i % options.length];
-                 spwashi.reinit();
+                 reinitSpwashi();
                },
              ],
              [
                'box',
                () => {
                  forces.boundingBox = !forces.boundingBox;
-                 spwashi.reinit();
+                 reinitSpwashi();
                },
              ],
            ]

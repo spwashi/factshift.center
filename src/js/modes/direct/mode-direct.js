@@ -4,7 +4,13 @@ import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
-import { assignSpwashiBindings, ensureSpwashiInterface } from "../../spwashi/interface";
+import { reinitSpwashi } from "../../spwashi/controls";
+import {
+  assignSpwashiNodeInputSurface,
+  readSpwashiNodeInputs,
+  refreshSpwashiNodeInputs,
+} from "../../spwashi/node-input";
+import { getSpwashiState } from "../../spwashi/state";
 
 export function duplicateNode(d) {
   return {
@@ -49,9 +55,9 @@ export function processRawInputAsJson(input) {
 }
 
 export function initializeDirectMode() {
-  const spwashi = ensureSpwashiInterface();
-  const bindings = assignSpwashiBindings({
-    refreshNodeInputs() {
+  const spwashi = getSpwashiState();
+  assignSpwashiNodeInputSurface({
+    refresh() {
       const nodesInputElement = document.querySelector('#nodes-input');
       if (!nodesInputElement) {
         spwashi.callbacks.acknowledgeLonging('wondering about nodes input');
@@ -60,7 +66,7 @@ export function initializeDirectMode() {
       const nodesInputText    = spwashi.getItem('parameters.nodes-input') || [];
       nodesInputElement.value = JSON.stringify(nodesInputText);
     },
-    readNodeInputs() {
+    read() {
       const input = document.querySelector('#nodes-input')?.value;
       if (!input) {
         spwashi.setItem('parameters.nodes-input', null);
@@ -78,10 +84,10 @@ export function initializeDirectMode() {
     }
   });
 
-  bindings.refreshNodeInputs();
-  pushNode(...bindings.readNodeInputs().nodes.filter(NODE_MANAGER.filterNode));
+  refreshSpwashiNodeInputs();
+  pushNode(...readSpwashiNodeInputs().nodes.filter(NODE_MANAGER.filterNode));
   forEachNode(processNode);
-  spwashi.reinit();
+  reinitSpwashi();
 
   const nodesInput = document.querySelector('#nodes-input');
   if (!nodesInput) {
@@ -93,13 +99,13 @@ export function initializeDirectMode() {
   nodesInput.onfocus = () => nodesInput.select();
 
   const _readNodeInputs = (append = true) => {
-    const nodes = bindings.readNodeInputs().nodes;
+    const nodes = readSpwashiNodeInputs().nodes;
     if (!append) {
       removeAllNodes();
-      spwashi.reinit();
+      reinitSpwashi();
     }
     pushNode(...nodes);
-    spwashi.reinit();
+    reinitSpwashi();
     setDocumentMode('');
   }
 
@@ -113,7 +119,7 @@ export function initializeDirectMode() {
     const nodes = getAllNodes();
     nodes.map(NODE_MANAGER.cacheNode)
     spwashi.setItem('parameters.nodes-input', nodes);
-    bindings.refreshNodeInputs();
+    refreshSpwashiNodeInputs();
   }
 
   document.querySelector('#controls button.clear-saved-nodes').onclick = () => {
@@ -127,7 +133,7 @@ export function initializeDirectMode() {
       NODE_MANAGER.cacheNode(node);
     });
     nodes.length = 0;
-    spwashi.reinit();
+    reinitSpwashi();
     setDocumentMode('');
   }
 }
