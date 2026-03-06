@@ -2,18 +2,20 @@ import {setDocumentMode}    from "../../modes";
 import {initMainMenuToggle} from "../../ui/main-menu-toggle";
 import {initHotkeyButtons}  from "../../ui/hotkey-buttons";
 import {processPastedText}  from "./handlers/pasted-text";
+import { assignSpwashiState, ensureSpwashiInterface } from "../../spwashi/interface";
 
 function initKeystrokeHandlers(options) {
-  window.spwashi.keystrokeOptions = options;
+  assignSpwashiState({ keystrokeOptions: options });
 }
 
 
 export function initKeystrokes() {
+  const spwashi = ensureSpwashiInterface();
   initMainMenuToggle();
-  window.spwashi.keystrokeRevealOrder = window.spwashi.keystrokeRevealOrder || 0;
+  spwashi.keystrokeRevealOrder = spwashi.keystrokeRevealOrder || 0;
 
   function plainKeyHandler(key, e) {
-    const shortKeyEntries = window.spwashi.modeOrder.map((reflex, i) => [i + 1, () => setDocumentMode(reflex, true, true)]);
+    const shortKeyEntries = spwashi.modeOrder.map((reflex, i) => [i + 1, () => setDocumentMode(reflex, true, true)]);
     const shortKeys       = Object.fromEntries(shortKeyEntries);
 
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
@@ -33,16 +35,16 @@ export function initKeystrokes() {
     }
     switch (key) {
       case 'ArrowRight':
-        window.spwashi.callbacks.arrowRight();
+        spwashi.callbacks.arrowRight();
         break;
       case 'ArrowLeft':
-        window.spwashi.callbacks.arrowLeft();
+        spwashi.callbacks.arrowLeft();
         break;
       case 'ArrowUp':
-        window.spwashi.callbacks.arrowUp();
+        spwashi.callbacks.arrowUp();
         break;
       case 'ArrowDown':
-        window.spwashi.callbacks.arrowDown();
+        spwashi.callbacks.arrowDown();
         break;
     }
   }
@@ -64,7 +66,7 @@ export function initKeystrokes() {
     if (e.shiftKey) return;
 
     if (e.metaKey || e.ctrlKey) {
-      for (let option of window.spwashi.keystrokeOptions) {
+      for (let option of spwashi.keystrokeOptions) {
         if (key === option.shortcut) {
           e.preventDefault();
           option.callback();
@@ -78,7 +80,7 @@ export function initKeystrokes() {
 
   import('./keystrokes')
     .then(({initialKeyStrokeOptions}) => {
-      window.spwashi.keystrokeOptions = initialKeyStrokeOptions;
+      assignSpwashiState({ keystrokeOptions: initialKeyStrokeOptions });
       initHotkeyButtons();
       initKeystrokeHandlers(initialKeyStrokeOptions);
     })

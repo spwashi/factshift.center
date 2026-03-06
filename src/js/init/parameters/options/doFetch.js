@@ -1,6 +1,9 @@
+import { ensureSpwashiInterface } from "../../../spwashi/interface";
+
 export function doFetch(searchParameters) {
+  const spwashi = ensureSpwashiInterface();
   if (searchParameters.has('doFetch')) {
-    window.spwashi.doFetchNodes = searchParameters.get('dofetch') === '1'
+    spwashi.doFetchNodes = searchParameters.get('dofetch') === '1'
   }
-  return ['doFetch', window.spwashi.doFetchNodes];
+  return ['doFetch', spwashi.doFetchNodes];
 }

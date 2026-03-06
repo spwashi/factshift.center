@@ -7,6 +7,7 @@ import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 
 import {clearActiveNodes} from "../../init/hotkeys/handlers/clear-active-nodes";
 import {loadParameters}   from "../../init/parameters/read";
+import { assignSpwashiState } from "../../spwashi/interface";
 
 const clearFxFy = d => d.fx = d.fy = undefined;
 const fixX      = (d, i) => d.fy = 75 * (i + 1);
@@ -124,7 +125,7 @@ stories.options = {
     {
       delay: 1000, payload: {
         effect: () => {
-          window.spwashi.keystrokeRevealOrder = 1;
+          assignSpwashiState({ keystrokeRevealOrder: 1 });
         }
       }
     },

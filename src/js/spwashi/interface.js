@@ -77,6 +77,10 @@ export function ensureSpwashiInterface() {
   return spwashi
 }
 
+export function assignSpwashiState(state) {
+  return Object.assign(ensureSpwashiInterface(), state)
+}
+
 export function assignSpwashiBindings(bindings) {
-  return Object.assign(ensureSpwashiInterface(), bindings)
+  return assignSpwashiState(bindings)
 }
