@@ -2,17 +2,16 @@ import {getAllNodes} from "../../../simulation/nodes/data/selectors/multiple";
 import {forEachNode} from "../../../simulation/nodes/data/operate";
 import {NODE_MANAGER} from "../../../simulation/nodes/nodes";
 import {getSpwashiSocket} from "../../../spwashi/controls";
-import {getSpwashiState} from "../../../spwashi/state";
+import {refreshSpwashiNodeInputs} from "../../../spwashi/node-input";
 import {setSpwashiItem} from "../../../spwashi/storage";
 
 export function saveActiveNodes() {
-  const spwashi = getSpwashiState();
   const socket = getSpwashiSocket();
   const nodes = getAllNodes();
   forEachNode(NODE_MANAGER.cacheNode);
   setSpwashiItem('parameters.nodes-input', nodes);
   setSpwashiItem('parameters.nodes-input-map-fn-string', 'data => data');
-  spwashi.refreshNodeInputs();
+  refreshSpwashiNodeInputs();
 
   console.log('ws://', {updates: nodes});
   socket.send(JSON.stringify({

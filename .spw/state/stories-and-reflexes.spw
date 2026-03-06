@@ -2,8 +2,7 @@
 
 ^"story_and_reflex_surface"{
   ~#sources: [
-    "../../src/js/spwashi/interface.js",
-    "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/actions.js",
     "../../src/js/spwashi/parameters.js",
     "../../src/js/modes/reflex/mode-reflex.js",
     "../../src/js/modes/story/mode-story.js",
@@ -11,11 +10,11 @@
     "../../src/js/simulation/edges/management/index.js"
   ]
   ~#keys: [
-    "window.spwashi.boon",
-    "window.spwashi.bane",
-    "window.spwashi.bone",
-    "window.spwashi.bonk",
-    "window.spwashi.honk",
+    "window.spwashi.actions.boon",
+    "window.spwashi.actions.bane",
+    "window.spwashi.actions.bone",
+    "window.spwashi.actions.bonk",
+    "window.spwashi.actions.honk",
     "window.spwashi.__session.i"
   ]
 }

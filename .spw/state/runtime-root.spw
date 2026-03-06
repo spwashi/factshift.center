@@ -4,7 +4,9 @@
   ~#sources: [
     "../../src/js/spwashi/interface.js",
     "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/actions.js",
     "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/node-input.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts",
@@ -22,6 +24,8 @@
     "window.spwashi.__session",
     "window.spwashi.setItem",
     "window.spwashi.getItem",
+    "window.spwashi.actions",
+    "window.spwashi.nodeInput",
     "window.spwashi.callbacks",
     "window.spwashi.soundsEnabled",
     "window.spwashi.sounds",
@@ -33,17 +37,29 @@
   ~#sources: [
     "../../src/js/spwashi/interface.js",
     "../../src/js/spwashi/state.js",
+    "../../src/js/spwashi/actions.js",
     "../../src/js/spwashi/callbacks.js",
+    "../../src/js/spwashi/node-input.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts"
   ]
-  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, callbacks, storage, simulation controls, default bindings, and additive state assignment."
+  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, node-input handlers, callbacks, storage, simulation controls, default bindings, and additive state assignment."
+}
+
+^"action_surface"{
+  ~#source: "../../src/js/spwashi/actions.js"
+  ~#role: "Route named high-level verbs like boon, bane, bone, bonk, and honk through a nested runtime surface instead of ad hoc top-level methods."
 }
 
 ^"callback_surface"{
   ~#source: "../../src/js/spwashi/callbacks.js"
   ~#role: "Centralize arrow handlers, longing acknowledgement, and named callback invocation without direct callback-object mutation in feature code."
+}
+
+^"node_input_surface"{
+  ~#source: "../../src/js/spwashi/node-input.js"
+  ~#role: "Expose direct-mode node input refresh/read handlers as a small nested runtime surface instead of top-level bootstrap methods."
 }
 
 ^"storage_surface"{

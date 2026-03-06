@@ -1,8 +1,8 @@
-import {getSpwashiState} from "../../../spwashi/state";
+import { runSpwashiBonk } from "../../../spwashi/actions";
 
 export function runBonkCommand() {
   {
-    getSpwashiState().bonk();
+    runSpwashiBonk();
     return;
   }
 }

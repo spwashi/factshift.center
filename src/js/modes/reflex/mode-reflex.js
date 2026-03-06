@@ -10,7 +10,7 @@ import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
 import {linkToCenter}          from "../../simulation/edges/data/link-center";
 import {getDocumentDataIndex}  from "../dataindex/util";
-import {boonConcept, boonNode} from "../spw/commands/boon";
+import {boonConcept} from "../spw/commands/boon";
 import {
   assignSpwashiActions,
   runSpwashiBane,

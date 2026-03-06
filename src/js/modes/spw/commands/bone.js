@@ -1,8 +1,8 @@
-import {getSpwashiState} from "../../../spwashi/state";
+import { runSpwashiBone } from "../../../spwashi/actions";
 
 export function runBoneCommand() {
   {
-    getSpwashiState().bone();
+    runSpwashiBone();
     return;
   }
 }

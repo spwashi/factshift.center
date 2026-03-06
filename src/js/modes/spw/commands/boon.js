@@ -1,6 +1,6 @@
 import {getDocumentDataIndex} from "../../dataindex/util";
 import { getSpwashiParameters } from "../../../spwashi/parameters";
-import { getSpwashiState } from "../../../spwashi/state";
+import { runSpwashiBoon } from "../../../spwashi/actions";
 
 
 export const boonConcept = {
@@ -23,5 +23,5 @@ export function boonNode(i, nodeCount) {
 }
 
 export function runBoonCommand() {
-  getSpwashiState().boon()
+  runSpwashiBoon()
 }

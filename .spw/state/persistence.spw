@@ -17,6 +17,7 @@
 
 ^"stored_payloads"{
   ~#sources: [
+    "../../src/js/spwashi/node-input.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/simulation/nodes/data/store.js",
     "../../src/js/modes/direct/mode-direct.js",
@@ -27,6 +28,15 @@
     "parameters.nodes-input",
     "map-nodes-fn",
     "filter-nodes-fn"
+  ]
+}
+
+^"node_input_surface"{
+  ~#source: "../../src/js/spwashi/node-input.js"
+  ~#keys: [
+    "window.spwashi.nodeInput.refresh",
+    "window.spwashi.nodeInput.read",
+    "parameters.nodes-input"
   ]
 }
 
