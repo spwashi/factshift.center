@@ -2,7 +2,7 @@
 
 ^"editor_surface"{
   ~#sources: [
-    "../../src/js/spwashi/editor-state.js",
+    "../../src/js/spwashi/editor-state.ts",
     "../../src/js/spwashi/storage.ts",
     "../../src/js/modes/spw/mode-spw.js",
     "../../src/js/modes/spw/process-spw-input.js",

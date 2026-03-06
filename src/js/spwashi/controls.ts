@@ -19,23 +19,23 @@ export function getSpwashiSimulation() {
   return getSimulationInstance();
 }
 
-export function reinitSpwashi() {
+export function reinitSpwashi(): void {
   return reinitSimulation();
 }
 
-export function tickSpwashi() {
+export function tickSpwashi(): void | undefined {
   return tickSimulation();
 }
 
-export function clearCachedSpwashiNodes() {
+export function clearCachedSpwashiNodes(): void | undefined {
   return clearSimulationNodes();
 }
 
-export function getSpwashiNode(id, colorindex) {
+export function getSpwashiNode(id: unknown, colorindex: unknown) {
   return getSimulationNode(id, colorindex);
 }
 
-export function getSpwashiNodeImageHref(node) {
+export function getSpwashiNodeImageHref(node: Parameters<typeof getSimulationNodeImageHref>[0]) {
   return getSimulationNodeImageHref(node);
 }
 
@@ -51,14 +51,14 @@ export function getSpwashiEditor() {
   return getEditorElement();
 }
 
-export function playSpwashiSound(sound) {
+export function playSpwashiSound(sound: string): void {
   return playMediaSound(sound);
 }
 
-export function isSpwashiMinimalismEnabled() {
+export function isSpwashiMinimalismEnabled(): boolean {
   return getSpwashiMinimalismEnabled();
 }
 
-export function getSpwashiSocket() {
+export function getSpwashiSocket(): WebSocket | null {
   return getIntegrationSocket();
 }

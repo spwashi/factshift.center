@@ -6,16 +6,16 @@
     "../../src/js/spwashi/state.ts",
     "../../src/js/spwashi/actions.ts",
     "../../src/js/spwashi/callbacks.ts",
-    "../../src/js/spwashi/integration.js",
-    "../../src/js/spwashi/media.js",
+    "../../src/js/spwashi/integration.ts",
+    "../../src/js/spwashi/media.ts",
     "../../src/js/spwashi/navigation.ts",
     "../../src/js/spwashi/node-input.ts",
-    "../../src/js/spwashi/editor-state.js",
+    "../../src/js/spwashi/editor-state.ts",
     "../../src/js/spwashi/session.ts",
-    "../../src/js/spwashi/simulation-state.js",
+    "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/spwashi/ui.ts",
     "../../src/js/spwashi/storage.ts",
-    "../../src/js/spwashi/controls.js",
+    "../../src/js/spwashi/controls.ts",
     "../../src/ts/spwashi/state.ts",
     "../../src/js/index.js",
     "../../src/js/init/root.js",
@@ -67,16 +67,16 @@
     "../../src/js/spwashi/state.ts",
     "../../src/js/spwashi/actions.ts",
     "../../src/js/spwashi/callbacks.ts",
-    "../../src/js/spwashi/integration.js",
-    "../../src/js/spwashi/media.js",
+    "../../src/js/spwashi/integration.ts",
+    "../../src/js/spwashi/media.ts",
     "../../src/js/spwashi/navigation.ts",
     "../../src/js/spwashi/node-input.ts",
-    "../../src/js/spwashi/editor-state.js",
+    "../../src/js/spwashi/editor-state.ts",
     "../../src/js/spwashi/session.ts",
-    "../../src/js/spwashi/simulation-state.js",
+    "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/spwashi/ui.ts",
     "../../src/js/spwashi/storage.ts",
-    "../../src/js/spwashi/controls.js",
+    "../../src/js/spwashi/controls.ts",
     "../../src/ts/spwashi/state.ts"
   ]
   ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, integration/media handlers, navigation handlers, simulation state, editor state, session state, UI state, node-input handlers, callbacks, storage, and additive compatibility bindings."
@@ -93,12 +93,12 @@
 }
 
 ^"integration_surface"{
-  ~#source: "../../src/js/spwashi/integration.js"
+  ~#source: "../../src/js/spwashi/integration.ts"
   ~#role: "Mirror live app-boundary handles like the websocket container and active socket onto a stable nested runtime surface."
 }
 
 ^"media_surface"{
-  ~#source: "../../src/js/spwashi/media.js"
+  ~#source: "../../src/js/spwashi/media.ts"
   ~#role: "Cluster sound toggles, named audio factories, and playback behind a nested media surface while preserving top-level compatibility aliases."
 }
 
@@ -108,12 +108,12 @@
 }
 
 ^"simulation_state_surface"{
-  ~#source: "../../src/js/spwashi/simulation-state.js"
+  ~#source: "../../src/js/spwashi/simulation-state.ts"
   ~#role: "Cluster the active simulation instance, render ticker bindings, node lookup hooks, and cache-clearing helpers behind a nested simulation-state surface."
 }
 
 ^"editor_state_surface"{
-  ~#source: "../../src/js/spwashi/editor-state.js"
+  ~#source: "../../src/js/spwashi/editor-state.ts"
   ~#role: "Cluster the SPW editor element, selected node set, and perspective map behind a nested editor-state surface."
 }
 
@@ -138,7 +138,7 @@
 }
 
 ^"control_surface"{
-  ~#source: "../../src/js/spwashi/controls.js"
+  ~#source: "../../src/js/spwashi/controls.ts"
   ~#role: "Preserve the older mixed control imports as compatibility wrappers while newer code migrates onto simulation-state, editor-state, ui, media, integration, and storage surfaces."
 }
 

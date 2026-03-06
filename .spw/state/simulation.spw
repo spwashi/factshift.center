@@ -100,7 +100,7 @@
 
 ^"render_cycle"{
   ~#sources: [
-    "../../src/js/spwashi/simulation-state.js",
+    "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/simulation/reinit.js",
     "../../src/js/simulation/basic.js",
     "../../src/ts/simulation/render/pipeline.ts",
@@ -115,8 +115,8 @@
 
 ^"selection_and_lookup"{
   ~#sources: [
-    "../../src/js/spwashi/editor-state.js",
-    "../../src/js/spwashi/simulation-state.js",
+    "../../src/js/spwashi/editor-state.ts",
+    "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/simulation/nodes/management/index.js",
     "../../src/js/simulation/nodes/management/collection.js",
     "../../src/js/simulation/nodes/data/selectors/multiple.js",

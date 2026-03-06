@@ -8,7 +8,7 @@ import {
 import {
   getSpwashiSimulation,
   getSpwashiSimulationState,
-} from "../spwashi/simulation-state.js";
+} from "../spwashi/simulation-state";
 
 async function loadRenderPipeline() {
   const { createSimulationRenderPipeline } = await import("../../ts/simulation/render/pipeline");

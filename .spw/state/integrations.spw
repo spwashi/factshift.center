@@ -2,7 +2,7 @@
 
 ^"websocket_surface"{
   ~#sources: [
-    "../../src/js/spwashi/integration.js",
+    "../../src/js/spwashi/integration.ts",
     "../../src/js/ui/websocket-container.js"
   ]
   ~#keys: [
