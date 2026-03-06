@@ -10,7 +10,7 @@
   ]
   ~#options_root: ~"../../src/js/init/parameters/options"
   ~#entrypoints: [
-    "window.spwashi.initialMode",
+    "window.spwashi.navigation.initialMode",
     "window.spwashi.featuredIdentity",
     "window.spwashi.parameterKey",
     "window.spwashi.parameters",

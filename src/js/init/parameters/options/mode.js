@@ -1,13 +1,15 @@
-import { ensureSpwashiInterface } from "../../../spwashi/interface";
 import {setDocumentMode} from "../../../modes";
+import {
+  getSpwashiInitialMode,
+  setSpwashiInitialMode,
+} from "../../../spwashi/navigation";
 
 export function mode(searchParameters) {
-  const spwashi = ensureSpwashiInterface();
   let mode;
   if (searchParameters.has('mode')) {
     mode = searchParameters.get('mode');
     setTimeout(() => setDocumentMode(mode, false), 500)
   }
-  spwashi.initialMode = mode || spwashi.initialMode;
+  setSpwashiInitialMode(mode || getSpwashiInitialMode());
   return ['mode', mode];
 }

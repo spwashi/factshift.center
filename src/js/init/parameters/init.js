@@ -3,7 +3,6 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 export function initParameters() {
   const spwashi = ensureSpwashiInterface();
 
-  spwashi.initialMode                       = spwashi.initialMode || null;
   spwashi.parameters                        = spwashi.parameters || {};
   spwashi.values                            = spwashi.values || {};
   spwashi.values.fy                         = [];

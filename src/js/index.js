@@ -9,6 +9,7 @@ import {loadParameters} from "./init/parameters/read";
 import {initSite} from "./init/site";
 import {initAnalytics} from "./meta/analytics";
 import {ensureSpwashiInterface} from "./spwashi/interface";
+import { getSpwashiInitialMode } from "./spwashi/navigation";
 import {initWebSocketContainer} from "./ui/websocket-container";
 
 const versions = {
@@ -60,7 +61,7 @@ export async function app() {
   initH1();
 
   // progressive enhancement
-  initUi(spwashi.initialMode);
+  initUi(getSpwashiInitialMode());
   initWebSocketContainer();
 
   return Promise.all([serviceWorkerRegistered])

@@ -21,12 +21,13 @@
   ]
   ~#keys: [
     "window.spwashi.site",
-    "window.spwashi.modeOrder",
     "window.spwashi.__session",
     "window.spwashi.setItem",
     "window.spwashi.getItem",
     "window.spwashi.actions",
     "window.spwashi.navigation",
+    "window.spwashi.navigation.modeOrder",
+    "window.spwashi.navigation.initialMode",
     "window.spwashi.nodeInput",
     "window.spwashi.callbacks",
     "window.spwashi.soundsEnabled",

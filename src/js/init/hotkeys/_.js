@@ -3,6 +3,7 @@ import {initMainMenuToggle} from "../../ui/main-menu-toggle";
 import {initHotkeyButtons}  from "../../ui/hotkey-buttons";
 import {processPastedText}  from "./handlers/pasted-text";
 import { assignSpwashiState, ensureSpwashiInterface } from "../../spwashi/interface";
+import { getSpwashiModeOrder } from "../../spwashi/navigation";
 
 function initKeystrokeHandlers(options) {
   assignSpwashiState({ keystrokeOptions: options });
@@ -15,7 +16,7 @@ export function initKeystrokes() {
   spwashi.keystrokeRevealOrder = spwashi.keystrokeRevealOrder || 0;
 
   function plainKeyHandler(key, e) {
-    const shortKeyEntries = spwashi.modeOrder.map((reflex, i) => [i + 1, () => setDocumentMode(reflex, true, true)]);
+    const shortKeyEntries = getSpwashiModeOrder().map((reflex, i) => [i + 1, () => setDocumentMode(reflex, true, true)]);
     const shortKeys       = Object.fromEntries(shortKeyEntries);
 
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;

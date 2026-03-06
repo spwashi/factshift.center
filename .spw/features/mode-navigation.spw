@@ -21,6 +21,7 @@
   ]
 
   ~#js_sources: [
+    "../../src/js/spwashi/navigation.js",
     "../../src/js/modes/index.js",
     "../../src/js/init/listeners/initListeners.js",
     "../../src/js/init/hotkeys/_.js",
@@ -32,7 +33,10 @@
 ^"state_surface"{
   ~#keys: [
     "window.spwashi.parameters.mode",
-    "window.spwashi.modeOrder",
+    "window.spwashi.navigation.modeOrder",
+    "window.spwashi.navigation.initialMode",
+    "window.spwashi.navigation.onModeChange",
+    "window.spwashi.navigation.onDataIndexChange",
     "window.spwashi.keystrokeOptions",
     "window.spwashi.keystrokeRevealOrder",
     "window.spwashi.minimalism",
