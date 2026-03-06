@@ -45,6 +45,17 @@
   ~#role: "Preserve the NODE_MANAGER facade while delegating to model and render submodules."
 }
 
+^"node_collection"{
+  ~#sources: [
+    "../../src/js/simulation/nodes/management/collection.js",
+    "../../src/js/simulation/nodes/management/mutation.js",
+    "../../src/js/simulation/nodes/data/operate.js",
+    "../../src/js/simulation/nodes/data/selectors/multiple.js",
+    "../../src/js/simulation/nodes/data/set.js"
+  ]
+  ~#role: "Own the active node collection and centralize global node mutations behind compatibility wrappers."
+}
+
 ^"node_model"{
   ~#sources: [
     "../../src/js/simulation/nodes/model/init.js",
@@ -91,6 +102,8 @@
 ^"selection_and_lookup"{
   ~#sources: [
     "../../src/js/simulation/nodes/management/index.js",
+    "../../src/js/simulation/nodes/management/collection.js",
+    "../../src/js/simulation/nodes/data/selectors/multiple.js",
     "../../src/js/simulation/nodes/data/set.js"
   ]
   ~#keys: [

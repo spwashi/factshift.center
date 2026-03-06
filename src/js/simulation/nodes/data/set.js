@@ -1,28 +1,15 @@
-/**
- * Safely retrieve the global `spwashi` object, initializing if not present.
- */
-function getSpwashiGlobal() {
-  if (!window.spwashi) {
-    window.spwashi = { nodes: [], links: [] };
-  }
-  return window.spwashi;
-}
-
-function getSpwashiNodes() {
-  return getSpwashiGlobal().nodes || [];
-}
-
-function setSpwashiNodes(nodes) {
-  getSpwashiGlobal().nodes = nodes;
-}
-
-function getSpwashiLinks() {
-  return getSpwashiGlobal().links || [];
-}
-
-function setSpwashiLinks(links) {
-  getSpwashiGlobal().links = links;
-}
+import {
+  getLinkCollection,
+  getNodeCollection,
+  setLinkCollection,
+} from "../management/collection.js";
+import {
+  clearNodeCollection,
+  filterNodeCollection,
+  pushUniqueNodes,
+  replaceNodeCollection,
+  trimNodeCollection,
+} from "../management/mutation.js";
 
 /**
  * Set the active nodes globally in `window.spwashi.nodes`.
@@ -30,7 +17,7 @@ function setSpwashiLinks(links) {
  * @param {Array} activeNodes - The array of nodes to be set globally.
  */
 export function setNodeData(activeNodes) {
-  setSpwashiNodes(activeNodes);
+  replaceNodeCollection(activeNodes);
 }
 
 /**
@@ -39,27 +26,21 @@ export function setNodeData(activeNodes) {
  * @param {Array} newNodes - The array of new nodes to be added.
  */
 export function pushNodeData(newNodes) {
-  const currentNodes = getSpwashiNodes();
-  const existingNodeIds = new Set(currentNodes.map(node => node.id));
-
-  const uniqueNewNodes = newNodes.filter(node => !existingNodeIds.has(node.id));
-  const updatedNodes = [...currentNodes, ...uniqueNewNodes]; // Combine existing and new unique nodes
-
-  setSpwashiNodes(updatedNodes);
+  pushUniqueNodes(newNodes);
 }
 
 /**
  * Remove all nodes globally from `window.spwashi.nodes`.
  */
 export function removeAllNodes() {
-  setSpwashiNodes([]);
+  clearNodeCollection();
 }
 
 /**
  * Remove all links globally from `window.spwashi.links`.
  */
 export function removeAllLinks() {
-  setSpwashiLinks([]);
+  setLinkCollection([]);
 }
 
 /**
@@ -68,19 +49,18 @@ export function removeAllLinks() {
  * @param {Function} filter - The filter function to be applied on nodes.
  */
 export function filterNodes(filter) {
-  const filteredNodes = getSpwashiNodes().filter(filter);
-  setSpwashiNodes(filteredNodes);
+  filterNodeCollection(filter);
 }
 
 /**
  * Remove nodes and links of kind '__cluster'.
  */
 export function removeClusterNodes() {
-  const filteredNodes = getSpwashiNodes().filter(node => node.kind !== '__cluster');
-  const filteredLinks = getSpwashiLinks().filter(link => link.source.kind !== '__cluster' && link.target.kind !== '__cluster');
+  const filteredNodes = getNodeCollection().filter(node => node.kind !== '__cluster');
+  const filteredLinks = getLinkCollection().filter(link => link.source.kind !== '__cluster' && link.target.kind !== '__cluster');
 
-  setSpwashiNodes(filteredNodes);
-  setSpwashiLinks(filteredLinks);
+  replaceNodeCollection(filteredNodes);
+  setLinkCollection(filteredLinks);
 }
 
 /**
@@ -89,9 +69,5 @@ export function removeClusterNodes() {
  * @param {number} amountToRemove - The number of nodes to remove.
  */
 export function removeNodeCount(amountToRemove) {
-  const nodes = getSpwashiNodes();
-  const newLength = Math.max(0, nodes.length - amountToRemove);
-
-  nodes.length = newLength;  // Mutate the original array to adjust its length
-  setSpwashiNodes(nodes);
+  trimNodeCollection(amountToRemove);
 }

@@ -5,6 +5,7 @@ import { removeNodeEdges } from "../../edges/data/set";
 import { getAllNodes } from "../data/selectors/multiple";
 import { sortNodes } from "../data/sort";
 import { cacheNode } from "../data/store";
+import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 
 function handleSuperpowerAction(d, intent) {
@@ -16,7 +17,7 @@ function handleSuperpowerAction(d, intent) {
       break;
     }
     case 'prune': {
-      window.spwashi.nodes.splice(window.spwashi.nodes.indexOf(d), 1);
+      removeNodeFromCollection(d);
       removeNodeEdges(d);
       window.spwashi.reinit();
       break;

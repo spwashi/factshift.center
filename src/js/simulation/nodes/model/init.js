@@ -1,8 +1,11 @@
 import { getNodeId } from "../attr/id.js";
 import { normalize } from "../data/normalize.js";
-import { pushNodeData, setNodeData } from "../data/set.js";
 import { sortNodes } from "../data/sort.js";
 import { readNodePosition } from "../data/store.js";
+import {
+  pushUniqueNodes,
+  replaceNodeCollection,
+} from "../management/mutation.js";
 
 export function initNodes(nodes, isMutable = false) {
   const normalizedNodes = nodes.map((node, i) => {
@@ -13,6 +16,6 @@ export function initNodes(nodes, isMutable = false) {
   });
 
   const activeNodes = sortNodes(normalizedNodes);
-  isMutable ? pushNodeData(activeNodes) : setNodeData(activeNodes);
+  isMutable ? pushUniqueNodes(activeNodes) : replaceNodeCollection(activeNodes);
   return activeNodes;
 }

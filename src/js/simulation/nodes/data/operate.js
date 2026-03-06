@@ -1,12 +1,17 @@
+import {
+  forEachNodeCollection,
+  mapNodeCollection,
+} from "../management/collection.js";
+import { pushNodes } from "../management/mutation.js";
+
 export function pushNode(...nodes) {
-  window.spwashi.nodes.push(...nodes);
+  pushNodes(...nodes);
 }
 
 export function mapNodes(fn) {
-  return window.spwashi.nodes.map(fn);
+  return mapNodeCollection(fn);
 }
 
 export function forEachNode(fn) {
-  window.spwashi.nodes.forEach(fn);
+  forEachNodeCollection(fn);
 }
-

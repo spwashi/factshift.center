@@ -1,6 +1,7 @@
 import {NODE_MANAGER}                          from "./nodes/nodes";
 import {forceSimulation}                       from "d3";
 import {getNodeImageHref}                      from "./nodes/attr/href";
+import {clearNodeCollection}                   from "./nodes/management/index.js";
 import {getDefaultRects}                       from "./rects/data/default";
 import {initSvgProperties, simulationElements} from "./basic";
 import {initSvgEvents}                         from "./events";
@@ -11,7 +12,7 @@ function initNodes() {
   }
   window.spwashi.getNodeImageHref = getNodeImageHref;
   window.spwashi.getNode          = NODE_MANAGER.getNode;
-  window.spwashi.nodes            = [];
+  clearNodeCollection();
 }
 
 function initEdges() {

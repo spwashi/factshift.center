@@ -5,6 +5,21 @@ import { processNode } from "../data/process.js";
 import { cacheNode } from "../data/store.js";
 import { initNodes } from "../model/init.js";
 import { updateNodes } from "../render/join.js";
+export {
+  forEachNodeCollection,
+  getNodeCollection,
+  mapNodeCollection,
+  setNodeCollection,
+} from "./collection.js";
+export {
+  clearNodeCollection,
+  filterNodeCollection,
+  pushNodes,
+  pushUniqueNodes,
+  removeNodeFromCollection,
+  replaceNodeCollection,
+  trimNodeCollection,
+} from "./mutation.js";
 
 export const NODE_MANAGER = {
   getNode,

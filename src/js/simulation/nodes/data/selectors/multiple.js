@@ -1,3 +1,5 @@
+import { getNodeCollection } from "../../management/collection.js";
+
 export function selectOppositeNodes(fn) {
   return getAllNodes().filter((node, i) => !fn(node, i));
 }
@@ -10,7 +12,7 @@ export function selectNodesInRect(rect) {
 }
 
 export function getAllNodes() {
-  return window.spwashi.nodes;
+  return getNodeCollection();
 }
 
 export function getSelectedNodes() {
