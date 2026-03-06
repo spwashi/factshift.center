@@ -1,6 +1,6 @@
 import {getAllNodes}     from "../../../simulation/nodes/data/selectors/multiple";
 import {pushNode}        from "../../../simulation/nodes/data/operate";
-import {pushLink}        from "../../../simulation/edges/data/pushLink";
+import {appendLinks}     from "../../../simulation/edges/management/index.js";
 import {processNode}     from "../../../simulation/nodes/data/process";
 import {processSpwInput} from "../process-spw-input";
 
@@ -61,8 +61,7 @@ export function runGroupCommand(sideEffects) {
     if (groupNode) {
       node.x = groupNode.x;
       node.y = groupNode.y;
-      pushLink(
-        window.spwashi.links,
+      appendLinks(
         {
           source:   groupNode.identity,
           target:   node.id,

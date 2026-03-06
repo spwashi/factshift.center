@@ -4,7 +4,8 @@
   ~#sources: [
     "../../src/js/modes/reflex/mode-reflex.js",
     "../../src/js/modes/story/mode-story.js",
-    "../../src/js/simulation/nodes/management/collection.js"
+    "../../src/js/simulation/nodes/management/collection.js",
+    "../../src/js/simulation/edges/management/index.js"
   ]
   ~#keys: [
     "window.spwashi.boon",

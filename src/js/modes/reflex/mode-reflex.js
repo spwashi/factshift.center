@@ -1,6 +1,10 @@
 import {setDocumentMode}       from "../index";
+import {
+  appendLinks,
+  forEachLinkCollection,
+  replaceLinkCollection,
+}                              from "../../simulation/edges/management/index.js";
 import {linkBySpwParts}        from "../../simulation/edges/data/link-spw";
-import {pushLink}              from "../../simulation/edges/data/pushLink";
 import {getNodeCollection}     from "../../simulation/nodes/management/collection.js";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
@@ -88,10 +92,10 @@ export function initializeReflexMode() {
           colorindex: source.colorindex,
           strength:   window.spwashi.parameters.links.strength * .3
         };
-        source && pushLink(window.spwashi.links, link);
+        source && appendLinks(link);
         prev = node;
       }
-      pushLink(window.spwashi.links, {
+      appendLinks({
         source:   prev?.id,
         target:   first?.id,
         strength: window.spwashi.parameters.links.strength * .3
@@ -107,7 +111,7 @@ export function initializeReflexMode() {
     window.spwashi.reinit();
   };
   window.spwashi.honk = () => {
-    window.spwashi.links.forEach(link => {
+    forEachLinkCollection(link => {
       link.colorindex = link.colorindex ? link.colorindex + 1 : getDocumentDataIndex();
 
 
@@ -275,7 +279,7 @@ export function initializeReflexMode() {
                  const linkingPatterns = [linkToCenter, linkBySpwParts];
                  const i               = window.spwashi.__session.i++;
                  const pattern         = linkingPatterns[i % linkingPatterns.length];
-                 window.spwashi.links  = pattern(getNodeCollection());
+                 replaceLinkCollection(pattern(getNodeCollection()));
                  window.spwashi.reinit();
                }
              ],

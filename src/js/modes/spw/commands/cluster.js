@@ -1,6 +1,6 @@
 import {removeClusterNodes} from "../../../simulation/nodes/data/set";
 import {pushNode}           from "../../../simulation/nodes/data/operate";
-import {pushLink}           from "../../../simulation/edges/data/pushLink";
+import {appendLinks}        from "../../../simulation/edges/management/index.js";
 import {getAllNodes}        from "../../../simulation/nodes/data/selectors/multiple";
 
 function getCluster(node) {
@@ -25,7 +25,7 @@ export function runClusterCommand(sideEffects) {
           };
           pushNode(clusterNode);
           nodes.forEach(node => {
-            pushLink(window.spwashi.links, {source: clusterNode, target: node, strength: 1});
+            appendLinks({source: clusterNode, target: node, strength: 1});
           });
         });
   sideEffects.physicsChange = true;
