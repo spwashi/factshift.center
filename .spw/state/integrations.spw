@@ -1,0 +1,23 @@
+# FactShift integrations
+
+^"websocket_surface"{
+  ~#source: "../../src/js/ui/websocket-container.js"
+  ~#notes: "The live websocket handle lives on the custom element as this.ws rather than on a stable window.spwashi.socket field."
+}
+
+^"fetch_toggle"{
+  ~#source: "../../src/js/init/parameters/options/doFetch.js"
+  ~#keys: ["window.spwashi.doFetchNodes"]
+}
+
+^"workbench_adapter"{
+  ~#sources: [
+    "../../src/js/index.js",
+    "../../src/ts/spw/workbench-adapter.ts"
+  ]
+  ~#keys: ["window.spwashi.workbench"]
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature crosses the app boundary: websocket I/O, fetch toggles, or the new workbench seam."
+}

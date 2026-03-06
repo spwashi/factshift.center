@@ -1,0 +1,39 @@
+# FactShift parameters and values
+
+^"roots"{
+  ~#sources: [
+    "../../src/js/init/parameters/init.js",
+    "../../src/js/init/parameters/read.js",
+    "../../src/js/init/parameters/_.js"
+  ]
+  ~#options_root: ~"../../src/js/init/parameters/options"
+  ~#entrypoints: [
+    "window.spwashi.initialMode",
+    "window.spwashi.featuredIdentity",
+    "window.spwashi.parameterKey",
+    "window.spwashi.parameters",
+    "window.spwashi.values",
+    "window.spwashi.superpower"
+  ]
+}
+
+^"shape"{
+  ~#keys: [
+    "parameters.width",
+    "parameters.height",
+    "parameters.startPos.x",
+    "parameters.startPos.y",
+    "parameters.nodes.count",
+    "parameters.nodes.radiusMultiplier",
+    "parameters.links.strength",
+    "parameters.forces.*",
+    "values.fx",
+    "values.fy",
+    "values.r",
+    "values.text.fontSize"
+  ]
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature is driven by URL parameters, defaults, or per-identity configuration."
+}

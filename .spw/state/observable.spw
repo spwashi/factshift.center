@@ -1,0 +1,24 @@
+# FactShift runtime metrics
+
+~"_workbench/.spw/state/observable.spw"
+~"./index.spw"
+
+^"factshift_observables"{
+  ~#state_index: ~"./index.spw"
+  ~#candidate_metrics: [
+    "runtime.node_count <- window.spwashi.nodes.length",
+    "runtime.link_count <- window.spwashi.links.length",
+    "runtime.rect_count <- window.spwashi.rects.length",
+    "runtime.mode <- window.spwashi.parameters.mode",
+    "runtime.zoom <- window.spwashi.zoomTransform.k",
+    "runtime.sound_enabled <- window.spwashi.soundsEnabled"
+  ]
+}
+
+^"reading_order"{
+  @runtime_root: ~"./runtime-root.spw"
+  @parameters_and_values: ~"./parameters-and-values.spw"
+  @simulation: ~"./simulation.spw"
+  @spw_editor: ~"./spw-editor.spw"
+  @persistence: ~"./persistence.spw"
+}

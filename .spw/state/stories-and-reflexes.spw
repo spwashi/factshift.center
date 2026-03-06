@@ -1,0 +1,30 @@
+# FactShift stories and reflexes
+
+^"story_and_reflex_surface"{
+  ~#sources: [
+    "../../src/js/modes/reflex/mode-reflex.js",
+    "../../src/js/modes/story/mode-story.js"
+  ]
+  ~#keys: [
+    "window.spwashi.boon",
+    "window.spwashi.bane",
+    "window.spwashi.bone",
+    "window.spwashi.bonk",
+    "window.spwashi.honk",
+    "window.spwashi.__session.i"
+  ]
+}
+
+^"mutation_targets"{
+  ~#keys: [
+    "window.spwashi.nodes",
+    "window.spwashi.links",
+    "window.spwashi.parameters.forces.charge",
+    "window.spwashi.parameters.forces.velocityDecay",
+    "window.spwashi.parameters.forces.boundingBox"
+  ]
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature is staged as a sequence, demo, reflex, or guided transformation."
+}

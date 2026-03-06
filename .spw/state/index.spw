@@ -1,0 +1,44 @@
+# FactShift state atlas
+
+~"./observable.spw"
+~"./runtime-root.spw"
+~"./parameters-and-values.spw"
+~"./simulation.spw"
+~"./ui-and-navigation.spw"
+~"./spw-editor.spw"
+~"./stories-and-reflexes.spw"
+~"./persistence.spw"
+~"./integrations.spw"
+
+^"state_surfaces"{
+  @runtime_root: ~"./runtime-root.spw"
+  @parameters_and_values: ~"./parameters-and-values.spw"
+  @simulation: ~"./simulation.spw"
+  @ui_and_navigation: ~"./ui-and-navigation.spw"
+  @spw_editor: ~"./spw-editor.spw"
+  @stories_and_reflexes: ~"./stories-and-reflexes.spw"
+  @persistence: ~"./persistence.spw"
+  @integrations: ~"./integrations.spw"
+}
+
+^"reading_order"{
+  @1_runtime_root: ~"./runtime-root.spw"
+  @2_parameters_and_values: ~"./parameters-and-values.spw"
+  @3_simulation: ~"./simulation.spw"
+  @4_ui_and_navigation: ~"./ui-and-navigation.spw"
+  @5_spw_editor: ~"./spw-editor.spw"
+  @6_stories_and_reflexes: ~"./stories-and-reflexes.spw"
+  @7_persistence: ~"./persistence.spw"
+  @8_integrations: ~"./integrations.spw"
+}
+
+^"feature_entrypoints"{
+  @shared_state_change: ~"./runtime-root.spw"
+  @query_or_parameter_change: ~"./parameters-and-values.spw"
+  @graph_behavior_change: ~"./simulation.spw"
+  @mode_or_hotkey_change: ~"./ui-and-navigation.spw"
+  @spw_authoring_change: ~"./spw-editor.spw"
+  @scripted_behavior_change: ~"./stories-and-reflexes.spw"
+  @saved_state_change: ~"./persistence.spw"
+  @external_system_change: ~"./integrations.spw"
+}

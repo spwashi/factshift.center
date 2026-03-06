@@ -1,0 +1,25 @@
+# FactShift SPW editor
+
+^"editor_surface"{
+  ~#sources: [
+    "../../src/js/modes/spw/mode-spw.js",
+    "../../src/js/modes/spw/process-spw-input.js",
+    "../../src/js/ui/h1.js",
+    "../../src/js/ui/page-image.js"
+  ]
+  ~#keys: [
+    "window.spwashi.spwEditor",
+    "window.spwashi.selectedNodes",
+    "window.spwashi.perspectiveMap",
+    "parameters.spw-parse-field",
+    "parameters.page-image.url"
+  ]
+}
+
+^"legacy_parser_note"{
+  ~#notes: "The editor still relies on the older vendored parser and cursor identity model."
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature changes authoring flow, parse-field behavior, or SPW-driven node creation."
+}

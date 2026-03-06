@@ -1,0 +1,22 @@
+# FactShift runtime root
+
+^"bootstrap_surface"{
+  ~#sources: [
+    "../../src/js/index.js",
+    "../../src/js/init/root.js",
+    "../../src/js/init/site.js",
+    "../../src/js/init/callbacks/initCallbacks.js"
+  ]
+  ~#keys: [
+    "window.spwashi.site",
+    "window.spwashi.modeOrder",
+    "window.spwashi.__session",
+    "window.spwashi.callbacks",
+    "window.spwashi.soundsEnabled",
+    "window.spwashi.sounds"
+  ]
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature needs shared state before modes, simulation, or editor surfaces come online."
+}

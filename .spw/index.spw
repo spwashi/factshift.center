@@ -1,0 +1,7 @@
+# FactShift workspace manifest
+
+~"_workbench/.spw/index.spw"
+~"./state/index.spw"
+~"./state/observable.spw"
+~"./surfaces/publish.spw"
+~"./substrates/structural.spw"

@@ -1,0 +1,32 @@
+# FactShift UI and navigation
+
+^"mode_routing"{
+  ~#sources: [
+    "../../src/js/init/listeners/initListeners.js",
+    "../../src/js/modes/index.js"
+  ]
+  ~#keys: [
+    "window.spwashi.onModeChange",
+    "window.spwashi.onDataIndexChange",
+    "window.spwashi.parameters.mode",
+    "window.spwashi.modeOrder"
+  ]
+}
+
+^"hotkeys_and_focus"{
+  ~#sources: [
+    "../../src/js/init/hotkeys/_.js",
+    "../../src/js/ui/hotkey-buttons.js",
+    "../../src/js/ui/focal-point.js",
+    "../../src/js/util/toggle-interface-depth.js"
+  ]
+  ~#keys: [
+    "window.spwashi.keystrokeOptions",
+    "window.spwashi.keystrokeRevealOrder",
+    "window.spwashi.minimalism"
+  ]
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature changes mode switching, focus movement, menu state, or keyboard behavior."
+}

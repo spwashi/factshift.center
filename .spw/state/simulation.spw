@@ -1,0 +1,60 @@
+# FactShift simulation state
+
+^"roots"{
+  ~#source: "../../src/js/simulation/simulation.js"
+  ~#entrypoints: [
+    "window.spwashi.nodes",
+    "window.spwashi.links",
+    "window.spwashi.rects",
+    "window.spwashi.simulation",
+    "window.spwashi.reinit"
+  ]
+}
+
+^"force_surface"{
+  ~#source: "../../src/ts/simulation/forces.ts"
+  ~#keys: [
+    "parameters.forces.alpha",
+    "parameters.forces.alphaTarget",
+    "parameters.forces.alphaDecay",
+    "parameters.forces.velocityDecay",
+    "parameters.forces.charge",
+    "parameters.forces.centerStrength",
+    "parameters.forces.boundingBox"
+  ]
+}
+
+^"render_cycle"{
+  ~#sources: [
+    "../../src/js/simulation/reinit.js",
+    "../../src/js/simulation/basic.js"
+  ]
+  ~#keys: [
+    "window.spwashi.tick",
+    "window.spwashi.internalTicker",
+    "window.spwashi.counter"
+  ]
+}
+
+^"selection_and_lookup"{
+  ~#sources: [
+    "../../src/js/simulation/nodes/nodes.js",
+    "../../src/js/simulation/nodes/data/set.js"
+  ]
+  ~#keys: [
+    "window.spwashi.clearCachedNodes",
+    "window.spwashi.getNode",
+    "window.spwashi.getNodeImageHref",
+    "window.spwashi.selectedNodes"
+  ]
+}
+
+^"navigation_transform"{
+  ~#source: "../../src/js/simulation/events.js"
+  ~#keys: ["window.spwashi.zoomTransform"]
+  ~#notes: "Pan and zoom mutate navigation state without replacing the simulation root."
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature changes graph layout, force behavior, node/link lifecycle, or pan-and-zoom state."
+}

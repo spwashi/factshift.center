@@ -1,0 +1,33 @@
+# FactShift persistence
+
+^"storage_contract"{
+  ~#sources: [
+    "../../src/js/init/root.js",
+    "../../src/js/ui/focal-point.js"
+  ]
+  ~#keys: [
+    "window.spwashi.setItem",
+    "window.spwashi.getItem",
+    "window.spwashi.parameterKey",
+    "focalPoint",
+    "mode@focal.root"
+  ]
+}
+
+^"stored_payloads"{
+  ~#sources: [
+    "../../src/js/simulation/nodes/data/store.js",
+    "../../src/js/modes/direct/mode-direct.js",
+    "../../src/js/modes/mapfilter/mode-mapfilter.js"
+  ]
+  ~#keys: [
+    "nodes",
+    "parameters.nodes-input",
+    "map-nodes-fn",
+    "filter-nodes-fn"
+  ]
+}
+
+^"use_when"{
+  ~#note: "Start here when a feature should survive reload, identity changes, or editing sessions."
+}
