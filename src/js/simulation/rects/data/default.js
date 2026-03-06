@@ -1,3 +1,5 @@
+import { getNodeCollection } from "../../nodes/management/collection.js";
+
 export function getDefaultRects() {
   return [
     {
@@ -44,7 +46,7 @@ export function getDefaultRects() {
       x:     0,
       width: 0,
       calc:  d => {
-        let nodeCount = window.spwashi.nodes.length;
+        let nodeCount = getNodeCollection().length;
         d.title       = 'Node Count: ' + nodeCount;
 
         return d.width = nodeCount;

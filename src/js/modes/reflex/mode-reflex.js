@@ -1,6 +1,7 @@
 import {setDocumentMode}       from "../index";
 import {linkBySpwParts}        from "../../simulation/edges/data/link-spw";
 import {pushLink}              from "../../simulation/edges/data/pushLink";
+import {getNodeCollection}     from "../../simulation/nodes/management/collection.js";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
 import {linkToCenter}          from "../../simulation/edges/data/link-center";
@@ -67,7 +68,7 @@ export function initializeReflexMode() {
   }
   window.spwashi.bone = () => {
     const nodeBuckets = new Map();
-    for (let node of window.spwashi.nodes) {
+    for (let node of getNodeCollection()) {
       const bucket = nodeBuckets.get(node.colorindex) || [];
       bucket.push(node);
       nodeBuckets.set(node.colorindex, bucket);
@@ -99,7 +100,7 @@ export function initializeReflexMode() {
     window.spwashi.reinit();
   };
   window.spwashi.bonk = (nodes) => {
-    (nodes || window.spwashi.nodes).forEach(n => {
+    (nodes || getNodeCollection()).forEach(n => {
       n.color = undefined
       return n.colorindex += 1;
     })
@@ -274,7 +275,7 @@ export function initializeReflexMode() {
                  const linkingPatterns = [linkToCenter, linkBySpwParts];
                  const i               = window.spwashi.__session.i++;
                  const pattern         = linkingPatterns[i % linkingPatterns.length];
-                 window.spwashi.links  = pattern(window.spwashi.nodes);
+                 window.spwashi.links  = pattern(getNodeCollection());
                  window.spwashi.reinit();
                }
              ],

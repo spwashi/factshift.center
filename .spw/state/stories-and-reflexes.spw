@@ -3,7 +3,8 @@
 ^"story_and_reflex_surface"{
   ~#sources: [
     "../../src/js/modes/reflex/mode-reflex.js",
-    "../../src/js/modes/story/mode-story.js"
+    "../../src/js/modes/story/mode-story.js",
+    "../../src/js/simulation/nodes/management/collection.js"
   ]
   ~#keys: [
     "window.spwashi.boon",
