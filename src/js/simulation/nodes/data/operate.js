@@ -1,8 +1,8 @@
 import {
   forEachNodeCollection,
   mapNodeCollection,
-} from "../management/collection.js";
-import { pushNodes } from "../management/mutation.js";
+} from "../management/collection";
+import { pushNodes } from "../management/mutation";
 
 export function pushNode(...nodes) {
   pushNodes(...nodes);

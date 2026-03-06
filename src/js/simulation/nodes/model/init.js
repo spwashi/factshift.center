@@ -5,7 +5,7 @@ import { readNodePosition } from "../data/store.js";
 import {
   pushUniqueNodes,
   replaceNodeCollection,
-} from "../management/mutation.js";
+} from "../management/mutation";
 
 export function initNodes(nodes, isMutable = false) {
   const normalizedNodes = nodes.map((node, i) => {

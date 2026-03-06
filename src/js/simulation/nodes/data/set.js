@@ -1,17 +1,17 @@
 import {
   getNodeCollection,
-} from "../management/collection.js";
+} from "../management/collection";
 import {
   getLinkCollection,
   setLinkCollection,
-} from "../../edges/management/collection.js";
+} from "../../edges/management/collection";
 import {
   clearNodeCollection,
   filterNodeCollection,
   pushUniqueNodes,
   replaceNodeCollection,
   trimNodeCollection,
-} from "../management/mutation.js";
+} from "../management/mutation";
 
 /**
  * Set the active nodes globally in `window.spwashi.nodes`.

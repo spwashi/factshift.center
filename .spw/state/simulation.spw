@@ -50,8 +50,8 @@
 
 ^"node_collection"{
   ~#sources: [
-    "../../src/js/simulation/nodes/management/collection.js",
-    "../../src/js/simulation/nodes/management/mutation.js",
+    "../../src/js/simulation/nodes/management/collection.ts",
+    "../../src/js/simulation/nodes/management/mutation.ts",
     "../../src/js/simulation/nodes/data/operate.js",
     "../../src/js/simulation/nodes/data/selectors/multiple.js",
     "../../src/js/simulation/nodes/data/set.js"
@@ -61,8 +61,8 @@
 
 ^"edge_collection"{
   ~#sources: [
-    "../../src/js/simulation/edges/management/collection.js",
-    "../../src/js/simulation/edges/management/mutation.js",
+    "../../src/js/simulation/edges/management/collection.ts",
+    "../../src/js/simulation/edges/management/mutation.ts",
     "../../src/js/simulation/edges/data/select.js",
     "../../src/js/simulation/edges/data/set.js"
   ]
@@ -118,7 +118,7 @@
     "../../src/js/spwashi/editor-state.ts",
     "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/simulation/nodes/management/index.js",
-    "../../src/js/simulation/nodes/management/collection.js",
+    "../../src/js/simulation/nodes/management/collection.ts",
     "../../src/js/simulation/nodes/data/selectors/multiple.js",
     "../../src/js/simulation/nodes/data/set.js"
   ]

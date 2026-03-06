@@ -5,7 +5,7 @@ import {
   replaceLinkCollection,
 }                              from "../../simulation/edges/management/index.js";
 import {linkBySpwParts}        from "../../simulation/edges/data/link-spw";
-import {getNodeCollection}     from "../../simulation/nodes/management/collection.js";
+import {getNodeCollection}     from "../../simulation/nodes/management/collection";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
 import {linkToCenter}          from "../../simulation/edges/data/link-center";

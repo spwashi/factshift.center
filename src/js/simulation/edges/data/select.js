@@ -1,4 +1,4 @@
-import { getLinkCollection } from "../management/collection.js";
+import { getLinkCollection } from "../management/collection";
 
 export function getAllLinks() {
   return getLinkCollection();

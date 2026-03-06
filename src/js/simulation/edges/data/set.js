@@ -2,7 +2,7 @@ import {
   clearLinkCollection,
   removeLinksForNode,
   retainLinksForNodes,
-} from "../management/mutation.js";
+} from "../management/mutation";
 
 export function removeAllLinks() {
   clearLinkCollection();

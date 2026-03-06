@@ -3,7 +3,7 @@ export {
   getLinkCollection,
   mapLinkCollection,
   setLinkCollection,
-} from "./collection.js";
+} from "./collection";
 export {
   appendLinks,
   clearLinkCollection,
@@ -11,4 +11,4 @@ export {
   removeLinksForNode,
   replaceLinkCollection,
   retainLinksForNodes,
-} from "./mutation.js";
+} from "./mutation";

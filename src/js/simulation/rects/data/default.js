@@ -1,4 +1,4 @@
-import { getNodeCollection } from "../../nodes/management/collection.js";
+import { getNodeCollection } from "../../nodes/management/collection";
 import {
   getSpwashiForces,
   getSpwashiNodeParameters,

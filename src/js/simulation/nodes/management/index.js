@@ -10,7 +10,7 @@ export {
   getNodeCollection,
   mapNodeCollection,
   setNodeCollection,
-} from "./collection.js";
+} from "./collection";
 export {
   clearNodeCollection,
   filterNodeCollection,
@@ -19,7 +19,7 @@ export {
   removeNodeFromCollection,
   replaceNodeCollection,
   trimNodeCollection,
-} from "./mutation.js";
+} from "./mutation";
 
 export const NODE_MANAGER = {
   getNode,

@@ -1,5 +1,5 @@
 import {linkBySpwParts} from "./data/link-spw";
-import {appendLinks}    from "./management/mutation.js";
+import {appendLinks}    from "./management/mutation";
 
 function init(nodes) {
   return appendLinks(...linkBySpwParts(nodes));
