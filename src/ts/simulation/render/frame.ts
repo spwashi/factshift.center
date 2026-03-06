@@ -1,4 +1,4 @@
-import { simulationElements } from '../../../js/simulation/basic.js'
+import { simulationElements } from '../../../js/simulation/basic'
 
 import type {
   FactshiftRect,

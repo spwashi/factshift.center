@@ -102,7 +102,7 @@
   ~#sources: [
     "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/simulation/reinit.ts",
-    "../../src/js/simulation/basic.js",
+    "../../src/js/simulation/basic.ts",
     "../../src/ts/simulation/render/pipeline.ts",
     "../../src/ts/simulation/render/frame.ts"
   ]
@@ -133,7 +133,7 @@
 ^"navigation_transform"{
   ~#sources: [
     "../../src/js/spwashi/state.ts",
-    "../../src/js/simulation/events.js"
+    "../../src/js/simulation/events.ts"
   ]
   ~#keys: ["window.spwashi.zoomTransform"]
   ~#notes: "Pan and zoom mutate navigation state without replacing the simulation root."
