@@ -1,5 +1,10 @@
 import { initializeForces } from "./forces";
 import { initSvgProperties, simulationElements } from "./basic";
+import {
+  assignSpwashiBindings,
+  assignSpwashiState,
+  ensureSpwashiInterface,
+} from "../spwashi/interface.js";
 
 async function loadRenderPipeline() {
   const { createSimulationRenderPipeline } = await import("../../ts/simulation/render/pipeline");
@@ -8,38 +13,38 @@ async function loadRenderPipeline() {
 
 // Reinitialize the simulation
 export async function reinit() {
+  const spwashi = ensureSpwashiInterface();
   try {
     // Initialize SVG properties
     initSvgProperties(simulationElements.svg);
 
-    window.spwashi.counter = 0;
+    assignSpwashiState({ counter: 0 });
 
     const renderPipeline = await loadRenderPipeline();
-    const scene = renderPipeline.createScene(window.spwashi);
+    const scene = renderPipeline.createScene(spwashi);
 
-    const simulation = window.spwashi.simulation;
+    const simulation = spwashi.simulation;
     renderPipeline.bindScene(scene, simulation);
 
     // Initialize forces for the simulation
     initializeForces();
 
     const { tick, internalTicker } = renderPipeline.createTicker(scene, simulation);
-    window.spwashi.tick = tick;
-    window.spwashi.internalTicker = internalTicker;
+    assignSpwashiBindings({ tick, internalTicker });
 
     // Attach the ticker to the simulation's 'tick' event
-    simulation.on('tick', window.spwashi.internalTicker);
+    simulation.on('tick', spwashi.internalTicker);
 
     // Update the output element with current parameters
     const outputElement = document.querySelector('#output');
     if (!outputElement) {
-      window.spwashi.callbacks.acknowledgeLonging('wondering about output');
+      spwashi.callbacks.acknowledgeLonging('wondering about output');
       return;
     }
-    outputElement.innerHTML = JSON.stringify(window.spwashi.parameters, null, 2);
+    outputElement.innerHTML = JSON.stringify(spwashi.parameters, null, 2);
 
   } catch (error) {
     console.error('Error during reinit:', error);
-    window.spwashi.callbacks.acknowledgeLonging('Error during reinit');
+    spwashi.callbacks.acknowledgeLonging('Error during reinit');
   }
 }

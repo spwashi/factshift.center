@@ -3,10 +3,14 @@
 ^"bootstrap_surface"{
   ~#sources: [
     "../../src/js/spwashi/interface.js",
+    "../../src/ts/spwashi/state.ts",
     "../../src/js/index.js",
     "../../src/js/init/root.js",
     "../../src/js/init/site.js",
-    "../../src/js/init/callbacks/initCallbacks.js"
+    "../../src/js/init/callbacks/initCallbacks.js",
+    "../../src/js/init/parameters/init.js",
+    "../../src/js/init/parameters/read.js",
+    "../../src/js/init/hotkeys/_.js"
   ]
   ~#keys: [
     "window.spwashi.site",
@@ -22,8 +26,11 @@
 }
 
 ^"interface_contract"{
-  ~#source: "../../src/js/spwashi/interface.js"
-  ~#role: "Provide the shared bootstrap contract for window.spwashi collections, callbacks, session storage, and default bindings."
+  ~#sources: [
+    "../../src/js/spwashi/interface.js",
+    "../../src/ts/spwashi/state.ts"
+  ]
+  ~#role: "Provide the shared bootstrap and typed state contract for window.spwashi collections, callbacks, session storage, default bindings, and additive state assignment."
 }
 
 ^"use_when"{

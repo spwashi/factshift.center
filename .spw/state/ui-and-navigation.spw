@@ -15,10 +15,13 @@
 
 ^"hotkeys_and_focus"{
   ~#sources: [
+    "../../src/js/spwashi/interface.js",
     "../../src/js/init/hotkeys/_.js",
     "../../src/js/ui/hotkey-buttons.js",
     "../../src/js/ui/focal-point.js",
-    "../../src/js/util/toggle-interface-depth.js"
+    "../../src/js/util/toggle-interface-depth.js",
+    "../../src/js/modes/spw/commands/extended-menu.js",
+    "../../src/js/modes/spw/commands/minimalism.js"
   ]
   ~#keys: [
     "window.spwashi.keystrokeOptions",

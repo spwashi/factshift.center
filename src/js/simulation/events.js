@@ -3,21 +3,24 @@ import {forEachNode}        from "./nodes/data/operate";
 import {logMainEvent}       from "./nodes/handling/log";
 import {selectNodesInRect}  from "./nodes/data/selectors/multiple";
 import {simulationElements} from "./basic";
+import { assignSpwashiState, ensureSpwashiInterface } from "../spwashi/interface.js";
 
 const nodeG_offset    = {x: 0, y: 0};
 const nodeG_transform = {x: 0, y: 0};
 
 export function initSvgEvents(svg) {
-  if (window.spwashi.parameters.canzoom) {
+  const spwashi = ensureSpwashiInterface();
+
+  if (spwashi.parameters.canzoom) {
     svg
       .call(zoom()
               .on("zoom", (e, d) => {
                 const factor                 = (e.transform.k - 1) * 10;
-                window.spwashi.zoomTransform = {k: factor};
+                assignSpwashiState({ zoomTransform: { k: factor } });
                 if (e.sourceEvent.shiftKey) {
-                  window.spwashi.parameters.forces._charge = window.spwashi.parameters.forces._charge || window.spwashi.parameters.forces.charge;
-                  window.spwashi.parameters.forces.charge  = window.spwashi.parameters.forces._charge * factor;
-                  window.spwashi.reinit();
+                  spwashi.parameters.forces._charge = spwashi.parameters.forces._charge || spwashi.parameters.forces.charge;
+                  spwashi.parameters.forces.charge  = spwashi.parameters.forces._charge * factor;
+                  spwashi.reinit();
                 } else {
                   forEachNode(node => {
                     node.private._r = node.private._r || node.r
@@ -27,7 +30,7 @@ export function initSvgEvents(svg) {
               })
       )
       .on("dblclick.zoom", null)
-  } else if (window.spwashi.parameters.canpan) {
+  } else if (spwashi.parameters.canpan) {
     svg
       .call(drag()
               .on('start', (e) => {
@@ -56,7 +59,7 @@ export function initSvgEvents(svg) {
     svg
       .on('mousedown', (e) => {
         rect = {x: e.offsetX, y: e.offsetY, calc: d => d, width: 1, height: 1};
-        window.spwashi.rects.push(rect);
+        spwashi.rects.push(rect);
         logMainEvent('mousedown:' + e.y + ' ' + e.x);
       })
       .on('mousemove', (e) => {
@@ -76,8 +79,8 @@ export function initSvgEvents(svg) {
           node.fy     = yRange[0] + (yIncrement * i);
           node.charge = -1000;
         });
-        window.spwashi.rects.splice(window.spwashi.rects.indexOf(rect), 1);
-        window.spwashi.reinit();
+        spwashi.rects.splice(spwashi.rects.indexOf(rect), 1);
+        spwashi.reinit();
         rect = null;
         logMainEvent('mouseup:' + e.y + ' ' + e.x);
       });

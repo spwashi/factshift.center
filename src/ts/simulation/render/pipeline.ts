@@ -7,6 +7,7 @@ import type {
   FactshiftSimulationLink,
   FactshiftSimulationNode,
 } from '../../types/global'
+import { getSpwashiState } from '../../spwashi/state'
 
 import {
   createSimulationFrameRenderer,
@@ -68,7 +69,7 @@ async function loadRenderManagers(): Promise<RenderManagers> {
 
 function getSimulation(
   simulation: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
-    | undefined = window.spwashi.simulation
+    | undefined = getSpwashiState().simulation
 ): Simulation<FactshiftSimulationNode, FactshiftSimulationLink> {
   if (!simulation) {
     throw new Error('window.spwashi.simulation is not initialized')
@@ -82,7 +83,7 @@ export async function createSimulationRenderPipeline(): Promise<SimulationRender
   const renderFrame = createSimulationFrameRenderer(managers)
 
   return {
-    createScene(state: FactshiftAppState = window.spwashi): FactshiftRenderScene {
+    createScene(state: FactshiftAppState = getSpwashiState()): FactshiftRenderScene {
       const nodes = managers.node.initNodes(state.nodes)
       const edges = managers.edge.initLinks(nodes)
       const rects = managers.rect.initRects(state.rects)
@@ -96,7 +97,8 @@ export async function createSimulationRenderPipeline(): Promise<SimulationRender
       const activeSimulation = getSimulation(simulation)
 
       const internalTicker = () => {
-        window.spwashi.counter = (window.spwashi.counter ?? 0) + 1
+        const spwashi = getSpwashiState()
+        spwashi.counter = (spwashi.counter ?? 0) + 1
         renderFrame(scene)
       }
 

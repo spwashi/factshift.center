@@ -3,15 +3,20 @@ import {forceSimulation}                       from "d3";
 import {getNodeImageHref}                      from "./nodes/attr/href";
 import {clearLinkCollection}                   from "./edges/management/index.js";
 import {clearNodeCollection}                   from "./nodes/management/index.js";
-import {assignSpwashiBindings}                 from "../spwashi/interface.js";
+import {
+  assignSpwashiBindings,
+  assignSpwashiState,
+  ensureSpwashiInterface,
+}                                              from "../spwashi/interface.js";
 import {getDefaultRects}                       from "./rects/data/default";
 import {initSvgProperties, simulationElements} from "./basic";
 import {initSvgEvents}                         from "./events";
 
 function initNodes() {
+  const spwashi = ensureSpwashiInterface();
   assignSpwashiBindings({
     clearCachedNodes: () => {
-      window.spwashi.setItem('nodes', []);
+      spwashi.setItem('nodes', []);
     },
     getNodeImageHref,
     getNode: NODE_MANAGER.getNode,
@@ -24,7 +29,7 @@ function initEdges() {
 }
 
 function initRects() {
-  window.spwashi.rects = getDefaultRects();
+  assignSpwashiState({ rects: getDefaultRects() });
 }
 
 export function initSimulationRoot() {
@@ -42,7 +47,7 @@ export function initSimulationRoot() {
   initRects();
 
   // d3 force simulation
-  window.spwashi.simulation = forceSimulation();
+  assignSpwashiState({ simulation: forceSimulation() });
 
   // initialize simulation update
   import('./reinit')
