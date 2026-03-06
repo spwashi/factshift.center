@@ -1,4 +1,6 @@
 import {getDocumentDataIndex} from "../../dataindex/util";
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
 
 
 export const boonConcept = {
@@ -7,7 +9,7 @@ export const boonConcept = {
 
 
 export function boonNode(i, nodeCount) {
-  const sliceWidth = (window.spwashi.parameters.width * .9) / nodeCount;
+  const sliceWidth = (getSpwashiParameters().width * .9) / nodeCount;
 
   return {
     name:        '#',
@@ -21,5 +23,5 @@ export function boonNode(i, nodeCount) {
 }
 
 export function runBoonCommand() {
-  window.spwashi.boon()
+  getSpwashiState().boon()
 }

@@ -1,9 +1,11 @@
 import {getAllNodes} from "../../../simulation/nodes/data/selectors/multiple";
+import { getSpwashiParameters } from "../../../spwashi/parameters";
 
 export function runArrangeCommand(sideEffects) {
   const nodes  = getAllNodes();
-  const width  = window.spwashi.parameters.width;
-  const height = window.spwashi.parameters.height;
+  const parameters = getSpwashiParameters();
+  const width  = parameters.width;
+  const height = parameters.height;
 
   const columns = Math.floor(Math.sqrt(nodes.length));
   const rows    = Math.ceil(nodes.length / columns);

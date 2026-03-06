@@ -11,7 +11,13 @@ import {getAllNodes}           from "../../simulation/nodes/data/selectors/multi
 import {linkToCenter}          from "../../simulation/edges/data/link-center";
 import {getDocumentDataIndex}  from "../dataindex/util";
 import {boonConcept, boonNode} from "../spw/commands/boon";
-import { assignSpwashiBindings, ensureSpwashiInterface } from "../../spwashi/interface";
+import { assignSpwashiBindings } from "../../spwashi/interface";
+import {
+  getSpwashiForces,
+  getSpwashiLinkParameters,
+  getSpwashiNodeParameters,
+} from "../../spwashi/parameters";
+import { getSpwashiState } from "../../spwashi/state";
 
 const dataindexPrefix = 'spwashi-action-';
 
@@ -28,11 +34,14 @@ export function getModifiedActionIndex(index, modifier = 1) {
 
 
 export function initializeReflexMode() {
-  const spwashi = ensureSpwashiInterface();
+  const spwashi = getSpwashiState();
+  const forces = getSpwashiForces();
+  const linkParameters = getSpwashiLinkParameters();
+  const nodeParameters = getSpwashiNodeParameters();
 
   assignSpwashiBindings({
-    boon(nodeTimeout, nodeCount = spwashi.parameters.nodes.count) {
-      async function* loop(timeout = 100, count = spwashi.parameters.nodes.count) {
+    boon(nodeTimeout, nodeCount = nodeParameters.count) {
+      async function* loop(timeout = 100, count = nodeParameters.count) {
         for (let i = 0; i < count; i++) {
           yield i;
           await new Promise(r => setTimeout(r, timeout));
@@ -93,7 +102,7 @@ export function initializeReflexMode() {
             source:     source,
             target:     target,
             colorindex: source.colorindex,
-            strength:   spwashi.parameters.links.strength * .3
+            strength:   linkParameters.strength * .3
           };
           source && appendLinks(link);
           prev = node;
@@ -101,7 +110,7 @@ export function initializeReflexMode() {
         appendLinks({
           source:   prev?.id,
           target:   first?.id,
-          strength: spwashi.parameters.links.strength * .3
+          strength: linkParameters.strength * .3
         })
       });
       spwashi.reinit();
@@ -131,20 +140,20 @@ export function initializeReflexMode() {
           '*=3.2',
           () => {
             forEachNode(n => n.r *= 3.2);
-            window.spwashi.reinit()
+            spwashi.reinit()
           },],
         [
           '/=2.3',
           () => {
             forEachNode(n => n.r /= 2.3);
-            window.spwashi.reinit()
+            spwashi.reinit()
           },
         ],
         [
           '=10',
           () => {
             forEachNode(n => n.r = 10);
-            window.spwashi.reinit()
+            spwashi.reinit()
           },
         ],
       ]
@@ -157,36 +166,36 @@ export function initializeReflexMode() {
         [
           '-100',
           () => {
-            window.spwashi.parameters.forces.charge = -100;
-            window.spwashi.reinit();
+            forces.charge = -100;
+            spwashi.reinit();
           },
         ],
         [
           '0',
           () => {
-            window.spwashi.parameters.forces.charge = 0;
-            window.spwashi.reinit();
+            forces.charge = 0;
+            spwashi.reinit();
           },
         ],
         [
           '100',
           () => {
-            window.spwashi.parameters.forces.charge = 100;
-            window.spwashi.reinit();
+            forces.charge = 100;
+            spwashi.reinit();
           },
         ],
         [
           '-1k',
           () => {
-            window.spwashi.parameters.forces.charge = -1000;
-            window.spwashi.reinit();
+            forces.charge = -1000;
+            spwashi.reinit();
           },
         ],
         [
           '-10k',
           () => {
-            window.spwashi.parameters.forces.charge = -10000;
-            window.spwashi.reinit();
+            forces.charge = -10000;
+            spwashi.reinit();
           },
         ],
       ]
@@ -199,36 +208,36 @@ export function initializeReflexMode() {
         [
           '-100',
           () => {
-            window.spwashi.parameters.forces.charge -= 100;
-            window.spwashi.reinit();
+            forces.charge -= 100;
+            spwashi.reinit();
           },
         ],
         [
           '-10',
           () => {
-            window.spwashi.parameters.forces.charge -= 10;
-            window.spwashi.reinit();
+            forces.charge -= 10;
+            spwashi.reinit();
           },
         ],
         [
           '*-1',
           () => {
-            window.spwashi.parameters.forces.charge *= -1;
-            window.spwashi.reinit();
+            forces.charge *= -1;
+            spwashi.reinit();
           },
         ],
         [
           '+10',
           () => {
-            window.spwashi.parameters.forces.charge += 10;
-            window.spwashi.reinit();
+            forces.charge += 10;
+            spwashi.reinit();
           },
         ],
         [
           '*13',
           () => {
-            window.spwashi.parameters.forces.charge *= 10;
-            window.spwashi.reinit();
+            forces.charge *= 10;
+            spwashi.reinit();
           },
         ],
       ]
@@ -241,32 +250,32 @@ export function initializeReflexMode() {
         [
           'boon',
           () => {
-            window.spwashi.boon()
+            spwashi.boon()
           },
         ],
         [
           'bone',
           () => {
-            window.spwashi.bone()
+            spwashi.bone()
           },
         ],
         [
           'honk',
           () => {
-            window.spwashi.honk()
+            spwashi.honk()
           },
         ],
         [
           'bane',
           () => {
-            window.spwashi.bane();
-            window.spwashi.reinit()
+            spwashi.bane();
+            spwashi.reinit()
           },
         ],
         [
           'bonk',
           () => {
-            window.spwashi.bonk()
+            spwashi.bonk()
           },
         ],
       ]
@@ -279,26 +288,26 @@ export function initializeReflexMode() {
                'link',
                () => {
                  const linkingPatterns = [linkToCenter, linkBySpwParts];
-                 const i               = window.spwashi.__session.i++;
+                 const i               = spwashi.__session.i++;
                  const pattern         = linkingPatterns[i % linkingPatterns.length];
                  replaceLinkCollection(pattern(getNodeCollection()));
-                 window.spwashi.reinit();
+                 spwashi.reinit();
                }
              ],
              [
                'speed decay',
                () => {
                  const options                                  = ['0.1', '0.2', '0.3', '0.4', '0.5'];
-                 const i                                        = window.spwashi.__session.i++;
-                 window.spwashi.parameters.forces.velocityDecay = options[i % options.length];
-                 window.spwashi.reinit();
+                 const i                                        = spwashi.__session.i++;
+                 forces.velocityDecay                           = options[i % options.length];
+                 spwashi.reinit();
                },
              ],
              [
                'box',
                () => {
-                 window.spwashi.parameters.forces.boundingBox = !window.spwashi.parameters.forces.boundingBox;
-                 window.spwashi.reinit();
+                 forces.boundingBox = !forces.boundingBox;
+                 spwashi.reinit();
                },
              ],
            ]
@@ -312,7 +321,7 @@ export function initializeReflexMode() {
   ];
   const reflexContainer     = document.querySelector('#reflexes');
   if (!reflexContainer) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about reflex container');
+    spwashi.callbacks.acknowledgeLonging('wondering about reflex container');
     return;
   }
 
@@ -364,7 +373,7 @@ export function onReflexModeStart() {
   });
 
 
-  window.spwashi.callbacks.arrowLeft  = () => {
+  spwashi.callbacks.arrowLeft  = () => {
     const activeElement = document.activeElement;
     const currentPos    = Math.round(activeElement.getBoundingClientRect().y);
     const group         = buttonsByY[currentPos];
@@ -372,7 +381,7 @@ export function onReflexModeStart() {
     const prev          = group[index - 1] || group[group.length - 1];
     prev && prev.focus();
   };
-  window.spwashi.callbacks.arrowRight = () => {
+  spwashi.callbacks.arrowRight = () => {
     const activeElement = document.activeElement;
     const currentPos    = Math.round(activeElement.getBoundingClientRect().y);
     const group         = buttonsByY[currentPos];
@@ -380,7 +389,7 @@ export function onReflexModeStart() {
     const next          = group[index + 1] || group[0];
     next && next.focus();
   };
-  window.spwashi.callbacks.arrowUp    = () => {
+  spwashi.callbacks.arrowUp    = () => {
     const activeElement = document.activeElement;
     const currentPos    = Math.round(activeElement.getBoundingClientRect().x);
     const group         = buttonsByX[currentPos];
@@ -388,7 +397,7 @@ export function onReflexModeStart() {
     const next          = group[index + 1] || group[0];
     next && next.focus();
   };
-  window.spwashi.callbacks.arrowDown  = () => {
+  spwashi.callbacks.arrowDown  = () => {
     const activeElement = document.activeElement;
     const currentPos    = Math.round(activeElement.getBoundingClientRect().x);
     const group         = buttonsByX[currentPos];

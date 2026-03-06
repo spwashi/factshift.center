@@ -8,6 +8,8 @@ import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {clearActiveNodes} from "../../init/hotkeys/handlers/clear-active-nodes";
 import {loadParameters}   from "../../init/parameters/read";
 import { assignSpwashiState } from "../../spwashi/interface";
+import { getSpwashiParameters } from "../../spwashi/parameters";
+import { getSpwashiState } from "../../spwashi/state";
 
 const clearFxFy = d => d.fx = d.fy = undefined;
 const fixX      = (d, i) => d.fy = 75 * (i + 1);
@@ -22,6 +24,7 @@ async function* loopOverTimeEntries(events) {
 }
 
 async function executeEvents(events) {
+  const spwashi = getSpwashiState();
   for await (const payload of loopOverTimeEntries(events)) {
     if (payload.effect) {
       payload.effect();
@@ -33,7 +36,7 @@ async function executeEvents(events) {
       const nodes = payload.nodes.map(processNode).map(NODE_MANAGER.normalize);
       pushNode(...nodes);
     }
-    window.window.spwashi.reinit();
+    spwashi.reinit();
   }
 }
 
@@ -145,6 +148,8 @@ function runStory(story) {
 }
 
 export function initializeStoryMode() {
+  const spwashi = getSpwashiState();
+  const parameters = getSpwashiParameters();
   const storyModeContainer = document.querySelector('#story-mode-container');
   if (!storyModeContainer) return;
   storyModeContainer.innerHTML = '';
@@ -160,8 +165,8 @@ export function initializeStoryMode() {
     buttonContainer.appendChild(button);
   });
 
-  if (!window.spwashi) return;
-  if (stories[window.spwashi.parameters.initialStory]) {
-    runStory(stories[window.spwashi.parameters.initialStory]);
+  if (!spwashi) return;
+  if (stories[parameters.initialStory]) {
+    runStory(stories[parameters.initialStory]);
   }
 }

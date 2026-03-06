@@ -1,7 +1,9 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+
 export const boxHandler = {
   regex:   /^box=(-?\d+)/,
   handler: (sideEffects, value) => {
-    window.spwashi.parameters.forces.boundingBox = !!parseInt(value);
-    sideEffects.physicsChange                    = true;
+    getSpwashiForces().boundingBox = !!parseInt(value);
+    sideEffects.physicsChange      = true;
   }
 };

@@ -1,5 +1,8 @@
-export function runCenterCommand() {
-  window.spwashi.parameters.forces.centerStrength = 1;
+import { getSpwashiForces } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
 
-  window.spwashi.reinit();
+export function runCenterCommand() {
+  getSpwashiForces().centerStrength = 1;
+
+  getSpwashiState().reinit();
 }

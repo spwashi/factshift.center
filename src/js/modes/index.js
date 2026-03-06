@@ -1,22 +1,28 @@
+import { getSpwashiParameters } from "../spwashi/parameters";
+import { getSpwashiState } from "../spwashi/state";
+
 export const getDocumentMode = () => {
-  return window.spwashi.parameters.mode;
+  return getSpwashiParameters().mode;
 }
 export const setDocumentMode = (mode, doToggle = true, direct = false) => {
+  const spwashi = getSpwashiState();
+  const parameters = getSpwashiParameters();
   if (doToggle && getDocumentMode() === mode) mode = null;
-  window.spwashi.parameters.mode = mode;
+  parameters.mode = mode;
   document.body.dataset.mode     = mode;
-  window.spwashi.onModeChange(mode, direct);
+  spwashi.onModeChange(mode, direct);
 };
 
 export function initializeModeSelection(starterMode) {
+  const spwashi = getSpwashiState();
   const modeNavigationFeature = 'mode-navigation';
   const menu     = document.querySelector('#mainmenu-shortcuts ol');
   if (!menu) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about menu')
+    spwashi.callbacks.acknowledgeLonging('wondering about menu')
     return;
   }
   menu.innerHTML = '';
-  window.spwashi.modeOrder.forEach((mode) => {
+  spwashi.modeOrder.forEach((mode) => {
     const li                    = document.createElement('li');
     li.dataset.modeAction       = mode;
     li.dataset.interfaceElement = 'main-menu';
@@ -29,7 +35,7 @@ export function initializeModeSelection(starterMode) {
     menu.appendChild(li);
   });
 
-  window.spwashi.modeOrder.forEach((mode) => {
+  spwashi.modeOrder.forEach((mode) => {
     const button   = document.querySelector(`#mode-selector--${mode}`);
     button.onclick = () => {
       setDocumentMode(getDocumentMode() === mode ? null : mode);

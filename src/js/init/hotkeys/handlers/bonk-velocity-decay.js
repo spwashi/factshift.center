@@ -1,4 +1,9 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
+
 export function bonkVelocityDecay() {
-  window.spwashi.parameters.forces.velocityDecay = window.spwashi.parameters.forces.velocityDecay === 0.1 ? 0.9 : 0.1;
-  window.spwashi.reinit();
+  const forces = getSpwashiForces();
+  const spwashi = getSpwashiState();
+  forces.velocityDecay = forces.velocityDecay === 0.1 ? 0.9 : 0.1;
+  spwashi.reinit();
 }

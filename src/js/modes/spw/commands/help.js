@@ -1,4 +1,6 @@
 import {pushNode} from "../../../simulation/nodes/data/operate";
+import { getSpwashiParameters } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
 
 const helpText = [
   'thoughts are nodes',
@@ -6,6 +8,7 @@ const helpText = [
 ];
 
 export function pushHelpTopics(yPos) {
+  const spwashi = getSpwashiState();
   const topics = [
     {
       id:          'help--home',
@@ -19,16 +22,18 @@ export function pushHelpTopics(yPos) {
     node.fy = yPos;
     return node;
   }));
-  window.spwashi.reinit();
+  spwashi.reinit();
 }
 
 export function runHelpCommand(sideEffects) {
+  const spwashi = getSpwashiState();
+  const parameters = getSpwashiParameters();
   {
-    window.spwashi.setItem('help', helpText.join('\n'), 'focal.root')
+    spwashi.setItem('help', helpText.join('\n'), 'focal.root')
     pushNode(
       {
-        fx:              window.spwashi.parameters.startPos.x,
-        fy:              window.spwashi.parameters.startPos.y,
+        fx:              parameters.startPos.x,
+        fy:              parameters.startPos.y,
         id:              'help',
         name:            'help',
         kind:            '__help',

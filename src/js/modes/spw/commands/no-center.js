@@ -1,4 +1,7 @@
+import { getSpwashiForces } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
+
 export function runNoCenterCommand() {
-  window.spwashi.parameters.forces.centerStrength = 0;
-  window.spwashi.reinit();
+  getSpwashiForces().centerStrength = 0;
+  getSpwashiState().reinit();
 }
