@@ -1,5 +1,6 @@
 import { parse } from 'spw-workbench/parser'
 import { runSpw } from 'spw-workbench/runtime'
+import { getSpwashiState } from '../spwashi/state'
 
 import type {
   FactshiftAppState,
@@ -21,7 +22,7 @@ function diagnosticsFromSource(source: string): WorkbenchDiagnostics {
 }
 
 export function installWorkbench(
-  target: FactshiftAppState = window.spwashi
+  target: FactshiftAppState = getSpwashiState()
 ): FactshiftWorkbenchAdapter {
   const adapter: FactshiftWorkbenchAdapter = {
     parseForDiagnostics(source) {

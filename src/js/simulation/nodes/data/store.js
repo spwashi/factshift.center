@@ -1,10 +1,11 @@
 import {getAllNodes} from "./selectors/multiple";
+import {getSpwashiItem, setSpwashiItem} from "../../../spwashi/storage";
 
 export const cacheNode        = node => {
-  window.spwashi.setItem('nodes', getAllNodes());
+  setSpwashiItem('nodes', getAllNodes());
 }
 export const readNodePosition = node => {
-  const nodes    = window.spwashi.getItem('nodes') || [];
+  const nodes    = getSpwashiItem('nodes') || [];
   const readNode = nodes.find(n => n.id === node.id);
   if (readNode) return readNode;
   return {};

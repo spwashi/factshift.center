@@ -1,23 +1,24 @@
 import {generateNodes} from "../simulation/nodes/data/generate";
 import {forEachNode}   from "../simulation/nodes/data/operate";
+import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
+import {
+  getSpwashiSimulation,
+  reinitSpwashi,
+  tickSpwashi,
+} from "../spwashi/controls";
 
 export function initializeForceSimulationControls() {
-  const forceSimulation = window.spwashi.simulation;
-  if (!forceSimulation) {
-    const error = 'no force simulation initialized';
-    alert(error)
-    throw new Error(error);
-  }
+  const forceSimulation = getSpwashiSimulation();
 
   const controls = document.querySelector('#controls');
   if (!controls) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about controls');
+    acknowledgeSpwashiLonging('wondering about controls');
     return;
   }
 
   const tickButton   = controls.querySelector('.tick');
   tickButton.onclick = () => {
-    window.spwashi.tick();
+    tickSpwashi();
   };
 
   const startButton   = controls.querySelector('.start');
@@ -32,7 +33,7 @@ export function initializeForceSimulationControls() {
 
   const reinitButton   = controls.querySelector('.reinit');
   reinitButton.onclick = () => {
-    window.spwashi.reinit();
+    reinitSpwashi();
   };
 
   const clearFixedButton   = controls.querySelector('.clear-fixed-positions');

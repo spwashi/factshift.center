@@ -7,6 +7,7 @@ import {
 } from 'd3'
 
 import { isForceEnabled } from '../../js/simulation/active-forces.js'
+import { getSpwashiState } from '../spwashi/state'
 
 import type {
   FactshiftAppState,
@@ -33,7 +34,7 @@ const DEFAULT_BOUNDING_VELOCITY_MULTIPLIER = 0.9
 const DEFAULT_BOUNDING_ALPHA_MULTIPLIER = 0.1
 
 function getAppState(): FactshiftAppState {
-  return window.spwashi
+  return getSpwashiState()
 }
 
 function getSimulation() {

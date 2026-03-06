@@ -2,6 +2,7 @@
 
 import { NODE_MANAGER } from '../simulation/nodes/nodes';
 import { focalPoint, initFocalSquare } from './focal-point';
+import { reinitSpwashi } from '../spwashi/controls';
 
 /**
  * Base class for different modes.
@@ -516,7 +517,7 @@ class SpwashiWebSocketContainer extends HTMLElement {
       },
     };
     NODE_MANAGER.initNodes([node], true);
-    window.spwashi.reinit();
+    reinitSpwashi();
 
     // Display the Boon in the message container
     const boonElement = document.createElement('pre');

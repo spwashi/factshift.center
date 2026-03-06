@@ -1,3 +1,5 @@
+import {clearCachedSpwashiNodes} from "../../../spwashi/controls";
+
 export function clearCachedNodes() {
-  window.spwashi.clearCachedNodes();
+  clearCachedSpwashiNodes();
 }

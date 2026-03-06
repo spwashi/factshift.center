@@ -16,6 +16,7 @@ import { moreNodes } from "./handlers/more-nodes";
 import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleForce } from "../../simulation/active-forces";  // Assuming this manages force toggling
+import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/controls";
 
 // Helper function for 'yoink' action
 function handleYoink() {
@@ -27,7 +28,7 @@ function handleYoink() {
     node.fy = undefined;
   });
 
-  const simulation = window.spwashi.simulation;
+  const simulation = getSpwashiSimulation();
 
   // Remove all forces
   ['center', 'charge', 'link', 'collide'].forEach(force => simulation.force(force, null));
@@ -57,7 +58,7 @@ function handleYoink() {
   setTimeout(() => {
     removeAllNodes();
     removeAllLinks();
-    window.spwashi.reinit();
+    reinitSpwashi();
   }, 300);
 
   setDocumentMode('');
