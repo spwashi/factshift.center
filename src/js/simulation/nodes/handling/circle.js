@@ -7,9 +7,13 @@ import { sortNodes } from "../data/sort";
 import { cacheNode } from "../data/store";
 import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
+import { getSpwashiSuperpower } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
 
 function handleSuperpowerAction(d, intent) {
-  switch (window.spwashi.superpower.name) {
+  const spwashi = getSpwashiState();
+  const superpower = getSpwashiSuperpower();
+  switch (superpower.name) {
     case 'hyperlink': {
       const url = d.url || d.getUrl?.();
       d.url = url;
@@ -19,7 +23,7 @@ function handleSuperpowerAction(d, intent) {
     case 'prune': {
       removeNodeFromCollection(d);
       removeNodeEdges(d);
-      window.spwashi.reinit();
+      spwashi.reinit();
       break;
     }
     case 'alert': {
@@ -51,13 +55,14 @@ function handleSuperpowerAction(d, intent) {
 }
 
 export function handleCircleInteraction(e, d) {
+  const superpower = getSpwashiSuperpower();
   CLICKED_NODES.push(d);
   logMainEvent('clicked: ' + d.id, JSON.stringify(d, null, 3));
   d.callbacks?.click?.(e, d);
 
   if (e.defaultPrevented) return;
 
-  let intent = window.spwashi.superpower.intent;
+  let intent = superpower.intent;
 
   if (e.key === 'x') {
     d.fx = isNaN(d.fx) ? d.x : d.fx;
@@ -79,6 +84,7 @@ export function handleCircleInteraction(e, d) {
 }
 
 export function createCircleDragBehavior() {
+  const spwashi = getSpwashiState();
   return drag()
       .on('start', (e, node) => {
         node.x = e.x;
@@ -91,7 +97,7 @@ export function createCircleDragBehavior() {
         node.ondrag(e, node);
       })
       .on('end', (e, node) => {
-        window.spwashi.tick();
+        spwashi.tick();
         delete node.ondrag;
         cacheNode(node);
       });

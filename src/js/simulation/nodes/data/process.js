@@ -4,6 +4,11 @@ window.md5 = md5;
 
 import {getNextUrlSearchParams} from "../../../util/next-url";
 import {getDocumentDataIndex}   from "../../../modes/dataindex/util";
+import {
+  getSpwashiNodeParameters,
+  getSpwashiParameters,
+  getSpwashiValues,
+} from "../../../spwashi/parameters";
 
 function getLastKind(node) {
   return node.kind?.trim().split(' + ').reverse()[0];
@@ -31,6 +36,9 @@ export function setNodeHash(node) {
 }
 
 export function processNode(node, i) {
+  const parameters = getSpwashiParameters();
+  const values = getSpwashiValues();
+  const nodeParameters = getSpwashiNodeParameters();
   node.getUrl = () => {
     const urlParams = getNextUrlSearchParams();
     urlParams.set('superpower', 'hyperlink');
@@ -53,10 +61,10 @@ export function processNode(node, i) {
     node.parts = {head, body, tail};
   }
 
-  const fx       = window.spwashi.values.fx?.[i] || node.fx || undefined;
-  const fy       = window.spwashi.values.fy?.[i] || node.fy || undefined;
-  const r        = window.spwashi.values.r?.[i] || node.r || window.spwashi.parameters.nodes.radiusMultiplier || undefined;
-  const fontSize = window.spwashi.values.text?.fontSize?.[i] || node.text?.fontSize || undefined;
+  const fx       = values.fx?.[i] || node.fx || undefined;
+  const fy       = values.fy?.[i] || node.fy || undefined;
+  const r        = values.r?.[i] || node.r || nodeParameters.radiusMultiplier || undefined;
+  const fontSize = values.text?.fontSize?.[i] || node.text?.fontSize || undefined;
 
   node.colorindex      = node.colorindex || getDocumentDataIndex();
   node.fx              = node.fx !== undefined ? node.fx :  fx;
@@ -74,8 +82,8 @@ export function processNode(node, i) {
   node.url        = getIdentityPath(node.md5, node.identity, urlParams)
 
   const edgeLeft   = 50;
-  const edgeRight  = window.spwashi.parameters.width - 50;
-  const edgeBottom = window.spwashi.parameters.height - 50;
+  const edgeRight  = parameters.width - 50;
+  const edgeBottom = parameters.height - 50;
   const quantY     = [50, 50 + edgeBottom / 4, 50 + edgeBottom / 2, 50 + 3 * edgeBottom / 4, edgeBottom];
   const quantX     = [50, 50 + edgeRight / 4, 50 + edgeRight / 2, 50 + 3 * edgeRight / 4, edgeRight];
 
@@ -89,7 +97,7 @@ export function processNode(node, i) {
   const close_container_3 = 'locational.close';
 
   const rules = [
-    [node => getFirstKind(node) === 'container', {text: {fontSize: 10}, fx: window.spwashi.parameters.width / 2, y: 0}],
+    [node => getFirstKind(node) === 'container', {text: {fontSize: 10}, fx: parameters.width / 2, y: 0}],
 
     [node => getLastKind(node) === 'nominal', {fx: undefined, r: 30}],
 

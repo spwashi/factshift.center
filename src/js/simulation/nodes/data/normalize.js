@@ -1,4 +1,5 @@
 import { getDocumentDataIndex } from "../../../modes/dataindex/util";
+import { getSpwashiNodeParameters, getSpwashiParameters } from "../../../spwashi/parameters";
 
 /**
  * @typedef {Object} Node
@@ -57,6 +58,8 @@ export function normalize(node, i, override = {}, isMutable = true) {
  * @returns {Object} The default node object.
  */
 function createDefaultNode(i) {
+  const parameters = getSpwashiParameters();
+  const nodeParameters = getSpwashiNodeParameters();
   return {
     image:      {},
     callbacks:  {},
@@ -64,10 +67,10 @@ function createDefaultNode(i) {
     parts:      {},
     private:    {},
     text:       { fontSize: 20 },
-    r:          1 * window.spwashi.parameters.nodes.radiusMultiplier,
+    r:          1 * nodeParameters.radiusMultiplier,
     z:          0,
-    x:          window.spwashi.parameters.startPos.x + i * 2,
-    y:          window.spwashi.parameters.startPos.y,
+    x:          parameters.startPos.x + i * 2,
+    y:          parameters.startPos.y,
     colorindex: getDocumentDataIndex(),
     name:       `node:${i}`,
     idx:        i,

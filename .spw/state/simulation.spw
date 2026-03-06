@@ -12,7 +12,10 @@
 }
 
 ^"force_surface"{
-  ~#source: "../../src/ts/simulation/forces.ts"
+  ~#sources: [
+    "../../src/js/spwashi/parameters.js",
+    "../../src/ts/simulation/forces.ts"
+  ]
   ~#keys: [
     "parameters.forces.alpha",
     "parameters.forces.alphaTarget",
@@ -97,6 +100,7 @@
 
 ^"render_cycle"{
   ~#sources: [
+    "../../src/js/spwashi/state.js",
     "../../src/js/simulation/reinit.js",
     "../../src/js/simulation/basic.js",
     "../../src/ts/simulation/render/pipeline.ts",
@@ -125,7 +129,10 @@
 }
 
 ^"navigation_transform"{
-  ~#source: "../../src/js/simulation/events.js"
+  ~#sources: [
+    "../../src/js/spwashi/state.js",
+    "../../src/js/simulation/events.js"
+  ]
   ~#keys: ["window.spwashi.zoomTransform"]
   ~#notes: "Pan and zoom mutate navigation state without replacing the simulation root."
 }

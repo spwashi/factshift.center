@@ -1,6 +1,7 @@
 import { drag } from "d3";
 
 import { cacheNode } from "../data/store";
+import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 
 function onDrag(event, d) {
   d.image.offsetX += event.dx;
@@ -13,12 +14,13 @@ function onDragEnd(event, d) {
 
 export function handleImageNodeClick(event, d) {
   if (event.defaultPrevented) return;
-  let intent = window.spwashi.superpower.intent;
+  const superpower = getSpwashiSuperpower();
+  let intent = superpower.intent;
   if (event.shiftKey) {
     intent *= -1;
   }
 
-  switch (window.spwashi.superpower.name) {
+  switch (superpower.name) {
     case 'grow':
       d.image.r = d.image.r || d.r;
       d.image.r += intent;

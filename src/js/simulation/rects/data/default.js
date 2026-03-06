@@ -1,45 +1,55 @@
 import { getNodeCollection } from "../../nodes/management/collection.js";
+import {
+  getSpwashiForces,
+  getSpwashiNodeParameters,
+  getSpwashiParameters,
+} from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
 
 export function getDefaultRects() {
+  const spwashi = getSpwashiState();
+  const parameters = getSpwashiParameters();
+  const forces = getSpwashiForces();
+  const nodeParameters = getSpwashiNodeParameters();
   return [
     {
       title: 'Counter',
       x:     0,
       width: 0,
-      calc:  d => d.width = window.spwashi.counter * 1
+      calc:  d => d.width = spwashi.counter * 1
     },
     {
       title: 'Alpha',
       x:     0,
       width: 0,
-      calc:  d => d.width = window.spwashi.simulation.alpha() * (window.spwashi.parameters.width || 0)
+      calc:  d => d.width = spwashi.simulation.alpha() * (parameters.width || 0)
     },
     {
       title: 'Alpha Decay',
       x:     0,
       width: 0,
-      calc:  d => d.width = window.spwashi.simulation.alphaDecay() * (window.spwashi.parameters.width || 0)
+      calc:  d => d.width = spwashi.simulation.alphaDecay() * (parameters.width || 0)
     },
     {
       title: 'Charge',
       x:     0,
       width: 0,
       calc:  d => {
-        d.title = 'Charge: ' + window.spwashi.parameters.forces.charge;
-        d.width = window.spwashi.parameters.forces.charge;
+        d.title = 'Charge: ' + forces.charge;
+        d.width = forces.charge;
       }
     },
     {
       title: 'Velocity Decay',
       x:     0,
       width: 0,
-      calc:  d => d.width = window.spwashi.simulation.velocityDecay() * (window.spwashi.parameters.width || 0)
+      calc:  d => d.width = spwashi.simulation.velocityDecay() * (parameters.width || 0)
     },
     {
       title: 'Zoom',
       x:     0,
       width: 1,
-      calc:  d => d.title = `Zoom: ${window.spwashi.zoomTransform?.k || 1}`
+      calc:  d => d.title = `Zoom: ${spwashi.zoomTransform?.k || 1}`
     },
     {
       title: 'Node Quantity',
@@ -57,7 +67,7 @@ export function getDefaultRects() {
       x:     0,
       width: 0,
       calc:  d => {
-        const nodeCount = window.spwashi.parameters.nodes.count;
+        const nodeCount = nodeParameters.count;
 
         d.title = 'Node Queue Count: ' + nodeCount;
         d.width = nodeCount;

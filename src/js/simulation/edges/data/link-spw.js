@@ -1,8 +1,13 @@
 import {pushLink} from "./pushLink";
+import { getSpwashiLinkParameters, getSpwashiParameters } from "../../../spwashi/parameters";
+import { getSpwashiState } from "../../../spwashi/state";
 
 export function linkBySpwParts(nodesFromSpw) {
+  const spwashi = getSpwashiState();
+  const linkParameters = getSpwashiLinkParameters();
+  const parameters = getSpwashiParameters();
   const links        = [];
-  const linkStrength = window.spwashi.parameters.links.strength;
+  const linkStrength = linkParameters.strength;
   let hasError       = false;
   for (let targetNode of nodesFromSpw) {
     if (!(targetNode.identity && targetNode.parts)) continue;
@@ -12,8 +17,8 @@ export function linkBySpwParts(nodesFromSpw) {
     const items = [head, body, tail].flat().map(i => i?.identity).filter(Boolean);
     items.forEach(item => {
       const source     = (typeof item === "string" ? item : item.identity);
-      const toggle     = !!window.spwashi.parameters.perspective;
-      const sourceNode = window.spwashi.getNode(
+      const toggle     = !!parameters.perspective;
+      const sourceNode = spwashi.getNode(
         source,
         toggle ? targetNode.colorindex : undefined
       );

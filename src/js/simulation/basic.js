@@ -1,4 +1,5 @@
 import {select} from "d3";
+import { getSpwashiParameters } from "../spwashi/parameters";
 
 function initSvg() {
   const svg    = select("svg#simulation");
@@ -16,8 +17,9 @@ function initSvg() {
 }
 
 export function initSvgProperties(svg) {
-  const width  = window.spwashi.parameters.width;
-  const height = window.spwashi.parameters.height;
+  const parameters = getSpwashiParameters();
+  const width  = parameters.width;
+  const height = parameters.height;
   svg
     .attr('width', width)
     .attr('height', height)
