@@ -1,0 +1,19 @@
+# FactShift feature atlas
+
+~"./registry.spw"
+~"./migrations.spw"
+~"./template.spw"
+~"./mode-navigation.spw"
+
+^"reading_order"{
+  @registry: ~"./registry.spw"
+  @migrations: ~"./migrations.spw"
+  @template: ~"./template.spw"
+  @pilot: ~"./mode-navigation.spw"
+}
+
+^"intent"{
+  ~#goal: "Give feature work a stable intermediate sidecar surface before runtime selectors are normalized."
+  ~#canonical_html_key: "data-spw-feature"
+  ~#migration_posture: "additive shadowing"
+}

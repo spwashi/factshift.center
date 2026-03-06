@@ -9,6 +9,7 @@
 ~"./stories-and-reflexes.spw"
 ~"./persistence.spw"
 ~"./integrations.spw"
+~"../features/index.spw"
 
 ^"state_surfaces"{
   @runtime_root: ~"./runtime-root.spw"
@@ -19,6 +20,7 @@
   @stories_and_reflexes: ~"./stories-and-reflexes.spw"
   @persistence: ~"./persistence.spw"
   @integrations: ~"./integrations.spw"
+  @feature_atlas: ~"../features/index.spw"
 }
 
 ^"reading_order"{

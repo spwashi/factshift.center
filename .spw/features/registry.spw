@@ -1,0 +1,51 @@
+# FactShift feature registry
+
+^"canonical_contract"{
+  ~#root_key: "data-spw-feature"
+  ~#slug_shape: "kebab-case"
+  ~#reserved_extensions: [
+    "data-spw-feature-state",
+    "data-spw-feature-role",
+    "data-spw-feature-scope"
+  ]
+}
+
+^"features"{
+  mode_navigation: {
+    @spec: ~"./mode-navigation.spw"
+    @state_surface: ~"../state/ui-and-navigation.spw"
+    status: "scaffolded"
+    scope: "body, menu, hotkey, focal navigation"
+    pilot: true
+  }
+
+  spw_editor: {
+    @state_surface: ~"../state/spw-editor.spw"
+    status: "planned"
+    scope: "parse field, selected nodes, page image"
+  }
+
+  color_dataindex: {
+    @state_surface: ~"../state/parameters-and-values.spw"
+    status: "planned"
+    scope: "color buttons, active dataindex, colorindex selectors"
+  }
+
+  stories_and_reflexes: {
+    @state_surface: ~"../state/stories-and-reflexes.spw"
+    status: "planned"
+    scope: "story triggers and reflex affordances"
+  }
+
+  persistence: {
+    @state_surface: ~"../state/persistence.spw"
+    status: "planned"
+    scope: "surfaces with stored UI/editor payloads"
+  }
+
+  integrations: {
+    @state_surface: ~"../state/integrations.spw"
+    status: "planned"
+    scope: "workbench and websocket-facing surfaces"
+  }
+}

@@ -1,0 +1,29 @@
+# FactShift feature sidecar template
+
+^"intent"{
+  ~#goal: "What the feature exists to do."
+}
+
+^"entrypoints"{
+  ~#dom_roots: []
+  ~#state_surfaces: []
+  ~#js_sources: []
+}
+
+^"state_surface"{
+  ~#keys: []
+}
+
+^"html_contract"{
+  ~#canonical: "data-spw-feature=<feature-slug>"
+  ~#legacy: []
+}
+
+^"migration"{
+  phase: "scaffolded"
+  ~#next: "shadow canonical feature markers before removing legacy selectors"
+}
+
+^"tests"{
+  ~#smoke: []
+}

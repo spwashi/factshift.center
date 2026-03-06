@@ -1,0 +1,71 @@
+# FactShift feature: mode navigation
+
+^"intent"{
+  ~#goal: "Route between app modes and keep menu, hotkey, and focal affordances in sync."
+}
+
+^"entrypoints"{
+  ~#dom_roots: [
+    "body",
+    "#mode-container",
+    "#mainmenu-shortcuts",
+    "#hotkey-menu-toggle",
+    "#hotkey-container",
+    "#focal-square"
+  ]
+
+  ~#state_surfaces: [
+    ~"../state/ui-and-navigation.spw",
+    ~"../state/runtime-root.spw",
+    ~"../state/persistence.spw"
+  ]
+
+  ~#js_sources: [
+    "../../src/js/modes/index.js",
+    "../../src/js/init/listeners/initListeners.js",
+    "../../src/js/init/hotkeys/_.js",
+    "../../src/js/ui/focal-point.js",
+    "../../src/js/util/toggle-interface-depth.js"
+  ]
+}
+
+^"state_surface"{
+  ~#keys: [
+    "window.spwashi.parameters.mode",
+    "window.spwashi.modeOrder",
+    "window.spwashi.keystrokeOptions",
+    "window.spwashi.keystrokeRevealOrder",
+    "window.spwashi.minimalism",
+    "window.spwashi.callbacks.arrowLeft",
+    "window.spwashi.callbacks.arrowRight",
+    "window.spwashi.callbacks.arrowUp",
+    "window.spwashi.callbacks.arrowDown"
+  ]
+}
+
+^"html_contract"{
+  ~#canonical: "data-spw-feature=mode-navigation"
+  ~#legacy: [
+    "data-mode",
+    "data-interface-depth",
+    "data-mode-action",
+    "data-interface-element",
+    "data-focal-status"
+  ]
+}
+
+^"migration"{
+  phase: "scaffolded"
+  ~#notes: "The feature contract is documented before runtime selectors are shadowed."
+  ~#next: "Add data-spw-feature markers to navigation-owned roots while preserving the legacy keys."
+}
+
+^"tests"{
+  ~#smoke: [
+    "mode switching still updates body[data-mode]",
+    "interface depth toggles still update body[data-interface-depth]",
+    "focal square still uses data-focal-status",
+    "mode selector buttons remain focusable and aria-selected behavior is unchanged",
+    "hotkey container still opens under existing menu controls"
+  ]
+}

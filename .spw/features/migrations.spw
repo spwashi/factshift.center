@@ -1,0 +1,21 @@
+# FactShift feature migration ledger
+
+^"phases"{
+  .. scaffolded
+  .. shadowed
+  .. canonical
+  .. legacy_removed
+}
+
+^"queue"{
+  stage_1: "mode-navigation -> shadowed"
+  stage_2: "spw-editor -> scaffolded"
+  stage_3: "color-dataindex -> scaffolded"
+  stage_4: "stories-and-reflexes -> scaffolded"
+  stage_5: "persistence -> scaffolded"
+  stage_6: "integrations -> scaffolded"
+}
+
+^"compatibility_rule"{
+  ~#policy: "No legacy data-* selector is removed until a feature reaches canonical and build/runtime checks still pass."
+}
