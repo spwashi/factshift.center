@@ -1,44 +1,53 @@
-import { getSpwashiState } from "./state";
+import {
+  clearCachedSpwashiNodes as clearSimulationNodes,
+  getSpwashiNode as getSimulationNode,
+  getSpwashiNodeImageHref as getSimulationNodeImageHref,
+  getSpwashiSimulation as getSimulationInstance,
+  reinitSpwashi as reinitSimulation,
+  tickSpwashi as tickSimulation,
+} from "./simulation-state";
+import {
+  getSpwashiEditor as getEditorElement,
+  getSpwashiPerspectiveMap as getEditorPerspectiveMap,
+  getSpwashiSelectedNodes as getEditorSelectedNodes,
+} from "./editor-state";
 import { isSpwashiMinimalismEnabled as getSpwashiMinimalismEnabled } from "./ui";
+import { getSpwashiState } from "./state";
 
 export function getSpwashiSimulation() {
-  const simulation = getSpwashiState().simulation;
-  if (!simulation) {
-    throw new Error('window.spwashi.simulation is not initialized');
-  }
-  return simulation;
+  return getSimulationInstance();
 }
 
 export function reinitSpwashi() {
-  return getSpwashiState().reinit();
+  return reinitSimulation();
 }
 
 export function tickSpwashi() {
-  return getSpwashiState().tick?.();
+  return tickSimulation();
 }
 
 export function clearCachedSpwashiNodes() {
-  return getSpwashiState().clearCachedNodes?.();
+  return clearSimulationNodes();
 }
 
 export function getSpwashiNode(id, colorindex) {
-  return getSpwashiState().getNode?.(id, colorindex);
+  return getSimulationNode(id, colorindex);
 }
 
 export function getSpwashiNodeImageHref(node) {
-  return getSpwashiState().getNodeImageHref?.(node);
+  return getSimulationNodeImageHref(node);
 }
 
 export function getSpwashiSelectedNodes() {
-  return getSpwashiState().selectedNodes;
+  return getEditorSelectedNodes();
 }
 
 export function getSpwashiPerspectiveMap() {
-  return getSpwashiState().perspectiveMap;
+  return getEditorPerspectiveMap();
 }
 
 export function getSpwashiEditor() {
-  return getSpwashiState().spwEditor;
+  return getEditorElement();
 }
 
 export function playSpwashiSound(sound) {

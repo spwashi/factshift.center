@@ -19,7 +19,7 @@ import {
   runSpwashiBoon,
   runSpwashiHonk,
 } from "../../spwashi/actions";
-import { getSpwashiNode, reinitSpwashi } from "../../spwashi/controls";
+import { getSpwashiNode, reinitSpwashi } from "../../spwashi/simulation-state";
 import {
   getSpwashiForces,
   getSpwashiLinkParameters,

@@ -163,6 +163,25 @@ export interface FactshiftSessionSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftSimulationStateSurface {
+  instance?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
+  reinit: () => void
+  tick?: () => void
+  internalTicker?: () => void
+  counter: number
+  clearCachedNodes?: () => void
+  getNode?: (...args: unknown[]) => FactshiftSimulationNode | undefined
+  getNodeImageHref?: (node: FactshiftSimulationNode) => string | undefined
+  [key: string]: unknown
+}
+
+export interface FactshiftEditorStateSurface {
+  element?: HTMLInputElement | HTMLTextAreaElement | null
+  selectedNodes: FactshiftSimulationNode[]
+  perspectiveMap?: Map<unknown, unknown>
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -190,10 +209,12 @@ export interface FactshiftAppState {
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
   navigation: FactshiftNavigationSurface
+  simulationState: FactshiftSimulationStateSurface
   session: FactshiftSessionSurface
   storage: FactshiftStorageSurface
   ui: FactshiftUiSurface
   nodeInput: FactshiftNodeInputSurface
+  editorState: FactshiftEditorStateSurface
   sounds: Record<string, () => HTMLAudioElement>
   selectedNodes: FactshiftSimulationNode[]
   superpower: FactshiftSuperpower

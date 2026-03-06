@@ -1,5 +1,5 @@
 import { getNodeCollection } from "../../management/collection.js";
-import { getSpwashiSelectedNodes } from "../../../../spwashi/controls";
+import { getSpwashiSelectedNodes } from "../../../../spwashi/editor-state";
 
 export function selectOppositeNodes(fn) {
   return getAllNodes().filter((node, i) => !fn(node, i));

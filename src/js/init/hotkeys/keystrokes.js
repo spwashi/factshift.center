@@ -16,7 +16,7 @@ import { moreNodes } from "./handlers/more-nodes";
 import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleForce } from "../../simulation/active-forces";  // Assuming this manages force toggling
-import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/controls";
+import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/simulation-state";
 
 // Helper function for 'yoink' action
 function handleYoink() {

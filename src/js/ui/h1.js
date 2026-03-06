@@ -6,7 +6,7 @@ import md5                      from "md5";
 import {processPastedText}      from "../init/hotkeys/handlers/pasted-text";
 import {getNextUrlSearchParams} from "../util/next-url";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
-import {getSpwashiEditor} from "../spwashi/controls";
+import {getSpwashiEditor} from "../spwashi/editor-state";
 
 function getHeaderSideEffects(input, sideEffects = {}) {
   const text                                          = input.value;

@@ -5,7 +5,7 @@ import {
   getSpwashiSimulation,
   reinitSpwashi,
   tickSpwashi,
-} from "../spwashi/controls";
+} from "../spwashi/simulation-state";
 
 export function initializeForceSimulationControls() {
   const forceSimulation = getSpwashiSimulation();

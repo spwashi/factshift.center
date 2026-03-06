@@ -78,14 +78,14 @@ export function ensureSpwashiInterface() {
   spwashi.callbacks ??= {}
   spwashi.actions ??= {}
   spwashi.navigation ??= {}
+  spwashi.simulationState ??= {}
   spwashi.session ??= {}
   spwashi.storage ??= {}
   spwashi.ui ??= {}
   spwashi.nodeInput ??= {}
+  spwashi.editorState ??= {}
   spwashi.sounds ??= {}
-  spwashi.selectedNodes ??= []
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
-  spwashi.counter ??= 0
   spwashi.soundsEnabled ??= false
   spwashi.playSound ??= playSound
   spwashi.reinit ??= () => console.log('reinit not yet defined')
@@ -104,6 +104,14 @@ export function ensureSpwashiInterface() {
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
   spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
+  spwashi.simulationState.instance ??= spwashi.simulation
+  spwashi.simulationState.reinit ??= spwashi.reinit ?? (() => console.log('reinit not yet defined'))
+  spwashi.simulationState.tick ??= spwashi.tick
+  spwashi.simulationState.internalTicker ??= spwashi.internalTicker
+  spwashi.simulationState.counter ??= spwashi.counter ?? 0
+  spwashi.simulationState.clearCachedNodes ??= spwashi.clearCachedNodes
+  spwashi.simulationState.getNode ??= spwashi.getNode
+  spwashi.simulationState.getNodeImageHref ??= spwashi.getNodeImageHref
   spwashi.session.site ??= spwashi.site
   spwashi.session.state ??= spwashi.__session ?? { i: 0 }
   spwashi.storage.setItem ??= spwashi.setItem ?? setStoredItem
@@ -112,6 +120,9 @@ export function ensureSpwashiInterface() {
   spwashi.ui.keystrokeOptions ??= Array.isArray(spwashi.keystrokeOptions) ? spwashi.keystrokeOptions : []
   spwashi.ui.keystrokeRevealOrder ??= typeof spwashi.keystrokeRevealOrder === 'number' ? spwashi.keystrokeRevealOrder : 0
   spwashi.ui.minimalism ??= !!spwashi.minimalism
+  spwashi.editorState.element ??= spwashi.spwEditor ?? null
+  spwashi.editorState.selectedNodes ??= spwashi.selectedNodes ?? []
+  spwashi.editorState.perspectiveMap ??= spwashi.perspectiveMap
   spwashi.nodeInput.refresh ??= noop
   spwashi.nodeInput.read ??= emptyNodeInputSnapshot
 
@@ -119,6 +130,30 @@ export function ensureSpwashiInterface() {
   defineSpwashiNestedAlias(spwashi, 'navigation', 'initialMode')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onModeChange')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onDataIndexChange')
+  defineSpwashiAlias(spwashi, 'simulation', () => spwashi.simulationState.instance, value => {
+    spwashi.simulationState.instance = value
+  })
+  defineSpwashiAlias(spwashi, 'reinit', () => spwashi.simulationState.reinit, value => {
+    spwashi.simulationState.reinit = value
+  })
+  defineSpwashiAlias(spwashi, 'tick', () => spwashi.simulationState.tick, value => {
+    spwashi.simulationState.tick = value
+  })
+  defineSpwashiAlias(spwashi, 'internalTicker', () => spwashi.simulationState.internalTicker, value => {
+    spwashi.simulationState.internalTicker = value
+  })
+  defineSpwashiAlias(spwashi, 'counter', () => spwashi.simulationState.counter, value => {
+    spwashi.simulationState.counter = value
+  })
+  defineSpwashiAlias(spwashi, 'clearCachedNodes', () => spwashi.simulationState.clearCachedNodes, value => {
+    spwashi.simulationState.clearCachedNodes = value
+  })
+  defineSpwashiAlias(spwashi, 'getNode', () => spwashi.simulationState.getNode, value => {
+    spwashi.simulationState.getNode = value
+  })
+  defineSpwashiAlias(spwashi, 'getNodeImageHref', () => spwashi.simulationState.getNodeImageHref, value => {
+    spwashi.simulationState.getNodeImageHref = value
+  })
   defineSpwashiAlias(spwashi, 'site', () => spwashi.session.site, value => {
     spwashi.session.site = value
   })
@@ -131,6 +166,15 @@ export function ensureSpwashiInterface() {
   defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeOptions')
   defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeRevealOrder')
   defineSpwashiNestedAlias(spwashi, 'ui', 'minimalism')
+  defineSpwashiAlias(spwashi, 'spwEditor', () => spwashi.editorState.element, value => {
+    spwashi.editorState.element = value
+  })
+  defineSpwashiAlias(spwashi, 'selectedNodes', () => spwashi.editorState.selectedNodes, value => {
+    spwashi.editorState.selectedNodes = value
+  })
+  defineSpwashiAlias(spwashi, 'perspectiveMap', () => spwashi.editorState.perspectiveMap, value => {
+    spwashi.editorState.perspectiveMap = value
+  })
 
   return spwashi
 }

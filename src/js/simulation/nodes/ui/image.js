@@ -4,7 +4,7 @@ import {
   handleImageNodeError,
   handleImageNodeClick,
 } from "../handling/image";
-import {getSpwashiNodeImageHref} from "../../../spwashi/controls";
+import {getSpwashiNodeImageHref} from "../../../spwashi/simulation-state";
 
 // Main function to create an image node with interactions
 export function makeImage(g) {

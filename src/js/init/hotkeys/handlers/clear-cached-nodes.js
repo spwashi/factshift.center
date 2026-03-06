@@ -1,4 +1,4 @@
-import {clearCachedSpwashiNodes} from "../../../spwashi/controls";
+import {clearCachedSpwashiNodes} from "../../../spwashi/simulation-state";
 
 export function clearCachedNodes() {
   clearCachedSpwashiNodes();

@@ -1,6 +1,6 @@
 import {initCenterNode} from "../../nodes/data/initCenterNode";
 import {pushLink}       from "./pushLink";
-import {getSpwashiNode, reinitSpwashi} from "../../../spwashi/controls";
+import {getSpwashiNode, reinitSpwashi} from "../../../spwashi/simulation-state";
 
 export function linkToCenter(nodes) {
   const id = initCenterNode();
