@@ -6,12 +6,16 @@
   "scripts": {
     "start": "vite",
     "build": "vite build",
-    "serve": "serve -l 5050 dist"
+    "serve": "serve -l 5050 dist",
+    "typecheck": "tsc --noEmit",
+    "spw:dev": "npm --prefix .spw/_workbench run spw:dev",
+    "spw:lsp": "npm --prefix .spw/_workbench run lsp"
   },
   "dependencies": {
     "ace-builds": "^1.31.2",
     "d3": "^7.8.5",
-    "md5": "^2.3.0"
+    "md5": "^2.3.0",
+    "spw-workbench": "file:.spw/_workbench"
   },
   "devDependencies": {
     "@types/d3": "7.4.3",

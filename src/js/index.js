@@ -38,6 +38,12 @@ export async function app() {
   let serviceWorkerRegistered = registerServiceWorker();
 
   window.spwashi = {};
+  try {
+    const {installWorkbench} = await import("../ts/spw/workbench-adapter");
+    installWorkbench(window.spwashi);
+  } catch (error) {
+    console.warn('Workbench adapter unavailable:', error);
+  }
 
   initAnalytics();
   initParameters();
