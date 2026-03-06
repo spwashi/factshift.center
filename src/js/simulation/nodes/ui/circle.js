@@ -5,8 +5,6 @@ import {
   handleCircleInteraction,
 } from "../handling/circle";
 
-export { logMainEvent } from "../handling/log";
-
 export function makeCircle(g) {
   return g
       .append('circle')

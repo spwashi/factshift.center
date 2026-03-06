@@ -1,6 +1,7 @@
 import { getNodeStrokeColor } from "../attr/colors";
 import {
   createImageDragBehavior,
+  handleImageNodeError,
   handleImageNodeClick,
 } from "../handling/image";
 
@@ -22,10 +23,7 @@ export function makeImage(g) {
       .attr('stroke', getNodeStrokeColor)
       .attr('stroke-width', 2)
       .call(createImageDragBehavior())
-      .on('error', (event, d) => {
-        d.image.href = null;
-        d.image.r = 0;
-      })
+      .on('error', handleImageNodeError)
       .on('click', handleImageNodeClick);
 
   return g;

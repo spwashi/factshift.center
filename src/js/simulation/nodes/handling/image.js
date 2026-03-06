@@ -35,6 +35,11 @@ export function handleImageNodeClick(event, d) {
   cacheNode(d);
 }
 
+export function handleImageNodeError(event, d) {
+  d.image.href = null;
+  d.image.r = 0;
+}
+
 export function createImageDragBehavior() {
   return drag()
       .on('start', () => {})

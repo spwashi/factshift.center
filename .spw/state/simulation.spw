@@ -28,7 +28,8 @@
   ~#source: "../../src/ts/simulation/render/pipeline.ts"
   ~#role: "Compose the simulation scene and bind render lifecycle to the active simulation."
   ~#downstream: [
-    "../../src/js/simulation/nodes/nodes.js",
+    "../../src/js/simulation/nodes/management/index.js",
+    "../../src/js/simulation/nodes/render/join.js",
     "../../src/js/simulation/edges/edges.js",
     "../../src/js/simulation/rects/rects.js"
   ]
@@ -89,7 +90,7 @@
 
 ^"selection_and_lookup"{
   ~#sources: [
-    "../../src/js/simulation/nodes/nodes.js",
+    "../../src/js/simulation/nodes/management/index.js",
     "../../src/js/simulation/nodes/data/set.js"
   ]
   ~#keys: [

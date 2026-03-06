@@ -1,6 +1,6 @@
 import {drag, extent, zoom} from "d3";
 import {forEachNode}        from "./nodes/data/operate";
-import {logMainEvent}       from "./nodes/ui/circle";
+import {logMainEvent}       from "./nodes/handling/log";
 import {selectNodesInRect}  from "./nodes/data/selectors/multiple";
 import {simulationElements} from "./basic";
 
