@@ -24,10 +24,27 @@
   ]
 }
 
+^"render_pipeline"{
+  ~#source: "../../src/ts/simulation/render/pipeline.ts"
+  ~#role: "Compose the simulation scene and bind render lifecycle to the active simulation."
+  ~#downstream: [
+    "../../src/js/simulation/nodes/nodes.js",
+    "../../src/js/simulation/edges/edges.js",
+    "../../src/js/simulation/rects/rects.js"
+  ]
+}
+
+^"render_frame"{
+  ~#source: "../../src/ts/simulation/render/frame.ts"
+  ~#role: "Preserve per-frame update order: rect calc, edges, nodes, then rect DOM updates."
+}
+
 ^"render_cycle"{
   ~#sources: [
     "../../src/js/simulation/reinit.js",
-    "../../src/js/simulation/basic.js"
+    "../../src/js/simulation/basic.js",
+    "../../src/ts/simulation/render/pipeline.ts",
+    "../../src/ts/simulation/render/frame.ts"
   ]
   ~#keys: [
     "window.spwashi.tick",

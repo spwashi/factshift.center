@@ -41,6 +41,23 @@ export interface FactshiftSimulationLink
   [key: string]: unknown
 }
 
+export interface FactshiftRect {
+  title: string
+  x: number
+  y: number
+  width?: number
+  height?: number
+  fill?: string
+  calc: (rect: FactshiftRect) => unknown
+  [key: string]: unknown
+}
+
+export interface FactshiftRenderScene {
+  nodes: FactshiftSimulationNode[]
+  edges: FactshiftSimulationLink[]
+  rects: FactshiftRect[]
+}
+
 export interface FactshiftParameters {
   width?: number
   height?: number
@@ -102,7 +119,8 @@ export interface FactshiftAppState {
   values: FactshiftValues
   nodes: FactshiftSimulationNode[]
   links: FactshiftSimulationLink[]
-  rects: Array<Record<string, unknown>>
+  rects: FactshiftRect[]
+  counter?: number
   simulation?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
   workbench?: FactshiftWorkbenchAdapter
   zoomTransform?: {
