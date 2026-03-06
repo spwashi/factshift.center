@@ -1,8 +1,10 @@
-import { assignSpwashiState, ensureSpwashiInterface } from "../spwashi/interface";
+import { ensureSpwashiInterface } from "../spwashi/interface";
+import { setSpwashiSite } from "../spwashi/session";
 import { setSpwashiItem } from "../spwashi/storage";
 
 function setSite(site) {
-  const spwashi = assignSpwashiState({ site });
+  const spwashi = ensureSpwashiInterface();
+  setSpwashiSite(site);
   setSpwashiItem('site', site);
   document.body.dataset.siteName = site;
 }

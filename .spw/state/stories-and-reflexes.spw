@@ -15,7 +15,7 @@
     "window.spwashi.actions.bone",
     "window.spwashi.actions.bonk",
     "window.spwashi.actions.honk",
-    "window.spwashi.__session.i"
+    "window.spwashi.session.state.i"
   ]
 }
 

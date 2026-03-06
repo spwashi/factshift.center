@@ -25,6 +25,7 @@ import {
   getSpwashiLinkParameters,
   getSpwashiNodeParameters,
 } from "../../spwashi/parameters";
+import { stepSpwashiSessionCounter } from "../../spwashi/session";
 import { getSpwashiState } from "../../spwashi/state";
 
 const dataindexPrefix = 'spwashi-action-';
@@ -296,7 +297,7 @@ export function initializeReflexMode() {
                'link',
                () => {
                  const linkingPatterns = [linkToCenter, linkBySpwParts];
-                 const i               = spwashi.__session.i++;
+                 const i               = stepSpwashiSessionCounter();
                  const pattern         = linkingPatterns[i % linkingPatterns.length];
                  replaceLinkCollection(pattern(getNodeCollection()));
                  reinitSpwashi();
@@ -306,7 +307,7 @@ export function initializeReflexMode() {
                'speed decay',
                () => {
                  const options                                  = ['0.1', '0.2', '0.3', '0.4', '0.5'];
-                 const i                                        = spwashi.__session.i++;
+                 const i                                        = stepSpwashiSessionCounter();
                  forces.velocityDecay                           = options[i % options.length];
                  reinitSpwashi();
                },

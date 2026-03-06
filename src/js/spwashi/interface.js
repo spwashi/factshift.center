@@ -26,6 +26,15 @@ function defineSpwashiNestedAlias(spwashi, surface, key) {
   })
 }
 
+function defineSpwashiAlias(spwashi, key, getValue, setValue) {
+  Object.defineProperty(spwashi, key, {
+    configurable: true,
+    enumerable: true,
+    get: getValue,
+    set: setValue,
+  })
+}
+
 function getItemKey(key, category = null) {
   const spwashi = ensureSpwashiInterface()
   const resolvedCategory = category || spwashi.storage.parameterKey
@@ -69,13 +78,13 @@ export function ensureSpwashiInterface() {
   spwashi.callbacks ??= {}
   spwashi.actions ??= {}
   spwashi.navigation ??= {}
+  spwashi.session ??= {}
   spwashi.storage ??= {}
   spwashi.ui ??= {}
   spwashi.nodeInput ??= {}
   spwashi.sounds ??= {}
   spwashi.selectedNodes ??= []
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
-  spwashi.__session ??= { i: 0 }
   spwashi.counter ??= 0
   spwashi.soundsEnabled ??= false
   spwashi.playSound ??= playSound
@@ -95,6 +104,8 @@ export function ensureSpwashiInterface() {
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
   spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
+  spwashi.session.site ??= spwashi.site
+  spwashi.session.state ??= spwashi.__session ?? { i: 0 }
   spwashi.storage.setItem ??= spwashi.setItem ?? setStoredItem
   spwashi.storage.getItem ??= spwashi.getItem ?? getStoredItem
   spwashi.storage.parameterKey ??= spwashi.parameterKey
@@ -108,6 +119,12 @@ export function ensureSpwashiInterface() {
   defineSpwashiNestedAlias(spwashi, 'navigation', 'initialMode')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onModeChange')
   defineSpwashiNestedAlias(spwashi, 'navigation', 'onDataIndexChange')
+  defineSpwashiAlias(spwashi, 'site', () => spwashi.session.site, value => {
+    spwashi.session.site = value
+  })
+  defineSpwashiAlias(spwashi, '__session', () => spwashi.session.state, value => {
+    spwashi.session.state = value
+  })
   defineSpwashiNestedAlias(spwashi, 'storage', 'setItem')
   defineSpwashiNestedAlias(spwashi, 'storage', 'getItem')
   defineSpwashiNestedAlias(spwashi, 'storage', 'parameterKey')

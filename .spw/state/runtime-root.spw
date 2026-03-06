@@ -8,6 +8,7 @@
     "../../src/js/spwashi/callbacks.js",
     "../../src/js/spwashi/navigation.js",
     "../../src/js/spwashi/node-input.js",
+    "../../src/js/spwashi/session.js",
     "../../src/js/spwashi/ui.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/spwashi/controls.js",
@@ -21,15 +22,18 @@
     "../../src/js/init/hotkeys/_.js"
   ]
   ~#keys: [
-    "window.spwashi.site",
-    "window.spwashi.__session",
-    "window.spwashi.setItem",
-    "window.spwashi.getItem",
     "window.spwashi.actions",
     "window.spwashi.navigation",
     "window.spwashi.navigation.modeOrder",
     "window.spwashi.navigation.initialMode",
     "window.spwashi.nodeInput",
+    "window.spwashi.session",
+    "window.spwashi.session.site",
+    "window.spwashi.session.state",
+    "window.spwashi.storage",
+    "window.spwashi.storage.getItem",
+    "window.spwashi.storage.setItem",
+    "window.spwashi.storage.parameterKey",
     "window.spwashi.ui",
     "window.spwashi.ui.keystrokeOptions",
     "window.spwashi.ui.keystrokeRevealOrder",
@@ -49,12 +53,13 @@
     "../../src/js/spwashi/callbacks.js",
     "../../src/js/spwashi/navigation.js",
     "../../src/js/spwashi/node-input.js",
+    "../../src/js/spwashi/session.js",
     "../../src/js/spwashi/ui.js",
     "../../src/js/spwashi/storage.js",
     "../../src/js/spwashi/controls.js",
     "../../src/ts/spwashi/state.ts"
   ]
-  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, navigation handlers, UI state, node-input handlers, callbacks, storage, simulation controls, default bindings, and additive state assignment."
+  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, navigation handlers, session state, UI state, node-input handlers, callbacks, storage, simulation controls, default bindings, and additive state assignment."
 }
 
 ^"action_surface"{
@@ -72,6 +77,11 @@
   ~#role: "Cluster mode state reads and mode/dataindex routing handlers behind a nested navigation surface while preserving top-level compatibility aliases."
 }
 
+^"session_surface"{
+  ~#source: "../../src/js/spwashi/session.js"
+  ~#role: "Cluster volatile runtime state like site selection and session counters behind a nested session surface while preserving top-level compatibility aliases."
+}
+
 ^"ui_surface"{
   ~#source: "../../src/js/spwashi/ui.js"
   ~#role: "Cluster hotkey options, reveal order, and minimalism behind a nested UI surface while preserving top-level compatibility aliases."
@@ -84,7 +94,7 @@
 
 ^"storage_surface"{
   ~#source: "../../src/js/spwashi/storage.js"
-  ~#role: "Route stateful local persistence through a small wrapper over the shared getItem/setItem contract."
+  ~#role: "Route stateful local persistence through a small wrapper over the nested storage contract and its compatibility aliases."
 }
 
 ^"control_surface"{

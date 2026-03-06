@@ -152,6 +152,17 @@ export interface FactshiftStorageSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftSessionState {
+  i: number
+  [key: string]: unknown
+}
+
+export interface FactshiftSessionSurface {
+  site?: string
+  state: FactshiftSessionState
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -179,6 +190,7 @@ export interface FactshiftAppState {
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
   navigation: FactshiftNavigationSurface
+  session: FactshiftSessionSurface
   storage: FactshiftStorageSurface
   ui: FactshiftUiSurface
   nodeInput: FactshiftNodeInputSurface

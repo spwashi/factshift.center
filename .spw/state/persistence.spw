@@ -7,9 +7,9 @@
     "../../src/js/ui/focal-point.js"
   ]
   ~#keys: [
-    "window.spwashi.setItem",
-    "window.spwashi.getItem",
-    "window.spwashi.parameterKey",
+    "window.spwashi.storage.setItem",
+    "window.spwashi.storage.getItem",
+    "window.spwashi.storage.parameterKey",
     "focalPoint",
     "mode@focal.root"
   ]
@@ -25,6 +25,7 @@
   ]
   ~#keys: [
     "nodes",
+    "site",
     "parameters.nodes-input",
     "map-nodes-fn",
     "filter-nodes-fn"

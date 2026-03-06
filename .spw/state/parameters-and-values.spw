@@ -12,7 +12,7 @@
   ~#entrypoints: [
     "window.spwashi.navigation.initialMode",
     "window.spwashi.featuredIdentity",
-    "window.spwashi.parameterKey",
+    "window.spwashi.storage.parameterKey",
     "window.spwashi.parameters",
     "window.spwashi.values",
     "window.spwashi.superpower"
