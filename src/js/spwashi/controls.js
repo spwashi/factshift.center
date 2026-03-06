@@ -1,4 +1,5 @@
 import { getSpwashiState } from "./state";
+import { isSpwashiMinimalismEnabled as getSpwashiMinimalismEnabled } from "./ui";
 
 export function getSpwashiSimulation() {
   const simulation = getSpwashiState().simulation;
@@ -45,7 +46,7 @@ export function playSpwashiSound(sound) {
 }
 
 export function isSpwashiMinimalismEnabled() {
-  return !!getSpwashiState().minimalism;
+  return getSpwashiMinimalismEnabled();
 }
 
 export function getSpwashiSocket() {

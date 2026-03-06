@@ -2,18 +2,24 @@ import {setDocumentMode}    from "../../modes";
 import {initMainMenuToggle} from "../../ui/main-menu-toggle";
 import {initHotkeyButtons}  from "../../ui/hotkey-buttons";
 import {processPastedText}  from "./handlers/pasted-text";
-import { assignSpwashiState, ensureSpwashiInterface } from "../../spwashi/interface";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { getSpwashiModeOrder } from "../../spwashi/navigation";
+import {
+  getSpwashiKeystrokeOptions,
+  getSpwashiKeystrokeRevealOrder,
+  setSpwashiKeystrokeOptions,
+  setSpwashiKeystrokeRevealOrder,
+} from "../../spwashi/ui";
 
 function initKeystrokeHandlers(options) {
-  assignSpwashiState({ keystrokeOptions: options });
+  setSpwashiKeystrokeOptions(options);
 }
 
 
 export function initKeystrokes() {
   const spwashi = ensureSpwashiInterface();
   initMainMenuToggle();
-  spwashi.keystrokeRevealOrder = spwashi.keystrokeRevealOrder || 0;
+  setSpwashiKeystrokeRevealOrder(getSpwashiKeystrokeRevealOrder() || 0);
 
   function plainKeyHandler(key, e) {
     const shortKeyEntries = getSpwashiModeOrder().map((reflex, i) => [i + 1, () => setDocumentMode(reflex, true, true)]);
@@ -67,7 +73,7 @@ export function initKeystrokes() {
     if (e.shiftKey) return;
 
     if (e.metaKey || e.ctrlKey) {
-      for (let option of spwashi.keystrokeOptions) {
+      for (let option of getSpwashiKeystrokeOptions()) {
         if (key === option.shortcut) {
           e.preventDefault();
           option.callback();
@@ -81,7 +87,7 @@ export function initKeystrokes() {
 
   import('./keystrokes')
     .then(({initialKeyStrokeOptions}) => {
-      assignSpwashiState({ keystrokeOptions: initialKeyStrokeOptions });
+      setSpwashiKeystrokeOptions(initialKeyStrokeOptions);
       initHotkeyButtons();
       initKeystrokeHandlers(initialKeyStrokeOptions);
     })

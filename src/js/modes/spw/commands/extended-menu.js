@@ -1,11 +1,11 @@
 import {initKeystrokes} from "../../../init/hotkeys/_";
-import { assignSpwashiState } from "../../../spwashi/interface";
+import { setSpwashiKeystrokeRevealOrder } from "../../../spwashi/ui";
 
 export const extendMenu = `extended menu`.trim();
 
 export function runMoreMenuOptionsCommand() {
   {
-    assignSpwashiState({ keystrokeRevealOrder: 1 });
+    setSpwashiKeystrokeRevealOrder(1);
     initKeystrokes();
   }
 }

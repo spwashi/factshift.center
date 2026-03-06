@@ -138,6 +138,13 @@ export interface FactshiftNavigationSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftUiSurface {
+  keystrokeOptions: Array<Record<string, unknown>>
+  keystrokeRevealOrder: number
+  minimalism: boolean
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -165,6 +172,7 @@ export interface FactshiftAppState {
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
   navigation: FactshiftNavigationSurface
+  ui: FactshiftUiSurface
   nodeInput: FactshiftNodeInputSurface
   sounds: Record<string, () => HTMLAudioElement>
   selectedNodes: FactshiftSimulationNode[]

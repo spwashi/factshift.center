@@ -13,15 +13,15 @@ const DEFAULT_MODE_ORDER = [
 const noop = () => {}
 const emptyNodeInputSnapshot = () => ({ nodes: [], links: [] })
 
-function defineSpwashiNavigationAlias(spwashi, key) {
+function defineSpwashiNestedAlias(spwashi, surface, key) {
   Object.defineProperty(spwashi, key, {
     configurable: true,
     enumerable: true,
     get() {
-      return spwashi.navigation[key]
+      return spwashi[surface][key]
     },
     set(value) {
-      spwashi.navigation[key] = value
+      spwashi[surface][key] = value
     },
   })
 }
@@ -69,14 +69,13 @@ export function ensureSpwashiInterface() {
   spwashi.callbacks ??= {}
   spwashi.actions ??= {}
   spwashi.navigation ??= {}
+  spwashi.ui ??= {}
   spwashi.nodeInput ??= {}
   spwashi.sounds ??= {}
   spwashi.selectedNodes ??= []
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
   spwashi.__session ??= { i: 0 }
   spwashi.counter ??= 0
-  spwashi.keystrokeOptions ??= []
-  spwashi.keystrokeRevealOrder ??= 0
   spwashi.soundsEnabled ??= false
   spwashi.setItem ??= setStoredItem
   spwashi.getItem ??= getStoredItem
@@ -97,13 +96,19 @@ export function ensureSpwashiInterface() {
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop
   spwashi.navigation.onDataIndexChange ??= spwashi.onDataIndexChange ?? noop
+  spwashi.ui.keystrokeOptions ??= Array.isArray(spwashi.keystrokeOptions) ? spwashi.keystrokeOptions : []
+  spwashi.ui.keystrokeRevealOrder ??= typeof spwashi.keystrokeRevealOrder === 'number' ? spwashi.keystrokeRevealOrder : 0
+  spwashi.ui.minimalism ??= !!spwashi.minimalism
   spwashi.nodeInput.refresh ??= noop
   spwashi.nodeInput.read ??= emptyNodeInputSnapshot
 
-  defineSpwashiNavigationAlias(spwashi, 'modeOrder')
-  defineSpwashiNavigationAlias(spwashi, 'initialMode')
-  defineSpwashiNavigationAlias(spwashi, 'onModeChange')
-  defineSpwashiNavigationAlias(spwashi, 'onDataIndexChange')
+  defineSpwashiNestedAlias(spwashi, 'navigation', 'modeOrder')
+  defineSpwashiNestedAlias(spwashi, 'navigation', 'initialMode')
+  defineSpwashiNestedAlias(spwashi, 'navigation', 'onModeChange')
+  defineSpwashiNestedAlias(spwashi, 'navigation', 'onDataIndexChange')
+  defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeOptions')
+  defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeRevealOrder')
+  defineSpwashiNestedAlias(spwashi, 'ui', 'minimalism')
 
   return spwashi
 }

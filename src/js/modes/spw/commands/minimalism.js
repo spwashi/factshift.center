@@ -1,9 +1,9 @@
 import {toggleInterfaceDepthOptions} from "../../../util/toggle-interface-depth";
-import { assignSpwashiState } from "../../../spwashi/interface";
+import { setSpwashiMinimalism } from "../../../spwashi/ui";
 
 export function runMinimalismCommand() {
   {
-    assignSpwashiState({ minimalism: true });
+    setSpwashiMinimalism(true);
     toggleInterfaceDepthOptions();
     document.body.dataset.displaymode = 'nodes';
     return;

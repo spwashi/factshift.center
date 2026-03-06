@@ -7,7 +7,7 @@ import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 
 import {clearActiveNodes} from "../../init/hotkeys/handlers/clear-active-nodes";
 import {loadParameters}   from "../../init/parameters/read";
-import { assignSpwashiState } from "../../spwashi/interface";
+import { setSpwashiKeystrokeRevealOrder } from "../../spwashi/ui";
 import { getSpwashiParameters } from "../../spwashi/parameters";
 import { getSpwashiState } from "../../spwashi/state";
 
@@ -128,7 +128,7 @@ stories.options = {
     {
       delay: 1000, payload: {
         effect: () => {
-          assignSpwashiState({ keystrokeRevealOrder: 1 });
+          setSpwashiKeystrokeRevealOrder(1);
         }
       }
     },
