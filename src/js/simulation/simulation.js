@@ -1,6 +1,7 @@
 import {NODE_MANAGER}                          from "./nodes/nodes";
 import {forceSimulation}                       from "d3";
 import {getNodeImageHref}                      from "./nodes/attr/href";
+import {clearLinkCollection}                   from "./edges/management/index.js";
 import {clearNodeCollection}                   from "./nodes/management/index.js";
 import {getDefaultRects}                       from "./rects/data/default";
 import {initSvgProperties, simulationElements} from "./basic";
@@ -16,7 +17,7 @@ function initNodes() {
 }
 
 function initEdges() {
-  window.spwashi.links = [];
+  clearLinkCollection();
 }
 
 function initRects() {

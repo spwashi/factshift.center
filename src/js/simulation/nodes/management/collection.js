@@ -4,7 +4,6 @@ function getSpwashiGlobal() {
   }
 
   window.spwashi.nodes = window.spwashi.nodes || [];
-  window.spwashi.links = window.spwashi.links || [];
 
   return window.spwashi;
 }
@@ -16,15 +15,6 @@ export function getNodeCollection() {
 export function setNodeCollection(nodes) {
   getSpwashiGlobal().nodes = nodes;
   return nodes;
-}
-
-export function getLinkCollection() {
-  return getSpwashiGlobal().links;
-}
-
-export function setLinkCollection(links) {
-  getSpwashiGlobal().links = links;
-  return links;
 }
 
 export function mapNodeCollection(fn) {

@@ -56,6 +56,16 @@
   ~#role: "Own the active node collection and centralize global node mutations behind compatibility wrappers."
 }
 
+^"edge_collection"{
+  ~#sources: [
+    "../../src/js/simulation/edges/management/collection.js",
+    "../../src/js/simulation/edges/management/mutation.js",
+    "../../src/js/simulation/edges/data/select.js",
+    "../../src/js/simulation/edges/data/set.js"
+  ]
+  ~#role: "Own the active link collection and centralize link mutations behind compatibility wrappers."
+}
+
 ^"node_model"{
   ~#sources: [
     "../../src/js/simulation/nodes/model/init.js",

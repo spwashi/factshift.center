@@ -1,3 +1,5 @@
+import { getLinkCollection } from "../management/collection.js";
+
 export function getAllLinks() {
-  return window.spwashi.links;
+  return getLinkCollection();
 }

@@ -1,8 +1,10 @@
 import {
-  getLinkCollection,
   getNodeCollection,
-  setLinkCollection,
 } from "../management/collection.js";
+import {
+  getLinkCollection,
+  setLinkCollection,
+} from "../../edges/management/collection.js";
 import {
   clearNodeCollection,
   filterNodeCollection,

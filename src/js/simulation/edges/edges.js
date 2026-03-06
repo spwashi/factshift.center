@@ -1,8 +1,8 @@
 import {linkBySpwParts} from "./data/link-spw";
-import {pushLink}       from "./data/pushLink";
+import {appendLinks}    from "./management/mutation.js";
 
 function init(nodes) {
-  return pushLink(window.spwashi.links, ...linkBySpwParts(nodes));
+  return appendLinks(...linkBySpwParts(nodes));
 }
 
 function update(g, links) {
