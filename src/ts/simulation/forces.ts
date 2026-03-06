@@ -38,7 +38,7 @@ function getAppState(): FactshiftAppState {
 }
 
 function getSimulation() {
-  const simulation = getAppState().simulation
+  const simulation = getAppState().simulationState.instance
 
   if (!simulation) {
     throw new Error('window.spwashi.simulation is not initialized')

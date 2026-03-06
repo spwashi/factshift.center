@@ -6,8 +6,8 @@
     "window.spwashi.nodes",
     "window.spwashi.links",
     "window.spwashi.rects",
-    "window.spwashi.simulation",
-    "window.spwashi.reinit"
+    "window.spwashi.simulationState.instance",
+    "window.spwashi.simulationState.reinit"
   ]
 }
 
@@ -100,34 +100,33 @@
 
 ^"render_cycle"{
   ~#sources: [
-    "../../src/js/spwashi/state.js",
-    "../../src/js/spwashi/controls.js",
+    "../../src/js/spwashi/simulation-state.js",
     "../../src/js/simulation/reinit.js",
     "../../src/js/simulation/basic.js",
     "../../src/ts/simulation/render/pipeline.ts",
     "../../src/ts/simulation/render/frame.ts"
   ]
   ~#keys: [
-    "window.spwashi.tick",
-    "window.spwashi.internalTicker",
-    "window.spwashi.counter"
+    "window.spwashi.simulationState.tick",
+    "window.spwashi.simulationState.internalTicker",
+    "window.spwashi.simulationState.counter"
   ]
 }
 
 ^"selection_and_lookup"{
   ~#sources: [
-    "../../src/js/spwashi/controls.js",
-    "../../src/js/spwashi/storage.js",
+    "../../src/js/spwashi/editor-state.js",
+    "../../src/js/spwashi/simulation-state.js",
     "../../src/js/simulation/nodes/management/index.js",
     "../../src/js/simulation/nodes/management/collection.js",
     "../../src/js/simulation/nodes/data/selectors/multiple.js",
     "../../src/js/simulation/nodes/data/set.js"
   ]
   ~#keys: [
-    "window.spwashi.clearCachedNodes",
-    "window.spwashi.getNode",
-    "window.spwashi.getNodeImageHref",
-    "window.spwashi.selectedNodes"
+    "window.spwashi.simulationState.clearCachedNodes",
+    "window.spwashi.simulationState.getNode",
+    "window.spwashi.simulationState.getNodeImageHref",
+    "window.spwashi.editorState.selectedNodes"
   ]
 }
 

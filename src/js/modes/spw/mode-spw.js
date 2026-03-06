@@ -7,7 +7,13 @@ import {initSpwParseField, processSpwInput} from "./process-spw-input";
 import {initPageImage}                      from "../../ui/page-image";
 import {mapNodes, pushNode}                 from "../../simulation/nodes/data/operate";
 import {getDocumentDataIndex}               from "../dataindex/util";
-import { assignSpwashiState, ensureSpwashiInterface } from "../../spwashi/interface";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
+import {
+  getSpwashiPerspectiveMap,
+  setSpwashiEditor,
+  setSpwashiPerspectiveMap,
+} from "../../spwashi/editor-state";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../spwashi/storage";
 
 const parseSpw = (text) => {
@@ -28,13 +34,14 @@ const parseSpw = (text) => {
 
 function appendIdentities(perspective, identities, tokenObj) {
   const spwashi = ensureSpwashiInterface();
-  if (!spwashi.perspectiveMap.has(perspective)) {
-    spwashi.perspectiveMap.set(perspective, {
+  const perspectiveMap = getSpwashiPerspectiveMap();
+  if (!perspectiveMap.has(perspective)) {
+    perspectiveMap.set(perspective, {
       identities: new Set(),
       tokenObj:   {},
     });
   }
-  const perspectiveDict = spwashi.perspectiveMap.get(perspective);
+  const perspectiveDict = perspectiveMap.get(perspective);
   const newIdentities   = identities.filter(identity => !perspectiveDict.identities.has(identity));
   newIdentities.forEach(identity => {
     perspectiveDict.identities.add(identity);
@@ -50,13 +57,13 @@ function getTokenObj(identities) {
 export function initializeSpwParseField() {
   const spwashi = ensureSpwashiInterface();
   initPageImage();
-  assignSpwashiState({ perspectiveMap: new Map() });
+  setSpwashiPerspectiveMap(new Map());
   const perspective             = getDocumentDataIndex();
   const identities              = mapNodes(node => node.identity);
   appendIdentities(perspective, identities, getTokenObj(identities));
 
   const spwInput           = initSpwParseField();
-  assignSpwashiState({ spwEditor: spwInput });
+  setSpwashiEditor(spwInput);
   if (!spwInput) {
     spwashi.callbacks.acknowledgeLonging('wondering about spw input')
     return;
@@ -75,7 +82,7 @@ export function initializeSpwParseField() {
     const newNodes = JSON.parse(JSON.stringify(parsed));
     newNodes.forEach(NODE_MANAGER.processNode);
     pushNode(...newNodes);
-    spwashi.reinit();
+    reinitSpwashi();
     initFocalSquare().focus();
   }
 }

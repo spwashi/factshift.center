@@ -4,7 +4,7 @@ import {appendLinks}     from "../../../simulation/edges/management/index.js";
 import {processNode}     from "../../../simulation/nodes/data/process";
 import {processSpwInput} from "../process-spw-input";
 import { getSpwashiParameters } from "../../../spwashi/parameters";
-import { getSpwashiState } from "../../../spwashi/state";
+import { reinitSpwashi } from "../../../spwashi/simulation-state";
 
 const groupNodeMap = {};
 
@@ -26,7 +26,6 @@ function getGroupNode(group, searchDict) {
 }
 
 export function runGroupCommand(sideEffects) {
-  const spwashi = getSpwashiState();
   const parameters = getSpwashiParameters();
   const width         = parameters.width;
   const height        = parameters.height;
@@ -58,7 +57,7 @@ export function runGroupCommand(sideEffects) {
   });
   pushNode(...groupNodes.map(processNode));
   sideEffects.nodesImpacted.push(...groupNodes);
-  spwashi.reinit();
+  reinitSpwashi();
   nodes.forEach(node => {
     const groupNode = groupNodeMap[node.colorindex];
     if (node === groupNode) return;

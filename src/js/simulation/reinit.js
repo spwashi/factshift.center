@@ -5,6 +5,10 @@ import {
   assignSpwashiState,
   ensureSpwashiInterface,
 } from "../spwashi/interface.js";
+import {
+  getSpwashiSimulation,
+  getSpwashiSimulationState,
+} from "../spwashi/simulation-state.js";
 
 async function loadRenderPipeline() {
   const { createSimulationRenderPipeline } = await import("../../ts/simulation/render/pipeline");
@@ -23,7 +27,7 @@ export async function reinit() {
     const renderPipeline = await loadRenderPipeline();
     const scene = renderPipeline.createScene(spwashi);
 
-    const simulation = spwashi.simulation;
+    const simulation = getSpwashiSimulation();
     renderPipeline.bindScene(scene, simulation);
 
     // Initialize forces for the simulation
@@ -33,7 +37,7 @@ export async function reinit() {
     assignSpwashiBindings({ tick, internalTicker });
 
     // Attach the ticker to the simulation's 'tick' event
-    simulation.on('tick', spwashi.internalTicker);
+    simulation.on('tick', getSpwashiSimulationState().internalTicker);
 
     // Update the output element with current parameters
     const outputElement = document.querySelector('#output');

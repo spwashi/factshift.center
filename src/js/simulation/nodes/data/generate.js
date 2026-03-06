@@ -1,10 +1,9 @@
 import {pushNode} from "./operate";
 import {processNode} from "./process";
 import { getSpwashiNodeParameters, getSpwashiParameters } from "../../../spwashi/parameters";
-import { getSpwashiState } from "../../../spwashi/state";
+import { reinitSpwashi } from "../../../spwashi/simulation-state";
 
 export const generateNodes = (n) => {
-  const spwashi = getSpwashiState();
   const parameters = getSpwashiParameters();
   const nodeParameters = getSpwashiNodeParameters();
   const count = n || nodeParameters.count;
@@ -16,6 +15,6 @@ export const generateNodes = (n) => {
     }
   }));
   pushNode(...nodes.map(processNode));
-  spwashi.reinit();
+  reinitSpwashi();
   return nodes;
 }

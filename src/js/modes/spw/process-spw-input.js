@@ -4,6 +4,10 @@ import {processNode}                 from "../../simulation/nodes/data/process";
 import {NODE_MANAGER}                from "../../simulation/nodes/nodes";
 import {forEachNode}                 from "../../simulation/nodes/data/operate";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
+import {
+  replaceSpwashiSelectedNodes,
+} from "../../spwashi/editor-state";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { getSpwashiItem } from "../../spwashi/storage";
 
 export function initSpwParseField() {
@@ -71,14 +75,15 @@ export function processSpwInput(inputValue) {
     processLine(line, sideEffects);
   });
 
-  spwashi.selectedNodes = [];
+  const selectedNodes = [];
   sideEffects.nodesSelected.forEach(node => {
     node.selected    = true;
     node.stroke      = 'var(--accent-color-main)';
     node.strokeWidth = 10;
     node.r           = 40;
-    spwashi.selectedNodes.push(node);
+    selectedNodes.push(node);
   })
+  replaceSpwashiSelectedNodes(selectedNodes);
   sideEffects.nodesAdded.forEach(node => {
     NODE_MANAGER.normalize(node);
     processNode(node);
@@ -92,7 +97,7 @@ export function processSpwInput(inputValue) {
   });
 
   if (sideEffects.physicsChange) {
-    spwashi.reinit();
+    reinitSpwashi();
   }
 
   return {

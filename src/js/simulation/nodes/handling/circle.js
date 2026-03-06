@@ -8,10 +8,9 @@ import { cacheNode } from "../data/store";
 import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
-import { getSpwashiState } from "../../../spwashi/state";
+import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 
 function handleSuperpowerAction(d, intent) {
-  const spwashi = getSpwashiState();
   const superpower = getSpwashiSuperpower();
   switch (superpower.name) {
     case 'hyperlink': {
@@ -23,7 +22,7 @@ function handleSuperpowerAction(d, intent) {
     case 'prune': {
       removeNodeFromCollection(d);
       removeNodeEdges(d);
-      spwashi.reinit();
+      reinitSpwashi();
       break;
     }
     case 'alert': {
@@ -84,7 +83,6 @@ export function handleCircleInteraction(e, d) {
 }
 
 export function createCircleDragBehavior() {
-  const spwashi = getSpwashiState();
   return drag()
       .on('start', (e, node) => {
         node.x = e.x;
@@ -97,7 +95,7 @@ export function createCircleDragBehavior() {
         node.ondrag(e, node);
       })
       .on('end', (e, node) => {
-        spwashi.tick();
+        tickSpwashi();
         delete node.ondrag;
         cacheNode(node);
       });

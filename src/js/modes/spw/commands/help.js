@@ -1,6 +1,6 @@
 import {pushNode} from "../../../simulation/nodes/data/operate";
 import { getSpwashiParameters } from "../../../spwashi/parameters";
-import { getSpwashiState } from "../../../spwashi/state";
+import { reinitSpwashi } from "../../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../../spwashi/storage";
 
 const helpText = [
@@ -9,7 +9,6 @@ const helpText = [
 ];
 
 export function pushHelpTopics(yPos) {
-  const spwashi = getSpwashiState();
   const topics = [
     {
       id:          'help--home',
@@ -23,7 +22,7 @@ export function pushHelpTopics(yPos) {
     node.fy = yPos;
     return node;
   }));
-  spwashi.reinit();
+  reinitSpwashi();
 }
 
 export function runHelpCommand(sideEffects) {

@@ -2,17 +2,17 @@
 
 ^"editor_surface"{
   ~#sources: [
+    "../../src/js/spwashi/editor-state.js",
     "../../src/js/spwashi/storage.js",
-    "../../src/js/spwashi/controls.js",
     "../../src/js/modes/spw/mode-spw.js",
     "../../src/js/modes/spw/process-spw-input.js",
     "../../src/js/ui/h1.js",
     "../../src/js/ui/page-image.js"
   ]
   ~#keys: [
-    "window.spwashi.spwEditor",
-    "window.spwashi.selectedNodes",
-    "window.spwashi.perspectiveMap",
+    "window.spwashi.editorState.element",
+    "window.spwashi.editorState.selectedNodes",
+    "window.spwashi.editorState.perspectiveMap",
     "parameters.spw-parse-field",
     "parameters.page-image.url"
   ]

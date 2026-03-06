@@ -4,6 +4,7 @@ import {logMainEvent}       from "./nodes/handling/log";
 import {selectNodesInRect}  from "./nodes/data/selectors/multiple";
 import {simulationElements} from "./basic";
 import { assignSpwashiState, ensureSpwashiInterface } from "../spwashi/interface.js";
+import { reinitSpwashi } from "../spwashi/simulation-state.js";
 
 const nodeG_offset    = {x: 0, y: 0};
 const nodeG_transform = {x: 0, y: 0};
@@ -20,7 +21,7 @@ export function initSvgEvents(svg) {
                 if (e.sourceEvent.shiftKey) {
                   spwashi.parameters.forces._charge = spwashi.parameters.forces._charge || spwashi.parameters.forces.charge;
                   spwashi.parameters.forces.charge  = spwashi.parameters.forces._charge * factor;
-                  spwashi.reinit();
+                  reinitSpwashi();
                 } else {
                   forEachNode(node => {
                     node.private._r = node.private._r || node.r
@@ -80,7 +81,7 @@ export function initSvgEvents(svg) {
           node.charge = -1000;
         });
         spwashi.rects.splice(spwashi.rects.indexOf(rect), 1);
-        spwashi.reinit();
+        reinitSpwashi();
         rect = null;
         logMainEvent('mouseup:' + e.y + ' ' + e.x);
       });

@@ -69,7 +69,7 @@ async function loadRenderManagers(): Promise<RenderManagers> {
 
 function getSimulation(
   simulation: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
-    | undefined = getSpwashiState().simulation
+    | undefined = getSpwashiState().simulationState.instance
 ): Simulation<FactshiftSimulationNode, FactshiftSimulationLink> {
   if (!simulation) {
     throw new Error('window.spwashi.simulation is not initialized')
@@ -98,7 +98,7 @@ export async function createSimulationRenderPipeline(): Promise<SimulationRender
 
       const internalTicker = () => {
         const spwashi = getSpwashiState()
-        spwashi.counter = (spwashi.counter ?? 0) + 1
+        spwashi.simulationState.counter = (spwashi.simulationState.counter ?? 0) + 1
         renderFrame(scene)
       }
 

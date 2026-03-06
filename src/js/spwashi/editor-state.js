@@ -15,3 +15,18 @@ export function getSpwashiPerspectiveMap() {
 export function getSpwashiEditor() {
   return getSpwashiEditorState().element;
 }
+
+export function setSpwashiEditor(element) {
+  getSpwashiEditorState().element = element;
+  return element;
+}
+
+export function setSpwashiPerspectiveMap(perspectiveMap) {
+  getSpwashiEditorState().perspectiveMap = perspectiveMap;
+  return perspectiveMap;
+}
+
+export function replaceSpwashiSelectedNodes(selectedNodes) {
+  getSpwashiEditorState().selectedNodes = selectedNodes;
+  return selectedNodes;
+}

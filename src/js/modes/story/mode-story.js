@@ -9,7 +9,7 @@ import {clearActiveNodes} from "../../init/hotkeys/handlers/clear-active-nodes";
 import {loadParameters}   from "../../init/parameters/read";
 import { setSpwashiKeystrokeRevealOrder } from "../../spwashi/ui";
 import { getSpwashiParameters } from "../../spwashi/parameters";
-import { getSpwashiState } from "../../spwashi/state";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
 
 const clearFxFy = d => d.fx = d.fy = undefined;
 const fixX      = (d, i) => d.fy = 75 * (i + 1);
@@ -24,7 +24,6 @@ async function* loopOverTimeEntries(events) {
 }
 
 async function executeEvents(events) {
-  const spwashi = getSpwashiState();
   for await (const payload of loopOverTimeEntries(events)) {
     if (payload.effect) {
       payload.effect();
@@ -36,7 +35,7 @@ async function executeEvents(events) {
       const nodes = payload.nodes.map(processNode).map(NODE_MANAGER.normalize);
       pushNode(...nodes);
     }
-    spwashi.reinit();
+    reinitSpwashi();
   }
 }
 

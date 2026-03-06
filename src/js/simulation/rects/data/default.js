@@ -5,30 +5,35 @@ import {
   getSpwashiParameters,
 } from "../../../spwashi/parameters";
 import { getSpwashiState } from "../../../spwashi/state";
+import {
+  getSpwashiSimulation,
+  getSpwashiSimulationCounter,
+} from "../../../spwashi/simulation-state";
 
 export function getDefaultRects() {
   const spwashi = getSpwashiState();
   const parameters = getSpwashiParameters();
   const forces = getSpwashiForces();
   const nodeParameters = getSpwashiNodeParameters();
+  const simulation = getSpwashiSimulation();
   return [
     {
       title: 'Counter',
       x:     0,
       width: 0,
-      calc:  d => d.width = spwashi.counter * 1
+      calc:  d => d.width = getSpwashiSimulationCounter() * 1
     },
     {
       title: 'Alpha',
       x:     0,
       width: 0,
-      calc:  d => d.width = spwashi.simulation.alpha() * (parameters.width || 0)
+      calc:  d => d.width = simulation.alpha() * (parameters.width || 0)
     },
     {
       title: 'Alpha Decay',
       x:     0,
       width: 0,
-      calc:  d => d.width = spwashi.simulation.alphaDecay() * (parameters.width || 0)
+      calc:  d => d.width = simulation.alphaDecay() * (parameters.width || 0)
     },
     {
       title: 'Charge',
@@ -43,7 +48,7 @@ export function getDefaultRects() {
       title: 'Velocity Decay',
       x:     0,
       width: 0,
-      calc:  d => d.width = spwashi.simulation.velocityDecay() * (parameters.width || 0)
+      calc:  d => d.width = simulation.velocityDecay() * (parameters.width || 0)
     },
     {
       title: 'Zoom',

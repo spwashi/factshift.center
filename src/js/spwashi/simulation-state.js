@@ -24,6 +24,10 @@ export function clearCachedSpwashiNodes() {
   return getSpwashiSimulationState().clearCachedNodes?.();
 }
 
+export function getSpwashiSimulationCounter() {
+  return getSpwashiSimulationState().counter;
+}
+
 export function getSpwashiNode(id, colorindex) {
   return getSpwashiSimulationState().getNode?.(id, colorindex);
 }
