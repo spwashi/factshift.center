@@ -39,6 +39,40 @@
   ~#role: "Preserve per-frame update order: rect calc, edges, nodes, then rect DOM updates."
 }
 
+^"node_management"{
+  ~#source: "../../src/js/simulation/nodes/management/index.js"
+  ~#role: "Preserve the NODE_MANAGER facade while delegating to model and render submodules."
+}
+
+^"node_model"{
+  ~#sources: [
+    "../../src/js/simulation/nodes/model/init.js",
+    "../../src/js/simulation/nodes/data/normalize.js",
+    "../../src/js/simulation/nodes/data/process.js"
+  ]
+  ~#role: "Normalize and prepare node state before the simulation and joins consume it."
+}
+
+^"node_render"{
+  ~#sources: [
+    "../../src/js/simulation/nodes/render/join.js",
+    "../../src/js/simulation/nodes/ui/circle.js",
+    "../../src/js/simulation/nodes/ui/image.js",
+    "../../src/js/simulation/nodes/ui/text.js"
+  ]
+  ~#role: "Own the D3 join and per-surface SVG updates for nodes."
+}
+
+^"node_handling"{
+  ~#sources: [
+    "../../src/js/simulation/nodes/handling/circle.js",
+    "../../src/js/simulation/nodes/handling/image.js",
+    "../../src/js/simulation/nodes/handling/text.js",
+    "../../src/js/simulation/nodes/handling/log.js"
+  ]
+  ~#role: "Isolate interaction handlers, drag behavior, and node event logging from the render joins."
+}
+
 ^"render_cycle"{
   ~#sources: [
     "../../src/js/simulation/reinit.js",

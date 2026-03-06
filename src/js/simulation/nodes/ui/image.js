@@ -1,42 +1,8 @@
-import { cacheNode } from "../data/store";
 import { getNodeStrokeColor } from "../attr/colors";
-import { drag } from "d3";
-
-// Helper function to handle dragging nodes
-function onDrag(event, d) {
-  d.image.offsetX += event.dx;
-  d.image.offsetY += event.dy;
-}
-
-// Helper function to handle the end of drag interactions
-function onDragEnd(event, d) {
-  cacheNode(d);
-}
-
-// Helper function to handle clicks based on the superpower
-function onNodeClick(event, d) {
-  if (event.defaultPrevented) return;
-  let intent = window.spwashi.superpower.intent;
-  if (event.shiftKey) {
-    intent *= -1;
-  }
-
-  switch (window.spwashi.superpower.name) {
-    case 'grow':
-      d.image.r = d.image.r || d.r;
-      d.image.r += intent;
-      break;
-    case 'shrink':
-      d.image.r = d.image.r || d.r;
-      d.image.r -= intent;
-      break;
-    case 'colorindex':
-      if (isNaN(d.colorindex)) d.colorindex = 1;
-      d.colorindex += intent;
-      break;
-  }
-  cacheNode(d);
-}
+import {
+  createImageDragBehavior,
+  handleImageNodeClick,
+} from "../handling/image";
 
 // Main function to create an image node with interactions
 export function makeImage(g) {
@@ -55,16 +21,12 @@ export function makeImage(g) {
       .attr('y', d => d.y + d.image.offsetY)
       .attr('stroke', getNodeStrokeColor)
       .attr('stroke-width', 2)
-      .call(drag()
-          .on('start', () => {})
-          .on('drag', onDrag)
-          .on('end', onDragEnd)
-      )
+      .call(createImageDragBehavior())
       .on('error', (event, d) => {
         d.image.href = null;
         d.image.r = 0;
       })
-      .on('click', onNodeClick);
+      .on('click', handleImageNodeClick);
 
   return g;
 }

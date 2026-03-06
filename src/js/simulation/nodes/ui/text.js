@@ -1,19 +1,5 @@
 import { getNodeText } from "../attr/colors";
-import { logMainEvent } from "./circle";
-import { drag } from "d3";
-
-// Event handler for dragging text
-function onTextDrag(event, d) {
-    d.fx = event.x;
-    d.fy = event.y;
-}
-
-// Event handler for starting drag
-function onTextDragStart(event, d) {
-    d.text.fx = d.text.fx || 0;
-    d.text.fy = d.text.fy || 0;
-    logMainEvent('clicked: ' + d.id, JSON.stringify(d, null, 3));
-}
+import { createTextDragBehavior } from "../handling/text";
 
 // Function to create text elements and add drag interactions
 export function makeText(g) {
@@ -24,10 +10,7 @@ export function makeText(g) {
     const text = a.append('text')
         .attr('x', d => d.x)
         .attr('font-size', d => d.text.fontSize || d.r)
-        .call(drag()
-            .on('start', onTextDragStart)
-            .on('drag', onTextDrag)
-            .on('end', () => {}));
+        .call(createTextDragBehavior());
 
     text.selectAll('tspan')
         .data(d => getNodeText(d)?.split('\n').map((line, i) => ({ node: d, i, text: line })))
