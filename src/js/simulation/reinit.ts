@@ -1,3 +1,5 @@
+import type { SimulationRenderPipeline } from "../../ts/simulation/render/pipeline";
+
 import { initializeForces } from "./forces";
 import { initSvgProperties, simulationElements } from "./basic";
 import {
@@ -10,13 +12,13 @@ import {
   getSpwashiSimulationState,
 } from "../spwashi/simulation-state";
 
-async function loadRenderPipeline() {
+async function loadRenderPipeline(): Promise<SimulationRenderPipeline> {
   const { createSimulationRenderPipeline } = await import("../../ts/simulation/render/pipeline");
   return createSimulationRenderPipeline();
 }
 
 // Reinitialize the simulation
-export async function reinit() {
+export async function reinit(): Promise<void> {
   const spwashi = ensureSpwashiInterface();
   try {
     // Initialize SVG properties
@@ -37,17 +39,17 @@ export async function reinit() {
     assignSpwashiBindings({ tick, internalTicker });
 
     // Attach the ticker to the simulation's 'tick' event
-    simulation.on('tick', getSpwashiSimulationState().internalTicker);
+    simulation.on('tick', internalTicker);
 
     // Update the output element with current parameters
-    const outputElement = document.querySelector('#output');
+    const outputElement = document.querySelector<HTMLElement>('#output');
     if (!outputElement) {
       spwashi.callbacks.acknowledgeLonging('wondering about output');
       return;
     }
     outputElement.innerHTML = JSON.stringify(spwashi.parameters, null, 2);
 
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Error during reinit:', error);
     spwashi.callbacks.acknowledgeLonging('Error during reinit');
   }

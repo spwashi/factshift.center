@@ -1,0 +1,73 @@
+import { forceSimulation } from "d3";
+
+import type {
+  FactshiftAppState,
+  FactshiftSimulationLink,
+  FactshiftSimulationNode,
+  FactshiftSimulationStateSurface,
+} from "../../ts/types/global";
+
+import { getNodeImageHref } from "./nodes/attr/href";
+import { clearLinkCollection } from "./edges/management/index.js";
+import { initSvgEvents } from "./events";
+import { NODE_MANAGER } from "./nodes/nodes";
+import { clearNodeCollection } from "./nodes/management/index.js";
+import {
+  assignSpwashiBindings,
+  assignSpwashiState,
+  ensureSpwashiInterface,
+} from "../spwashi/interface";
+import { setSpwashiItem } from "../spwashi/storage";
+import { initSvgProperties, simulationElements } from "./basic";
+import { getDefaultRects } from "./rects/data/default";
+
+function initNodes(): void {
+  assignSpwashiBindings({
+    clearCachedNodes: () => {
+      setSpwashiItem("nodes", []);
+    },
+    getNodeImageHref,
+    getNode: ((id: unknown, perspective?: unknown) =>
+      NODE_MANAGER.getNode(id, perspective as never)) as NonNullable<
+      FactshiftSimulationStateSurface["getNode"]
+    >,
+  });
+  clearNodeCollection();
+}
+
+function initEdges(): void {
+  clearLinkCollection();
+}
+
+function initRects(): void {
+  assignSpwashiState({ rects: getDefaultRects() as FactshiftAppState["rects"] });
+}
+
+export function initSimulationRoot(): void {
+  ensureSpwashiInterface();
+
+  // default handler for refreshing the simulation
+  assignSpwashiBindings({
+    reinit: () => console.log("reinit not yet defined"),
+  });
+
+  // try to prevent FOUC
+  initSvgProperties(simulationElements.svg);
+
+  // initialize base simulation data
+  initNodes();
+  initEdges();
+  initRects();
+
+  // d3 force simulation
+  assignSpwashiState({
+    simulation: forceSimulation<FactshiftSimulationNode, FactshiftSimulationLink>(),
+  });
+
+  // initialize simulation update
+  import("./reinit")
+    .then(({reinit}) => {
+      assignSpwashiBindings({ reinit });
+      reinit();
+    });
+}

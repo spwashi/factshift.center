@@ -1,7 +1,7 @@
 # FactShift simulation state
 
 ^"roots"{
-  ~#source: "../../src/js/simulation/simulation.js"
+  ~#source: "../../src/js/simulation/simulation.ts"
   ~#entrypoints: [
     "window.spwashi.nodes",
     "window.spwashi.links",
@@ -101,7 +101,7 @@
 ^"render_cycle"{
   ~#sources: [
     "../../src/js/spwashi/simulation-state.ts",
-    "../../src/js/simulation/reinit.js",
+    "../../src/js/simulation/reinit.ts",
     "../../src/js/simulation/basic.js",
     "../../src/ts/simulation/render/pipeline.ts",
     "../../src/ts/simulation/render/frame.ts"
