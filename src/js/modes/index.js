@@ -9,6 +9,7 @@ export const setDocumentMode = (mode, doToggle = true, direct = false) => {
 };
 
 export function initializeModeSelection(starterMode) {
+  const modeNavigationFeature = 'mode-navigation';
   const menu     = document.querySelector('#mainmenu-shortcuts ol');
   if (!menu) {
     window.spwashi.callbacks.acknowledgeLonging('wondering about menu')
@@ -19,9 +20,11 @@ export function initializeModeSelection(starterMode) {
     const li                    = document.createElement('li');
     li.dataset.modeAction       = mode;
     li.dataset.interfaceElement = 'main-menu';
+    li.dataset.spwFeature       = modeNavigationFeature;
     const button                = document.createElement('button');
     button.id                   = `mode-selector--${mode}`;
     button.innerText            = mode;
+    button.dataset.spwFeature   = modeNavigationFeature;
     li.appendChild(button);
     menu.appendChild(li);
   });

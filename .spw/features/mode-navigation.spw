@@ -55,9 +55,9 @@
 }
 
 ^"migration"{
-  phase: "scaffolded"
-  ~#notes: "The feature contract is documented before runtime selectors are shadowed."
-  ~#next: "Add data-spw-feature markers to navigation-owned roots while preserving the legacy keys."
+  phase: "shadowed"
+  ~#notes: "Canonical feature markers are present on navigation-owned roots, but legacy selectors remain authoritative."
+  ~#next: "Adopt data-spw-feature in any new navigation selectors before removing old attributes."
 }
 
 ^"tests"{

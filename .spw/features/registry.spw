@@ -14,7 +14,7 @@
   mode_navigation: {
     @spec: ~"./mode-navigation.spw"
     @state_surface: ~"../state/ui-and-navigation.spw"
-    status: "scaffolded"
+    status: "shadowed"
     scope: "body, menu, hotkey, focal navigation"
     pilot: true
   }
