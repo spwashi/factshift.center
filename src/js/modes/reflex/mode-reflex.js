@@ -11,6 +11,7 @@ import {getAllNodes}           from "../../simulation/nodes/data/selectors/multi
 import {linkToCenter}          from "../../simulation/edges/data/link-center";
 import {getDocumentDataIndex}  from "../dataindex/util";
 import {boonConcept, boonNode} from "../spw/commands/boon";
+import { assignSpwashiBindings, ensureSpwashiInterface } from "../../spwashi/interface";
 
 const dataindexPrefix = 'spwashi-action-';
 
@@ -27,98 +28,99 @@ export function getModifiedActionIndex(index, modifier = 1) {
 
 
 export function initializeReflexMode() {
-  window.spwashi.boon = (nodeTimeout, nodeCount = window.spwashi.parameters.nodes.count) => {
-    async function* loop(timeout = 100, count = window.spwashi.parameters.nodes.count) {
-      for (let i = 0; i < count; i++) {
-        yield i;
-        await new Promise(r => setTimeout(r, timeout));
-      }
-    }
+  const spwashi = ensureSpwashiInterface();
 
-    async function run() {
-      let nodes = [];
-      for await (const i of loop(nodeTimeout, nodeCount)) {
-        const node       = boonConcept['@node'](i, nodeCount);
-        pushNode(node);
-        window.spwashi.reinit();
-        nodes.push(node);
-      }
-      return nodes;
-    }
-
-    return run();
-  };
-  window.spwashi.bane = (data) => {
-    async function* timeoutLoop(timeout, iterations) {
-      let iterable = data || getAllNodes();
-      for (let i = 100; i--; i > 0) {
-        for (let node of iterable) {
-          yield node;
+  assignSpwashiBindings({
+    boon(nodeTimeout, nodeCount = spwashi.parameters.nodes.count) {
+      async function* loop(timeout = 100, count = spwashi.parameters.nodes.count) {
+        for (let i = 0; i < count; i++) {
+          yield i;
           await new Promise(r => setTimeout(r, timeout));
         }
       }
-    }
 
-    async function run() {
-      let nodes = [];
-      for await (const node of timeoutLoop(10, 13)) {
-        node.r = Math.min(node.r * Math.random(), 100);
-        node.r = Math.max(node.r * Math.random(), 10);
+      async function run() {
+        let nodes = [];
+        for await (const i of loop(nodeTimeout, nodeCount)) {
+          const node = boonConcept['@node'](i, nodeCount);
+          pushNode(node);
+          spwashi.reinit();
+          nodes.push(node);
+        }
+        return nodes;
       }
-      return nodes;
-    }
 
-    return run();
-  }
-  window.spwashi.bone = () => {
-    const nodeBuckets = new Map();
-    for (let node of getNodeCollection()) {
-      const bucket = nodeBuckets.get(node.colorindex) || [];
-      bucket.push(node);
-      nodeBuckets.set(node.colorindex, bucket);
-    }
-
-
-    [...nodeBuckets.values()].forEach(arr => {
-      let prev;
-      let first;
-      for (let node of arr) {
-        first      = first || node;
-        let target = window.spwashi.getNode(prev?.id);
-        let source = window.spwashi.getNode(node.id);
-        const link = {
-          source:     source,
-          target:     target,
-          colorindex: source.colorindex,
-          strength:   window.spwashi.parameters.links.strength * .3
-        };
-        source && appendLinks(link);
-        prev = node;
+      return run();
+    },
+    bane(data) {
+      async function* timeoutLoop(timeout, iterations) {
+        let iterable = data || getAllNodes();
+        for (let i = 100; i--; i > 0) {
+          for (let node of iterable) {
+            yield node;
+            await new Promise(r => setTimeout(r, timeout));
+          }
+        }
       }
-      appendLinks({
-        source:   prev?.id,
-        target:   first?.id,
-        strength: window.spwashi.parameters.links.strength * .3
+
+      async function run() {
+        let nodes = [];
+        for await (const node of timeoutLoop(10, 13)) {
+          node.r = Math.min(node.r * Math.random(), 100);
+          node.r = Math.max(node.r * Math.random(), 10);
+        }
+        return nodes;
+      }
+
+      return run();
+    },
+    bone() {
+      const nodeBuckets = new Map();
+      for (let node of getNodeCollection()) {
+        const bucket = nodeBuckets.get(node.colorindex) || [];
+        bucket.push(node);
+        nodeBuckets.set(node.colorindex, bucket);
+      }
+
+      [...nodeBuckets.values()].forEach(arr => {
+        let prev;
+        let first;
+        for (let node of arr) {
+          first = first || node;
+          let target = spwashi.getNode(prev?.id);
+          let source = spwashi.getNode(node.id);
+          const link = {
+            source:     source,
+            target:     target,
+            colorindex: source.colorindex,
+            strength:   spwashi.parameters.links.strength * .3
+          };
+          source && appendLinks(link);
+          prev = node;
+        }
+        appendLinks({
+          source:   prev?.id,
+          target:   first?.id,
+          strength: spwashi.parameters.links.strength * .3
+        })
+      });
+      spwashi.reinit();
+    },
+    bonk(nodes) {
+      (nodes || getNodeCollection()).forEach(n => {
+        n.color = undefined
+        return n.colorindex += 1;
       })
-    });
-    window.spwashi.reinit();
-  };
-  window.spwashi.bonk = (nodes) => {
-    (nodes || getNodeCollection()).forEach(n => {
-      n.color = undefined
-      return n.colorindex += 1;
-    })
-    window.spwashi.reinit();
-  };
-  window.spwashi.honk = () => {
-    forEachLinkCollection(link => {
-      link.colorindex = link.colorindex ? link.colorindex + 1 : getDocumentDataIndex();
-
-
-      return link.strength *= 1.5;
-    })
-    window.spwashi.reinit();
-  };
+      spwashi.reinit();
+    },
+    honk() {
+      forEachLinkCollection(link => {
+        link.colorindex = link.colorindex ? link.colorindex + 1 : getDocumentDataIndex();
+        return link.strength *= 1.5;
+      })
+      spwashi.reinit();
+    }
+  });
 
   const radiusReflexes      = {
     title: 'Adjust Radius',

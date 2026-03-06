@@ -7,6 +7,7 @@ import {initSpwParseField, processSpwInput} from "./process-spw-input";
 import {initPageImage}                      from "../../ui/page-image";
 import {mapNodes, pushNode}                 from "../../simulation/nodes/data/operate";
 import {getDocumentDataIndex}               from "../dataindex/util";
+import { assignSpwashiState, ensureSpwashiInterface } from "../../spwashi/interface";
 
 const parseSpw = (text) => {
   const tokens    = [];
@@ -25,13 +26,14 @@ const parseSpw = (text) => {
 }
 
 function appendIdentities(perspective, identities, tokenObj) {
-  if (!window.spwashi.perspectiveMap.has(perspective)) {
-    window.spwashi.perspectiveMap.set(perspective, {
+  const spwashi = ensureSpwashiInterface();
+  if (!spwashi.perspectiveMap.has(perspective)) {
+    spwashi.perspectiveMap.set(perspective, {
       identities: new Set(),
       tokenObj:   {},
     });
   }
-  const perspectiveDict = window.spwashi.perspectiveMap.get(perspective);
+  const perspectiveDict = spwashi.perspectiveMap.get(perspective);
   const newIdentities   = identities.filter(identity => !perspectiveDict.identities.has(identity));
   newIdentities.forEach(identity => {
     perspectiveDict.identities.add(identity);
@@ -45,33 +47,34 @@ function getTokenObj(identities) {
 }
 
 export function initializeSpwParseField() {
+  const spwashi = ensureSpwashiInterface();
   initPageImage();
-  window.spwashi.perspectiveMap = new Map();
+  assignSpwashiState({ perspectiveMap: new Map() });
   const perspective             = getDocumentDataIndex();
   const identities              = mapNodes(node => node.identity);
   appendIdentities(perspective, identities, getTokenObj(identities));
 
   const spwInput           = initSpwParseField();
-  window.spwashi.spwEditor = spwInput;
+  assignSpwashiState({ spwEditor: spwInput });
   if (!spwInput) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about spw input')
+    spwashi.callbacks.acknowledgeLonging('wondering about spw input')
     return;
   }
   const button = document.querySelector('#parse-spw');
   if (!button) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about button');
+    spwashi.callbacks.acknowledgeLonging('wondering about button');
   }
   button.onclick = () => {
     const {nextDocumentMode, liveStrings, valueStrings} = processSpwInput(spwInput.value);
     setDocumentMode(nextDocumentMode, false);
     spwInput.value    = valueStrings.join('\n');
     const textToParse = liveStrings.filter(l => typeof l === 'string').join('\n');
-    window.spwashi.setItem('parameters.spw-parse-field', textToParse);
+    spwashi.setItem('parameters.spw-parse-field', textToParse);
     const parsed   = parseSpw(textToParse);
     const newNodes = JSON.parse(JSON.stringify(parsed));
     newNodes.forEach(NODE_MANAGER.processNode);
     pushNode(...newNodes);
-    window.spwashi.reinit();
+    spwashi.reinit();
     initFocalSquare().focus();
   }
 }

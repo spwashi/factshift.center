@@ -4,6 +4,7 @@ import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
+import { assignSpwashiBindings, ensureSpwashiInterface } from "../../spwashi/interface";
 
 export function duplicateNode(d) {
   return {
@@ -48,39 +49,43 @@ export function processRawInputAsJson(input) {
 }
 
 export function initializeDirectMode() {
-  window.spwashi.refreshNodeInputs = (nodes) => {
-    const nodesInputElement = document.querySelector('#nodes-input');
-    if (!nodesInputElement) {
-      window.spwashi.callbacks.acknowledgeLonging('wondering about nodes input');
-      return;
+  const spwashi = ensureSpwashiInterface();
+  const bindings = assignSpwashiBindings({
+    refreshNodeInputs() {
+      const nodesInputElement = document.querySelector('#nodes-input');
+      if (!nodesInputElement) {
+        spwashi.callbacks.acknowledgeLonging('wondering about nodes input');
+        return;
+      }
+      const nodesInputText    = spwashi.getItem('parameters.nodes-input') || [];
+      nodesInputElement.value = JSON.stringify(nodesInputText);
+    },
+    readNodeInputs() {
+      const input = document.querySelector('#nodes-input')?.value;
+      if (!input) {
+        spwashi.setItem('parameters.nodes-input', null);
+        console.log('no input')
+        return {
+          nodes: [],
+          links: [],
+        };
+      }
+      const data = processRawInputAsJson(input);
+      if (!data) {
+        return {nodes: [], links: []};
+      }
+      return data
     }
-    const nodesInputText    = window.spwashi.getItem('parameters.nodes-input') || [];
-    nodesInputElement.value = JSON.stringify(nodesInputText);
-  };
-  window.spwashi.readNodeInputs    = () => {
-    const input = document.querySelector('#nodes-input')?.value;
-    if (!input) {
-      window.spwashi.setItem('parameters.nodes-input', null);
-      console.log('no input')
-      return {
-        nodes: [],
-        links: [],
-      };
-    }
-    const data = processRawInputAsJson(input);
-    if (!data) {
-      return {nodes: [], links: []};
-    }
-    return data
-  }
-  window.spwashi.refreshNodeInputs();
-  pushNode(...window.spwashi.readNodeInputs().nodes.filter(NODE_MANAGER.filterNode));
+  });
+
+  bindings.refreshNodeInputs();
+  pushNode(...bindings.readNodeInputs().nodes.filter(NODE_MANAGER.filterNode));
   forEachNode(processNode);
-  window.spwashi.reinit();
+  spwashi.reinit();
 
   const nodesInput = document.querySelector('#nodes-input');
   if (!nodesInput) {
-    window.spwashi.callbacks.acknowledgeLonging('wondering about nodes input');
+    spwashi.callbacks.acknowledgeLonging('wondering about nodes input');
     return;
   }
 
@@ -88,13 +93,13 @@ export function initializeDirectMode() {
   nodesInput.onfocus = () => nodesInput.select();
 
   const _readNodeInputs = (append = true) => {
-    const nodes = window.spwashi.readNodeInputs().nodes;
+    const nodes = bindings.readNodeInputs().nodes;
     if (!append) {
       removeAllNodes();
-      window.spwashi.reinit();
+      spwashi.reinit();
     }
     pushNode(...nodes);
-    window.spwashi.reinit();
+    spwashi.reinit();
     setDocumentMode('');
   }
 
@@ -107,8 +112,8 @@ export function initializeDirectMode() {
   document.querySelector('#controls button.save-nodes').onclick = () => {
     const nodes = getAllNodes();
     nodes.map(NODE_MANAGER.cacheNode)
-    window.spwashi.setItem('parameters.nodes-input', nodes);
-    window.spwashi.refreshNodeInputs();
+    spwashi.setItem('parameters.nodes-input', nodes);
+    bindings.refreshNodeInputs();
   }
 
   document.querySelector('#controls button.clear-saved-nodes').onclick = () => {
@@ -122,7 +127,7 @@ export function initializeDirectMode() {
       NODE_MANAGER.cacheNode(node);
     });
     nodes.length = 0;
-    window.spwashi.reinit();
+    spwashi.reinit();
     setDocumentMode('');
   }
 }
