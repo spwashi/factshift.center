@@ -3,16 +3,19 @@ import {forceSimulation}                       from "d3";
 import {getNodeImageHref}                      from "./nodes/attr/href";
 import {clearLinkCollection}                   from "./edges/management/index.js";
 import {clearNodeCollection}                   from "./nodes/management/index.js";
+import {assignSpwashiBindings}                 from "../spwashi/interface.js";
 import {getDefaultRects}                       from "./rects/data/default";
 import {initSvgProperties, simulationElements} from "./basic";
 import {initSvgEvents}                         from "./events";
 
 function initNodes() {
-  window.spwashi.clearCachedNodes = () => {
-    window.spwashi.setItem('nodes', []);
-  }
-  window.spwashi.getNodeImageHref = getNodeImageHref;
-  window.spwashi.getNode          = NODE_MANAGER.getNode;
+  assignSpwashiBindings({
+    clearCachedNodes: () => {
+      window.spwashi.setItem('nodes', []);
+    },
+    getNodeImageHref,
+    getNode: NODE_MANAGER.getNode,
+  });
   clearNodeCollection();
 }
 
@@ -26,7 +29,9 @@ function initRects() {
 
 export function initSimulationRoot() {
   // default handler for refreshing the simulation
-  window.spwashi.reinit = () => console.log('reinit not yet defined')
+  assignSpwashiBindings({
+    reinit: () => console.log('reinit not yet defined')
+  })
 
   // try to prevent FOUC
   initSvgProperties(simulationElements.svg);
@@ -42,7 +47,7 @@ export function initSimulationRoot() {
   // initialize simulation update
   import('./reinit')
     .then(({reinit}) => {
-      window.spwashi.reinit = reinit;
+      assignSpwashiBindings({ reinit });
       reinit();
     });
 

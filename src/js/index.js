@@ -8,6 +8,7 @@ import {initParameters} from "./init/parameters/init";
 import {loadParameters} from "./init/parameters/read";
 import {initSite} from "./init/site";
 import {initAnalytics} from "./meta/analytics";
+import {ensureSpwashiInterface} from "./spwashi/interface";
 import {initWebSocketContainer} from "./ui/websocket-container";
 
 const versions = {
@@ -37,10 +38,10 @@ async function registerServiceWorker(version = 'v0.0.2') {
 export async function app() {
   let serviceWorkerRegistered = registerServiceWorker();
 
-  window.spwashi = {};
+  const spwashi = ensureSpwashiInterface();
   try {
     const {installWorkbench} = await import("../ts/spw/workbench-adapter");
-    installWorkbench(window.spwashi);
+    installWorkbench(spwashi);
   } catch (error) {
     console.warn('Workbench adapter unavailable:', error);
   }

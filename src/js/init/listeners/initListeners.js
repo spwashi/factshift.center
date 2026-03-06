@@ -2,6 +2,7 @@ import { initDocumentMousedown } from "./initDocumentMousedown";
 import { attachFocalPointToElementPosition, focalPoint, initFocalSquare, updateFocalPoint } from "../../ui/focal-point";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
+import { assignSpwashiBindings } from "../../spwashi/interface";
 
 function resetArrows() {
   const noop = () => {};
@@ -62,34 +63,35 @@ const modeActions = {
 export function initListeners() {
   initDocumentMousedown();
 
-  window.spwashi.onModeChange = (mode, direct = false) => {
-    if (mode) {
-      window.spwashi.setItem('mode', mode, 'focal.root');
-    }
+  assignSpwashiBindings({
+    onModeChange: (mode, direct = false) => {
+      if (mode) {
+        window.spwashi.setItem('mode', mode, 'focal.root');
+      }
 
-    // Deselect the currently selected mode
-    document.querySelector('[data-mode-action] [aria-selected="true"]')?.setAttribute('aria-selected', 'false');
+      // Deselect the currently selected mode
+      document.querySelector('[data-mode-action] [aria-selected="true"]')?.setAttribute('aria-selected', 'false');
 
-    // Select the new mode button and initialize the focal point
-    const button = document.querySelector(`#mode-selector--${mode}`);
-    if (button) {
-      button.setAttribute('aria-selected', 'true');
-      initializeFocalPoint(button);
-    }
+      // Select the new mode button and initialize the focal point
+      const button = document.querySelector(`#mode-selector--${mode}`);
+      if (button) {
+        button.setAttribute('aria-selected', 'true');
+        initializeFocalPoint(button);
+      }
 
-    // Reset arrow callbacks
-    resetArrows();
+      // Reset arrow callbacks
+      resetArrows();
 
-    // Execute the mode-specific action if it exists
-    if (modeActions[mode]) {
-      modeActions[mode](direct);
-    }
+      // Execute the mode-specific action if it exists
+      if (modeActions[mode]) {
+        modeActions[mode](direct);
+      }
 
-    // Reset the interface depth
-    resetInterfaceDepth();
-  };
-
-  window.spwashi.onDataIndexChange = (dataindex) => {
-    // Placeholder for future implementation
-  };
+      // Reset the interface depth
+      resetInterfaceDepth();
+    },
+    onDataIndexChange: dataindex => {
+      // Placeholder for future implementation
+    },
+  });
 }

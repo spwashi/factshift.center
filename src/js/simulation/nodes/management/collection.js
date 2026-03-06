@@ -1,19 +1,13 @@
-function getSpwashiGlobal() {
-  if (!window.spwashi) {
-    window.spwashi = { nodes: [], links: [] };
-  }
-
-  window.spwashi.nodes = window.spwashi.nodes || [];
-
-  return window.spwashi;
-}
+import { ensureSpwashiInterface } from "../../../spwashi/interface.js";
 
 export function getNodeCollection() {
-  return getSpwashiGlobal().nodes;
+  const spwashi = ensureSpwashiInterface();
+  spwashi.nodes = spwashi.nodes || [];
+  return spwashi.nodes;
 }
 
 export function setNodeCollection(nodes) {
-  getSpwashiGlobal().nodes = nodes;
+  ensureSpwashiInterface().nodes = nodes;
   return nodes;
 }
 

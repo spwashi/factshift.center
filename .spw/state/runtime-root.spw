@@ -2,6 +2,7 @@
 
 ^"bootstrap_surface"{
   ~#sources: [
+    "../../src/js/spwashi/interface.js",
     "../../src/js/index.js",
     "../../src/js/init/root.js",
     "../../src/js/init/site.js",
@@ -11,10 +12,18 @@
     "window.spwashi.site",
     "window.spwashi.modeOrder",
     "window.spwashi.__session",
+    "window.spwashi.setItem",
+    "window.spwashi.getItem",
     "window.spwashi.callbacks",
     "window.spwashi.soundsEnabled",
-    "window.spwashi.sounds"
+    "window.spwashi.sounds",
+    "window.spwashi.playSound"
   ]
+}
+
+^"interface_contract"{
+  ~#source: "../../src/js/spwashi/interface.js"
+  ~#role: "Provide the shared bootstrap contract for window.spwashi collections, callbacks, session storage, and default bindings."
 }
 
 ^"use_when"{

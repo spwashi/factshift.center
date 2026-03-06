@@ -4,36 +4,13 @@ import {initListeners}      from "./listeners/initListeners";
 import {pushHelpTopics}     from "../modes/spw/commands/help";
 import {setDocumentMode}    from "../modes";
 import {processSpwInput}    from "../modes/spw/process-spw-input";
+import {ensureSpwashiInterface} from "../spwashi/interface";
 
 export function initRoot() {
+  const spwashi = ensureSpwashiInterface();
   initSimulationRoot();
-  initRootSession();
   initCallbacks();
   initListeners();
-  window.spwashi.counter   = 0;
-  window.spwashi.modeOrder = [
-    'reflex',
-    'color',
-    'map',
-    'filter',
-    'node',
-    'query',
-    'debug',
-    'story',
-    'spw',
-  ];
-
-  window.spwashi.selectedNodes = [];
-  window.spwashi.soundsEnabled = false;
-  window.spwashi.sounds        = {};
-  window.spwashi.playSound     = sound => {
-    if (window.spwashi.soundsEnabled) {
-      const getSound = window.spwashi.sounds[sound];
-      if (!getSound) return;
-      const audio = getSound();
-      audio.play();
-    }
-  }
 
   switch (window.location.pathname) {
     case '/demo':
@@ -61,32 +38,8 @@ export function initRoot() {
       break;
     case '/help':
       pushHelpTopics();
-      window.spwashi.spwEditor.value = window.spwashi.getItem('help', 'focal.root') || '';
+      spwashi.spwEditor.value = spwashi.getItem('help', 'focal.root') || '';
       setDocumentMode('spw', false, true);
       break;
   }
-}
-
-function initRootSession() {
-  window.spwashi.__session = window.spwashi.__session || {i: 0};
-  window.spwashi.setItem   = (key, item, category = null) => {
-    try {
-      window.localStorage.setItem(getItemKey(key, category), JSON.stringify(item || null));
-    } catch (e) {
-      console.error({e, item});
-    }
-  }
-  window.spwashi.getItem   = (key, category = null) => {
-    const out = window.localStorage.getItem(getItemKey(key, category))
-    if (out) return JSON.parse(out || '{}')
-    return undefined;
-  }
-}
-
-function getItemKey(key, category = null) {
-  if (!category) {
-    category = window.spwashi.parameterKey
-  }
-
-  return category + '@' + key;
 }

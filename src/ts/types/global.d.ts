@@ -96,6 +96,22 @@ export interface FactshiftValues {
   [key: string]: unknown
 }
 
+export interface FactshiftSuperpower {
+  name: string
+  intent: number
+}
+
+export interface FactshiftCallbacks {
+  acknowledgeLonging: (message: string) => void
+  arrowRight: () => void
+  arrowLeft: () => void
+  arrowUp: () => void
+  arrowDown: () => void
+  onMapMode?: () => void
+  onFilterMode?: () => void
+  [key: string]: unknown
+}
+
 export interface WorkbenchDiagnostics {
   success: boolean
   tokenCount: number
@@ -120,16 +136,40 @@ export interface FactshiftAppState {
   nodes: FactshiftSimulationNode[]
   links: FactshiftSimulationLink[]
   rects: FactshiftRect[]
-  counter?: number
-  simulation?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
-  workbench?: FactshiftWorkbenchAdapter
+  callbacks: FactshiftCallbacks
+  sounds: Record<string, () => HTMLAudioElement>
+  selectedNodes: FactshiftSimulationNode[]
+  superpower: FactshiftSuperpower
+  modeOrder: string[]
+  __session: {
+    i: number
+  }
+  counter: number
+  soundsEnabled: boolean
+  initialMode: string | null
+  keystrokeOptions: Array<Record<string, unknown>>
+  keystrokeRevealOrder: number
+  setItem: (key: string, item: unknown, category?: string | null) => void
+  getItem: (key: string, category?: string | null) => unknown
+  playSound: (sound: string) => void
+  reinit: () => void
+  tick?: () => void
+  internalTicker?: () => void
+  clearCachedNodes?: () => void
+  getNode?: (...args: unknown[]) => FactshiftSimulationNode | undefined
+  getNodeImageHref?: (node: FactshiftSimulationNode) => string | undefined
+  onModeChange?: (mode?: string | null, direct?: boolean) => void
+  onDataIndexChange?: (dataindex: unknown) => void
+  featuredIdentity?: string
+  parameterKey?: string
+  site?: string
+  spwEditor?: HTMLInputElement | HTMLTextAreaElement | null
+  perspectiveMap?: Map<unknown, unknown>
   zoomTransform?: {
     k: number
   }
-  callbacks?: {
-    acknowledgeLonging?: (message: string) => void
-    [key: string]: unknown
-  }
+  simulation?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
+  workbench?: FactshiftWorkbenchAdapter
   [key: string]: unknown
 }
 
