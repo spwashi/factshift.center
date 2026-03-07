@@ -1,7 +1,12 @@
+import type { FactshiftSimulationNode } from "../../../../../ts/types/global";
+
 import { getAllNodes } from "./multiple";
 
-export function getNode(id, perspective = undefined) {
-  let fallback;
+export function getNode(
+  id: unknown,
+  perspective: unknown = undefined,
+): FactshiftSimulationNode | undefined {
+  let fallback: FactshiftSimulationNode | undefined;
   const node = getAllNodes().find(n => {
     // Check if identity matches the provided id
     if (n.identity === id) {

@@ -6,16 +6,22 @@ import type {
 import type { RunSpwResult } from 'spw-workbench/runtime'
 
 export interface FactshiftSimulationNode extends SimulationNodeDatum {
-  id?: string
+  id?: string | number
   identity?: string
+  name?: string
+  idx?: number
   kind?: string
   md5?: string
   r?: number
+  z?: number
   charge?: number
   collisionRadius?: number
   colorindex?: string | number
   processed?: number
   url?: string
+  callbacks?: Record<string, unknown>
+  getUrl?: () => string | undefined
+  isSelected?: boolean
   text?: {
     fontSize?: number
   }
@@ -34,8 +40,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
 
 export interface FactshiftSimulationLink
   extends SimulationLinkDatum<FactshiftSimulationNode> {
-  source: string | FactshiftSimulationNode
-  target: string | FactshiftSimulationNode
+  source: string | number | FactshiftSimulationNode
+  target: string | number | FactshiftSimulationNode
   strength?: number
   colorindex?: string | number
   [key: string]: unknown
@@ -64,6 +70,10 @@ export interface FactshiftParameters {
   canzoom?: boolean
   canpan?: boolean
   mode?: string | null
+  startPos?: {
+    x?: number
+    y?: number
+  }
   nodes: {
     count?: number
     radiusMultiplier?: number

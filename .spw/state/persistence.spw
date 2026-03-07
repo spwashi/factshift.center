@@ -19,7 +19,7 @@
   ~#sources: [
     "../../src/js/spwashi/node-input.ts",
     "../../src/js/spwashi/storage.ts",
-    "../../src/js/simulation/nodes/data/store.js",
+    "../../src/js/simulation/nodes/data/store.ts",
     "../../src/js/modes/direct/mode-direct.js",
     "../../src/js/modes/mapfilter/mode-mapfilter.js"
   ]

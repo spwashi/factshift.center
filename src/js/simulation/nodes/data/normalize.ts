@@ -1,0 +1,60 @@
+import { getDocumentDataIndex } from "../../../modes/dataindex/util";
+import {
+  getSpwashiNodeParameters,
+  getSpwashiParameters,
+} from "../../../spwashi/parameters";
+import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+
+type NodeOverride = Partial<FactshiftSimulationNode> & {
+  id?: string | number;
+};
+
+function createDefaultNode(i: number): FactshiftSimulationNode {
+  const parameters = getSpwashiParameters();
+  const nodeParameters = getSpwashiNodeParameters();
+
+  return {
+    image: {},
+    callbacks: {},
+    charge: 0,
+    parts: {},
+    private: {},
+    text: { fontSize: 20 },
+    r: 1 * (nodeParameters.radiusMultiplier ?? 30),
+    z: 0,
+    x: parameters.startPos?.x ?? window.innerWidth / 2,
+    y: parameters.startPos?.y ?? window.innerHeight / 2,
+    colorindex: getDocumentDataIndex(),
+    name: `node:${i}`,
+    idx: i,
+  };
+}
+
+function ensureValidDimensions(node: FactshiftSimulationNode): void {
+  node.r = Math.max(node.r ?? 1, 1);
+
+  node.image ??= {};
+  node.image.r = Number.isNaN(node.image.r) ? node.r : Math.max(10, node.image.r ?? node.r);
+  node.image.offsetX = !Number.isNaN(node.image.offsetX) ? node.image.offsetX : 0;
+  node.image.offsetY = !Number.isNaN(node.image.offsetY)
+    ? node.image.offsetY
+    : node.r;
+}
+
+export function normalize(
+  node: FactshiftSimulationNode,
+  i: number,
+  override: NodeOverride = {},
+  isMutable = true,
+): FactshiftSimulationNode {
+  const defaults = createDefaultNode(i);
+  const targetNode = (isMutable ? node : { ...node }) as FactshiftSimulationNode;
+
+  Object.assign(targetNode, defaults, override, {
+    name: node.name || node.identity || defaults.name,
+  });
+
+  ensureValidDimensions(targetNode);
+
+  return targetNode;
+}
