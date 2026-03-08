@@ -80,7 +80,7 @@
     "../../src/js/spwashi/controls.ts",
     "../../src/ts/spwashi/state.ts"
   ]
-  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, integration/media handlers, navigation handlers, simulation state, editor state, session state, UI state, node-input handlers, callbacks, storage, and additive compatibility bindings."
+  ~#role: "Provide the shared bootstrap plus JS/TS state access contract for window.spwashi collections, named actions, integration/media handlers, navigation handlers, simulation state, editor state, session state, UI state, node-input handlers, callbacks, storage, and an additive once-installed compatibility bridge for legacy top-level aliases."
 }
 
 ^"action_surface"{

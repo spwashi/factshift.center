@@ -1,7 +1,7 @@
 import { getSpwashiForces } from "../../../spwashi/parameters";
-import { getSpwashiState } from "../../../spwashi/state";
+import { reinitSpwashi } from "../../../spwashi/simulation-state";
 
 export function runNoCenterCommand() {
   getSpwashiForces().centerStrength = 0;
-  getSpwashiState().reinit();
+  reinitSpwashi();
 }

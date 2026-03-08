@@ -4,6 +4,7 @@ import type {
   FactshiftCallbacks,
   FactshiftEditorStateSurface,
   FactshiftIntegrationSurface,
+  FactshiftLegacyAppState,
   FactshiftMediaSurface,
   FactshiftNavigationSurface,
   FactshiftNodeInputSurface,
@@ -16,6 +17,20 @@ import type {
 } from "../../ts/types/global";
 
 type SpwashiRecord = Record<string, unknown>;
+type BootstrapSpwashiState = FactshiftAppState & {
+  [LEGACY_ALIAS_FLAG]?: boolean
+};
+type NestedAliasSurface = 'navigation' | 'storage' | 'ui';
+type LegacyAliasKey = keyof FactshiftLegacyAppState & string;
+type NestedAliasConfig = {
+  surface: NestedAliasSurface
+  key: LegacyAliasKey
+};
+type DirectAliasConfig = {
+  key: LegacyAliasKey
+  getValue: (spwashi: FactshiftAppState) => unknown
+  setValue: (spwashi: FactshiftAppState, value: unknown) => void
+};
 
 const DEFAULT_MODE_ORDER: FactshiftNavigationSurface["modeOrder"] = [
   'reflex',
@@ -29,11 +44,148 @@ const DEFAULT_MODE_ORDER: FactshiftNavigationSurface["modeOrder"] = [
   'spw',
 ]
 
+const LEGACY_ALIAS_FLAG = Symbol('spwashiLegacyAliasesInstalled');
 const noop = (): void => {}
+const uninitializedReinit = (): void => {
+  console.log('reinit not yet defined')
+}
 const emptyNodeInputSnapshot = (): ReturnType<FactshiftNodeInputSurface["read"]> => ({
   nodes: [],
   links: [],
 })
+const LEGACY_NESTED_ALIASES: readonly NestedAliasConfig[] = [
+  { surface: 'navigation', key: 'modeOrder' },
+  { surface: 'navigation', key: 'initialMode' },
+  { surface: 'navigation', key: 'onModeChange' },
+  { surface: 'navigation', key: 'onDataIndexChange' },
+  { surface: 'storage', key: 'setItem' },
+  { surface: 'storage', key: 'getItem' },
+  { surface: 'storage', key: 'parameterKey' },
+  { surface: 'ui', key: 'keystrokeOptions' },
+  { surface: 'ui', key: 'keystrokeRevealOrder' },
+  { surface: 'ui', key: 'minimalism' },
+];
+const LEGACY_DIRECT_ALIASES: readonly DirectAliasConfig[] = [
+  {
+    key: 'socket',
+    getValue: spwashi => spwashi.integration.websocket.socket,
+    setValue: (spwashi, value) => {
+      spwashi.integration.websocket.socket = value as WebSocket | null | undefined
+    },
+  },
+  {
+    key: 'sounds',
+    getValue: spwashi => spwashi.media.sounds,
+    setValue: (spwashi, value) => {
+      spwashi.media.sounds = value as FactshiftMediaSurface["sounds"]
+    },
+  },
+  {
+    key: 'soundsEnabled',
+    getValue: spwashi => spwashi.media.soundsEnabled,
+    setValue: (spwashi, value) => {
+      spwashi.media.soundsEnabled = !!value
+    },
+  },
+  {
+    key: 'playSound',
+    getValue: spwashi => spwashi.media.playSound,
+    setValue: (spwashi, value) => {
+      spwashi.media.playSound = value as FactshiftMediaSurface["playSound"]
+    },
+  },
+  {
+    key: 'simulation',
+    getValue: spwashi => spwashi.simulationState.instance,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.instance = value as FactshiftSimulationStateSurface["instance"]
+    },
+  },
+  {
+    key: 'reinit',
+    getValue: spwashi => spwashi.simulationState.reinit,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.reinit = value as FactshiftSimulationStateSurface["reinit"]
+    },
+  },
+  {
+    key: 'tick',
+    getValue: spwashi => spwashi.simulationState.tick,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.tick = value as FactshiftSimulationStateSurface["tick"]
+    },
+  },
+  {
+    key: 'internalTicker',
+    getValue: spwashi => spwashi.simulationState.internalTicker,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.internalTicker = value as FactshiftSimulationStateSurface["internalTicker"]
+    },
+  },
+  {
+    key: 'counter',
+    getValue: spwashi => spwashi.simulationState.counter,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.counter = Number(value ?? 0)
+    },
+  },
+  {
+    key: 'clearCachedNodes',
+    getValue: spwashi => spwashi.simulationState.clearCachedNodes,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.clearCachedNodes = value as FactshiftSimulationStateSurface["clearCachedNodes"]
+    },
+  },
+  {
+    key: 'getNode',
+    getValue: spwashi => spwashi.simulationState.getNode,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.getNode = value as FactshiftSimulationStateSurface["getNode"]
+    },
+  },
+  {
+    key: 'getNodeImageHref',
+    getValue: spwashi => spwashi.simulationState.getNodeImageHref,
+    setValue: (spwashi, value) => {
+      spwashi.simulationState.getNodeImageHref = value as FactshiftSimulationStateSurface["getNodeImageHref"]
+    },
+  },
+  {
+    key: 'site',
+    getValue: spwashi => spwashi.session.site,
+    setValue: (spwashi, value) => {
+      spwashi.session.site = value as FactshiftSessionSurface["site"]
+    },
+  },
+  {
+    key: '__session',
+    getValue: spwashi => spwashi.session.state,
+    setValue: (spwashi, value) => {
+      spwashi.session.state = value as FactshiftSessionSurface["state"]
+    },
+  },
+  {
+    key: 'spwEditor',
+    getValue: spwashi => spwashi.editorState.element,
+    setValue: (spwashi, value) => {
+      spwashi.editorState.element = value as FactshiftEditorStateSurface["element"]
+    },
+  },
+  {
+    key: 'selectedNodes',
+    getValue: spwashi => spwashi.editorState.selectedNodes,
+    setValue: (spwashi, value) => {
+      spwashi.editorState.selectedNodes = value as FactshiftEditorStateSurface["selectedNodes"]
+    },
+  },
+  {
+    key: 'perspectiveMap',
+    getValue: spwashi => spwashi.editorState.perspectiveMap,
+    setValue: (spwashi, value) => {
+      spwashi.editorState.perspectiveMap = value as FactshiftEditorStateSurface["perspectiveMap"]
+    },
+  },
+];
 
 function defineSpwashiNestedAlias(
   spwashi: FactshiftAppState,
@@ -68,6 +220,23 @@ function defineSpwashiAlias<T>(
   })
 }
 
+function installLegacyAliases(spwashi: BootstrapSpwashiState): void {
+  if (spwashi[LEGACY_ALIAS_FLAG]) {
+    return
+  }
+
+  LEGACY_NESTED_ALIASES.forEach(({ surface, key }) => {
+    defineSpwashiNestedAlias(spwashi, surface, key)
+  })
+  LEGACY_DIRECT_ALIASES.forEach(({ key, getValue, setValue }) => {
+    defineSpwashiAlias(spwashi, key, () => getValue(spwashi), value => {
+      setValue(spwashi, value)
+    })
+  })
+
+  spwashi[LEGACY_ALIAS_FLAG] = true
+}
+
 function getItemKey(key: string, category: string | null = null): string {
   const spwashi = ensureSpwashiInterface()
   const resolvedCategory = category || spwashi.storage.parameterKey || ""
@@ -100,7 +269,7 @@ function playSound(sound: string): void {
 }
 
 export function ensureSpwashiInterface(): FactshiftAppState {
-  const spwashi = (window.spwashi || {}) as FactshiftAppState
+  const spwashi = (window.spwashi || {}) as BootstrapSpwashiState
   window.spwashi = spwashi
 
   spwashi.nodes ??= []
@@ -120,7 +289,6 @@ export function ensureSpwashiInterface(): FactshiftAppState {
   spwashi.nodeInput ??= {} as FactshiftNodeInputSurface
   spwashi.editorState ??= {} as FactshiftEditorStateSurface
   spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
-  spwashi.reinit ??= () => console.log('reinit not yet defined')
 
   spwashi.callbacks.acknowledgeLonging ??= noop
   spwashi.callbacks.arrowRight ??= noop
@@ -143,7 +311,7 @@ export function ensureSpwashiInterface(): FactshiftAppState {
   spwashi.media.soundsEnabled ??= spwashi.soundsEnabled ?? false
   spwashi.media.playSound ??= spwashi.playSound ?? playSound
   spwashi.simulationState.instance ??= spwashi.simulation
-  spwashi.simulationState.reinit ??= spwashi.reinit ?? (() => console.log('reinit not yet defined'))
+  spwashi.simulationState.reinit ??= spwashi.reinit ?? uninitializedReinit
   spwashi.simulationState.tick ??= spwashi.tick
   spwashi.simulationState.internalTicker ??= spwashi.internalTicker
   spwashi.simulationState.counter ??= spwashi.counter ?? 0
@@ -164,67 +332,7 @@ export function ensureSpwashiInterface(): FactshiftAppState {
   spwashi.nodeInput.refresh ??= noop
   spwashi.nodeInput.read ??= emptyNodeInputSnapshot
 
-  defineSpwashiNestedAlias(spwashi, 'navigation', 'modeOrder')
-  defineSpwashiNestedAlias(spwashi, 'navigation', 'initialMode')
-  defineSpwashiNestedAlias(spwashi, 'navigation', 'onModeChange')
-  defineSpwashiNestedAlias(spwashi, 'navigation', 'onDataIndexChange')
-  defineSpwashiAlias(spwashi, 'socket', () => spwashi.integration.websocket.socket, value => {
-    spwashi.integration.websocket.socket = value
-  })
-  defineSpwashiAlias(spwashi, 'sounds', () => spwashi.media.sounds, value => {
-    spwashi.media.sounds = value
-  })
-  defineSpwashiAlias(spwashi, 'soundsEnabled', () => spwashi.media.soundsEnabled, value => {
-    spwashi.media.soundsEnabled = value
-  })
-  defineSpwashiAlias(spwashi, 'playSound', () => spwashi.media.playSound, value => {
-    spwashi.media.playSound = value
-  })
-  defineSpwashiAlias(spwashi, 'simulation', () => spwashi.simulationState.instance, value => {
-    spwashi.simulationState.instance = value
-  })
-  defineSpwashiAlias(spwashi, 'reinit', () => spwashi.simulationState.reinit, value => {
-    spwashi.simulationState.reinit = value
-  })
-  defineSpwashiAlias(spwashi, 'tick', () => spwashi.simulationState.tick, value => {
-    spwashi.simulationState.tick = value
-  })
-  defineSpwashiAlias(spwashi, 'internalTicker', () => spwashi.simulationState.internalTicker, value => {
-    spwashi.simulationState.internalTicker = value
-  })
-  defineSpwashiAlias(spwashi, 'counter', () => spwashi.simulationState.counter, value => {
-    spwashi.simulationState.counter = value
-  })
-  defineSpwashiAlias(spwashi, 'clearCachedNodes', () => spwashi.simulationState.clearCachedNodes, value => {
-    spwashi.simulationState.clearCachedNodes = value
-  })
-  defineSpwashiAlias(spwashi, 'getNode', () => spwashi.simulationState.getNode, value => {
-    spwashi.simulationState.getNode = value
-  })
-  defineSpwashiAlias(spwashi, 'getNodeImageHref', () => spwashi.simulationState.getNodeImageHref, value => {
-    spwashi.simulationState.getNodeImageHref = value
-  })
-  defineSpwashiAlias(spwashi, 'site', () => spwashi.session.site, value => {
-    spwashi.session.site = value
-  })
-  defineSpwashiAlias(spwashi, '__session', () => spwashi.session.state, value => {
-    spwashi.session.state = value
-  })
-  defineSpwashiNestedAlias(spwashi, 'storage', 'setItem')
-  defineSpwashiNestedAlias(spwashi, 'storage', 'getItem')
-  defineSpwashiNestedAlias(spwashi, 'storage', 'parameterKey')
-  defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeOptions')
-  defineSpwashiNestedAlias(spwashi, 'ui', 'keystrokeRevealOrder')
-  defineSpwashiNestedAlias(spwashi, 'ui', 'minimalism')
-  defineSpwashiAlias(spwashi, 'spwEditor', () => spwashi.editorState.element, value => {
-    spwashi.editorState.element = value
-  })
-  defineSpwashiAlias(spwashi, 'selectedNodes', () => spwashi.editorState.selectedNodes, value => {
-    spwashi.editorState.selectedNodes = value
-  })
-  defineSpwashiAlias(spwashi, 'perspectiveMap', () => spwashi.editorState.perspectiveMap, value => {
-    spwashi.editorState.perspectiveMap = value
-  })
+  installLegacyAliases(spwashi)
 
   return spwashi
 }

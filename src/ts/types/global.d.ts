@@ -258,26 +258,9 @@ export interface FactshiftWorkbenchAdapter {
   }
 }
 
-export interface FactshiftAppState {
-  parameters: FactshiftParameters
-  values: FactshiftValues
-  nodes: FactshiftSimulationNode[]
-  links: FactshiftSimulationLink[]
-  rects: FactshiftRect[]
-  callbacks: FactshiftCallbacks
-  actions: FactshiftActionSurface
-  integration: FactshiftIntegrationSurface
-  media: FactshiftMediaSurface
-  navigation: FactshiftNavigationSurface
-  simulationState: FactshiftSimulationStateSurface
-  session: FactshiftSessionSurface
-  storage: FactshiftStorageSurface
-  ui: FactshiftUiSurface
-  nodeInput: FactshiftNodeInputSurface
-  editorState: FactshiftEditorStateSurface
+export interface FactshiftLegacyAppState {
   sounds: Record<string, () => HTMLAudioElement>
   selectedNodes: FactshiftSimulationNode[]
-  superpower: FactshiftSuperpower
   modeOrder: string[]
   __session: {
     i: number
@@ -299,15 +282,36 @@ export interface FactshiftAppState {
   getNodeImageHref?: (node: FactshiftSimulationNode) => string | undefined
   onModeChange?: (mode?: string | null, direct?: boolean) => void
   onDataIndexChange?: (dataindex: unknown) => void
-  featuredIdentity?: string
   parameterKey?: string
   site?: string
   spwEditor?: HTMLInputElement | HTMLTextAreaElement | null
   perspectiveMap?: Map<unknown, unknown>
+  simulation?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
+  minimalism?: boolean
+}
+
+export interface FactshiftAppState extends Partial<FactshiftLegacyAppState> {
+  parameters: FactshiftParameters
+  values: FactshiftValues
+  nodes: FactshiftSimulationNode[]
+  links: FactshiftSimulationLink[]
+  rects: FactshiftRect[]
+  callbacks: FactshiftCallbacks
+  actions: FactshiftActionSurface
+  integration: FactshiftIntegrationSurface
+  media: FactshiftMediaSurface
+  navigation: FactshiftNavigationSurface
+  simulationState: FactshiftSimulationStateSurface
+  session: FactshiftSessionSurface
+  storage: FactshiftStorageSurface
+  ui: FactshiftUiSurface
+  nodeInput: FactshiftNodeInputSurface
+  editorState: FactshiftEditorStateSurface
+  superpower: FactshiftSuperpower
+  featuredIdentity?: string
   zoomTransform?: {
     k: number
   }
-  simulation?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
   workbench?: FactshiftWorkbenchAdapter
   [key: string]: unknown
 }
