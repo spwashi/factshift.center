@@ -23,8 +23,8 @@
   ~#js_sources: [
     "../../src/js/spwashi/navigation.ts",
     "../../src/js/spwashi/ui.ts",
-    "../../src/js/modes/index.js",
-    "../../src/js/init/listeners/initListeners.js",
+    "../../src/js/modes/index.ts",
+    "../../src/js/init/listeners/initListeners.ts",
     "../../src/js/init/hotkeys/_.js",
     "../../src/js/ui/focal-point.js",
     "../../src/js/util/toggle-interface-depth.js"

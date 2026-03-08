@@ -9,16 +9,18 @@ import {
 import { assignSpwashiNavigation } from "../../spwashi/navigation";
 import { setSpwashiItem } from "../../spwashi/storage";
 
-function resetArrows() {
+type ModeAction = (direct: boolean) => void;
+
+function resetArrows(): void {
   resetSpwashiArrowCallbacks();
 }
 
-function resetInterfaceDepth() {
+function resetInterfaceDepth(): void {
   document.body.dataset.interfaceDepth = 'standard';
 }
 
 // Helper function to set tab index and focus
-function setFocus(container, direct) {
+function setFocus(container: HTMLElement | null, direct: boolean): void {
   if (container) {
     container.tabIndex = 0;
     direct && container.focus();
@@ -27,12 +29,17 @@ function setFocus(container, direct) {
 }
 
 // Helper function to initialize the focal point
-function initializeFocalPoint(button) {
+function initializeFocalPoint(button: HTMLElement): void {
+  const fixedFocalPoint = focalPoint as typeof focalPoint & {
+    fx?: number
+    fy?: number
+  };
+
   initFocalSquare();
   if (document.body.dataset.interfaceDepth === 'main-menu') {
     attachFocalPointToElementPosition(button);
   } else {
-    if (!focalPoint.fx) {
+    if (fixedFocalPoint.fx === undefined) {
       updateFocalPoint({
         x: window.innerWidth * 0.2,
         y: window.innerHeight * 0.75,
@@ -42,26 +49,36 @@ function initializeFocalPoint(button) {
 }
 
 // Map of mode-specific actions
-const modeActions = {
-  spw: () => {
-    const container = document.querySelector('#spw-mode-container');
-    setFocus(container, true);
+const modeActions: Record<string, ModeAction> = {
+  spw: direct => {
+    const container = document.querySelector<HTMLElement>('#spw-mode-container');
+    setFocus(container, direct);
   },
-  reflex: onReflexModeStart,
-  color: onColorModeStart,
-  story: () => {
-    const container = document.querySelector('#story-mode-container .button-container button');
-    setFocus(container, true);
+  reflex: (_direct) => {
+    onReflexModeStart();
   },
-  node: () => {
-    const container = document.querySelector('#node-input-container');
-    setFocus(container, true);
+  color: (_direct) => {
+    onColorModeStart();
   },
-  map: () => invokeSpwashiCallback('onMapMode'),
-  filter: () => invokeSpwashiCallback('onFilterMode')
+  story: direct => {
+    const container = document.querySelector<HTMLElement>(
+      '#story-mode-container .button-container button',
+    );
+    setFocus(container, direct);
+  },
+  node: direct => {
+    const container = document.querySelector<HTMLElement>('#node-input-container');
+    setFocus(container, direct);
+  },
+  map: (_direct) => {
+    invokeSpwashiCallback('onMapMode');
+  },
+  filter: (_direct) => {
+    invokeSpwashiCallback('onFilterMode');
+  },
 };
 
-export function initListeners() {
+export function initListeners(): void {
   initDocumentMousedown();
 
   assignSpwashiNavigation({
@@ -71,10 +88,14 @@ export function initListeners() {
       }
 
       // Deselect the currently selected mode
-      document.querySelector('[data-mode-action] [aria-selected="true"]')?.setAttribute('aria-selected', 'false');
+      document
+        .querySelector<HTMLElement>('[data-mode-action] [aria-selected="true"]')
+        ?.setAttribute('aria-selected', 'false');
 
       // Select the new mode button and initialize the focal point
-      const button = document.querySelector(`#mode-selector--${mode}`);
+      const button = mode
+        ? document.querySelector<HTMLElement>(`#mode-selector--${mode}`)
+        : null;
       if (button) {
         button.setAttribute('aria-selected', 'true');
         initializeFocalPoint(button);
@@ -84,14 +105,12 @@ export function initListeners() {
       resetArrows();
 
       // Execute the mode-specific action if it exists
-      if (modeActions[mode]) {
-        modeActions[mode](direct);
-      }
+      mode && modeActions[mode]?.(direct);
 
       // Reset the interface depth
       resetInterfaceDepth();
     },
-    onDataIndexChange: dataindex => {
+    onDataIndexChange: (_dataindex: unknown) => {
       // Placeholder for future implementation
     },
   });

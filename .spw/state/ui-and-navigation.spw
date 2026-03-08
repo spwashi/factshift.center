@@ -3,8 +3,8 @@
 ^"mode_routing"{
   ~#sources: [
     "../../src/js/spwashi/navigation.ts",
-    "../../src/js/init/listeners/initListeners.js",
-    "../../src/js/modes/index.js",
+    "../../src/js/init/listeners/initListeners.ts",
+    "../../src/js/modes/index.ts",
     "../../src/js/modes/dataindex/util.js"
   ]
   ~#keys: [
