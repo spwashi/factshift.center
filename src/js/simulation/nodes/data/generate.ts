@@ -1,0 +1,22 @@
+import {pushNode} from "./operate";
+import {processNode} from "./process";
+import { getSpwashiNodeParameters, getSpwashiParameters } from "../../../spwashi/parameters";
+import { reinitSpwashi } from "../../../spwashi/simulation-state";
+import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+
+export function generateNodes(n?: number): FactshiftSimulationNode[] {
+  const parameters = getSpwashiParameters();
+  const nodeParameters = getSpwashiNodeParameters();
+  const count = Math.max(0, n ?? nodeParameters.count ?? 0);
+  const nodes = Array.from({ length: count }, (_, index) => ({
+    name:     parameters.defaultName,
+    identity: `${Date.now()}-${index}-${Math.random()}`,
+    text: {
+      color: 'white'
+    }
+  }) satisfies FactshiftSimulationNode);
+  const processedNodes = nodes.map((node, index) => processNode(node, index));
+  pushNode(...processedNodes);
+  reinitSpwashi();
+  return nodes;
+}

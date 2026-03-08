@@ -65,5 +65,7 @@ export function initializeForceSimulationControls(): void {
     });
   };
 
-  generateNodesButton.onclick = generateNodes;
+  generateNodesButton.onclick = () => {
+    generateNodes();
+  };
 }

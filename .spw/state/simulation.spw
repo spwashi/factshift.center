@@ -52,9 +52,9 @@
   ~#sources: [
     "../../src/js/simulation/nodes/management/collection.ts",
     "../../src/js/simulation/nodes/management/mutation.ts",
-    "../../src/js/simulation/nodes/data/operate.js",
-    "../../src/js/simulation/nodes/data/selectors/multiple.js",
-    "../../src/js/simulation/nodes/data/set.js"
+    "../../src/js/simulation/nodes/data/operate.ts",
+    "../../src/js/simulation/nodes/data/selectors/multiple.ts",
+    "../../src/js/simulation/nodes/data/set.ts"
   ]
   ~#role: "Own the active node collection and centralize global node mutations behind compatibility wrappers."
 }
@@ -73,7 +73,7 @@
   ~#sources: [
     "../../src/js/simulation/nodes/model/init.ts",
     "../../src/js/simulation/nodes/data/normalize.ts",
-    "../../src/js/simulation/nodes/data/process.js"
+    "../../src/js/simulation/nodes/data/process.ts"
   ]
   ~#role: "Normalize and prepare node state before the simulation and joins consume it."
 }
@@ -119,8 +119,8 @@
     "../../src/js/spwashi/simulation-state.ts",
     "../../src/js/simulation/nodes/management/index.ts",
     "../../src/js/simulation/nodes/management/collection.ts",
-    "../../src/js/simulation/nodes/data/selectors/multiple.js",
-    "../../src/js/simulation/nodes/data/set.js"
+    "../../src/js/simulation/nodes/data/selectors/multiple.ts",
+    "../../src/js/simulation/nodes/data/set.ts"
   ]
   ~#keys: [
     "window.spwashi.simulationState.clearCachedNodes",
