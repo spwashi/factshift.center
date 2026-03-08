@@ -4,9 +4,9 @@
   ~#sources: [
     "../../src/js/spwashi/state.ts",
     "../../src/js/spwashi/parameters.ts",
-    "../../src/js/init/parameters/init.js",
-    "../../src/js/init/parameters/read.js",
-    "../../src/js/init/parameters/_.js"
+    "../../src/js/init/parameters/init.ts",
+    "../../src/js/init/parameters/read.ts",
+    "../../src/js/init/parameters/_.ts"
   ]
   ~#options_root: ~"../../src/js/init/parameters/options"
   ~#entrypoints: [

@@ -13,7 +13,7 @@
 }
 
 ^"fetch_toggle"{
-  ~#source: "../../src/js/init/parameters/options/doFetch.js"
+  ~#source: "../../src/js/init/parameters/options/doFetch.ts"
   ~#keys: ["window.spwashi.doFetchNodes"]
 }
 

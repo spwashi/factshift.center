@@ -22,8 +22,8 @@
     "../../src/js/init/root.ts",
     "../../src/js/init/site.ts",
     "../../src/js/init/callbacks/initCallbacks.js",
-    "../../src/js/init/parameters/init.js",
-    "../../src/js/init/parameters/read.js",
+    "../../src/js/init/parameters/init.ts",
+    "../../src/js/init/parameters/read.ts",
     "../../src/js/init/hotkeys/_.js"
   ]
   ~#keys: [
