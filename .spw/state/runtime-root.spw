@@ -19,7 +19,7 @@
     "../../src/ts/spwashi/state.ts",
     "../../src/ts/domains/config.ts",
     "../../src/js/index.js",
-    "../../src/js/init/root.js",
+    "../../src/js/init/root.ts",
     "../../src/js/init/site.ts",
     "../../src/js/init/callbacks/initCallbacks.js",
     "../../src/js/init/parameters/init.js",

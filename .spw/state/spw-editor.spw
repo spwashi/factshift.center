@@ -4,9 +4,9 @@
   ~#sources: [
     "../../src/js/spwashi/editor-state.ts",
     "../../src/js/spwashi/storage.ts",
-    "../../src/js/modes/spw/mode-spw.js",
-    "../../src/js/modes/spw/process-spw-input.js",
-    "../../src/js/ui/h1.js",
+    "../../src/js/modes/spw/mode-spw.ts",
+    "../../src/js/modes/spw/process-spw-input.ts",
+    "../../src/js/ui/h1.ts",
     "../../src/js/ui/page-image.js"
   ]
   ~#keys: [

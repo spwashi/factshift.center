@@ -3,7 +3,7 @@
 ^"storage_contract"{
   ~#sources: [
     "../../src/js/spwashi/storage.ts",
-    "../../src/js/init/root.js",
+    "../../src/js/init/root.ts",
     "../../src/js/ui/focal-point.js"
   ]
   ~#keys: [
