@@ -31,7 +31,7 @@ export function clearCachedSpwashiNodes(): void | undefined {
   return clearSimulationNodes();
 }
 
-export function getSpwashiNode(id: unknown, colorindex: unknown) {
+export function getSpwashiNode(id: unknown, colorindex?: unknown) {
   return getSimulationNode(id, colorindex);
 }
 

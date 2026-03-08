@@ -36,7 +36,7 @@ export function getSpwashiSimulationCounter(): number {
 
 export function getSpwashiNode(
   id: unknown,
-  colorindex: unknown,
+  colorindex?: unknown,
 ): FactshiftSimulationNode | undefined {
   return getSpwashiSimulationState().getNode?.(id, colorindex);
 }
