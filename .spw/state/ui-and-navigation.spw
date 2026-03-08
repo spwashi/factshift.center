@@ -26,8 +26,8 @@
     "../../src/js/ui/hotkey-buttons.js",
     "../../src/js/ui/focal-point.js",
     "../../src/js/util/toggle-interface-depth.js",
-    "../../src/js/modes/spw/commands/extended-menu.js",
-    "../../src/js/modes/spw/commands/minimalism.js"
+    "../../src/js/modes/spw/commands/extended-menu.ts",
+    "../../src/js/modes/spw/commands/minimalism.ts"
   ]
   ~#keys: [
     "window.spwashi.ui.keystrokeOptions",
