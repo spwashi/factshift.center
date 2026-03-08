@@ -31,8 +31,8 @@
   ~#source: "../../src/ts/simulation/render/pipeline.ts"
   ~#role: "Compose the simulation scene and bind render lifecycle to the active simulation."
   ~#downstream: [
-    "../../src/js/simulation/nodes/management/index.js",
-    "../../src/js/simulation/nodes/render/join.js",
+    "../../src/js/simulation/nodes/management/index.ts",
+    "../../src/js/simulation/nodes/render/join.ts",
     "../../src/js/simulation/edges/edges.js",
     "../../src/js/simulation/rects/rects.js"
   ]
@@ -44,7 +44,7 @@
 }
 
 ^"node_management"{
-  ~#source: "../../src/js/simulation/nodes/management/index.js"
+  ~#source: "../../src/js/simulation/nodes/management/index.ts"
   ~#role: "Preserve the NODE_MANAGER facade while delegating to model and render submodules."
 }
 
@@ -80,20 +80,20 @@
 
 ^"node_render"{
   ~#sources: [
-    "../../src/js/simulation/nodes/render/join.js",
-    "../../src/js/simulation/nodes/ui/circle.js",
-    "../../src/js/simulation/nodes/ui/image.js",
-    "../../src/js/simulation/nodes/ui/text.js"
+    "../../src/js/simulation/nodes/render/join.ts",
+    "../../src/js/simulation/nodes/ui/circle.ts",
+    "../../src/js/simulation/nodes/ui/image.ts",
+    "../../src/js/simulation/nodes/ui/text.ts"
   ]
   ~#role: "Own the D3 join and per-surface SVG updates for nodes."
 }
 
 ^"node_handling"{
   ~#sources: [
-    "../../src/js/simulation/nodes/handling/circle.js",
-    "../../src/js/simulation/nodes/handling/image.js",
-    "../../src/js/simulation/nodes/handling/text.js",
-    "../../src/js/simulation/nodes/handling/log.js"
+    "../../src/js/simulation/nodes/handling/circle.ts",
+    "../../src/js/simulation/nodes/handling/image.ts",
+    "../../src/js/simulation/nodes/handling/text.ts",
+    "../../src/js/simulation/nodes/handling/log.ts"
   ]
   ~#role: "Isolate interaction handlers, drag behavior, and node event logging from the render joins."
 }
@@ -117,7 +117,7 @@
   ~#sources: [
     "../../src/js/spwashi/editor-state.ts",
     "../../src/js/spwashi/simulation-state.ts",
-    "../../src/js/simulation/nodes/management/index.js",
+    "../../src/js/simulation/nodes/management/index.ts",
     "../../src/js/simulation/nodes/management/collection.ts",
     "../../src/js/simulation/nodes/data/selectors/multiple.js",
     "../../src/js/simulation/nodes/data/set.js"

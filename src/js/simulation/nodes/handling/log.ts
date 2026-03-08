@@ -1,6 +1,6 @@
-export function logMainEvent(event, details) {
-  const mainLog = document.querySelector('#main-log');
-  const eventsLog = mainLog.querySelector('.events-log');
+export function logMainEvent(event: string, details?: string): void {
+  const mainLog = document.querySelector<HTMLElement>('#main-log');
+  const eventsLog = mainLog?.querySelector<HTMLElement>('.events-log');
   if (!eventsLog) return;
 
   const listItem = document.createElement('li');

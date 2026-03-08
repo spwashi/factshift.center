@@ -1,4 +1,4 @@
-export { NODE_MANAGER } from "./management/index.js";
+export { NODE_MANAGER } from "./management/index";
 export {
   clearNodeCollection,
   filterNodeCollection,
@@ -11,4 +11,4 @@ export {
   replaceNodeCollection,
   setNodeCollection,
   trimNodeCollection,
-} from "./management/index.js";
+} from "./management/index";

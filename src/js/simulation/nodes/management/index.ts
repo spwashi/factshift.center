@@ -4,7 +4,7 @@ import { normalize } from "../data/normalize";
 import { processNode } from "../data/process.js";
 import { cacheNode } from "../data/store";
 import { initNodes } from "../model/init";
-import { updateNodes } from "../render/join.js";
+import { updateNodes } from "../render/join";
 export {
   forEachNodeCollection,
   getNodeCollection,

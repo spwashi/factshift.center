@@ -16,19 +16,31 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   z?: number
   charge?: number
   collisionRadius?: number
+  color?: string
   colorindex?: string | number
+  stroke?: string
+  strokeWidth?: number
   processed?: number
   url?: string
-  callbacks?: Record<string, unknown>
+  callbacks?: {
+    click?: (event: unknown, node: FactshiftSimulationNode) => unknown
+    ondrag?: (event: unknown, node: FactshiftSimulationNode) => unknown
+    [key: string]: unknown
+  }
+  ondrag?: (event: unknown, node: FactshiftSimulationNode) => unknown
   getUrl?: () => string | undefined
   isSelected?: boolean
   text?: {
     fontSize?: number
+    fx?: number
+    fy?: number
+    color?: string
   }
   image?: {
     r?: number
     offsetX?: number
     offsetY?: number
+    href?: string | null
   }
   private?: {
     _r?: number

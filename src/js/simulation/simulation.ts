@@ -11,7 +11,7 @@ import { getNodeImageHref } from "./nodes/attr/href";
 import { clearLinkCollection } from "./edges/management/index.js";
 import { initSvgEvents } from "./events";
 import { NODE_MANAGER } from "./nodes/nodes";
-import { clearNodeCollection } from "./nodes/management/index.js";
+import { clearNodeCollection } from "./nodes/management/index";
 import {
   assignSpwashiBindings,
   assignSpwashiState,
