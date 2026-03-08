@@ -82,6 +82,7 @@ export interface FactshiftParameters {
   canzoom?: boolean
   canpan?: boolean
   mode?: string | null
+  dataIndex?: number | null
   defaultName?: string
   startPos?: {
     x?: number
