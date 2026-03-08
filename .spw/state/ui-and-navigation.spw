@@ -25,7 +25,7 @@
     "../../src/js/init/hotkeys/_.ts",
     "../../src/js/ui/hotkey-buttons.ts",
     "../../src/js/ui/focal-point.ts",
-    "../../src/js/util/toggle-interface-depth.js",
+    "../../src/js/util/toggle-interface-depth.ts",
     "../../src/js/modes/spw/commands/extended-menu.ts",
     "../../src/js/modes/spw/commands/minimalism.ts"
   ]

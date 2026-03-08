@@ -6,7 +6,7 @@ import {
   forceY,
 } from 'd3'
 
-import { isForceEnabled } from '../../js/simulation/active-forces.js'
+import { isForceEnabled } from '../../js/simulation/active-forces'
 import { getSpwashiState } from '../spwashi/state'
 
 import type {

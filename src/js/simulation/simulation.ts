@@ -8,7 +8,7 @@ import type {
 } from "../../ts/types/global";
 
 import { getNodeImageHref } from "./nodes/attr/href";
-import { clearLinkCollection } from "./edges/management/index.js";
+import { clearLinkCollection } from "./edges/management/index";
 import { initSvgEvents } from "./events";
 import { NODE_MANAGER } from "./nodes/nodes";
 import { clearNodeCollection } from "./nodes/management/index";

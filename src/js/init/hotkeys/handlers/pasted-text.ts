@@ -1,7 +1,7 @@
 import {processRawInputAsJson} from "../../../modes/direct/mode-direct";
 import {NODE_MANAGER}          from "../../../simulation/nodes/nodes";
 import {pushNode}              from "../../../simulation/nodes/data/operate";
-import {appendLinks}           from "../../../simulation/edges/management/index.js";
+import {appendLinks}           from "../../../simulation/edges/management/index";
 import {reinitSpwashi}         from "../../../spwashi/simulation-state";
 import type {
   FactshiftSimulationLink,

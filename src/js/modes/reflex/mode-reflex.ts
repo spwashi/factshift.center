@@ -3,7 +3,7 @@ import {
   appendLinks,
   forEachLinkCollection,
   replaceLinkCollection,
-}                              from "../../simulation/edges/management/index.js";
+}                              from "../../simulation/edges/management/index";
 import {linkBySpwParts}        from "../../simulation/edges/data/link-spw";
 import {getNodeCollection}     from "../../simulation/nodes/management/collection";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";

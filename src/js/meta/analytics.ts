@@ -1,0 +1,2 @@
+export function initAnalytics(): void {
+}

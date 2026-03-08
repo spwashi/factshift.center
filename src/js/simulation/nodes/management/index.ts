@@ -1,7 +1,7 @@
 import { getNode } from "../data/selectors/single";
 import { filterNode } from "../data/filter";
 import { normalize } from "../data/normalize";
-import { processNode } from "../data/process.js";
+import { processNode } from "../data/process";
 import { cacheNode } from "../data/store";
 import { initNodes } from "../model/init";
 import { updateNodes } from "../render/join";

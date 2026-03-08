@@ -27,7 +27,7 @@
     "../../src/js/init/listeners/initListeners.ts",
     "../../src/js/init/hotkeys/_.ts",
     "../../src/js/ui/focal-point.ts",
-    "../../src/js/util/toggle-interface-depth.js"
+    "../../src/js/util/toggle-interface-depth.ts"
   ]
 }
 

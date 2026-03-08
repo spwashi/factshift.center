@@ -19,7 +19,7 @@
 
 ^"workbench_adapter"{
   ~#sources: [
-    "../../src/js/index.js",
+    "../../src/js/index.ts",
     "../../src/ts/spw/workbench-adapter.ts"
   ]
   ~#keys: ["window.spwashi.workbench"]

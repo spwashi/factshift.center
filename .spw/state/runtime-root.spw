@@ -18,10 +18,10 @@
     "../../src/js/spwashi/controls.ts",
     "../../src/ts/spwashi/state.ts",
     "../../src/ts/domains/config.ts",
-    "../../src/js/index.js",
+    "../../src/js/index.ts",
     "../../src/js/init/root.ts",
     "../../src/js/init/site.ts",
-    "../../src/js/init/callbacks/initCallbacks.js",
+    "../../src/js/init/callbacks/initCallbacks.ts",
     "../../src/js/init/parameters/init.ts",
     "../../src/js/init/parameters/read.ts",
     "../../src/js/init/hotkeys/_.ts"
