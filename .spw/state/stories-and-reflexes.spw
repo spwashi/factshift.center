@@ -5,7 +5,7 @@
     "../../src/js/spwashi/actions.ts",
     "../../src/js/spwashi/parameters.ts",
     "../../src/js/modes/reflex/mode-reflex.ts",
-    "../../src/js/modes/story/mode-story.js",
+    "../../src/js/modes/story/mode-story.ts",
     "../../src/js/simulation/nodes/management/collection.ts",
     "../../src/js/simulation/edges/management/index.js"
   ]

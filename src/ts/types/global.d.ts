@@ -84,6 +84,7 @@ export interface FactshiftParameters {
   mode?: string | null
   dataIndex?: number | null
   defaultName?: string
+  initialStory?: string
   startPos?: {
     x?: number
     y?: number
