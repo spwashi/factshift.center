@@ -10,31 +10,44 @@ import {
   setSpwashiKeystrokeOptions,
   setSpwashiKeystrokeRevealOrder,
 } from "../../spwashi/ui";
+import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
 
-function initKeystrokeHandlers(options) {
+function initKeystrokeHandlers(options: FactshiftKeystrokeOption[]): void {
   setSpwashiKeystrokeOptions(options);
 }
 
+function isTextInputTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement
+  );
+}
 
 export function initKeystrokes() {
   const spwashi = ensureSpwashiInterface();
   initMainMenuToggle();
   setSpwashiKeystrokeRevealOrder(getSpwashiKeystrokeRevealOrder() || 0);
 
-  function plainKeyHandler(key, e) {
-    const shortKeyEntries = getSpwashiModeOrder().map((reflex, i) => [i + 1, () => setDocumentMode(reflex, true, true)]);
-    const shortKeys       = Object.fromEntries(shortKeyEntries);
+  function plainKeyHandler(key: string, event: KeyboardEvent): void {
+    const shortKeys = new Map(
+      getSpwashiModeOrder().map((reflex, index) => [
+        String(index + 1),
+        () => setDocumentMode(reflex, true, true),
+      ]),
+    );
+    const activeElement = document.activeElement;
 
-    if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    if (isTextInputTarget(activeElement)) return;
     if (key === '/') {
-      e.preventDefault();
-      const h1 = document.querySelector('h1');
-      h1.click();
+      event.preventDefault();
+      const h1 = document.querySelector<HTMLElement>('h1');
+      h1?.click();
       return;
     }
-    if (shortKeys[key]) {
-      e && e.preventDefault();
-      shortKeys[key]();
+    const shortKeyHandler = shortKeys.get(key);
+    if (shortKeyHandler) {
+      event.preventDefault();
+      shortKeyHandler();
       return;
     }
     if (key === ' ') {
@@ -56,33 +69,30 @@ export function initKeystrokes() {
     }
   }
 
-  document.addEventListener('paste', (e) => {
-    if (e.target.tagName === 'INPUT') return;
-    if (e.target.tagName === 'TEXTAREA') return;
-    const clipboardData = e.clipboardData || window.clipboardData;
-    const clipboardText = clipboardData.getData('Text');
+  document.addEventListener('paste', (event: ClipboardEvent) => {
+    if (isTextInputTarget(event.target)) return;
+    const clipboardText = event.clipboardData?.getData('text/plain') ?? '';
     return processPastedText(clipboardText);
   });
-  document.addEventListener('keydown', (e) => {
-    const key = e.key;
+  document.addEventListener('keydown', (event: KeyboardEvent) => {
+    const key = event.key;
     if (key === 'Escape') {
-      const el = document.querySelector('#mode-container :is(:focus)');
       setDocumentMode('');
     }
 
-    if (e.shiftKey) return;
+    if (event.shiftKey) return;
 
-    if (e.metaKey || e.ctrlKey) {
-      for (let option of getSpwashiKeystrokeOptions()) {
-        if (key === option.shortcut) {
-          e.preventDefault();
+    if (event.metaKey || event.ctrlKey) {
+      for (const option of getSpwashiKeystrokeOptions()) {
+        if (key === option.shortcut && option.callback) {
+          event.preventDefault();
           option.callback();
         }
       }
       return;
     }
 
-    plainKeyHandler(key, e);
+    plainKeyHandler(key, event);
   });
 
   import('./keystrokes')

@@ -25,7 +25,7 @@
     "../../src/js/spwashi/ui.ts",
     "../../src/js/modes/index.ts",
     "../../src/js/init/listeners/initListeners.ts",
-    "../../src/js/init/hotkeys/_.js",
+    "../../src/js/init/hotkeys/_.ts",
     "../../src/js/ui/focal-point.ts",
     "../../src/js/util/toggle-interface-depth.js"
   ]

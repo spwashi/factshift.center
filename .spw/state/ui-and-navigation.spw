@@ -22,7 +22,7 @@
     "../../src/js/spwashi/interface.ts",
     "../../src/js/spwashi/callbacks.ts",
     "../../src/js/spwashi/ui.ts",
-    "../../src/js/init/hotkeys/_.js",
+    "../../src/js/init/hotkeys/_.ts",
     "../../src/js/ui/hotkey-buttons.ts",
     "../../src/js/ui/focal-point.ts",
     "../../src/js/util/toggle-interface-depth.js",

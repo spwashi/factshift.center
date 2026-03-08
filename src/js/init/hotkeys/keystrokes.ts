@@ -17,13 +17,21 @@ import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleForce } from "../../simulation/active-forces";  // Assuming this manages force toggling
 import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/simulation-state";
+import type {
+  FactshiftKeystrokeOption,
+  FactshiftSimulationNode,
+} from "../../../ts/types/global";
 
 // Helper function for 'yoink' action
-function handleYoink() {
+function handleYoink(): void {
   const nodes = getAllNodes();
   const links = getAllLinks();
 
-  nodes.forEach(node => {
+  if (nodes.length === 0) {
+    return;
+  }
+
+  nodes.forEach((node: FactshiftSimulationNode) => {
     node.fx = undefined;
     node.fy = undefined;
   });
@@ -34,22 +42,22 @@ function handleYoink() {
   ['center', 'charge', 'link', 'collide'].forEach(force => simulation.force(force, null));
 
   // Add new center force to reposition nodes
-  simulation.force('center', (alpha) => {
+  simulation.force('center', () => {
     let cx = 0, cy = 0;
     const n = nodes.length;
 
-    nodes.forEach(node => {
-      cx += node.x;
-      cy += node.y;
+    nodes.forEach((node: FactshiftSimulationNode) => {
+      cx += node.x ?? 0;
+      cy += node.y ?? 0;
     });
 
     cx /= n;
     cy /= n;
 
-    nodes.forEach(node => {
-      node.x -= cx;
-      node.y -= cy;
-      if (node.x < 10 || node.y < 10) node.r = 10;
+    nodes.forEach((node: FactshiftSimulationNode) => {
+      node.x = (node.x ?? 0) - cx;
+      node.y = (node.y ?? 0) - cy;
+      if ((node.x ?? 0) < 10 || (node.y ?? 0) < 10) node.r = 10;
     });
   });
 
@@ -65,7 +73,7 @@ function handleYoink() {
 }
 
 // KeyStroke options definition
-export const initialKeyStrokeOptions = [
+export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // Force toggles
   { revealOrder: 0, shortcut: 'l', categories: ['forces'], title: 'Toggle Link Force', callback: () => toggleForce('link') },
   { revealOrder: 0, shortcut: 'c', categories: ['forces'], title: 'Toggle Collide Force', callback: () => toggleForce('collide') },

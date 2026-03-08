@@ -168,8 +168,18 @@ export interface FactshiftNavigationSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftKeystrokeOption {
+  revealOrder?: number
+  shortcut?: string
+  categories?: string[]
+  title?: string
+  callback?: () => void
+  shortcutName?: string
+  [key: string]: unknown
+}
+
 export interface FactshiftUiSurface {
-  keystrokeOptions: Array<Record<string, unknown>>
+  keystrokeOptions: FactshiftKeystrokeOption[]
   keystrokeRevealOrder: number
   minimalism: boolean
   [key: string]: unknown
@@ -275,7 +285,7 @@ export interface FactshiftAppState {
   counter: number
   soundsEnabled: boolean
   initialMode: string | null
-  keystrokeOptions: Array<Record<string, unknown>>
+  keystrokeOptions: FactshiftKeystrokeOption[]
   keystrokeRevealOrder: number
   socket?: WebSocket | null
   setItem: (key: string, item: unknown, category?: string | null) => void

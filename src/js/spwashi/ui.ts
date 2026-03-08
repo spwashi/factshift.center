@@ -1,4 +1,7 @@
-import type { FactshiftUiSurface } from "../../ts/types/global";
+import type {
+  FactshiftKeystrokeOption,
+  FactshiftUiSurface,
+} from "../../ts/types/global";
 import { getSpwashiState } from "./state";
 
 export function getSpwashiUi(): FactshiftUiSurface {
@@ -11,13 +14,13 @@ export function assignSpwashiUi(
   return Object.assign(getSpwashiUi(), uiState);
 }
 
-export function getSpwashiKeystrokeOptions(): Array<Record<string, unknown>> {
+export function getSpwashiKeystrokeOptions(): FactshiftKeystrokeOption[] {
   return getSpwashiUi().keystrokeOptions;
 }
 
 export function setSpwashiKeystrokeOptions(
-  options: Array<Record<string, unknown>>,
-): Array<Record<string, unknown>> {
+  options: FactshiftKeystrokeOption[],
+): FactshiftKeystrokeOption[] {
   getSpwashiUi().keystrokeOptions = options;
   return options;
 }

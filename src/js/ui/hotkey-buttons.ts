@@ -4,15 +4,7 @@ import {
   getSpwashiKeystrokeOptions,
   getSpwashiKeystrokeRevealOrder,
 } from "../spwashi/ui";
-
-type HotkeyOption = {
-  shortcut?: string
-  categories?: string[]
-  title?: string
-  callback?: () => void
-  shortcutName?: string
-  revealOrder?: number
-};
+import type { FactshiftKeystrokeOption } from "../../ts/types/global";
 
 export function initHotkeyButtons(): void {
   const keystrokeOptions = document.querySelector<HTMLElement>('#keystroke-options');
@@ -31,7 +23,7 @@ export function initHotkeyButtons(): void {
   };
   const optionList = keystrokeOptions.appendChild(document.createElement('ul'));
   getSpwashiKeystrokeOptions()
-    .map(option => option as HotkeyOption)
+    .map(option => option as FactshiftKeystrokeOption)
     .filter(option => (option.revealOrder ?? 0) <= getSpwashiKeystrokeRevealOrder())
     .forEach(({shortcut, categories = [], title, callback, shortcutName}) => {
       if (!title || !callback) return;

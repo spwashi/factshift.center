@@ -1,6 +1,6 @@
 import {getNextUrlSearchParams} from "../../../util/next-url";
 
-function getNextHref(nextParams) {
+function getNextHref(nextParams: URLSearchParams): string {
   const href = window.location.href.split('?')[0];
   return `${href}?${nextParams.toString()}`;
 }

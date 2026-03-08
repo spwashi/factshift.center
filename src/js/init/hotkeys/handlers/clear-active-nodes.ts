@@ -8,6 +8,6 @@ import {reinitSpwashi} from "../../../spwashi/simulation-state";
 export function clearActiveNodes() {
   removeAllNodes();
   removeAllLinks();
-  getSpwashiPerspectiveMap().delete(getDocumentDataIndex())
+  getSpwashiPerspectiveMap()?.delete(getDocumentDataIndex())
   reinitSpwashi();
 }
