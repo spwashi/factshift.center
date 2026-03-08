@@ -34,7 +34,7 @@
     "../../src/js/simulation/nodes/management/index.ts",
     "../../src/js/simulation/nodes/render/join.ts",
     "../../src/js/simulation/edges/edges.ts",
-    "../../src/js/simulation/rects/rects.js"
+    "../../src/js/simulation/rects/rects.ts"
   ]
 }
 

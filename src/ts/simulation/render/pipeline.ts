@@ -57,7 +57,7 @@ async function loadRenderManagers(): Promise<RenderManagers> {
   const [{ NODE_MANAGER }, { EDGE_MANAGER }, { RECT_MANAGER }] = await Promise.all([
     import('../../../js/simulation/nodes/nodes'),
     import('../../../js/simulation/edges/edges'),
-    import('../../../js/simulation/rects/rects.js'),
+    import('../../../js/simulation/rects/rects'),
   ])
 
   return {
