@@ -23,8 +23,8 @@
     "../../src/js/spwashi/callbacks.ts",
     "../../src/js/spwashi/ui.ts",
     "../../src/js/init/hotkeys/_.js",
-    "../../src/js/ui/hotkey-buttons.js",
-    "../../src/js/ui/focal-point.js",
+    "../../src/js/ui/hotkey-buttons.ts",
+    "../../src/js/ui/focal-point.ts",
     "../../src/js/util/toggle-interface-depth.js",
     "../../src/js/modes/spw/commands/extended-menu.ts",
     "../../src/js/modes/spw/commands/minimalism.ts"

@@ -7,7 +7,7 @@
     "../../src/js/modes/spw/mode-spw.ts",
     "../../src/js/modes/spw/process-spw-input.ts",
     "../../src/js/ui/h1.ts",
-    "../../src/js/ui/page-image.js"
+    "../../src/js/ui/page-image.ts"
   ]
   ~#keys: [
     "window.spwashi.editorState.element",
