@@ -33,7 +33,7 @@
   ~#downstream: [
     "../../src/js/simulation/nodes/management/index.ts",
     "../../src/js/simulation/nodes/render/join.ts",
-    "../../src/js/simulation/edges/edges.js",
+    "../../src/js/simulation/edges/edges.ts",
     "../../src/js/simulation/rects/rects.js"
   ]
 }
@@ -63,8 +63,8 @@
   ~#sources: [
     "../../src/js/simulation/edges/management/collection.ts",
     "../../src/js/simulation/edges/management/mutation.ts",
-    "../../src/js/simulation/edges/data/select.js",
-    "../../src/js/simulation/edges/data/set.js"
+    "../../src/js/simulation/edges/data/select.ts",
+    "../../src/js/simulation/edges/data/set.ts"
   ]
   ~#role: "Own the active link collection and centralize link mutations behind compatibility wrappers."
 }

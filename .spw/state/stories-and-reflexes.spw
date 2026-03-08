@@ -7,7 +7,7 @@
     "../../src/js/modes/reflex/mode-reflex.ts",
     "../../src/js/modes/story/mode-story.ts",
     "../../src/js/simulation/nodes/management/collection.ts",
-    "../../src/js/simulation/edges/management/index.js"
+    "../../src/js/simulation/edges/management/index.ts"
   ]
   ~#keys: [
     "window.spwashi.actions.boon",
