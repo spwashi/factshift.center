@@ -1,10 +1,7 @@
 import { parse } from 'spw-workbench/parser'
 import {
   collectPrecipitates,
-  detectResonances,
   projectionToSpw,
-  RegisterBank,
-  Substrate,
 } from 'spw-workbench/runtime'
 import { getSpwashiState } from '../spwashi/state'
 
@@ -37,22 +34,15 @@ function createWorkbenchRun(
   source: string,
   options: RunSpwOptions = {},
 ): FactshiftWorkbenchRun {
-  const substrate = new Substrate('factshift-runtime')
-  const registers = options.registers ?? new RegisterBank({}, substrate)
-  const { precipitates, result } = collectPrecipitates(source, {
-    ...options,
-    registers,
-  })
-  const events = [...substrate.peek()]
-  const resonances = detectResonances(substrate)
+  const { precipitates, result, telemetry } = collectPrecipitates(source, options)
 
   return {
     at: new Date().toISOString(),
     source,
     result,
     precipitates,
-    events,
-    resonances,
+    events: telemetry.events,
+    resonances: telemetry.resonances,
     projectionSpw: projectionToSpw(precipitates),
   }
 }
