@@ -4,6 +4,11 @@
     "useDefineForClassFields": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "baseUrl": ".",
+    "paths": {
+      "spw-workbench/runtime": [".spw/_workbench/src/runtime/index.ts"],
+      "spw-workbench/parser": [".spw/_workbench/src/seed/parser/index.ts"]
+    },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "allowJs": true,
     "checkJs": false,

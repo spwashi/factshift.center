@@ -6,6 +6,7 @@ import type {
   ContainerAffinity,
   RegisterEntry,
   Resonance,
+  RuntimeValence,
   RuntimeValue,
 } from 'spw-workbench/runtime';
 
@@ -48,12 +49,11 @@ const AFFINITY_ORDER: ContainerAffinity[] = [
   'void',
 ];
 
-type RuntimeValence = typeof VALENCE_ORDER[number];
-
 type RuntimeSemantics = {
   valenceCounts: Record<RuntimeValence, number>;
   valenceByAffinity: Record<ContainerAffinity, Partial<Record<RuntimeValence, number>>>;
   containerKeys: Record<ContainerAffinity, string[]>;
+  keysByValence: Record<RuntimeValence, string[]>;
 };
 
 type ContainerAnchor = {
@@ -258,15 +258,6 @@ function colorIndex(value: number): number {
   return ((value - 1) % 13 + 13) % 13 + 1;
 }
 
-function hashString(value: string): number {
-  let hash = 0;
-  for (const char of value) {
-    hash = ((hash << 5) - hash) + char.charCodeAt(0);
-    hash |= 0;
-  }
-  return Math.abs(hash);
-}
-
 function idPart(value: string): string {
   return encodeURIComponent(value).replace(/%/g, "_");
 }
@@ -279,6 +270,13 @@ function emptyValenceCounts(): Record<RuntimeValence, number> {
     bonk: 0,
     honk: 0,
   };
+}
+
+function emptyValenceValue<T>(factory: () => T): Record<RuntimeValence, T> {
+  return VALENCE_ORDER.reduce((record, valence) => {
+    record[valence] = factory();
+    return record;
+  }, {} as Record<RuntimeValence, T>);
 }
 
 function emptyAffinityValue<T>(factory: () => T): Record<ContainerAffinity, T> {
@@ -314,11 +312,24 @@ function collectRuntimeSemantics(run: FactshiftWorkbenchRun): RuntimeSemantics {
     valenceCounts: emptyValenceCounts(),
     valenceByAffinity: emptyAffinityValue(() => ({})),
     containerKeys: emptyAffinityValue(() => []),
+    keysByValence: emptyValenceValue(() => []),
   };
 
   if (run.result.success) {
     for (const [key, entry] of Object.entries(run.result.runtime.registers.entries)) {
-      semantics.containerKeys[entry.meta.descriptor.containerAffinity].push(key);
+      const affinity = entry.meta.descriptor.containerAffinity;
+      semantics.containerKeys[affinity].push(key);
+
+      for (const valence of entry.meta.valence) {
+        semantics.valenceCounts[valence] += 1;
+        const current = semantics.valenceByAffinity[affinity][valence] ?? 0;
+        semantics.valenceByAffinity[affinity][valence] = current + 1;
+        semantics.keysByValence[valence].push(key);
+      }
+    }
+
+    if (activeValences(semantics).length > 0) {
+      return semantics;
     }
   }
 
@@ -513,28 +524,24 @@ function formatRegisterDetail(
       return `- ${RESONANCE_META[resonance.type].label} -> ${otherKey} (${resonance.evidence})`;
     });
 
-  const containerValence = semantics.valenceByAffinity[entry.meta.descriptor.containerAffinity];
-  const valenceLine = VALENCE_ORDER
-    .map(valence => {
-      const count = containerValence[valence];
-      return count ? `${valence}:${count}` : null;
-    })
-    .filter((value): value is string => Boolean(value))
-    .join(' ');
+  const valenceLine = entry.meta.valence.join(' ');
 
   return [
     `register ${key}`,
     `${entry.meta.descriptor.name} / ${entry.meta.descriptor.accessMode} / ${entry.meta.descriptor.containerAffinity}`,
     `value: ${describeRuntimeValue(entry.value)}`,
+    `operator: ${entry.meta.operator ?? 'none'}`,
+    `register role: ${entry.meta.registerRole ?? 'none'}`,
     `writes: ${entry.meta.writes}`,
     `liminality: ${entry.meta.liminality ?? 'local'}`,
     `frequency: ${(entry.meta.frequency ?? 0).toFixed(2)}`,
     `coupling: ${(entry.meta.coupling ?? 0).toFixed(2)}`,
     `measure depth: ${entry.meta.measureDepth ?? 0}`,
-    `valence at affinity: ${valenceLine || 'none'}`,
+    `valence: ${valenceLine || 'none'}`,
     entry.meta.phases?.current ? `phase: ${entry.meta.phases.current}` : 'phase: none',
     entry.meta.lenses.length > 0 ? `lenses: ${entry.meta.lenses.join(', ')}` : 'lenses: none',
     `provenance: ${entry.meta.provenance.join(' -> ')}`,
+    entry.meta.semanticFrames ? `semantic frames: ${formatJson(entry.meta.semanticFrames)}` : 'semantic frames: none',
     "",
     "value",
     formatJson(entry.value),
@@ -590,6 +597,7 @@ function formatValenceDetail(
   return [
     `${valence} ${VALENCE_META[valence].detail}`,
     `count: ${semantics.valenceCounts[valence]}`,
+    `registers: ${semantics.keysByValence[valence].join(', ') || 'none'}`,
     "",
     "container affinity",
     ...(affinityLines.length > 0 ? affinityLines : ['- none']),
@@ -771,7 +779,7 @@ function containerNodes(
   return anchors.map(anchor => {
     const meta = CONTAINER_META[anchor.affinity];
     const valenceWeight = Object.values(semantics.valenceByAffinity[anchor.affinity])
-      .reduce((sum, value) => sum + (value ?? 0), 0);
+      .reduce<number>((sum, value) => sum + (value ?? 0), 0);
     const radius = clamp(26 + anchor.keys.length * 2 + valenceWeight, 24, 40);
 
     return baseNode(run, semantics, {
@@ -900,15 +908,22 @@ function registerPlacements(
 }
 
 function normalizeValenceWeights(
-  byAffinity: Partial<Record<RuntimeValence, number>>,
+  valences: RuntimeValence[],
 ): Partial<Record<RuntimeValence, number>> {
-  const total = Object.values(byAffinity).reduce((sum, value) => sum + (value ?? 0), 0);
+  const total = valences.length;
   if (total <= 0) {
     return {};
   }
 
+  const counts = emptyValenceCounts();
+  for (const valence of valences) {
+    counts[valence] += 1;
+  }
+
   return Object.fromEntries(
-    Object.entries(byAffinity).map(([valence, value]) => [valence, (value ?? 0) / total])
+    Object.entries(counts)
+      .filter(([, value]) => value > 0)
+      .map(([valence, value]) => [valence, value / total])
   ) as Partial<Record<RuntimeValence, number>>;
 }
 
@@ -983,7 +998,7 @@ function registerNodes(
 
   return placements.map(placement => {
     const entry = runtime.registers.entries[placement.key];
-    const valenceWeights = normalizeValenceWeights(semantics.valenceByAffinity[placement.affinity]);
+    const valenceWeights = normalizeValenceWeights(entry.meta.valence);
     const dimensions = registerDimensions(entry, valenceWeights);
     const measureDepth = entry.meta.measureDepth ?? 0;
     const radius = clamp(18 + measureDepth * 2 + (Array.isArray(entry.value) ? 2 : 0), 18, 34);

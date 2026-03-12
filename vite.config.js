@@ -6,6 +6,12 @@ export default defineConfig(
     root:      path.resolve(__dirname, 'src'),
     base:      '/',
     publicDir: path.resolve(__dirname, 'public'),
+    resolve:   {
+      alias: {
+        'spw-workbench/runtime': path.resolve(__dirname, '.spw/_workbench/src/runtime/index.ts'),
+        'spw-workbench/parser': path.resolve(__dirname, '.spw/_workbench/src/seed/parser/index.ts'),
+      },
+    },
     build:     {
       outDir:        path.resolve(__dirname, 'dist'),
       emptyOutDir:   true,
@@ -22,8 +28,13 @@ export default defineConfig(
       host: 'localhost',
       port: 3000,
       open: true,
+      fs: {
+        allow: [
+          path.resolve(__dirname),
+          path.resolve(__dirname, '.spw/_workbench'),
+        ],
+      },
     },
     plugins:   []
   }
 );
-
