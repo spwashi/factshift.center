@@ -108,6 +108,61 @@ export const selectHandler: SpwHandler = {
         });
         break;
       }
+      case 'heavy': {
+        const nodes = getAllNodes();
+        nodes.forEach(node => {
+          if ((node.mass ?? 1) > 2) {
+            sideEffects.nodesSelected.push(node);
+          } else {
+            sideEffects.nodesIgnored.push(node);
+          }
+        });
+        break;
+      }
+      case 'light': {
+        const nodes = getAllNodes();
+        nodes.forEach(node => {
+          if ((node.mass ?? 1) <= 1) {
+            sideEffects.nodesSelected.push(node);
+          } else {
+            sideEffects.nodesIgnored.push(node);
+          }
+        });
+        break;
+      }
+      case 'spinning': {
+        const nodes = getAllNodes();
+        nodes.forEach(node => {
+          if (Math.abs(node.spin ?? 0) > 0.01) {
+            sideEffects.nodesSelected.push(node);
+          } else {
+            sideEffects.nodesIgnored.push(node);
+          }
+        });
+        break;
+      }
+      case 'pinned': {
+        const nodes = getAllNodes();
+        nodes.forEach(node => {
+          if (node.fx != null || node.fy != null) {
+            sideEffects.nodesSelected.push(node);
+          } else {
+            sideEffects.nodesIgnored.push(node);
+          }
+        });
+        break;
+      }
+      case 'free': {
+        const nodes = getAllNodes();
+        nodes.forEach(node => {
+          if (node.fx == null && node.fy == null) {
+            sideEffects.nodesSelected.push(node);
+          } else {
+            sideEffects.nodesIgnored.push(node);
+          }
+        });
+        break;
+      }
       default: {
         const nodes = getAllNodes();
         nodes.forEach(node => {

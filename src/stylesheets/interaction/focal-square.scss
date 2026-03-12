@@ -16,3 +16,21 @@
   background: none;
   border: none;
 }
+
+#tool-indicator {
+  position: absolute;
+  top: calc(var(--focal-y) + 1.25rem);
+  left: var(--focal-x);
+  transform: translateX(-50%);
+  font-family: monospace;
+  font-size: 0.8rem;
+  color: var(--accent-color-main);
+  opacity: 0.85;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity var(--transition-fast);
+
+  body.frame-mode & {
+    display: none;
+  }
+}

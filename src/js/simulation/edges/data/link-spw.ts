@@ -4,14 +4,9 @@ import { getSpwashiNode } from "../../../spwashi/simulation-state";
 import type {
   FactshiftSimulationLink,
   FactshiftSimulationNode,
+  SpwPartItem,
+  SpwParts,
 } from "../../../../ts/types/global";
-
-type SpwPartItem = string | { identity?: string } | null | undefined;
-type SpwParts = {
-  head?: SpwPartItem | SpwPartItem[]
-  body?: SpwPartItem | SpwPartItem[]
-  tail?: SpwPartItem | SpwPartItem[]
-};
 
 function getPartIdentities(part: SpwPartItem | SpwPartItem[]): string[] {
   const items = Array.isArray(part) ? part : [part];
@@ -38,7 +33,7 @@ export function linkBySpwParts(
   for (const targetNode of nodesFromSpw) {
     if (!(targetNode.identity && targetNode.parts)) continue;
 
-    const {head, body, tail} = targetNode.parts as SpwParts;
+    const {head, body, tail} = targetNode.parts!;
 
     const items = [head, body, tail].flatMap(getPartIdentities);
     items.forEach(item => {

@@ -62,7 +62,7 @@ const modeActions: Record<string, ModeAction> = {
   },
   story: direct => {
     const container = document.querySelector<HTMLElement>(
-      '#story-mode-container .button-container button',
+      '#story-mode-container .action-group button',
     );
     setFocus(container, direct);
   },

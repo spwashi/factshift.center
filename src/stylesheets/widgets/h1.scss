@@ -4,14 +4,30 @@ h1 {
   right: 0;
   background: #222;
   color: var(--accent-color-main);
-  padding: 1rem;
-  margin: 1rem;
+  padding: var(--space-md);
+  margin: var(--page-margin-y) var(--page-margin-x);
   line-height: 1;
   font-size: 2rem;
   outline: thin solid var(--accent-color-main);
   &:focus {
     outline: thick solid var(--accent-color-main);
   }
+}
+.h1-form {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  transform-origin: top right;
+}
+.h1-form--hidden {
+  opacity: 0;
+  transform: scaleY(0);
+  pointer-events: none;
+  position: absolute;
+}
+.h1-form--visible {
+  opacity: 1;
+  transform: scaleY(1);
+  pointer-events: auto;
+  position: relative;
 }
 #h1-input {
   background: #222;

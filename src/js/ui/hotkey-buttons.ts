@@ -21,7 +21,6 @@ export function initHotkeyButtons(): void {
   hotkeyMenuToggle.onclick = () => {
     toggleHotkeyMenu();
   };
-  const optionList = keystrokeOptions.appendChild(document.createElement('ul'));
   getSpwashiKeystrokeOptions()
     .map(option => option as FactshiftKeystrokeOption)
     .filter(option => (option.revealOrder ?? 0) <= getSpwashiKeystrokeRevealOrder())
@@ -30,10 +29,11 @@ export function initHotkeyButtons(): void {
       const handler = (): void => {
         callback();
       };
-      const li = optionList.appendChild(document.createElement('li'));
+      const li = keystrokeOptions.appendChild(document.createElement('li'));
+      li.dataset.shortcut = shortcutName || shortcut || '';
       const ctg = li.appendChild(document.createElement('span'));
-      ctg.className = 'ctg';
-      ctg.innerHTML = categories.map(category => `<span>[${category}]</span>`).join('');
+      ctg.className = 'keystroke-category';
+      ctg.innerHTML = categories.map(category => `<span data-category="${category}">[${category}]</span>`).join('');
       const button = li.appendChild(document.createElement('button'));
       button.onclick = handler;
       button.innerHTML = title;

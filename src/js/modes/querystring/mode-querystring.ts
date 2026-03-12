@@ -2,7 +2,7 @@ import {loadParameters} from "../../init/parameters/read";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 
 export function initializeQuerystringMode(): void {
-  const element = document.querySelector<HTMLTextAreaElement>('#query-parameters .value');
+  const element = document.querySelector<HTMLTextAreaElement>('#query-parameters .query-value');
   if (!element) {
     acknowledgeSpwashiLonging('wondering about querystring element');
     return;
@@ -14,7 +14,7 @@ export function initializeQuerystringMode(): void {
   element.innerHTML = text;
   element.rows = text.split('\n').length + 1;
 
-  const button = document.querySelector<HTMLButtonElement>('#query-parameters button.go');
+  const button = document.querySelector<HTMLButtonElement>('#query-parameters button.query-submit');
   if (!button) {
     acknowledgeSpwashiLonging('wondering about querystring button');
     return;

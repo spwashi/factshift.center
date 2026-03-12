@@ -16,8 +16,8 @@ export interface SimulationElements {
 function initSvg(): SimulationElements {
   const svg = select<SVGSVGElement, unknown>("svg#simulation");
   const g = svg.select<SVGGElement>("g.simulation-content");
-  const edges = g.select<SVGGElement>("g.edges");
-  const nodes = g.select<SVGGElement>("g.nodes");
+  const edges = g.select<SVGGElement>("g.simulation-edges");
+  const nodes = g.select<SVGGElement>("g.simulation-nodes");
 
   return {
     svg,

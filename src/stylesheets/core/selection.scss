@@ -1,0 +1,42 @@
+// ── rectangle selection marquee ──────────────────────────────────
+.selection-rect {
+  fill: rgba(245, 222, 179, 0.08);
+  stroke: var(--accent-color-main);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+
+// ── keyboard focus ring ─────────────────────────────────────────
+g.node-group {
+  outline: none; // suppress default browser outline on SVG
+
+  &[data-kb-focus] > g.node-shape circle {
+    stroke: var(--accent-color-main);
+    stroke-width: 2;
+    stroke-dasharray: 3 2;
+    filter: drop-shadow(0 0 6px var(--accent-color-main));
+  }
+
+  &[data-kb-focus] > g.node-label text {
+    fill: var(--accent-color-main);
+  }
+}
+
+// ── selected node indicators ────────────────────────────────────
+g.node-group.selected {
+  > g.node-shape circle {
+    filter:
+      drop-shadow(0 0 4px var(--accent-color-main))
+      drop-shadow(0 0 8px rgba(245, 222, 179, 0.4));
+  }
+
+  > g.node-shape circle[data-selected] {
+    stroke: var(--accent-color-main) !important;
+    stroke-width: 3 !important;
+  }
+
+  > g.node-label text {
+    fill: var(--accent-color-main);
+  }
+}

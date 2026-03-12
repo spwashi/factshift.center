@@ -1,0 +1,40 @@
+#timeline-controls {
+  position: fixed;
+  bottom: var(--space-sm);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--space-xs);
+  z-index: 10;
+
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-normal);
+
+  body[data-timeline-visible] & {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  body.frame-mode & {
+    display: none !important;
+  }
+
+  button {
+    width: 2rem;
+    height: 2rem;
+    background: #222;
+    color: var(--accent-color-main);
+    border: thin solid var(--accent-color-main);
+    font-family: monospace;
+    font-size: 0.8rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &:hover {
+      background: #333;
+    }
+  }
+}

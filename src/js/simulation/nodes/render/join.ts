@@ -17,19 +17,26 @@ export function updateNodes(
   nodes: FactshiftSimulationNode[],
 ): void {
   const wrapperSelection = g
-      .select('.nodes')
-      .selectAll<SVGGElement, FactshiftSimulationNode>('g.wrapper')
+      .select('.simulation-nodes')
+      .selectAll<SVGGElement, FactshiftSimulationNode>('g.node-group')
       .data(nodes, d => d.id ?? '');
 
   wrapperSelection.join(enterNodes, updateJoinedNodes, removeNodes);
 }
 
 function enterNodes(enter: JoinSelection): NodeWrapperSelection {
-  const outerG = enter.append('g').classed('wrapper', true);
+  const outerG = enter.append('g')
+    .classed('node-group', true)
+    .attr('tabindex', 0)
+    .attr('role', 'button')
+    .attr('aria-label', d => d.name ?? d.identity ?? 'node')
+    .attr('data-node-id', d => d.id ?? null)
+    .attr('data-node-kind', d => d.kind ?? null)
+    .attr('data-node-name', d => d.name ?? null);
 
-  const image = outerG.append('g').classed('image', true);
-  const node = outerG.append('g').classed('node', true);
-  const text = outerG.append('g').classed('text', true);
+  const image = outerG.append('g').classed('node-image', true);
+  const node = outerG.append('g').classed('node-shape', true);
+  const text = outerG.append('g').classed('node-label', true);
 
   makeImage(image as Parameters<typeof makeImage>[0]);
   makeCircle(node as Parameters<typeof makeCircle>[0]);
@@ -39,10 +46,25 @@ function enterNodes(enter: JoinSelection): NodeWrapperSelection {
   return outerG;
 }
 
+function nodeTransform(d: FactshiftSimulationNode): string | null {
+  const angle = d.angle;
+  if (!angle) return null;
+  return `rotate(${angle}, ${d.x ?? 0}, ${d.y ?? 0})`;
+}
+
 function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
-  const update = outerG.select('g.node');
-  const image = outerG.select('g.image');
-  const text = outerG.select('g.text');
+  outerG
+    .classed('selected', d => !!d.selected)
+    .attr('data-node-id', d => d.id ?? null)
+    .attr('data-node-kind', d => d.kind ?? null)
+    .attr('data-node-name', d => d.name ?? null)
+    .attr('data-node-layer', d => d.layer?.join(' ') ?? null)
+    .attr('aria-label', d => d.name ?? d.identity ?? 'node')
+    .attr('transform', nodeTransform);
+
+  const update = outerG.select('g.node-shape');
+  const image = outerG.select('g.node-image');
+  const text = outerG.select('g.node-label');
 
   updateCircle(update as unknown as Parameters<typeof updateCircle>[0]);
   updateNodeTextSvg(text as unknown as Parameters<typeof updateNodeTextSvg>[0]);
@@ -61,7 +83,7 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
 }
 
 function removeNodes(remove: NodeWrapperSelection): void {
-  remove.select('g.node').remove();
-  remove.select('g.text').remove();
-  remove.select('g.image').remove();
+  remove.select('g.node-shape').remove();
+  remove.select('g.node-label').remove();
+  remove.select('g.node-image').remove();
 }

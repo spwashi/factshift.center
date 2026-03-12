@@ -10,10 +10,7 @@ type NodeGroupSelection = Selection<SVGGElement, FactshiftSimulationNode, BaseTy
 
 function getNodeColorIndexAttr(node: FactshiftSimulationNode): string | null {
   if (node.color) return null;
-  const colorindex = typeof node.colorindex === "number"
-    ? node.colorindex
-    : Number(node.colorindex) || 0;
-  return 'spwashi-datum-' + (colorindex % 13);
+  return 'spwashi-datum-' + ((node.colorindex ?? 0) % 13);
 }
 
 export function makeCircle(g: NodeGroupSelection) {
@@ -36,6 +33,7 @@ export function updateCircle(update: NodeGroupSelection) {
       .attr('stroke-width', d => d.strokeWidth ?? 5)
       .attr('fill', d => d.color ?? null)
       .attr('data-colorindex', getNodeColorIndexAttr)
+      .attr('data-selected', d => d.selected ? '' : null)
       .attr('cx', d => d.x ?? 0)
       .attr('r', d => d.r ?? 1)
       .attr('cy', d => d.y ?? 0);

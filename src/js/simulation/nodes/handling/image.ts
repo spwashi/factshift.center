@@ -46,9 +46,7 @@ export function handleImageNodeClick(
       image.r = (image.r ?? node.r ?? 0) - intent;
       break;
     case 'colorindex':
-      node.colorindex = (typeof node.colorindex === "number"
-        ? node.colorindex
-        : Number(node.colorindex) || 1) + intent;
+      node.colorindex = (node.colorindex ?? 1) + intent;
       break;
   }
   cacheNode(node);

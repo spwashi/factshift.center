@@ -5,58 +5,202 @@ import type {
 } from 'd3'
 import type { RunSpwResult } from 'spw-workbench/runtime'
 
-export interface FactshiftSimulationNode extends SimulationNodeDatum {
-  id?: string | number
-  identity?: string
-  name?: string
-  idx?: number
-  kind?: string
-  md5?: string
-  r?: number
-  z?: number
-  charge?: number
-  collisionRadius?: number
+// ── sub-types for FactshiftSimulationNode ────────────────────────
+
+/** Text label rendering configuration */
+export interface NodeTextStyle {
+  fontSize?: number
+  /** Fixed x-offset for label positioning */
+  fx?: number
+  /** Fixed y-offset for label positioning */
+  fy?: number
   color?: string
-  colorindex?: string | number
-  stroke?: string
-  strokeWidth?: number
-  processed?: number
-  url?: string
-  callbacks?: {
-    click?: (event: unknown, node: FactshiftSimulationNode) => unknown
-    ondrag?: (event: unknown, node: FactshiftSimulationNode) => unknown
-    [key: string]: unknown
-  }
+}
+
+/** Image attachment configuration */
+export interface NodeImageConfig {
+  /** Image display radius */
+  r?: number
+  offsetX?: number
+  offsetY?: number
+  href?: string | null
+}
+
+/** Per-dimension weight vector — the 7 axes of the Factshift model.
+ *  Each value is a 0–1 weight controlling that dimension's force influence.
+ *
+ *  | Index | Key        | Domain   | Action |
+ *  |-------|------------|----------|--------|
+ *  |   0   | creation   | boon.land| boon   |
+ *  |   1   | entropy    | bane.land| bane   |
+ *  |   2   | structure  | bone.land| bone   |
+ *  |   3   | force      | bonk.land| bonk   |
+ *  |   4   | signal     | honk.land| honk   |
+ *  |   5   | absorption | boof.land| boof   |
+ *  |   6   | narrative  | lore.land| lore   |
+ */
+export interface NodeDimensions {
+  creation?: number
+  entropy?: number
+  structure?: number
+  force?: number
+  signal?: number
+  absorption?: number
+  narrative?: number
+}
+
+/** Dimensional weight keys */
+export type DimensionKey = keyof NodeDimensions
+
+/** Spw structural decomposition — head/body/tail triplet from parser.
+ *  Each part can be a single identity string, an object with identity, or an array. */
+export interface SpwParts {
+  head?: SpwPartItem | SpwPartItem[]
+  body?: SpwPartItem | SpwPartItem[]
+  tail?: SpwPartItem | SpwPartItem[]
+}
+export type SpwPartItem = string | { identity?: string } | null | undefined
+
+/** Node interaction callbacks */
+export interface NodeCallbacks {
+  click?: (event: unknown, node: FactshiftSimulationNode) => unknown
   ondrag?: (event: unknown, node: FactshiftSimulationNode) => unknown
-  getUrl?: () => string | undefined
-  isSelected?: boolean
-  text?: {
-    fontSize?: number
-    fx?: number
-    fy?: number
-    color?: string
-  }
-  image?: {
-    r?: number
-    offsetX?: number
-    offsetY?: number
-    href?: string | null
-  }
-  private?: {
-    _r?: number
-    [key: string]: unknown
-  }
-  parts?: Record<string, unknown>
   [key: string]: unknown
 }
 
+/** Internal mutable state cached on nodes during rendering/interaction */
+export interface NodePrivateState {
+  /** Original radius before zoom transform */
+  _r?: number
+  /** Computed z-depth opacity (0–1) */
+  _zOpacity?: number
+  /** Computed z-depth scale factor */
+  _zScale?: number
+  /** Cached private name */
+  name?: string
+  [key: string]: unknown
+}
+
+// ── main node interface ──────────────────────────────────────────
+
+/**
+ * A node in the Factshift force simulation.
+ *
+ * Nodes carry identity, visual presentation, dimensional weights,
+ * and interaction state. The 7D `dimensions` object maps to the
+ * Factshift domain model (boon/bane/bone/bonk/honk/boof/lore).
+ */
+export interface FactshiftSimulationNode extends SimulationNodeDatum {
+  // ── identity ──────────────────────────────────────────────────
+  /** Stable identifier — persisted across reinit cycles */
+  id?: string | number
+  /** Spw identity string (e.g. "@foo") */
+  identity?: string
+  /** Display name rendered in the node label */
+  name?: string
+  /** Semantic kind — space-delimited classifier chain
+   *  (e.g. "operator + delimiter + conceptual.open", "nominal", "phrasal") */
+  kind?: string
+  /** MD5 hash of the node's identity for dedup / linking */
+  md5?: string
+
+  // ── geometry ──────────────────────────────────────────────────
+  /** Circle radius in simulation units */
+  r?: number
+  /** Z-order depth (higher = in front, 0 = default plane) */
+  z?: number
+  /** Per-node charge override for force layout */
+  charge?: number
+  /** Collision detection radius (defaults to r * 1.3) */
+  collisionRadius?: number
+  /** Mass — defaults to r² / 400 (area-proportional). Affects F=ma response. */
+  mass?: number
+  /** Angular velocity in radians/tick — visualized as rotation */
+  spin?: number
+  /** Accumulated rotation angle in degrees (updated each frame from spin) */
+  angle?: number
+
+  // ── visual presentation ───────────────────────────────────────
+  /** Direct CSS color override (bypasses colorindex palette) */
+  color?: string
+  /** Index into the 13-slot color palette (0–12) */
+  colorindex?: number
+  /** Stroke color for the circle outline */
+  stroke?: string
+  /** Stroke width in px */
+  strokeWidth?: number
+  /** Hyperlink URL — makes the node label clickable */
+  url?: string
+
+  // ── state ─────────────────────────────────────────────────────
+  /** Timestamp of processing pass (0/undefined = unprocessed) */
+  processed?: number
+  /** Whether this node is in the active selection */
+  selected?: boolean
+
+  // ── callbacks ─────────────────────────────────────────────────
+  callbacks?: NodeCallbacks
+  ondrag?: (event: unknown, node: FactshiftSimulationNode) => unknown
+  getUrl?: () => string | undefined
+
+  // ── sub-element config ────────────────────────────────────────
+  text?: NodeTextStyle
+  image?: NodeImageConfig
+
+  // ── dimensional model ─────────────────────────────────────────
+  dimensions?: NodeDimensions
+
+  /** Layer membership tags for multi-layer scene composition */
+  layer?: string[]
+
+  // ── spw structure ─────────────────────────────────────────────
+  /** Spw head/body/tail decomposition (populated by parser, moved from top-level) */
+  parts?: SpwParts
+
+  // ── internal ──────────────────────────────────────────────────
+  /** Mutable cache for rendering/interaction state — not serialized */
+  private?: NodePrivateState
+
+  [key: string]: unknown
+}
+
+/** An edge connecting two simulation nodes */
 export interface FactshiftSimulationLink
   extends SimulationLinkDatum<FactshiftSimulationNode> {
   source: string | number | FactshiftSimulationNode
   target: string | number | FactshiftSimulationNode
+  /** Link force strength multiplier */
   strength?: number
+  /** Color palette index for the edge stroke */
   colorindex?: string | number
   [key: string]: unknown
+}
+
+export interface FactshiftRegionEffects {
+  /** Velocity multiplier per tick (0 = frozen, 0.5 = heavy drag, 1 = no effect) */
+  friction?: number
+  /** Override node charge while inside */
+  chargeOverride?: number
+  /** Max speed (px/tick) while inside */
+  velocityCap?: number
+  /** Pull strength toward region center (0–1) */
+  gravityStrength?: number
+  /** Override colorindex for visual zoning */
+  colorindex?: number
+  /** Angular velocity applied to nodes inside (spin injection) */
+  spin?: number
+}
+
+export interface FactshiftRegion {
+  id: string
+  title: string
+  x: number
+  y: number
+  width: number
+  height: number
+  fill?: string
+  stroke?: string
+  effects: FactshiftRegionEffects
 }
 
 export interface FactshiftRect {
@@ -70,6 +214,7 @@ export interface FactshiftRect {
   [key: string]: unknown
 }
 
+/** A complete scene state — snapshot of all renderable elements */
 export interface FactshiftRenderScene {
   nodes: FactshiftSimulationNode[]
   edges: FactshiftSimulationLink[]
@@ -142,12 +287,23 @@ export interface FactshiftCallbacks {
   [key: string]: unknown
 }
 
+/** The 7 dimensional action verbs — one per domain axis.
+ *  Each action transforms nodes along its corresponding dimension. */
 export interface FactshiftActionSurface {
+  /** creation (dim 0) — spawn new nodes */
   boon: (nodeTimeout?: number, nodeCount?: number) => unknown
+  /** entropy (dim 1) — dissolve / prune nodes */
   bane: (data?: FactshiftSimulationNode[]) => unknown
+  /** structure (dim 2) — crystallize layout */
   bone: () => unknown
+  /** force (dim 3) — apply impulse to nodes */
   bonk: (nodes?: FactshiftSimulationNode[]) => unknown
+  /** signal (dim 4) — broadcast event across nodes */
   honk: () => unknown
+  /** absorption (dim 5) — merge / absorb node data */
+  boof: (nodes?: FactshiftSimulationNode[]) => unknown
+  /** narrative (dim 6) — attach story / context */
+  lore: (nodes?: FactshiftSimulationNode[], context?: string) => unknown
   [key: string]: unknown
 }
 
@@ -296,6 +452,7 @@ export interface FactshiftAppState extends Partial<FactshiftLegacyAppState> {
   nodes: FactshiftSimulationNode[]
   links: FactshiftSimulationLink[]
   rects: FactshiftRect[]
+  regions: FactshiftRegion[]
   callbacks: FactshiftCallbacks
   actions: FactshiftActionSurface
   integration: FactshiftIntegrationSurface

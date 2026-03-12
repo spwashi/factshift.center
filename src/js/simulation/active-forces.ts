@@ -10,7 +10,7 @@ export const activeForces: Record<ActiveForceName, boolean> = {
   collide: true,
   charge: true,
   center: true,
-  boundingBox: false,
+  boundingBox: true,
 };
 
 export function toggleForce(forceName: ActiveForceName): boolean {

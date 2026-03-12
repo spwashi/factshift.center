@@ -82,13 +82,11 @@ export function processNode(
   node.processed = Date.now();
 
   if (node.head) {
-    const head = node.head;
-    const body = node.body;
-    const tail = node.tail;
+    const { head, body, tail } = node as Record<string, unknown>;
     delete node.head;
     delete node.body;
     delete node.tail;
-    node.parts = {head, body, tail};
+    node.parts = { head, body, tail } as FactshiftSimulationNode['parts'];
   }
 
   const fx = values.fx?.[i] ?? node.fx ?? undefined;

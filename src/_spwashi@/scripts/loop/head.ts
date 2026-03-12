@@ -3,14 +3,18 @@ import {bodyLoop}       from "./body";
 import {postLoop}       from "./tail";
 import {resolveSubject} from "../state/subject";
 import {resolveObject}  from "../state/object";
+import type {GameState} from "../state/state";
 
-
-export async function mainLoop(interval, motion, loopArguments) {
+export async function mainLoop(
+  interval: number,
+  motion: {charge?: number},
+  loopArguments: GameState
+): Promise<GameState> {
   const subject = resolveSubject();
 
-  const run = async () => {
+  const run = async (): Promise<GameState> => {
     const callback = bodyLoop(interval, subject, motion);
-    return callback(loopArguments)
+    return callback(loopArguments);
   };
 
   const consequence = await runAfterSleep(interval, run);

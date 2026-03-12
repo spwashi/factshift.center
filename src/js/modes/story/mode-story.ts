@@ -207,7 +207,7 @@ export function initializeStoryMode(): void {
   }
   storyModeContainer.innerHTML = '';
   const buttonContainer        = document.createElement('div');
-  buttonContainer.classList.add('button-container');
+  buttonContainer.classList.add('action-group');
   storyModeContainer.appendChild(buttonContainer);
   Object.entries(stories).forEach(([title, story]) => {
     const button     = document.createElement('button');

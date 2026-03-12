@@ -21,7 +21,10 @@ setInterval(() => {
     new Date().toLocaleString(),
   ].join(' ');
 
-  document.getElementById("timer").innerHTML = str;
+  const timerEl = document.getElementById("timer");
+  if (timerEl) {
+    timerEl.innerHTML = str;
+  }
   if (canStart) {
     mainLoop(interval, motion, state);
     canStart = false;

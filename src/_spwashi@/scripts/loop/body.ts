@@ -4,15 +4,24 @@ import {gameState}          from "../state/state";
 import {processSpwInput}    from "../../../js/modes/spw/process-spw-input";
 import {pushLink}           from "../../../js/simulation/edges/data/pushLink";
 import {mainLoop}           from "./head";
+import type {GameState}     from "../state/state";
+import type {Subject}       from "../state/subject";
+import type {FactshiftSimulationNode} from "../../../ts/types/global";
 
 const DO_ADD_NODES = true;
 
-const conditionalResponses = [
+type StepParams = { quantity: number; counter: number };
+type ConditionalResponse = [
+  (params: StepParams) => boolean,
+  (state: GameState) => GameState,
+];
+
+const conditionalResponses: ConditionalResponse[] = [
   [
-    ({quantity, counter}) => counter >= 26,
+    ({counter}) => counter >= 26,
     (state) => {
       clearActiveNodes();
-      window.spwashi.reinit();
+      window.spwashi.simulationState.reinit();
       return {
         ...state,
         previousValue:   null,
@@ -29,23 +38,27 @@ const conditionalResponses = [
   ],
 ];
 
-function tick() {
-  mapNodes((node) => {
-    node.fy += 25;
-    node.r += 5;
+function tick(): void {
+  mapNodes((node: FactshiftSimulationNode) => {
+    node.fy = (node.fy ?? 0) + 25;
+    node.r  = (node.r ?? 10) + 5;
   });
 }
 
-export function bodyLoop(speed, subject, {charge = 100}) {
+export function bodyLoop(
+  speed: number,
+  subject: Subject,
+  {charge = 100}: {charge?: number}
+): (currentState: GameState) => Promise<GameState> {
   return async (currentState) => {
-    tick(currentState);
+    tick();
     const presumptiveState = gameState({
       counterVariable: currentState.counterVariable + 1,
     });
     const potential        = derivePotential(subject);
     const midStep          = intermediate(currentState, presumptiveState, potential);
     const currentNode      = synthesize(potential, subject, currentState, midStep);
-    window.spwashi.reinit();
+    window.spwashi.simulationState.reinit();
 
     processSpwInput([
       `color=2`,
@@ -66,37 +79,36 @@ export function bodyLoop(speed, subject, {charge = 100}) {
   };
 }
 
-function derivePotential(subject) {
+function derivePotential(subject: Subject): number {
   return subject.__internalword.length;
 }
 
-function deriveNode(potential, subject, currentState) {
-  const heightMod         = potential;
-  const identity          = subject.__internalword.split('')[currentState.counterVariable % potential];
-  const fy                = 100;
-  const fx                = (((currentState.counterVariable % potential) / potential) * window.spwashi.parameters.width) + ((1 / (2 * potential)) * window.spwashi.parameters.width);
-  const newNode           = {
-    id:       currentState.counterVariable,
-    identity: identity,
+function deriveNode(
+  potential: number,
+  subject: Subject,
+  currentState: GameState
+): FactshiftSimulationNode {
+  const identity = subject.__internalword.split('')[currentState.counterVariable % potential];
+  const fy       = 100;
+  const width    = window.spwashi.parameters.width ?? window.innerWidth;
+  const fx       = (((currentState.counterVariable % potential) / potential) * width) + ((1 / (2 * potential)) * width);
 
-    fx: fx,
-    fy: fy,
-    y:  fy,
+  return {
+    id:              currentState.counterVariable,
+    identity,
+    fx,
+    fy,
+    y:               fy,
+    color:           'var(--bg-start)',
+    r:               20,
+    text:            { fontSize: 50, fy: 50, color: 'white' },
+    collisionRadius: 100,
   };
-  newNode.color           = 'var(--bg-start)';
-  newNode.r               = 20;
-  newNode.text            = {
-    fontSize: 50,
-    fy:       50,
-    color:    'white'
-  }
-  newNode.collisionRadius = 100;
-  return newNode;
 }
 
-function intermediate(currentState, presumptiveState, potential) {
+function intermediate(currentState: GameState, presumptiveState: GameState, potential: number): GameState {
   let intermediateState = gameState(currentState, presumptiveState);
-  const stepParameters  = {
+  const stepParameters: StepParams = {
     quantity: potential,
     counter:  currentState.counterVariable,
   };
@@ -108,15 +120,18 @@ function intermediate(currentState, presumptiveState, potential) {
   return intermediateState;
 }
 
-function synthesize(potential, aggregate, currentState, intermediateState) {
+function synthesize(
+  potential: number,
+  aggregate: Subject,
+  currentState: GameState,
+  intermediateState: GameState
+): FactshiftSimulationNode | null {
   if (!DO_ADD_NODES) return null;
 
-  // nodes
   const currentNode = deriveNode(potential, aggregate, currentState);
   pushNode(currentNode);
 
-  // links
-  const previousNode = intermediateState.previousValue;
+  const previousNode = intermediateState.previousValue as FactshiftSimulationNode | null;
   if (previousNode) {
     pushLink(window.spwashi.links, {
       source:   currentNode,

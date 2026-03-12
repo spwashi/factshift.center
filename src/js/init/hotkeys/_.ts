@@ -10,10 +10,53 @@ import {
   setSpwashiKeystrokeOptions,
   setSpwashiKeystrokeRevealOrder,
 } from "../../spwashi/ui";
+import {
+  getSelectedNodes,
+  setSelection,
+  clearSelection,
+} from "../../simulation/selection";
+import { deleteSelectedNodes } from "../../simulation/sketch";
+import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
+import { getSpwashiSuperpower, getSpwashiForces } from "../../spwashi/parameters";
+import { assignSpwashiState } from "../../spwashi/interface";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
+import { getDocumentMode } from "../../modes";
+import { focusNextNode, focusPrevNode, nudgeFocusedNode, activateFocusedNode, clearNodeFocus } from "../../simulation/node-focus";
+import { initToolPalette, updateToolPalette } from "../../ui/tool-palette";
 import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
+
+// ── superpower cycle mirrors the 7D action surface ──
+// hyperlink (navigate) → grow (create) → shrink (entropy) →
+// prune (structure) → colorindex (signal) → z (depth/narrative)
+const SUPERPOWER_CYCLE = ['hyperlink', 'grow', 'shrink', 'prune', 'colorindex', 'z', 'spin'] as const;
+let keystrokesInitialized = false;
+let initialKeyStrokeOptionsPromise: Promise<void> | null = null;
+
+function updateToolIndicator(name: string): void {
+  const el = document.getElementById('tool-indicator');
+  if (el) el.textContent = name;
+  updateToolPalette(name);
+}
 
 function initKeystrokeHandlers(options: FactshiftKeystrokeOption[]): void {
   setSpwashiKeystrokeOptions(options);
+}
+
+function refreshKeystrokeUi(): void {
+  initToolPalette();
+  updateToolIndicator(getSpwashiSuperpower().name);
+  initHotkeyButtons();
+}
+
+function loadInitialKeystrokeOptions(): Promise<void> {
+  initialKeyStrokeOptionsPromise ??= import('./keystrokes')
+    .then(({initialKeyStrokeOptions}) => {
+      setSpwashiKeystrokeOptions(initialKeyStrokeOptions);
+      initKeystrokeHandlers(initialKeyStrokeOptions);
+      initHotkeyButtons();
+    });
+
+  return initialKeyStrokeOptionsPromise;
 }
 
 function isTextInputTarget(target: EventTarget | null): boolean {
@@ -28,61 +71,171 @@ export function initKeystrokes() {
   initMainMenuToggle();
   setSpwashiKeystrokeRevealOrder(getSpwashiKeystrokeRevealOrder() || 0);
 
-  function plainKeyHandler(key: string, event: KeyboardEvent): void {
-    const shortKeys = new Map(
-      getSpwashiModeOrder().map((reflex, index) => [
-        String(index + 1),
-        () => setDocumentMode(reflex, true, true),
-      ]),
-    );
-    const activeElement = document.activeElement;
+  if (keystrokesInitialized) {
+    refreshKeystrokeUi();
+    void loadInitialKeystrokeOptions();
+    return;
+  }
 
+  keystrokesInitialized = true;
+
+  // ── plain key handler (no modifiers, outside text inputs) ──
+  function plainKeyHandler(key: string, event: KeyboardEvent): void {
+    const activeElement = document.activeElement;
     if (isTextInputTarget(activeElement)) return;
-    if (key === '/') {
+
+    // Number keys → mode switch (1-6 map to mode order)
+    const modeOrder = getSpwashiModeOrder();
+    const modeIndex = Number(key) - 1;
+    if (modeIndex >= 0 && modeIndex < modeOrder.length) {
       event.preventDefault();
-      const h1 = document.querySelector<HTMLElement>('h1');
-      h1?.click();
+      setDocumentMode(modeOrder[modeIndex], true, true);
       return;
     }
-    const shortKeyHandler = shortKeys.get(key);
-    if (shortKeyHandler) {
-      event.preventDefault();
-      shortKeyHandler();
-      return;
-    }
-    if (key === ' ') {
-      // generateNodes(e.shiftKey ? current node queue count : 1);
-    }
+
     switch (key) {
+      // ── navigation ──
+      case '/': {
+        // open Spw input (h1 editor) — the "?" probe
+        event.preventDefault();
+        const h1 = document.querySelector<HTMLElement>('h1');
+        h1?.click();
+        return;
+      }
+      case '`': {
+        // backtick → toggle Spw command mode (quick access)
+        event.preventDefault();
+        setDocumentMode(getDocumentMode() === 'spw' ? null : 'spw', false, true);
+        return;
+      }
+
+      // ── tool cycle: t = forward, T (shift) would reverse ──
+      case 't': {
+        event.preventDefault();
+        const current = getSpwashiSuperpower().name;
+        const idx = SUPERPOWER_CYCLE.indexOf(current as typeof SUPERPOWER_CYCLE[number]);
+        const next = SUPERPOWER_CYCLE[(idx + 1) % SUPERPOWER_CYCLE.length];
+        assignSpwashiState({ superpower: { name: next, intent: 1 } });
+        updateToolIndicator(next);
+        return;
+      }
+
+      // ── charge adjustment: +/- modifies repulsion strength ──
+      case '=':
+      case '+': {
+        event.preventDefault();
+        const forces = getSpwashiForces();
+        forces.charge = (forces.charge ?? -30) - 10;
+        reinitSpwashi();
+        return;
+      }
+      case '-': {
+        event.preventDefault();
+        const forces = getSpwashiForces();
+        forces.charge = Math.min(0, (forces.charge ?? -30) + 10);
+        reinitSpwashi();
+        return;
+      }
+
+      // ── node focus: Tab cycles through simulation nodes ──
+      case 'Tab': {
+        event.preventDefault();
+        const spwField = document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
+        if (spwField && getDocumentMode() === 'spw') {
+          spwField.focus();
+        } else if (event.shiftKey) {
+          focusPrevNode();
+        } else {
+          focusNextNode();
+        }
+        return;
+      }
+
+      // ── Enter/Space on focused node → activate superpower ──
+      case 'Enter':
+      case ' ': {
+        if (activateFocusedNode()) {
+          event.preventDefault();
+          return;
+        }
+        break;
+      }
+
+      // ── arrow keys → nudge focused node or context navigation ──
       case 'ArrowRight':
+        if (nudgeFocusedNode(1, 0, event.shiftKey)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowRight();
         break;
       case 'ArrowLeft':
+        if (nudgeFocusedNode(-1, 0, event.shiftKey)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowLeft();
         break;
       case 'ArrowUp':
+        if (nudgeFocusedNode(0, -1, event.shiftKey)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowUp();
         break;
       case 'ArrowDown':
+        if (nudgeFocusedNode(0, 1, event.shiftKey)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowDown();
         break;
     }
   }
 
+  // ── paste handler ──
   document.addEventListener('paste', (event: ClipboardEvent) => {
     if (isTextInputTarget(event.target)) return;
     const clipboardText = event.clipboardData?.getData('text/plain') ?? '';
     return processPastedText(clipboardText);
   });
+
+  // ── main keydown router ──
   document.addEventListener('keydown', (event: KeyboardEvent) => {
     const key = event.key;
+
+    // ── Escape: discharge from innermost context outward ──
+    // selection → mode → nothing (mirrors right-brace discharge)
     if (key === 'Escape') {
-      setDocumentMode('');
+      if (isTextInputTarget(document.activeElement)) {
+        (document.activeElement as HTMLElement).blur();
+      } else if (getSelectedNodes().length > 0) {
+        clearSelection();
+        clearNodeFocus();
+      } else if (getDocumentMode()) {
+        setDocumentMode(null);
+      } else {
+        clearNodeFocus();
+      }
+      return;
     }
 
-    if (event.shiftKey) return;
+    // ── Shift held: block other handlers (existing behavior) ──
+    if (event.shiftKey && !event.metaKey && !event.ctrlKey) {
+      // Shift+T: reverse cycle superpower
+      if (key === 'T' && !isTextInputTarget(document.activeElement)) {
+        event.preventDefault();
+        const current = getSpwashiSuperpower().name;
+        const idx = SUPERPOWER_CYCLE.indexOf(current as typeof SUPERPOWER_CYCLE[number]);
+        const prev = SUPERPOWER_CYCLE[(idx - 1 + SUPERPOWER_CYCLE.length) % SUPERPOWER_CYCLE.length];
+        assignSpwashiState({ superpower: { name: prev, intent: 1 } });
+        updateToolIndicator(prev);
+      }
+      // allow Shift+Arrow through for focused-node pin mode
+      if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(key)) {
+        return;
+      }
+    }
 
+    // ── Ctrl/Cmd: structural integration shortcuts ──
     if (event.metaKey || event.ctrlKey) {
+      if (!isTextInputTarget(document.activeElement)) {
+        // Ctrl+A: select all
+        if (key === 'a') {
+          event.preventDefault();
+          setSelection(getAllNodes());
+          return;
+        }
+      }
+      // registered keystroke options (force toggles, interface toggles, etc.)
       for (const option of getSpwashiKeystrokeOptions()) {
         if (key === option.shortcut && option.callback) {
           event.preventDefault();
@@ -92,13 +245,20 @@ export function initKeystrokes() {
       return;
     }
 
+    // ── sketch shortcuts (outside text inputs) ──
+    if (!isTextInputTarget(document.activeElement)) {
+      if (key === 'Delete' || key === 'Backspace') {
+        if (getSelectedNodes().length > 0) {
+          event.preventDefault();
+          deleteSelectedNodes();
+          return;
+        }
+      }
+    }
+
     plainKeyHandler(key, event);
   });
 
-  import('./keystrokes')
-    .then(({initialKeyStrokeOptions}) => {
-      setSpwashiKeystrokeOptions(initialKeyStrokeOptions);
-      initHotkeyButtons();
-      initKeystrokeHandlers(initialKeyStrokeOptions);
-    })
+  refreshKeystrokeUi();
+  void loadInitialKeystrokeOptions();
 }

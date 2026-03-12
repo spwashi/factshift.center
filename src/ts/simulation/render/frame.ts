@@ -1,4 +1,7 @@
 import { simulationElements } from '../../../js/simulation/basic'
+import { getNodeLayerOpacity } from '../../domains/layers'
+import { updateRegionRects } from '../../../js/simulation/rects/region-rects'
+import { getSpwashiState } from '../../spwashi/state'
 
 import type {
   FactshiftRect,
@@ -28,9 +31,19 @@ export interface RenderUpdateManagers {
 }
 
 function calculateRects(rects: FactshiftRect[]): void {
-  // Rect layout is a pre-pass for the frame, not a separate decoration layer.
   for (const rect of rects) {
     rect.calc(rect)
+  }
+}
+
+function applyZEncoding(nodes: FactshiftSimulationNode[]): void {
+  for (const node of nodes) {
+    const z = node.z ?? 0
+    const layerOpacity = getNodeLayerOpacity(node.layer)
+    const zOpacity = z === 0 ? 1 : Math.max(0.15, 1 - Math.abs(z) * 0.1)
+    node.private ??= {}
+    node.private._zOpacity = zOpacity * layerOpacity
+    node.private._zScale = z === 0 ? 1 : Math.max(0.3, 1 - Math.abs(z) * 0.08)
   }
 }
 
@@ -39,8 +52,13 @@ export function createSimulationFrameRenderer(
 ): (scene: FactshiftRenderScene) => void {
   return scene => {
     calculateRects(scene.rects)
+    applyZEncoding(scene.nodes)
     managers.edge.updateLinks(simulationElements.wrapper, scene.edges)
     managers.node.updateNodes(simulationElements.wrapper, scene.nodes)
     managers.rect.updateRects(simulationElements.wrapper, scene.rects)
+    const regions = getSpwashiState().regions ?? []
+    if (regions.length > 0) {
+      updateRegionRects(simulationElements.wrapper, regions)
+    }
   }
 }

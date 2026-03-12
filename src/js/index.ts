@@ -11,6 +11,7 @@ import {initAnalytics} from "./meta/analytics";
 import {ensureSpwashiInterface} from "./spwashi/interface";
 import { getSpwashiInitialMode } from "./spwashi/navigation";
 import {initWebSocketContainer} from "./ui/websocket-container";
+import {initTimelineControls} from "./ui/timeline-controls";
 
 const versions = {
   'v0.0.1': {
@@ -67,6 +68,7 @@ export async function app(): Promise<void> {
   // progressive enhancement
   initUi(getSpwashiInitialMode());
   initWebSocketContainer();
+  initTimelineControls();
 
   await serviceWorkerRegistered;
 

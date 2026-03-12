@@ -657,4 +657,8 @@ export function initWebSocketContainer(): void {
   if (!customElements.get('spwashi-websocket-container')) {
     customElements.define('spwashi-websocket-container', SpwashiWebSocketContainer);
   }
+
+  document.getElementById('ws-toggle')?.addEventListener('click', () => {
+    document.body.toggleAttribute('data-ws-visible');
+  });
 }

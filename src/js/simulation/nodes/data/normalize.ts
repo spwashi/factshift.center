@@ -19,7 +19,7 @@ function createDefaultNode(i: number): FactshiftSimulationNode {
     charge: 0,
     parts: {},
     private: {},
-    text: { fontSize: 20 },
+    text: { fontSize: 14 },
     r: 1 * (nodeParameters.radiusMultiplier ?? 30),
     z: 0,
     x: parameters.startPos?.x ?? window.innerWidth / 2,
@@ -30,8 +30,16 @@ function createDefaultNode(i: number): FactshiftSimulationNode {
   };
 }
 
+/** Derive mass from radius: area-proportional (πr²), normalized so r=20 → mass≈1 */
+export function deriveMass(r: number): number {
+  return (r * r) / 400;
+}
+
 function ensureValidDimensions(node: FactshiftSimulationNode): void {
   node.r = Math.max(node.r ?? 1, 1);
+  node.mass ??= deriveMass(node.r);
+  node.spin ??= 0;
+  node.angle ??= 0;
 
   node.image ??= {};
   node.image.r = Number.isNaN(node.image.r) ? node.r : Math.max(10, node.image.r ?? node.r);

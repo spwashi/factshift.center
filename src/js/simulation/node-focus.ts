@@ -1,0 +1,86 @@
+import { getAllNodes } from "./nodes/data/selectors/multiple";
+import { toggleNodeSelection } from "./selection";
+import { handleCircleInteraction } from "./nodes/handling/circle";
+import type { FactshiftSimulationNode } from "../../ts/types/global";
+
+// ── node keyboard focus ─────────────────────────────────────────
+// Tracks which simulation node has keyboard focus.
+// Tab/Shift+Tab cycles through nodes; arrow keys nudge position;
+// Enter/Space activates the superpower on the focused node.
+
+let focusedIndex = -1;
+const NUDGE_PX = 5;
+const IMPULSE_STRENGTH = 15;
+
+function getFocusedNode(): FactshiftSimulationNode | null {
+  const nodes = getAllNodes();
+  if (focusedIndex < 0 || focusedIndex >= nodes.length) return null;
+  return nodes[focusedIndex];
+}
+
+function applyFocusRing(node: FactshiftSimulationNode | null): void {
+  // Remove previous focus ring
+  const prev = document.querySelector('g.node-group[data-kb-focus]');
+  prev?.removeAttribute('data-kb-focus');
+
+  if (!node) return;
+
+  // Find the SVG group for this node by data-node-id
+  const id = node.id;
+  if (id == null) return;
+  const el = document.querySelector(`g.node-group[data-node-id="${id}"]`);
+  if (el) {
+    el.setAttribute('data-kb-focus', '');
+    (el as SVGGElement).focus({ preventScroll: true });
+  }
+}
+
+export function focusNextNode(): void {
+  const nodes = getAllNodes();
+  if (nodes.length === 0) return;
+  focusedIndex = (focusedIndex + 1) % nodes.length;
+  applyFocusRing(nodes[focusedIndex]);
+}
+
+export function focusPrevNode(): void {
+  const nodes = getAllNodes();
+  if (nodes.length === 0) return;
+  focusedIndex = (focusedIndex - 1 + nodes.length) % nodes.length;
+  applyFocusRing(nodes[focusedIndex]);
+}
+
+/** Nudge the focused node by (dx, dy). pin=false → velocity impulse; pin=true → position pin. */
+export function nudgeFocusedNode(dx: number, dy: number, pin = false): boolean {
+  const node = getFocusedNode();
+  if (!node) return false;
+
+  if (pin) {
+    node.fx = (node.fx ?? node.x ?? 0) + dx * NUDGE_PX;
+    node.fy = (node.fy ?? node.y ?? 0) + dy * NUDGE_PX;
+    node.x = node.fx;
+    node.y = node.fy;
+  } else {
+    node.vx = (node.vx ?? 0) + dx * IMPULSE_STRENGTH;
+    node.vy = (node.vy ?? 0) + dy * IMPULSE_STRENGTH;
+    node.fx = undefined;
+    node.fy = undefined;
+  }
+  return true;
+}
+
+/** Activate the superpower on the focused node. Returns true if handled. */
+export function activateFocusedNode(): boolean {
+  const node = getFocusedNode();
+  if (!node) return false;
+
+  // Synthesize a keyboard event for the interaction handler
+  const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true });
+  handleCircleInteraction(event, node);
+  return true;
+}
+
+/** Clear keyboard focus (e.g. on Escape). */
+export function clearNodeFocus(): void {
+  focusedIndex = -1;
+  applyFocusRing(null);
+}

@@ -28,7 +28,7 @@ function update(
   g: Selection<SVGGElement, unknown, null, undefined>,
   links: FactshiftSimulationLink[],
 ): void {
-  g.select('.edges')
+  g.select('.simulation-edges')
     .selectAll<SVGLineElement, FactshiftSimulationLink>('line')
     .data(links)
     .join(

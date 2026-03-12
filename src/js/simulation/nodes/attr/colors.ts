@@ -17,10 +17,7 @@ const colors = [
 ];
 
 function getNodeColorIndex(node: FactshiftSimulationNode): number {
-  const colorindex = typeof node.colorindex === "number"
-    ? node.colorindex
-    : Number(node.colorindex) || 0;
-  return colorindex % colors.length;
+  return (node.colorindex ?? 0) % colors.length;
 }
 
 export const getNodeColor = (node: FactshiftSimulationNode): string =>

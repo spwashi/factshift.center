@@ -57,12 +57,14 @@ export function initSimulationRoot(): void {
   // initialize base simulation data
   initNodes();
   initEdges();
-  initRects();
 
   // d3 force simulation
   assignSpwashiState({
     simulation: forceSimulation<FactshiftSimulationNode, FactshiftSimulationLink>(),
   });
+
+  // Rect telemetry reads from the live simulation instance during setup.
+  initRects();
 
   // initialize simulation update
   import("./reinit")

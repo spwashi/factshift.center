@@ -4,9 +4,49 @@
   right: 0;
   background: #222;
   color: var(--accent-color-main);
-  padding: 1rem;
-  margin: 1rem;
+  padding: var(--space-md);
+  margin: var(--page-margin-y) var(--page-margin-x);
   line-height: 1;
   font-size: 2rem;
   outline: thin solid var(--accent-color-main);
+
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(var(--space-sm));
+  transition: opacity var(--transition-normal), transform var(--transition-normal);
+
+  body[data-ws-visible] & {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+  }
+
+  body.frame-mode & {
+    display: none !important;
+  }
+}
+
+#ws-toggle {
+  position: fixed;
+  bottom: var(--space-sm);
+  right: var(--space-sm);
+  width: 2rem;
+  height: 2rem;
+  background: #222;
+  color: var(--accent-color-main);
+  border: thin solid var(--accent-color-main);
+  font-family: monospace;
+  font-size: 0.7rem;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: opacity var(--transition-fast);
+  z-index: 10;
+
+  &:hover {
+    opacity: 1;
+  }
+
+  body.frame-mode & {
+    display: none !important;
+  }
 }

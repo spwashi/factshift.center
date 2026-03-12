@@ -1,0 +1,219 @@
+import type { FactshiftSimulationNode } from "../../ts/types/global";
+import { replaceSpwashiSelectedNodes } from "../spwashi/editor-state";
+import { selectNodesInRect } from "./nodes/data/selectors/multiple";
+import { tickSpwashi } from "../spwashi/simulation-state";
+
+// ── selection state ──────────────────────────────────────────────
+
+const selectionState = {
+  nodes: [] as FactshiftSimulationNode[],
+  rectElement: null as SVGRectElement | null,
+  origin: { x: 0, y: 0 },
+  dragging: false,
+  dragOrigin: { x: 0, y: 0 },
+};
+
+export function getSelectedNodes(): FactshiftSimulationNode[] {
+  return selectionState.nodes;
+}
+
+export function clearSelection(): void {
+  for (const node of selectionState.nodes) {
+    node.selected = false;
+  }
+  selectionState.nodes = [];
+  replaceSpwashiSelectedNodes([]);
+}
+
+export function setSelection(nodes: FactshiftSimulationNode[]): void {
+  clearSelection();
+  selectionState.nodes = nodes;
+  for (const node of nodes) {
+    node.selected = true;
+  }
+  replaceSpwashiSelectedNodes(nodes);
+}
+
+export function isNodeSelected(node: FactshiftSimulationNode): boolean {
+  return selectionState.nodes.includes(node);
+}
+
+export function toggleNodeSelection(node: FactshiftSimulationNode): void {
+  if (isNodeSelected(node)) {
+    selectionState.nodes = selectionState.nodes.filter(n => n !== node);
+    node.selected = false;
+  } else {
+    selectionState.nodes.push(node);
+    node.selected = true;
+  }
+  replaceSpwashiSelectedNodes([...selectionState.nodes]);
+}
+
+// ── rectangle selection ──────────────────────────────────────────
+
+export function createSelectionRect(svg: SVGSVGElement): SVGRectElement {
+  const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  rect.classList.add("selection-rect");
+  svg.appendChild(rect);
+  selectionState.rectElement = rect;
+  return rect;
+}
+
+export function removeSelectionRect(): void {
+  selectionState.rectElement?.remove();
+  selectionState.rectElement = null;
+}
+
+export function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } {
+  const pt = svg.createSVGPoint();
+  pt.x = clientX;
+  pt.y = clientY;
+  const ctm = svg.getScreenCTM();
+  if (ctm) {
+    const transformed = pt.matrixTransform(ctm.inverse());
+    return { x: transformed.x, y: transformed.y };
+  }
+  return { x: clientX, y: clientY };
+}
+
+export function beginRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
+  const pt = svgPoint(svg, e.clientX, e.clientY);
+  selectionState.origin.x = pt.x;
+  selectionState.origin.y = pt.y;
+
+  const rect = createSelectionRect(svg);
+  rect.setAttribute("x", String(pt.x));
+  rect.setAttribute("y", String(pt.y));
+  rect.setAttribute("width", "0");
+  rect.setAttribute("height", "0");
+}
+
+export function updateRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
+  const rect = selectionState.rectElement;
+  if (!rect) return;
+
+  const pt = svgPoint(svg, e.clientX, e.clientY);
+  const ox = selectionState.origin.x;
+  const oy = selectionState.origin.y;
+
+  const x = Math.min(ox, pt.x);
+  const y = Math.min(oy, pt.y);
+  const w = Math.abs(pt.x - ox);
+  const h = Math.abs(pt.y - oy);
+
+  rect.setAttribute("x", String(x));
+  rect.setAttribute("y", String(y));
+  rect.setAttribute("width", String(w));
+  rect.setAttribute("height", String(h));
+}
+
+export function finishRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
+  const rect = selectionState.rectElement;
+  if (!rect) return;
+
+  const pt = svgPoint(svg, e.clientX, e.clientY);
+  const ox = selectionState.origin.x;
+  const oy = selectionState.origin.y;
+
+  const x = Math.min(ox, pt.x);
+  const y = Math.min(oy, pt.y);
+  const w = Math.abs(pt.x - ox);
+  const h = Math.abs(pt.y - oy);
+
+  removeSelectionRect();
+
+  // ignore tiny accidental drags (< 4px)
+  if (w < 4 && h < 4) {
+    if (!e.shiftKey) clearSelection();
+    return;
+  }
+
+  const hits = selectNodesInRect({ x, y, width: w, height: h });
+
+  if (e.shiftKey) {
+    // additive selection
+    const combined = new Set(selectionState.nodes);
+    for (const n of hits) combined.add(n);
+    setSelection(Array.from(combined));
+  } else {
+    setSelection(hits);
+  }
+}
+
+// ── group drag ───────────────────────────────────────────────────
+
+export function beginGroupDrag(e: MouseEvent, svg: SVGSVGElement): void {
+  const pt = svgPoint(svg, e.clientX, e.clientY);
+  selectionState.dragging = true;
+  selectionState.dragOrigin.x = pt.x;
+  selectionState.dragOrigin.y = pt.y;
+
+  // pin all selected nodes at their current positions
+  for (const node of selectionState.nodes) {
+    node.fx = node.x;
+    node.fy = node.y;
+  }
+}
+
+let groupDragVx = 0, groupDragVy = 0;
+
+export function updateGroupDrag(e: MouseEvent, svg: SVGSVGElement): void {
+  if (!selectionState.dragging) return;
+
+  const pt = svgPoint(svg, e.clientX, e.clientY);
+  const dx = pt.x - selectionState.dragOrigin.x;
+  const dy = pt.y - selectionState.dragOrigin.y;
+  selectionState.dragOrigin.x = pt.x;
+  selectionState.dragOrigin.y = pt.y;
+
+  // EMA velocity tracking
+  groupDragVx = 0.3 * dx + 0.7 * groupDragVx;
+  groupDragVy = 0.3 * dy + 0.7 * groupDragVy;
+
+  for (const node of selectionState.nodes) {
+    node.fx = (node.fx ?? node.x ?? 0) + dx;
+    node.fy = (node.fy ?? node.y ?? 0) + dy;
+    node.x = node.fx;
+    node.y = node.fy;
+  }
+}
+
+export function endGroupDrag(e?: MouseEvent): void {
+  if (!selectionState.dragging) return;
+  selectionState.dragging = false;
+
+  if (!e?.shiftKey) {
+    // release and apply momentum
+    for (const node of selectionState.nodes) {
+      node.fx = undefined;
+      node.fy = undefined;
+      node.vx = groupDragVx;
+      node.vy = groupDragVy;
+    }
+  }
+
+  groupDragVx = 0;
+  groupDragVy = 0;
+  tickSpwashi();
+}
+
+export function isGroupDragging(): boolean {
+  return selectionState.dragging;
+}
+
+// ── hit test: is a point inside any selected node? ───────────────
+
+export function hitTestSelected(svg: SVGSVGElement, e: MouseEvent): boolean {
+  const pt = svgPoint(svg, e.clientX, e.clientY);
+  for (const node of selectionState.nodes) {
+    const nx = node.x ?? 0;
+    const ny = node.y ?? 0;
+    const r = node.r ?? 5;
+    const dx = pt.x - nx;
+    const dy = pt.y - ny;
+    if (dx * dx + dy * dy <= r * r) {
+      return true;
+    }
+  }
+  return false;
+}

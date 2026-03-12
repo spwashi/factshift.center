@@ -93,7 +93,6 @@ export function processSpwInput(inputValue: string | string[]): SpwInputResult {
     node.selected    = true;
     node.stroke      = 'var(--accent-color-main)';
     node.strokeWidth = 10;
-    node.r           = 40;
     selectedNodes.push(node);
   });
   replaceSpwashiSelectedNodes(selectedNodes);

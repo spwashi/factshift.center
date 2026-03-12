@@ -275,6 +275,7 @@ export function ensureSpwashiInterface(): FactshiftAppState {
   spwashi.nodes ??= []
   spwashi.links ??= []
   spwashi.rects ??= []
+  spwashi.regions ??= []
   spwashi.parameters ??= {} as FactshiftParameters
   spwashi.values ??= {} as FactshiftValues
   spwashi.callbacks ??= {} as FactshiftCallbacks
@@ -300,6 +301,8 @@ export function ensureSpwashiInterface(): FactshiftAppState {
   spwashi.actions.bone ??= noop
   spwashi.actions.bonk ??= noop
   spwashi.actions.honk ??= noop
+  spwashi.actions.boof ??= noop
+  spwashi.actions.lore ??= noop
   spwashi.navigation.modeOrder ??= Array.isArray(spwashi.modeOrder) ? spwashi.modeOrder : [...DEFAULT_MODE_ORDER]
   spwashi.navigation.initialMode ??= spwashi.initialMode ?? null
   spwashi.navigation.onModeChange ??= spwashi.onModeChange ?? noop

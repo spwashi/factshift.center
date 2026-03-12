@@ -15,14 +15,13 @@ import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
 import { moreNodes } from "./handlers/more-nodes";
 import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
-import { toggleForce } from "../../simulation/active-forces";  // Assuming this manages force toggling
+import { toggleForce } from "../../simulation/active-forces";
 import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/simulation-state";
 import type {
   FactshiftKeystrokeOption,
   FactshiftSimulationNode,
 } from "../../../ts/types/global";
 
-// Helper function for 'yoink' action
 function handleYoink(): void {
   const nodes = getAllNodes();
   const links = getAllLinks();
@@ -38,10 +37,8 @@ function handleYoink(): void {
 
   const simulation = getSpwashiSimulation();
 
-  // Remove all forces
   ['center', 'charge', 'link', 'collide'].forEach(force => simulation.force(force, null));
 
-  // Add new center force to reposition nodes
   simulation.force('center', () => {
     let cx = 0, cy = 0;
     const n = nodes.length;
@@ -72,38 +69,51 @@ function handleYoink(): void {
   setDocumentMode('');
 }
 
-// KeyStroke options definition
+// ── Keystroke options organized by Spw symmetry principles ──
+//
+// Modifier semantics (mirroring operator tenses):
+//   Ctrl/Cmd = structural integration (^)
+//
+// Symmetry pairs (left ↔ right, accumulate ↔ discharge):
+//   [ / ]     menu / focal point       (container pair)
+//   , / .     unfix / fix              (potential ↔ materialized)
+//   ↑ / ↓     more / fewer             (creation ↔ entropy)
+//   - / =     clear cache / reset      (negation pair)
+//
+// Categories map to dimensional concerns:
+//   forces    → bonk dimension (kinetic)
+//   nodes     → boon/bane dimension (creation/entropy)
+//   interface → honk dimension (signal)
+//   data      → bone dimension (structure)
+
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
-  // Force toggles
-  { revealOrder: 0, shortcut: 'l', categories: ['forces'], title: 'Toggle Link Force', callback: () => toggleForce('link') },
-  { revealOrder: 0, shortcut: 'c', categories: ['forces'], title: 'Toggle Collide Force', callback: () => toggleForce('collide') },
-  { revealOrder: 0, shortcut: 'h', categories: ['forces'], title: 'Toggle Charge Force', callback: () => toggleForce('charge') },
-  { revealOrder: 0, shortcut: 'n', categories: ['forces'], title: 'Toggle Center Force', callback: () => toggleForce('center') },
-  { revealOrder: 0, shortcut: 'b', categories: ['forces'], title: 'Toggle Bounding Box Force', callback: () => toggleForce('boundingBox') },
+  // ── forces (bonk: kinetic dimension) ──
+  { revealOrder: 0, shortcut: 'l', categories: ['forces'], title: 'Toggle Link Force',        callback: () => toggleForce('link') },
+  { revealOrder: 0, shortcut: 'c', categories: ['forces'], title: 'Toggle Collide Force',     callback: () => toggleForce('collide') },
+  { revealOrder: 0, shortcut: 'h', categories: ['forces'], title: 'Toggle Charge Force',      callback: () => toggleForce('charge') },
+  { revealOrder: 0, shortcut: 'n', categories: ['forces'], title: 'Toggle Center Force',      callback: () => toggleForce('center') },
+  { revealOrder: 0, shortcut: 'b', categories: ['forces'], title: 'Toggle Bounding Box',      callback: () => toggleForce('boundingBox') },
+  { revealOrder: 1, shortcut: ';', categories: ['forces'], title: 'Bonk Velocity Decay',      callback: bonkVelocityDecay },
 
-  // Node actions
-  { revealOrder: 0, shortcut: 'ArrowUp', categories: ['nodes'], shortcutName: '↑', title: 'More Nodes', callback: moreNodes },
-  { revealOrder: 1, shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'Fewer Nodes', callback: lessNodes },
-  { revealOrder: 1, shortcut: '.', categories: ['nodes'], title: 'Fix Position', callback: fixPositions },
-  { revealOrder: 1, shortcut: ',', categories: ['nodes'], title: 'Unfix Position', callback: clearFixedPositions },
-  { revealOrder: 0, shortcut: 's', categories: ['nodes'], title: 'Save Nodes', callback: saveActiveNodes },
+  // ── nodes: creation ↔ entropy symmetry (boon ↔ bane) ──
+  { revealOrder: 0, shortcut: 'ArrowUp',   categories: ['nodes'], shortcutName: '↑', title: 'More Nodes',    callback: moreNodes },
+  { revealOrder: 0, shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'Fewer Nodes',   callback: lessNodes },
+  { revealOrder: 0, shortcut: 's',          categories: ['nodes'], title: 'Save Nodes',                       callback: saveActiveNodes },
 
-  // Interface toggles
-  { revealOrder: 0, shortcut: '[', categories: ['interface'], title: 'Toggle Main Menu', callback: toggleMainMenu },
+  // ── position: potential ↔ materialized symmetry (~ ↔ *) ──
+  { revealOrder: 1, shortcut: ',', categories: ['position'], title: 'Unfix Position',  callback: clearFixedPositions },
+  { revealOrder: 1, shortcut: '.', categories: ['position'], title: 'Fix Position',    callback: fixPositions },
+
+  // ── interface: signal dimension (honk) — container pairs [ ] ──
+  { revealOrder: 0, shortcut: '[', categories: ['interface'], title: 'Toggle Main Menu',  callback: toggleMainMenu },
   { revealOrder: 0, shortcut: ']', categories: ['interface'], title: 'Toggle Focal Point', callback: toggleFocalPoint },
   { revealOrder: 1, shortcut: '/', categories: ['interface'], title: 'Toggle Hotkey Menu', callback: toggleHotkeyMenu },
 
-  // Velocity and forces actions
-  { revealOrder: 1, shortcut: ';', categories: ['forces', 'velocity decay'], shortcutName: ';', title: 'Bonk Velocity Decay', callback: bonkVelocityDecay },
+  // ── data: structure dimension (bone) ──
+  { revealOrder: 1, shortcut: 'k', categories: ['data'], title: 'Clear Nodes',       callback: clearActiveNodes },
+  { revealOrder: 1, shortcut: '-', categories: ['data'], title: 'Clear Node Cache',   callback: clearCachedNodes },
+  { revealOrder: 1, shortcut: '\\', categories: ['data'], title: 'Reset Interface',   callback: resetInterface },
 
-  // Data actions
-  { revealOrder: 1, shortcut: 'k', categories: ['data'], title: 'Clear Nodes', callback: clearActiveNodes },
-  { revealOrder: 1, shortcut: '-', categories: ['data', 'cache'], title: 'Clear Node Cache', callback: clearCachedNodes },
-  { revealOrder: 1, shortcut: '\\', categories: ['data', 'cache'], title: 'Reset Interface', callback: resetInterface },
-
-  // Special actions
-  { revealOrder: 0, shortcut: 'y', categories: ['this'], title: 'Yoink', callback: handleYoink },
-
-  // Placeholder for spacing
-  { revealOrder: 1, shortcut: '<space>' }
+  // ── transport (yoink: absorption dimension, boof) ──
+  { revealOrder: 0, shortcut: 'y', categories: ['transport'], title: 'Yoink', callback: handleYoink },
 ];

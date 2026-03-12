@@ -9,6 +9,9 @@ import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
+import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
+import { deriveMass } from "../data/normalize";
+import { invalidateWellCache } from "../../../../ts/simulation/forces";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 type CircleInteractionEvent = MouseEvent | KeyboardEvent;
@@ -48,23 +51,29 @@ function handleSuperpowerAction(
       break;
     }
     case 'grow': {
-      node.r = (node.r ?? 0) + intent;
+      node.r = (node.r ?? 20) * (1 + 0.1 * intent);
+      node.mass = deriveMass(node.r);
+      invalidateWellCache();
       break;
     }
     case 'shrink': {
-      node.r = (node.r ?? 0) - intent;
+      node.r = Math.max(1, (node.r ?? 20) * (1 - 0.1 * intent));
+      node.mass = deriveMass(node.r);
+      invalidateWellCache();
       break;
     }
     case 'colorindex': {
       node.color = undefined;
-      node.colorindex = (typeof node.colorindex === "number"
-        ? node.colorindex
-        : Number(node.colorindex) || 1) + intent;
+      node.colorindex = (node.colorindex ?? 1) + intent;
       break;
     }
     case 'z': {
       node.z = (node.z ?? 0) + intent;
       sortNodes(getAllNodes());
+      break;
+    }
+    case 'spin': {
+      node.spin = (node.spin ?? 0) + intent * 0.1;
       break;
     }
   }
@@ -80,6 +89,12 @@ export function handleCircleInteraction(
   node.callbacks?.click?.(event, node);
 
   if (event.defaultPrevented) return;
+
+  // Alt+click toggles node selection
+  if (!isKeyboardEvent(event) && event.altKey) {
+    toggleNodeSelection(node);
+    return;
+  }
 
   let intent = superpower.intent;
 
@@ -102,20 +117,84 @@ export function handleCircleInteraction(
 }
 
 export function createCircleDragBehavior() {
+  let groupOffsets: Array<{ node: FactshiftSimulationNode; dx: number; dy: number }> = [];
+  let dragPrev = { x: 0, y: 0 };
+  let dragVx = 0, dragVy = 0;
+
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
         node.x = event.x;
         node.y = event.y;
         node.ondrag = node.callbacks?.ondrag || (() => {});
+        dragPrev = { x: event.x, y: event.y };
+        dragVx = 0;
+        dragVy = 0;
+
+        // if this node is part of a selection, capture group offsets
+        if (isNodeSelected(node)) {
+          groupOffsets = getSelectedNodes()
+            .filter(n => n !== node)
+            .map(n => ({
+              node: n,
+              dx: (n.x ?? 0) - event.x,
+              dy: (n.y ?? 0) - event.y,
+            }));
+          // pin group members
+          for (const { node: n } of groupOffsets) {
+            n.fx = n.x;
+            n.fy = n.y;
+          }
+        } else {
+          groupOffsets = [];
+        }
       })
       .on('drag', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
         node.fx = event.x;
         node.fy = event.y;
         node.ondrag?.(event, node);
+
+        // track velocity with EMA smoothing
+        const rawVx = event.x - dragPrev.x;
+        const rawVy = event.y - dragPrev.y;
+        dragVx = 0.3 * rawVx + 0.7 * dragVx;
+        dragVy = 0.3 * rawVy + 0.7 * dragVy;
+        dragPrev = { x: event.x, y: event.y };
+
+        // move group members in lockstep
+        for (const { node: n, dx, dy } of groupOffsets) {
+          n.fx = event.x + dx;
+          n.fy = event.y + dy;
+          n.x = n.fx;
+          n.y = n.fy;
+        }
       })
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        const pinned = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
         tickSpwashi();
         delete node.ondrag;
+
+        if (pinned) {
+          // Shift held: keep fx/fy pinned (opt-in)
+        } else {
+          // Default: release and apply momentum
+          node.fx = undefined;
+          node.fy = undefined;
+          node.vx = dragVx;
+          node.vy = dragVy;
+        }
+
         cacheNode(node);
+        for (const { node: n } of groupOffsets) {
+          if (pinned) {
+            // keep pinned
+          } else {
+            n.fx = undefined;
+            n.fy = undefined;
+            n.vx = dragVx;
+            n.vy = dragVy;
+          }
+          cacheNode(n);
+        }
+        groupOffsets = [];
       });
 }

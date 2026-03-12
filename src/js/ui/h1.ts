@@ -127,68 +127,78 @@ export function initH1(): void {
     changeTitleButton.click();
   };
 
-  let temporaryDocumentClickHandler: ((event: MouseEvent) => void) | undefined;
-
-  function resetH1(focus = true): void {
-    if (temporaryDocumentClickHandler) {
-      document.removeEventListener('click', temporaryDocumentClickHandler);
+  const form = document.createElement('form');
+  form.id = 'h1-form';
+  form.classList.add('h1-form', 'h1-form--hidden');
+  const input = document.createElement('input');
+  input.onpaste = (event: ClipboardEvent) => {
+    const text = event.clipboardData?.getData('text/plain') ?? '';
+    const result = processPastedText(text);
+    if (result) {
+      event.preventDefault();
     }
-    header.innerText = currentText;
+  };
+  input.value = currentText;
+  input.id = 'h1-input';
+  input.autocomplete = 'off';
+  form.appendChild(input);
+  const submit = document.createElement('button');
+  submit.type = 'submit';
+  submit.innerText = 'submit';
+  form.appendChild(submit);
+  header.appendChild(form);
+
+  const sideEffects: HeaderSideEffects = {
+    doFocusH1After: true,
+    href:           null,
+  };
+
+  let isEditing = false;
+
+  function showForm(): void {
+    if (isEditing) return;
+    isEditing = true;
+    input.value = currentText;
+    form.classList.remove('h1-form--hidden');
+    form.classList.add('h1-form--visible');
+    input.focus();
+    input.setSelectionRange(0, input.value.length);
+    document.addEventListener('click', outsideClickHandler);
+  }
+
+  function hideForm(focus = true): void {
+    if (!isEditing) return;
+    isEditing = false;
+    form.classList.remove('h1-form--visible');
+    form.classList.add('h1-form--hidden');
+    sideEffects.doFocusH1After = true;
+    sideEffects.href = null;
+    document.removeEventListener('click', outsideClickHandler);
     if (focus) {
       header.focus();
     }
   }
 
+  function outsideClickHandler(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Node && header.contains(target)) {
+      return;
+    }
+    hideForm(sideEffects.doFocusH1After);
+  }
+
+  submit.onclick = (event: MouseEvent) => {
+    event.preventDefault();
+    getHeaderSideEffects(input, sideEffects);
+    if (sideEffects.href) {
+      window.location.href = sideEffects.href;
+      return;
+    }
+    hideForm(sideEffects.doFocusH1After);
+  };
+
   function fillH1(): HTMLInputElement {
-    const form = document.createElement('form');
-    const input = document.createElement('input');
-    input.onpaste = (event: ClipboardEvent) => {
-      const text = event.clipboardData?.getData('text/plain') ?? '';
-      const result = processPastedText(text);
-      if (result) {
-        event.preventDefault();
-      }
-    };
-    input.value = currentText;
-    input.id = 'h1-input';
-    input.autocomplete = 'off';
-    form.appendChild(input);
-    const submit = document.createElement('button');
-    submit.type = 'submit';
-    submit.innerText = 'submit';
-
-    const sideEffects: HeaderSideEffects = {
-      doFocusH1After: true,
-      href:           null,
-    };
-
-    form.appendChild(submit);
-    header.innerHTML = '';
-    header.appendChild(form);
-    input.focus();
-    input.setSelectionRange(0, input.value.length);
-    submit.onclick = (event: MouseEvent) => {
-      event.preventDefault();
-      getHeaderSideEffects(input, sideEffects);
-      if (sideEffects.href) {
-        window.location.href = sideEffects.href;
-        return;
-      }
-      resetH1(sideEffects.doFocusH1After);
-    };
-
-    temporaryDocumentClickHandler = (event: MouseEvent) => {
-      const target = event.target;
-      if (target instanceof Node && header.contains(target)) {
-        return;
-      }
-      resetH1(sideEffects.doFocusH1After);
-    };
-    submit.onblur = () => {
-      resetH1(sideEffects.doFocusH1After);
-    };
-
-    document.addEventListener('click', temporaryDocumentClickHandler);
+    showForm();
     return input;
   }
 }

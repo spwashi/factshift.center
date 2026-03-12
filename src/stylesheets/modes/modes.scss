@@ -23,6 +23,7 @@
   & > section {
     position: absolute;
     bottom: 0;
+    transition: opacity var(--transition-normal);
   }
 }
 label[for=mode-selector], #mode-selector {
@@ -71,6 +72,37 @@ label[for=mode-selector], #mode-selector {
     }
   }
 }
+#mainmenu-shortcuts {
+  &.collapsed ol > li > button {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.7rem;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+body.frame-mode {
+  #mainmenu-shortcuts,
+  #mode-container,
+  h1,
+  #title-md5,
+  #main-wonder-button,
+  #ws-toggle,
+  #timeline-controls,
+  aside {
+    display: none !important;
+  }
+  svg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  --chrome-opacity: 0;
+}
+
 @import "./color-mode";
 @import "./data-mode";
 @import "./debug-mode";

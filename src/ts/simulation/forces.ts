@@ -8,6 +8,8 @@ import {
 
 import { isForceEnabled } from '../../js/simulation/active-forces'
 import { getSpwashiState } from '../spwashi/state'
+import { applyDimensionalForces } from './dimensional-forces'
+import { regionForce } from './regions'
 
 import type {
   FactshiftAppState,
@@ -22,6 +24,7 @@ type ForceName =
   | 'center-y'
   | 'charge'
   | 'collide'
+  | 'dimensional'
   | 'link'
 
 const DEFAULT_ALPHA = 1
@@ -29,9 +32,12 @@ const DEFAULT_ALPHA_TARGET = 0
 const DEFAULT_ALPHA_DECAY = 0.0228
 const DEFAULT_VELOCITY_DECAY = 0.4
 const DEFAULT_CHARGE = -30
-const DEFAULT_NODE_RADIUS = 30
-const DEFAULT_BOUNDING_VELOCITY_MULTIPLIER = 0.9
-const DEFAULT_BOUNDING_ALPHA_MULTIPLIER = 0.1
+const DEFAULT_CENTER_STRENGTH = 0.05
+const DEFAULT_NODE_RADIUS = 20
+const DEFAULT_BOUNDING_VELOCITY_MULTIPLIER = 0.8
+const DEFAULT_BOUNDING_ALPHA_MULTIPLIER = 0.3
+const DEFAULT_GRAVITY_STRENGTH = 0.5
+const MIN_GRAVITY_DISTANCE = 30
 
 function getAppState(): FactshiftAppState {
   return getSpwashiState()
@@ -75,7 +81,7 @@ function getCenterPosition(state: FactshiftAppState): [number, number] {
 }
 
 function getCenterStrength(state: FactshiftAppState): number {
-  return state.parameters.forces.centerStrength ?? 1
+  return state.parameters.forces.centerStrength ?? DEFAULT_CENTER_STRENGTH
 }
 
 function getChargeStrength(
@@ -90,31 +96,119 @@ function getCollisionRadius(node: FactshiftSimulationNode): number {
 
 function boundingBoxForce(
   nodes: FactshiftSimulationNode[],
-  alpha: number,
+  _alpha: number,
   state: FactshiftAppState
 ): void {
   const width = state.parameters.width ?? window.innerWidth
   const height = state.parameters.height ?? window.innerHeight
-  const velocityMultiplier = DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
-  const alphaMultiplier = DEFAULT_BOUNDING_ALPHA_MULTIPLIER
-  const scaledAlpha = alpha * alphaMultiplier
+  const margin = 20
+  const strength = DEFAULT_BOUNDING_ALPHA_MULTIPLIER
 
   for (const node of nodes) {
-    if ((node.x ?? 0) > width) {
-      node.x = width
-      node.vx = (node.vx ?? 0) * velocityMultiplier * scaledAlpha
-    } else if ((node.x ?? 0) < 0) {
-      node.x = 0
-      node.vx = (node.vx ?? 0) * velocityMultiplier * scaledAlpha
+    const r = node.r ?? 5
+    const x = node.x ?? 0
+    const y = node.y ?? 0
+    const mass = node.mass ?? 1
+
+    // soft repulsion near edges — pushes nodes inward proportional to overshoot
+    if (x < margin + r) {
+      node.vx = (node.vx ?? 0) + (margin + r - x) * strength / mass
+    } else if (x > width - margin - r) {
+      node.vx = (node.vx ?? 0) - (x - (width - margin - r)) * strength / mass
     }
 
-    if ((node.y ?? 0) > height) {
-      node.y = height
-      node.vy = (node.vy ?? 0) * velocityMultiplier * scaledAlpha
-    } else if ((node.y ?? 0) < 0) {
-      node.y = 0
-      node.vy = (node.vy ?? 0) * velocityMultiplier * scaledAlpha
+    if (y < margin + r) {
+      node.vy = (node.vy ?? 0) + (margin + r - y) * strength / mass
+    } else if (y > height - margin - r) {
+      node.vy = (node.vy ?? 0) - (y - (height - margin - r)) * strength / mass
     }
+
+    // hard clamp for extreme overshoot (elastic bounce)
+    if (x < -r || x > width + r) {
+      node.x = Math.max(r, Math.min(width - r, x))
+      node.vx = (node.vx ?? 0) * -DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
+    }
+    if (y < -r || y > height + r) {
+      node.y = Math.max(r, Math.min(height - r, y))
+      node.vy = (node.vy ?? 0) * -DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
+    }
+  }
+}
+
+// ── gravity well cache ───────────────────────────────────────────
+let cachedWellIndices: number[] | null = null
+
+export function invalidateWellCache(): void {
+  cachedWellIndices = null
+}
+
+/**
+ * Gravity wells: massive nodes attract lighter ones (m1·m2 / d²).
+ * Only nodes with mass > 2 act as attractors — self-gating, zero cost when absent.
+ * O(n·w) where w = well count (typically ≪ n).
+ * Uses distSq instead of sqrt for the distance check; only sqrt for direction.
+ */
+function gravityWellForce(
+  nodes: FactshiftSimulationNode[],
+  alpha: number,
+): void {
+  // build well index cache on first call per reinit cycle
+  if (cachedWellIndices === null) {
+    cachedWellIndices = []
+    for (let i = 0; i < nodes.length; i++) {
+      if ((nodes[i].mass ?? 1) > 2) cachedWellIndices.push(i)
+    }
+  }
+  if (cachedWellIndices.length === 0) return
+
+  const strength = DEFAULT_GRAVITY_STRENGTH * alpha
+  const minDistSq = MIN_GRAVITY_DISTANCE * MIN_GRAVITY_DISTANCE
+
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    const nm = node.mass ?? 1
+    if (nm > 2) continue // wells don't self-attract
+
+    let dvx = 0
+    let dvy = 0
+
+    for (let wi = 0; wi < cachedWellIndices.length; wi++) {
+      const well = nodes[cachedWellIndices[wi]]
+      const wm = well.mass ?? 1
+
+      const dx = (well.x ?? 0) - (node.x ?? 0)
+      const dy = (well.y ?? 0) - (node.y ?? 0)
+      const distSq = dx * dx + dy * dy || 1
+      const effectiveDistSq = distSq < minDistSq ? minDistSq : distSq
+      const dist = Math.sqrt(distSq)
+
+      // a = F/m = strength·wm / d² (nm cancels: F = s·nm·wm/d², a = F/nm)
+      const accel = strength * wm / effectiveDistSq
+      dvx += (dx / dist) * accel
+      dvy += (dy / dist) * accel
+    }
+
+    node.vx = (node.vx ?? 0) + dvx
+    node.vy = (node.vy ?? 0) + dvy
+  }
+}
+
+/**
+ * Spin integration: update rotation angle from angular velocity.
+ * Single-pass, skips nodes with zero spin.
+ */
+function spinForce(
+  nodes: FactshiftSimulationNode[],
+  _alpha: number,
+): void {
+  const RAD_TO_DEG = 180 / Math.PI
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]
+    const spin = node.spin
+    if (!spin) continue
+    node.angle = ((node.angle ?? 0) + spin * RAD_TO_DEG) % 360
+    // angular friction: 2% decay per tick
+    node.spin = Math.abs(spin) < 0.001 ? 0 : spin * 0.98
   }
 }
 
@@ -223,4 +317,19 @@ export function initializeForces(): void {
   setChargeForce(isForceEnabled('charge'), state)
   setCenterForce(isForceEnabled('center'), state)
   setBoundingBoxForce(isForceEnabled('boundingBox'), nodes, state)
+
+  simulation.force('dimensional', alpha => applyDimensionalForces(nodes, alpha))
+
+  // particle physics forces — always active, self-gating
+  cachedWellIndices = null
+  simulation.force('gravity', alpha => gravityWellForce(nodes, alpha))
+  simulation.force('spin', alpha => spinForce(nodes, alpha))
+
+  // region physics — apply spatial zone effects
+  const regions = state.regions ?? []
+  if (regions.length > 0) {
+    simulation.force('regions', alpha => regionForce(nodes, regions, alpha))
+  } else {
+    simulation.force('regions', null)
+  }
 }

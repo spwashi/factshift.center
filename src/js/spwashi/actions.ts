@@ -33,3 +33,11 @@ export function runSpwashiBonk(nodes?: FactshiftSimulationNode[]): unknown {
 export function runSpwashiHonk(): unknown {
   return getSpwashiActions().honk();
 }
+
+export function runSpwashiBoof(nodes?: FactshiftSimulationNode[]): unknown {
+  return getSpwashiActions().boof(nodes);
+}
+
+export function runSpwashiLore(nodes?: FactshiftSimulationNode[], context?: string): unknown {
+  return getSpwashiActions().lore(nodes, context);
+}

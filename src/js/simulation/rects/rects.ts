@@ -5,13 +5,13 @@ function update(
   g: Selection<SVGGElement, unknown, null, undefined>,
   rects: FactshiftRect[],
 ): void {
-  g.select('.rects')
-    .selectAll<SVGGElement, FactshiftRect>('g.rect')
+  g.select('.simulation-rects')
+    .selectAll<SVGGElement, FactshiftRect>('g.rect-group')
     .data(rects, d => d.title)
     .join(
       enter => {
         const group = enter.append('g')
-          .classed('rect', true);
+          .classed('rect-group', true);
 
         group.append('rect')
           .attr('width', d => Math.abs(d.width ?? 0))

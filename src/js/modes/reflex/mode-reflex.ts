@@ -16,8 +16,10 @@ import {
   runSpwashiBane,
   runSpwashiBone,
   runSpwashiBonk,
+  runSpwashiBoof,
   runSpwashiBoon,
   runSpwashiHonk,
+  runSpwashiLore,
 } from "../../spwashi/actions";
 import { getSpwashiNode, reinitSpwashi } from "../../spwashi/simulation-state";
 import {
@@ -53,8 +55,8 @@ function getNumericColorIndex(
   value: FactshiftSimulationNode["colorindex"] | FactshiftSimulationLink["colorindex"],
   fallback = getDocumentDataIndex(),
 ): number {
-  const resolved = typeof value === 'number' ? value : Number(value);
-  return Number.isNaN(resolved) ? fallback : resolved;
+  if (value == null) return fallback;
+  return typeof value === 'number' ? value : (Number(value) || fallback);
 }
 
 export function getActionIndexForNumber(index: number): string {
@@ -266,6 +268,69 @@ export function initializeReflexMode(): void {
         return link;
       });
       reinitSpwashi();
+    },
+    boof(nodes) {
+      const targetNodes = nodes || getNodeCollection();
+      const clusters = new Map<string, FactshiftSimulationNode[]>();
+
+      for (const node of targetNodes) {
+        const gx = Math.round((node.x ?? 0) / 100);
+        const gy = Math.round((node.y ?? 0) / 100);
+        const key = `${gx},${gy}`;
+        const group = clusters.get(key) || [];
+        group.push(node);
+        clusters.set(key, group);
+      }
+
+      for (const [, group] of clusters) {
+        const cx = group.reduce((s, n) => s + (n.x ?? 0), 0) / group.length;
+        const cy = group.reduce((s, n) => s + (n.y ?? 0), 0) / group.length;
+        for (const node of group) {
+          node.dimensions ??= {};
+          node.dimensions.absorption = (node.dimensions.absorption ?? 0) + 1;
+          node.layer ??= [];
+          if (!node.layer.includes('boof')) node.layer.push('boof');
+          node.fx = cx + (Math.random() - 0.5) * 20;
+          node.fy = cy + (Math.random() - 0.5) * 20;
+        }
+      }
+      reinitSpwashi();
+    },
+    lore(nodes, context) {
+      const targetNodes = nodes || getNodeCollection();
+      const label = context || 'lore';
+
+      targetNodes.forEach((node, i) => {
+        node.dimensions ??= {};
+        node.dimensions.narrative = (node.dimensions.narrative ?? 0) + 1;
+        node.layer ??= [];
+        if (!node.layer.includes('lore')) node.layer.push('lore');
+      });
+
+      const storyNode: FactshiftSimulationNode = {
+        name: label,
+        kind: '__lore',
+        r: 20,
+        color: 'mediumpurple',
+        stroke: '#ffffff',
+        strokeWidth: 1,
+        colorindex: 6,
+        dimensions: { narrative: 1 },
+        layer: ['lore'],
+      };
+      pushNode(storyNode);
+
+      for (const node of targetNodes) {
+        if (node.id !== undefined && storyNode.id !== undefined) {
+          appendLinks({
+            source: storyNode.id,
+            target: node.id,
+            strength: defaultLinkStrength * 0.2,
+            colorindex: 6,
+          });
+        }
+      }
+      reinitSpwashi();
     }
   });
 
@@ -405,6 +470,18 @@ export function initializeReflexMode(): void {
             runSpwashiBonk()
           },
         ],
+        [
+          'boof',
+          () => {
+            runSpwashiBoof()
+          },
+        ],
+        [
+          'lore',
+          () => {
+            runSpwashiLore()
+          },
+        ],
       ]
   };
   const forceReflexes: ReflexCard = {
@@ -463,7 +540,7 @@ export function initializeReflexMode(): void {
     const card = section.appendChild(document.createElement('div'));
     card.classList.add('card-body');
     const buttonContainer = card.appendChild(document.createElement('div'));
-    buttonContainer.classList.add('button-container');
+    buttonContainer.classList.add('action-group');
 
 
     header.innerText = title;

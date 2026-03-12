@@ -1,49 +1,101 @@
 import { drag, zoom } from "d3";
 
-import type { FactshiftRect, FactshiftSimulationNode } from "../../ts/types/global";
+import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 import { assignSpwashiState, ensureSpwashiInterface } from "../spwashi/interface";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { forEachNode } from "./nodes/data/operate";
 import { logMainEvent } from "./nodes/handling/log";
-import { selectNodesInRect } from "./nodes/data/selectors/multiple";
 import { simulationElements, type SimulationElements } from "./basic";
+import {
+  beginRectSelection,
+  updateRectSelection,
+  finishRectSelection,
+  beginGroupDrag,
+  updateGroupDrag,
+  endGroupDrag,
+  hitTestSelected,
+  getSelectedNodes,
+  svgPoint,
+} from "./selection";
+import { quickAddNode } from "./sketch";
 
 const nodeG_offset = {x: 0, y: 0};
 const nodeG_transform = {x: 0, y: 0};
 
-function getNodeRange(
-  nodes: FactshiftSimulationNode[],
-  key: "x" | "y",
-): [number, number] | null {
-  if (nodes.length === 0) {
-    return null;
-  }
+// ── rectangle selection + group drag (Alt+drag or bare drag in select mode) ──
+// Works in ALL modes — Alt+mousedown starts a selection marquee.
+// When selected nodes exist, Alt+click on one starts group drag.
 
-  const values = nodes.map(node => node[key] ?? 0);
-  return [Math.min(...values), Math.max(...values)];
-}
+type Interaction = 'idle' | 'selecting' | 'group-dragging';
+let interaction: Interaction = 'idle';
 
-function removeSelectionRect(
-  rect: FactshiftRect | null,
-  rects: FactshiftRect[],
-): void {
-  if (!rect) {
-    return;
-  }
+function initSelectionEvents(svg: SimulationElements["svg"]): void {
+  const svgEl = svg.node()!;
 
-  const index = rects.indexOf(rect);
-  if (index !== -1) {
-    rects.splice(index, 1);
-  }
+  // Double-click on SVG background → create node at position
+  svgEl.addEventListener('dblclick', (e: MouseEvent) => {
+    // ignore if clicking on a node element
+    const target = e.target as Element;
+    if (target.closest('g.node-group')) return;
+
+    const pt = svgPoint(svgEl, e.clientX, e.clientY);
+    quickAddNode(pt.x, pt.y);
+    logMainEvent('sketch:add-node');
+  });
+
+  // Use native listeners so they fire regardless of D3 zoom/drag
+  svgEl.addEventListener('mousedown', (e: MouseEvent) => {
+    if (!e.altKey) return;
+    if (e.button !== 0) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Alt+click on a selected node → group drag
+    if (getSelectedNodes().length > 0 && hitTestSelected(svgEl, e)) {
+      interaction = 'group-dragging';
+      beginGroupDrag(e, svgEl);
+      logMainEvent('group-drag:start');
+      return;
+    }
+
+    // Alt+drag on empty → rectangle selection
+    interaction = 'selecting';
+    beginRectSelection(svgEl, e);
+    logMainEvent('rect-select:start');
+  }, true); // capture phase so it fires before D3
+
+  window.addEventListener('mousemove', (e: MouseEvent) => {
+    if (interaction === 'selecting') {
+      updateRectSelection(svgEl, e);
+    } else if (interaction === 'group-dragging') {
+      updateGroupDrag(e, svgEl);
+    }
+  });
+
+  window.addEventListener('mouseup', (e: MouseEvent) => {
+    if (interaction === 'selecting') {
+      finishRectSelection(svgEl, e);
+      logMainEvent('rect-select:end');
+    } else if (interaction === 'group-dragging') {
+      endGroupDrag(e);
+      logMainEvent('group-drag:end');
+    }
+    interaction = 'idle';
+  });
 }
 
 export function initSvgEvents(svg: SimulationElements["svg"]): void {
   const spwashi = ensureSpwashiInterface();
 
+  // Always enable rectangle selection (Alt+drag)
+  initSelectionEvents(svg);
+
   if (spwashi.parameters.canzoom) {
     svg
       .call(zoom<SVGSVGElement, unknown>()
+              .filter((e) => !e.altKey) // let Alt events pass through for selection
               .on("zoom", e => {
                 const factor = (e.transform.k - 1) * 10;
                 assignSpwashiState({ zoomTransform: { k: factor } });
@@ -87,54 +139,5 @@ export function initSvgEvents(svg: SimulationElements["svg"]): void {
                 nodeG_offset.y = e.y;
               })
       )
-  } else {
-    let rect: FactshiftRect | null = null;
-    svg
-      .on('mousedown', (e) => {
-        rect = {
-          title: "Selection",
-          x: e.offsetX,
-          y: e.offsetY,
-          calc: d => d,
-          width: 1,
-          height: 1,
-        };
-        spwashi.rects.push(rect);
-        logMainEvent('mousedown:' + e.y + ' ' + e.x);
-      })
-      .on('mousemove', (e) => {
-        if (!rect) return;
-        rect.width = e.offsetX - rect.x;
-        rect.height = e.offsetY - rect.y;
-      })
-      .on('mouseup', (e) => {
-        if (!rect) {
-          return;
-        }
-
-        const nodes      = selectNodesInRect(rect);
-        const xRange = getNodeRange(nodes, "x");
-        const yRange = getNodeRange(nodes, "y");
-
-        if (!xRange || !yRange) {
-          removeSelectionRect(rect, spwashi.rects);
-          rect = null;
-          logMainEvent('mouseup:' + e.y + ' ' + e.x);
-          return;
-        }
-
-        const xIncrement = (xRange[1] - xRange[0]) / nodes.length;
-        const yIncrement = (yRange[1] - yRange[0]) / nodes.length;
-        logMainEvent(xRange + ' ' + yRange)
-        nodes.forEach((node, i) => {
-          node.fx = xRange[0] + (xIncrement * i);
-          node.fy = yRange[0] + (yIncrement * i);
-          node.charge = -1000;
-        });
-        removeSelectionRect(rect, spwashi.rects);
-        reinitSpwashi();
-        rect = null;
-        logMainEvent('mouseup:' + e.y + ' ' + e.x);
-      });
   }
 }
