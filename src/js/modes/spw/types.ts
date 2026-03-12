@@ -2,6 +2,7 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 export interface SpwInputResult {
   nextDocumentMode: string
+  runtimeSource: string
   liveStrings: string[]
   valueStrings: string[]
 }

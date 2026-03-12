@@ -3,7 +3,13 @@ import type {
   SimulationLinkDatum,
   SimulationNodeDatum,
 } from 'd3'
-import type { AnyPrecipitate, RunSpwOptions, RunSpwResult } from 'spw-workbench/runtime'
+import type {
+  AnyPrecipitate,
+  RegisterEvent,
+  Resonance,
+  RunSpwOptions,
+  RunSpwResult,
+} from 'spw-workbench/runtime'
 
 // ── sub-types for FactshiftSimulationNode ────────────────────────
 
@@ -410,6 +416,8 @@ export interface FactshiftWorkbenchRun {
   source: string
   result: RunSpwResult
   precipitates: AnyPrecipitate[]
+  events: RegisterEvent[]
+  resonances: Resonance[]
   projectionSpw: string
 }
 

@@ -7,6 +7,7 @@ import {
   assignSpwashiState,
   ensureSpwashiInterface,
 } from "../spwashi/interface";
+import { renderWorkbenchRuntime } from "../modes/spw/workbench-runtime";
 import {
   getSpwashiSimulation,
   getSpwashiSimulationState,
@@ -47,7 +48,12 @@ export async function reinit(): Promise<void> {
       spwashi.callbacks.acknowledgeLonging('wondering about output');
       return;
     }
-    outputElement.innerHTML = JSON.stringify(spwashi.parameters, null, 2);
+    const latestRun = spwashi.workbench?.getLatestRun();
+    if (latestRun) {
+      renderWorkbenchRuntime(latestRun);
+    } else {
+      outputElement.textContent = JSON.stringify(spwashi.parameters, null, 2);
+    }
 
   } catch (error: unknown) {
     console.error('Error during reinit:', error);

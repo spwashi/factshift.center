@@ -118,14 +118,12 @@ export function initializeSpwParseField(): void {
     const spwashi = ensureSpwashiInterface();
     const {
       nextDocumentMode,
-      liveStrings,
+      runtimeSource,
       valueStrings,
     } = processSpwInput(spwInput.value) as SpwInputResult;
     setDocumentMode(nextDocumentMode, false);
     spwInput.value    = valueStrings.join('\n');
-    const textToParse = liveStrings
-      .filter((line): line is string => typeof line === 'string')
-      .join('\n');
+    const textToParse = runtimeSource;
     setSpwashiItem('parameters.spw-parse-field', textToParse);
 
     const trimmedSource = textToParse.trim();

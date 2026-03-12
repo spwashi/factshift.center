@@ -115,6 +115,9 @@ export function processSpwInput(inputValue: string | string[]): SpwInputResult {
 
   return {
     nextDocumentMode: sideEffects.nextDocumentMode,
+    runtimeSource: sideEffects.liveStrings
+      .filter((line): line is string => typeof line === 'string')
+      .join('\n'),
     liveStrings:      sideEffects.liveStrings,
     valueStrings:     sideEffects.valueStrings,
   };
