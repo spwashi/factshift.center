@@ -1,16 +1,21 @@
 import { parse } from 'spw-workbench/parser'
-import { runSpw } from 'spw-workbench/runtime'
+import {
+  collectPrecipitates,
+  projectionToSpw,
+} from 'spw-workbench/runtime'
 import { getSpwashiState } from '../spwashi/state'
 
 import type {
   FactshiftAppState,
   FactshiftWorkbenchAdapter,
+  FactshiftWorkbenchRun,
   WorkbenchDiagnostics,
 } from '../types/global'
+import type { RunSpwOptions } from 'spw-workbench/runtime'
 
-function diagnosticsFromSource(source: string): WorkbenchDiagnostics {
-  const result = parse(source)
-
+function diagnosticsFromParse(
+  result: ReturnType<typeof parse>,
+): WorkbenchDiagnostics {
   return {
     success: result.success,
     tokenCount: result.tokens.length,
@@ -21,28 +26,63 @@ function diagnosticsFromSource(source: string): WorkbenchDiagnostics {
   }
 }
 
+function diagnosticsFromSource(source: string): WorkbenchDiagnostics {
+  return diagnosticsFromParse(parse(source))
+}
+
+function createWorkbenchRun(
+  source: string,
+  options: RunSpwOptions = {},
+): FactshiftWorkbenchRun {
+  const { precipitates, result } = collectPrecipitates(source, options)
+
+  return {
+    at: new Date().toISOString(),
+    source,
+    result,
+    precipitates,
+    projectionSpw: projectionToSpw(precipitates),
+  }
+}
+
 export function installWorkbench(
   target: FactshiftAppState = getSpwashiState()
 ): FactshiftWorkbenchAdapter {
+  let latestRun: FactshiftWorkbenchRun | null = null
+
+  function rememberRun(
+    source: string,
+    options: RunSpwOptions = {},
+  ): FactshiftWorkbenchRun {
+    latestRun = createWorkbenchRun(source, options)
+    return latestRun
+  }
+
   const adapter: FactshiftWorkbenchAdapter = {
     parseForDiagnostics(source) {
       return diagnosticsFromSource(source)
     },
     runPipeline(source) {
-      return runSpw(source)
+      return rememberRun(source).result
+    },
+    runSession(source, options) {
+      return rememberRun(source, options)
+    },
+    getLatestRun() {
+      return latestRun
     },
     summarize(source) {
-      const diagnostics = diagnosticsFromSource(source)
-      const runtime = runSpw(source)
+      const run = rememberRun(source)
+      const diagnostics = diagnosticsFromParse(run.result.parse)
 
-      if (!runtime.success) {
+      if (!run.result.success) {
         return diagnostics
       }
 
       return {
         ...diagnostics,
-        registerCount: Object.keys(runtime.runtime.registers).length,
-        traceCount: runtime.runtime.traces.length,
+        registerCount: Object.keys(run.result.runtime.registers.entries).length,
+        traceCount: run.result.runtime.traces.length,
       }
     },
   }

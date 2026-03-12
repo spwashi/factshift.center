@@ -3,7 +3,7 @@ import type {
   SimulationLinkDatum,
   SimulationNodeDatum,
 } from 'd3'
-import type { RunSpwResult } from 'spw-workbench/runtime'
+import type { AnyPrecipitate, RunSpwOptions, RunSpwResult } from 'spw-workbench/runtime'
 
 // ── sub-types for FactshiftSimulationNode ────────────────────────
 
@@ -405,9 +405,19 @@ export interface WorkbenchDiagnostics {
   lexProfile?: string
 }
 
+export interface FactshiftWorkbenchRun {
+  at: string
+  source: string
+  result: RunSpwResult
+  precipitates: AnyPrecipitate[]
+  projectionSpw: string
+}
+
 export interface FactshiftWorkbenchAdapter {
   parseForDiagnostics(source: string): WorkbenchDiagnostics
   runPipeline(source: string): RunSpwResult
+  runSession(source: string, options?: RunSpwOptions): FactshiftWorkbenchRun
+  getLatestRun(): FactshiftWorkbenchRun | null
   summarize(source: string): WorkbenchDiagnostics & {
     registerCount?: number
     traceCount?: number

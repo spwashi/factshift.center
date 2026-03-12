@@ -4,6 +4,10 @@ import {NODE_MANAGER}    from "../../simulation/nodes/nodes";
 import {initFocalSquare}                    from "../../ui/focal-point";
 import {setDocumentMode}                    from "../index";
 import {initSpwParseField, processSpwInput} from "./process-spw-input";
+import {
+  renderWorkbenchRuntime,
+  syncWorkbenchRuntimeProjection,
+} from "./workbench-runtime";
 import {initPageImage}                      from "../../ui/page-image";
 import {mapNodes, pushNode}                 from "../../simulation/nodes/data/operate";
 import {getDocumentDataIndex}               from "../dataindex/util";
@@ -13,6 +17,7 @@ import {
   setSpwashiEditor,
   setSpwashiPerspectiveMap,
 } from "../../spwashi/editor-state";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../spwashi/storage";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
@@ -110,6 +115,7 @@ export function initializeSpwParseField(): void {
     return;
   }
   button.onclick = () => {
+    const spwashi = ensureSpwashiInterface();
     const {
       nextDocumentMode,
       liveStrings,
@@ -121,11 +127,31 @@ export function initializeSpwParseField(): void {
       .filter((line): line is string => typeof line === 'string')
       .join('\n');
     setSpwashiItem('parameters.spw-parse-field', textToParse);
-    const parsed   = parseSpw(textToParse);
-    const newNodes = JSON.parse(JSON.stringify(parsed)) as FactshiftSimulationNode[];
-    newNodes.forEach(NODE_MANAGER.processNode);
-    pushNode(...newNodes);
-    reinitSpwashi();
+
+    const trimmedSource = textToParse.trim();
+    const workbench = spwashi.workbench;
+
+    if (workbench && trimmedSource) {
+      const run = workbench.runSession(trimmedSource);
+      renderWorkbenchRuntime(run);
+
+      if (run.result.success) {
+        syncWorkbenchRuntimeProjection(run);
+        reinitSpwashi();
+        initFocalSquare();
+        document.querySelector<HTMLElement>('#focal-square')?.focus();
+        return;
+      }
+    }
+
+    if (trimmedSource) {
+      const parsed   = parseSpw(trimmedSource);
+      const newNodes = JSON.parse(JSON.stringify(parsed)) as FactshiftSimulationNode[];
+      newNodes.forEach(NODE_MANAGER.processNode);
+      pushNode(...newNodes);
+      reinitSpwashi();
+    }
+
     initFocalSquare();
     document.querySelector<HTMLElement>('#focal-square')?.focus();
   }
