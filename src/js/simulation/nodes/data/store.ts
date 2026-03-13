@@ -3,9 +3,27 @@ import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 import { getSpwashiItem, setSpwashiItem } from "../../../spwashi/storage";
 import { getAllNodes } from "./selectors/multiple";
 
-export const cacheNode = (node: FactshiftSimulationNode): void => {
-  void node;
+let pendingNodeCacheHandle: number | null = null;
+
+function flushNodeCache(): void {
+  pendingNodeCacheHandle = null;
   setSpwashiItem('nodes', getAllNodes());
+}
+
+export function cacheNodes(
+  nodes: FactshiftSimulationNode[] = [],
+): void {
+  void nodes;
+
+  if (pendingNodeCacheHandle !== null) {
+    return;
+  }
+
+  pendingNodeCacheHandle = window.setTimeout(flushNodeCache, 0);
+}
+
+export const cacheNode = (node: FactshiftSimulationNode): void => {
+  cacheNodes([node]);
 }
 
 export const readNodePosition = (

@@ -4,7 +4,10 @@ import { CLICKED_NODES } from "../../../modes/spw/commands/clicked";
 import { removeNodeEdges } from "../../edges/data/set";
 import { getAllNodes } from "../data/selectors/multiple";
 import { sortNodes } from "../data/sort";
-import { cacheNode } from "../data/store";
+import {
+  cacheNode,
+  cacheNodes,
+} from "../data/store";
 import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
@@ -183,7 +186,10 @@ export function createCircleDragBehavior() {
           node.vy = dragVy;
         }
 
-        cacheNode(node);
+        cacheNodes([
+          node,
+          ...groupOffsets.map(({ node: groupedNode }) => groupedNode),
+        ]);
         for (const { node: n } of groupOffsets) {
           if (pinned) {
             // keep pinned
@@ -193,7 +199,6 @@ export function createCircleDragBehavior() {
             n.vx = dragVx;
             n.vy = dragVy;
           }
-          cacheNode(n);
         }
         groupOffsets = [];
       });

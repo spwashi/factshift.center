@@ -7,6 +7,7 @@ import type {
   AnyPrecipitate,
   RegisterEvent,
   Resonance,
+  RuntimeValence,
   RunSpwOptions,
   RunSpwResult,
 } from 'spw-workbench/runtime'
@@ -383,6 +384,17 @@ export interface FactshiftSessionSurface {
   [key: string]: unknown
 }
 
+export interface FactshiftOperatorPriming {
+  id: 'collapse' | 'observe' | 'resonate' | 'couple'
+  operator: '!' | '^' | '~' | '?' | '*' | '=' | '@' | '#' | '.' | '&' | '$' | '%' | '<>'
+  label: string
+  scaffold: string
+  shortcut: string
+  shortcutLabel: string
+  valence?: RuntimeValence[]
+  sticky?: boolean
+}
+
 export interface FactshiftSimulationStateSurface {
   instance?: Simulation<FactshiftSimulationNode, FactshiftSimulationLink>
   reinit: () => void
@@ -398,6 +410,7 @@ export interface FactshiftSimulationStateSurface {
 export interface FactshiftEditorStateSurface {
   element?: HTMLInputElement | HTMLTextAreaElement | null
   selectedNodes: FactshiftSimulationNode[]
+  operatorPriming?: FactshiftOperatorPriming | null
   perspectiveMap?: Map<unknown, unknown>
   [key: string]: unknown
 }

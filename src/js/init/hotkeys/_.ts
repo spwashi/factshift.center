@@ -26,6 +26,7 @@ import { initToolPalette, updateToolPalette } from "../../ui/tool-palette";
 import { focusFocalSquare } from "../../ui/focal-point";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
+import { primeSpwPromptByShortcut } from "../../modes/spw/prime";
 import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
 
 // ── superpower cycle mirrors the 7D action surface ──
@@ -228,6 +229,14 @@ export function initKeystrokes() {
 
     // ── Shift held: block other handlers (existing behavior) ──
     if (event.shiftKey && !event.metaKey && !event.ctrlKey) {
+      if (!isTextInputTarget(document.activeElement) && key !== '?') {
+        const primed = primeSpwPromptByShortcut(key);
+        if (primed) {
+          event.preventDefault();
+          setDocumentMode('spw', false, true);
+          return;
+        }
+      }
       // Shift+T: reverse cycle superpower
       if (key === 'T' && !isTextInputTarget(document.activeElement)) {
         event.preventDefault();

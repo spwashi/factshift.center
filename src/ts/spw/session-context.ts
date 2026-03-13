@@ -1,4 +1,7 @@
-import { RegisterBank } from 'spw-workbench/runtime'
+import {
+  descriptorForKey,
+  RegisterBank,
+} from 'spw-workbench/runtime'
 import type {
   RegisterDescriptor,
   RegisterWriteOptions,
@@ -6,9 +9,14 @@ import type {
   RuntimeRecord,
 } from 'spw-workbench/runtime'
 
-import type { FactshiftSimulationNode } from '../types/global'
+import type {
+  FactshiftOperatorPriming,
+  FactshiftSimulationNode,
+} from '../types/global'
 
+const PRIME_CONTEXT_ELEMENT_ID = 'spw-prime-context'
 const SELECTION_CONTEXT_ELEMENT_ID = 'spw-selection-context'
+const PRIME_SOURCE = 'factshift.spw.prime'
 const SELECTION_SOURCE = 'factshift.selection'
 
 const SUBJECT_DESCRIPTOR: RegisterDescriptor = {
@@ -27,6 +35,55 @@ const SUBJECT_FOCUS_DESCRIPTOR: RegisterDescriptor = {
   name: 'Focused Subject',
   accessMode: 'perspective',
   containerAffinity: 'perspective',
+}
+
+type SpwPrimePreset = FactshiftOperatorPriming & {
+  wrapPrefix: string
+  wrapSuffix: string
+}
+
+const PRIME_PRESETS: Record<FactshiftOperatorPriming['id'], SpwPrimePreset> = {
+  collapse: {
+    id: 'collapse',
+    operator: '*',
+    label: 'collapse boon',
+    scaffold: '*boon{}',
+    shortcut: '*',
+    shortcutLabel: 'Shift+8',
+    valence: ['boon'],
+    wrapPrefix: '*boon{',
+    wrapSuffix: '}',
+  },
+  observe: {
+    id: 'observe',
+    operator: '@',
+    label: 'observe',
+    scaffold: '@{}',
+    shortcut: '@',
+    shortcutLabel: 'Shift+2',
+    wrapPrefix: '@{',
+    wrapSuffix: '}',
+  },
+  resonate: {
+    id: 'resonate',
+    operator: '#',
+    label: 'resonate',
+    scaffold: '#[]',
+    shortcut: '#',
+    shortcutLabel: 'Shift+3',
+    wrapPrefix: '#[',
+    wrapSuffix: ']',
+  },
+  couple: {
+    id: 'couple',
+    operator: '<>',
+    label: 'couple',
+    scaffold: '<>[]',
+    shortcut: '>',
+    shortcutLabel: 'Shift+.',
+    wrapPrefix: '<>[',
+    wrapSuffix: ']',
+  },
 }
 
 function summarizeNodeLabel(
@@ -124,14 +181,56 @@ function selectionWriteOptions(
   }
 }
 
-export function createSpwSelectionRegisterBank(
+function primePacket(
+  prime: FactshiftOperatorPriming,
   selectedNodes: FactshiftSimulationNode[],
-): RegisterBank | undefined {
-  if (selectedNodes.length === 0) {
-    return undefined
+): RuntimePacket {
+  return {
+    kind: 'operator',
+    concept: 'factshift-spw-prime',
+    mode: 'spw',
+    definition: prime.label,
+    sourceRef: `factshift:prime:${prime.operator}`,
+    tags: ['factshift', 'spw', 'prime', prime.id],
+    payload: {
+      operator: prime.operator,
+      valence: [...(prime.valence ?? [])],
+      label: prime.label,
+      scaffold: prime.scaffold,
+      selectedCount: selectedNodes.length,
+    },
   }
+}
 
-  const registers = new RegisterBank()
+function primeWriteOptions(
+  prime: FactshiftOperatorPriming,
+  registerRole: string,
+  frames: Record<string, unknown> = {},
+): RegisterWriteOptions {
+  return {
+    source: PRIME_SOURCE,
+    operator: prime.operator,
+    registerRole,
+    valence: prime.valence,
+    descriptor: {
+      ...descriptorForKey(prime.operator),
+      name: prime.label,
+    },
+    semanticFrames: {
+      host: 'factshift',
+      context: 'spw-prime',
+      label: prime.label,
+      shortcut: prime.shortcutLabel,
+      ...frames,
+    },
+    phase: 'pragmatic',
+  }
+}
+
+function seedSelectionRegisters(
+  registers: RegisterBank,
+  selectedNodes: FactshiftSimulationNode[],
+): void {
   registers.set(
     'subject',
     selectionPacket(selectedNodes),
@@ -166,8 +265,139 @@ export function createSpwSelectionRegisterBank(
   } else {
     registers.focus('subject')
   }
+}
 
+function seedPrimeRegisters(
+  registers: RegisterBank,
+  prime: FactshiftOperatorPriming,
+  selectedNodes: FactshiftSimulationNode[],
+): void {
+  registers.set(
+    'spell',
+    primePacket(prime, selectedNodes),
+    primeWriteOptions(prime, 'spell-prime', {
+      selectedCount: selectedNodes.length,
+    }),
+  )
+  registers.set(
+    'spell:operator',
+    prime.operator,
+    primeWriteOptions(prime, 'spell-operator', {
+      selectedCount: selectedNodes.length,
+    }),
+  )
+  if (prime.valence && prime.valence.length > 0) {
+    registers.set(
+      'spell:valence',
+      [...prime.valence],
+      primeWriteOptions(prime, 'spell-valence', {
+        selectedCount: selectedNodes.length,
+      }),
+    )
+  }
+  if (selectedNodes.length === 0) {
+    registers.focus('spell')
+  }
+}
+
+export function createSpwSessionRegisterBank(
+  selectedNodes: FactshiftSimulationNode[],
+  prime?: FactshiftOperatorPriming | null,
+): RegisterBank | undefined {
+  if (selectedNodes.length === 0 && !prime) {
+    return undefined
+  }
+
+  const registers = new RegisterBank()
+  if (selectedNodes.length > 0) {
+    seedSelectionRegisters(registers, selectedNodes)
+  }
+  if (prime) {
+    seedPrimeRegisters(registers, prime, selectedNodes)
+  }
   return registers
+}
+
+export function createSpwSelectionRegisterBank(
+  selectedNodes: FactshiftSimulationNode[],
+): RegisterBank | undefined {
+  return createSpwSessionRegisterBank(selectedNodes)
+}
+
+export function getSpwPrimePreset(
+  id: FactshiftOperatorPriming['id'],
+): FactshiftOperatorPriming {
+  return PRIME_PRESETS[id]
+}
+
+export function getSpwPrimePresetByShortcut(
+  shortcut: string,
+): FactshiftOperatorPriming | null {
+  const normalizedShortcut = shortcut === '<' ? '>' : shortcut
+  return (
+    Object.values(PRIME_PRESETS).find(
+      prime => prime.shortcut === normalizedShortcut,
+    ) ?? null
+  )
+}
+
+function presetForPrime(
+  prime: FactshiftOperatorPriming,
+): SpwPrimePreset {
+  return PRIME_PRESETS[prime.id]
+}
+
+export function applySpwPrimeScaffold(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  prime: FactshiftOperatorPriming,
+): void {
+  const preset = presetForPrime(prime)
+  const start = input.selectionStart ?? input.value.length
+  const end = input.selectionEnd ?? start
+  const before = input.value.slice(0, start)
+  const selected = input.value.slice(start, end)
+  const after = input.value.slice(end)
+  const hasSelection = start !== end
+  const insertion = `${preset.wrapPrefix}${selected}${preset.wrapSuffix}`
+  const needsSpacer = !hasSelection && input.value.length > 0
+  const spacerBefore = needsSpacer && before.length > 0 && !before.endsWith('\n')
+    ? '\n'
+    : ''
+  const spacerAfter = needsSpacer && after.length > 0 && !after.startsWith('\n')
+    ? '\n'
+    : ''
+  const nextValue = `${before}${spacerBefore}${insertion}${spacerAfter}${after}`
+  const caretStart = before.length + spacerBefore.length + preset.wrapPrefix.length
+  const caretEnd = hasSelection ? caretStart + selected.length : caretStart
+
+  input.value = nextValue
+  input.focus({ preventScroll: true })
+  input.setSelectionRange(caretStart, caretEnd)
+}
+
+export function describeSpwPrimeContext(
+  prime?: FactshiftOperatorPriming | null,
+): string {
+  if (!prime) {
+    return 'prime: none'
+  }
+
+  const valence = prime.valence?.join(' ') ?? ''
+  const operator = `${prime.operator}${valence}`.trim()
+  return `prime: ${operator} · ${prime.shortcutLabel} · ${prime.label}`
+}
+
+export function renderSpwPrimeContext(
+  prime?: FactshiftOperatorPriming | null,
+): void {
+  const element = document.querySelector<HTMLOutputElement>(
+    `#${PRIME_CONTEXT_ELEMENT_ID}`,
+  )
+  if (!element) {
+    return
+  }
+
+  element.textContent = describeSpwPrimeContext(prime)
 }
 
 export function describeSpwSelectionContext(

@@ -66,7 +66,7 @@ function update(
 ): void {
   g.select('.simulation-edges')
     .selectAll<SVGLineElement, FactshiftSimulationLink>('line')
-    .data(links)
+    .data(links, getLinkKey)
     .join(
       enter => enter.append('line')
         .attr('stroke-width', d => (d.strength || 1) * 13)

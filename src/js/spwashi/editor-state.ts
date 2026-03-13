@@ -1,5 +1,6 @@
 import type {
   FactshiftEditorStateSurface,
+  FactshiftOperatorPriming,
   FactshiftSimulationNode,
 } from "../../ts/types/global";
 import { getSpwashiState } from "./state";
@@ -18,6 +19,13 @@ export function getSpwashiPerspectiveMap(): Map<unknown, unknown> | undefined {
 
 export function getSpwashiEditor(): FactshiftEditorStateSurface["element"] {
   return getSpwashiEditorState().element;
+}
+
+export function getSpwashiOperatorPriming():
+  | FactshiftOperatorPriming
+  | null
+  | undefined {
+  return getSpwashiEditorState().operatorPriming;
 }
 
 export function setSpwashiEditor(
@@ -39,4 +47,11 @@ export function replaceSpwashiSelectedNodes(
 ): FactshiftSimulationNode[] {
   getSpwashiEditorState().selectedNodes = selectedNodes;
   return selectedNodes;
+}
+
+export function setSpwashiOperatorPriming(
+  operatorPriming: FactshiftOperatorPriming | null,
+): FactshiftOperatorPriming | null {
+  getSpwashiEditorState().operatorPriming = operatorPriming;
+  return operatorPriming;
 }

@@ -19,6 +19,7 @@ import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 import { getSelectedNodes } from "../../simulation/selection";
 import {
   getSpwashiPerspectiveMap,
+  getSpwashiOperatorPriming,
   setSpwashiEditor,
   setSpwashiPerspectiveMap,
 } from "../../spwashi/editor-state";
@@ -26,9 +27,14 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../spwashi/storage";
 import {
-  createSpwSelectionRegisterBank,
+  createSpwSessionRegisterBank,
   renderSpwSelectionContext,
 } from "../../../ts/spw/session-context";
+import {
+  clearSpwPrime,
+  primeSpwPrompt,
+  syncSpwPrimeUi,
+} from "./prime";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
 
@@ -56,7 +62,7 @@ function setSpwPromptStatus(text: string): void {
 }
 
 function defaultSpwPromptStatus(): void {
-  setSpwPromptStatus('runtime-first · Cmd/Ctrl+Enter run · Esc focal · Alt+Click select');
+  setSpwPromptStatus('runtime-first · Cmd/Ctrl+Enter run · Shift+2/3/8 or Shift+. prime · Esc focal');
 }
 
 function getPerspectiveMap(): PerspectiveMap {
@@ -116,6 +122,33 @@ function getTokenObj(identities: string[]): Record<string, SpwToken> {
   );
 }
 
+function initSpwPrimeControls(): void {
+  const primeButtons = document.querySelectorAll<HTMLButtonElement>('[data-spw-prime]');
+  primeButtons.forEach(button => {
+    button.onclick = () => {
+      const primeId = button.dataset.spwPrime;
+      if (
+        primeId !== 'collapse'
+        && primeId !== 'observe'
+        && primeId !== 'resonate'
+        && primeId !== 'couple'
+      ) {
+        return;
+      }
+
+      primeSpwPrompt(primeId);
+    };
+  });
+
+  const clearButton = document.querySelector<HTMLButtonElement>('[data-action=clear-spw-prime]');
+  if (clearButton) {
+    clearButton.onclick = () => {
+      clearSpwPrime();
+      focusSpwParseField();
+    };
+  }
+}
+
 export function initializeSpwParseField(): void {
   initPageImage();
   setSpwashiPerspectiveMap(new Map());
@@ -134,11 +167,13 @@ export function initializeSpwParseField(): void {
   }
   setSpwashiEditor(editorElement);
   const spwInput = editorElement;
+  initSpwPrimeControls();
   const button = document.querySelector<HTMLButtonElement>('#parse-spw');
   if (!button) {
     acknowledgeSpwashiLonging('wondering about button');
     return;
   }
+  syncSpwPrimeUi();
   renderSpwSelectionContext(getSelectedNodes());
   defaultSpwPromptStatus();
   button.onclick = () => {
@@ -164,7 +199,10 @@ export function initializeSpwParseField(): void {
     setSpwPromptStatus('running…');
 
     if (workbench) {
-      const registers = createSpwSelectionRegisterBank(getSelectedNodes());
+      const registers = createSpwSessionRegisterBank(
+        getSelectedNodes(),
+        getSpwashiOperatorPriming(),
+      );
       const run = workbench.runSession(
         trimmedSource,
         registers ? { registers } : undefined,

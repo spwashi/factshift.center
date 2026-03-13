@@ -42,6 +42,32 @@
     opacity: 0.75;
   }
 
+  [data-role=spw-prime-controls] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+
+    button {
+      margin: 0;
+      padding: 0.55rem 0.8rem;
+      font-size: 0.8rem;
+      letter-spacing: 0.03em;
+    }
+
+    button[data-active=true] {
+      border-color: var(--accent-color-main);
+      color: var(--accent-color-main);
+      background: rgba(255, 255, 255, 0.06);
+    }
+  }
+
+  [data-role=spw-prime-context] {
+    min-height: 1.25rem;
+    font-family: monospace;
+    font-size: 0.8rem;
+    color: rgba(173, 216, 230, 0.9);
+  }
+
   [data-role=spw-selection-context] {
     min-height: 1.25rem;
     font-family: monospace;

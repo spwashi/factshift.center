@@ -104,13 +104,34 @@
             <button id="parse-spw"
                     data-action="parse-spw"
                     title="Run Spw input (Cmd/Ctrl+Enter)">run</button>
+            <div data-role="spw-prime-controls"
+                 aria-label="Spw spell priming">
+                <button type="button"
+                        data-spw-prime="collapse"
+                        title="Prime collapse boon (*boon{})">*boon</button>
+                <button type="button"
+                        data-spw-prime="observe"
+                        title="Prime observe (@{})">@</button>
+                <button type="button"
+                        data-spw-prime="resonate"
+                        title="Prime resonate (#[...])">#</button>
+                <button type="button"
+                        data-spw-prime="couple"
+                        title="Prime couple (<>[...])">&lt;&gt;</button>
+                <button type="button"
+                        data-action="clear-spw-prime"
+                        title="Clear the current prime">clear</button>
+            </div>
+            <output id="spw-prime-context"
+                    aria-live="polite"
+                    data-role="spw-prime-context"></output>
             <output id="spw-selection-context"
                     aria-live="polite"
                     data-role="spw-selection-context"></output>
             <output id="spw-prompt-status"
                     aria-live="polite"
                     data-role="spw-prompt-status"></output>
-            <p data-role="spw-hint">Cmd/Ctrl+Enter runs. Esc jumps to the focal control. Alt+click selects nodes.</p>
+            <p data-role="spw-hint">Shift+2/3/8 or Shift+. primes outside the prompt. Cmd/Ctrl+Shift+2/3/8 or Cmd/Ctrl+Shift+. primes inside it. Esc jumps to the focal control. Alt+click selects nodes.</p>
         </div>
     </section>
     <section id="story-mode-container" data-mode-panel="story">

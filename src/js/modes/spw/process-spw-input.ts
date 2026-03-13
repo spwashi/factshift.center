@@ -9,6 +9,11 @@ import {acknowledgeSpwashiLonging}   from "../../spwashi/callbacks";
 import { setSelection } from "../../simulation/selection";
 import {reinitSpwashi}               from "../../spwashi/simulation-state";
 import {getSpwashiItem}              from "../../spwashi/storage";
+import {
+  clearSpwPrime,
+  primeSpwPromptByShortcut,
+  syncSpwPrimeUi,
+} from "./prime";
 import type {FactshiftSimulationNode} from "../../../ts/types/global";
 import type {SpwInputResult, SpwSideEffects} from "./types";
 
@@ -51,11 +56,12 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
   spwInput.setAttribute('autocorrect', 'off');
   spwInput.setAttribute('enterkeyhint', 'go');
   spwInput.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter Escape');
-  spwInput.title = 'Runtime-first Spw prompt. Cmd/Ctrl+Enter runs. Esc jumps to the focal control.';
+  spwInput.title = 'Runtime-first Spw prompt. Cmd/Ctrl+Enter runs. Cmd/Ctrl+Shift+2/3/8 or Cmd/Ctrl+Shift+. primes a spell. Esc jumps to the focal control.';
   spwInput.setAttribute(
     'placeholder',
-    '*boon{"signal"}\nselected\ncenter\n\nCmd/Ctrl+Enter runs.',
+    '*boon{"signal"}\nselected\ncenter\n\nShift+2/3/8 or Shift+. primes outside the prompt. Cmd/Ctrl+Enter runs.',
   );
+  syncSpwPrimeUi();
   // Keep the paste handler idempotent across repeated editor initialization.
   spwInput.onpaste = (event: ClipboardEvent) => {
     const items = event.clipboardData?.items;
@@ -82,6 +88,18 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
     }
   };
   spwInput.onkeydown = (event: KeyboardEvent) => {
+    if ((event.metaKey || event.ctrlKey) && event.shiftKey) {
+      if (primeSpwPromptByShortcut(event.key)) {
+        event.preventDefault();
+        return;
+      }
+      if (event.key === 'Backspace') {
+        event.preventDefault();
+        clearSpwPrime();
+        return;
+      }
+    }
+
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
       getSpwParseButton()?.click();
