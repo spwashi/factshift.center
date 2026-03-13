@@ -46,7 +46,8 @@ function update(
           .text(d => d.title);
 
         return updateSelection;
-      }
+      },
+      exit => exit.remove()
     )
 }
 

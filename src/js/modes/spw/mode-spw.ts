@@ -3,7 +3,11 @@ import {parse}           from "../../vendor/spw/parser/parse.mjs";
 import {NODE_MANAGER}    from "../../simulation/nodes/nodes";
 import {initFocalSquare}                    from "../../ui/focal-point";
 import {setDocumentMode}                    from "../index";
-import {initSpwParseField, processSpwInput} from "./process-spw-input";
+import {
+  focusSpwParseField,
+  initSpwParseField,
+  processSpwInput,
+} from "./process-spw-input";
 import {
   renderWorkbenchRuntime,
   syncWorkbenchRuntimeProjection,
@@ -12,6 +16,7 @@ import {initPageImage}                      from "../../ui/page-image";
 import {mapNodes, pushNode}                 from "../../simulation/nodes/data/operate";
 import {getDocumentDataIndex}               from "../dataindex/util";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
+import { getSelectedNodes } from "../../simulation/selection";
 import {
   getSpwashiPerspectiveMap,
   setSpwashiEditor,
@@ -20,6 +25,10 @@ import {
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../spwashi/storage";
+import {
+  createSpwSelectionRegisterBank,
+  renderSpwSelectionContext,
+} from "../../../ts/spw/session-context";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
 
@@ -33,6 +42,22 @@ type PerspectiveEntry = {
 };
 
 type PerspectiveMap = Map<number, PerspectiveEntry>;
+
+function getSpwPromptStatus(): HTMLOutputElement | null {
+  return document.querySelector<HTMLOutputElement>('#spw-prompt-status');
+}
+
+function setSpwPromptStatus(text: string): void {
+  const output = getSpwPromptStatus();
+  if (!output) {
+    return;
+  }
+  output.textContent = text;
+}
+
+function defaultSpwPromptStatus(): void {
+  setSpwPromptStatus('runtime-first · Cmd/Ctrl+Enter run · Esc focal · Alt+Click select');
+}
 
 function getPerspectiveMap(): PerspectiveMap {
   const perspectiveMap = getSpwashiPerspectiveMap() as PerspectiveMap | undefined;
@@ -114,6 +139,8 @@ export function initializeSpwParseField(): void {
     acknowledgeSpwashiLonging('wondering about button');
     return;
   }
+  renderSpwSelectionContext(getSelectedNodes());
+  defaultSpwPromptStatus();
   button.onclick = () => {
     const spwashi = ensureSpwashiInterface();
     const {
@@ -128,29 +155,48 @@ export function initializeSpwParseField(): void {
 
     const trimmedSource = textToParse.trim();
     const workbench = spwashi.workbench;
+    if (!trimmedSource) {
+      defaultSpwPromptStatus();
+      focusSpwParseField();
+      return;
+    }
 
-    if (workbench && trimmedSource) {
-      const run = workbench.runSession(trimmedSource);
+    setSpwPromptStatus('running…');
+
+    if (workbench) {
+      const registers = createSpwSelectionRegisterBank(getSelectedNodes());
+      const run = workbench.runSession(
+        trimmedSource,
+        registers ? { registers } : undefined,
+      );
       renderWorkbenchRuntime(run);
 
       if (run.result.success) {
         syncWorkbenchRuntimeProjection(run);
         reinitSpwashi();
         initFocalSquare();
-        document.querySelector<HTMLElement>('#focal-square')?.focus();
+        setSpwPromptStatus(
+          `runtime ok · ${Object.keys(run.result.runtime.registers.entries).length} registers · ${run.events.length} events`,
+        );
+        focusSpwParseField();
         return;
       }
+
+      setSpwPromptStatus(
+        `runtime issues · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'} · legacy projection fallback`,
+      );
     }
 
-    if (trimmedSource) {
-      const parsed   = parseSpw(trimmedSource);
-      const newNodes = JSON.parse(JSON.stringify(parsed)) as FactshiftSimulationNode[];
-      newNodes.forEach(NODE_MANAGER.processNode);
-      pushNode(...newNodes);
-      reinitSpwashi();
-    }
+    const parsed   = parseSpw(trimmedSource);
+    const newNodes = JSON.parse(JSON.stringify(parsed)) as FactshiftSimulationNode[];
+    newNodes.forEach(NODE_MANAGER.processNode);
+    pushNode(...newNodes);
+    reinitSpwashi();
+    setSpwPromptStatus(
+      `legacy projection · ${newNodes.length} node${newNodes.length === 1 ? '' : 's'} · Cmd/Ctrl+Enter reruns`,
+    );
 
     initFocalSquare();
-    document.querySelector<HTMLElement>('#focal-square')?.focus();
+    focusSpwParseField();
   }
 }

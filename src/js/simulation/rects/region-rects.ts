@@ -67,6 +67,7 @@ export function updateRegionRects(
           .text(d => d.title);
 
         return update;
-      }
+      },
+      exit => exit.remove()
     );
 }

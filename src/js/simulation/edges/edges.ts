@@ -1,5 +1,5 @@
 import {linkBySpwParts} from "./data/link-spw";
-import {appendLinks}    from "./management/mutation";
+import {getLinkCollection, replaceLinkCollection} from "./management";
 import type {
   FactshiftSimulationLink,
   FactshiftSimulationNode,
@@ -20,8 +20,44 @@ function getLinkY(node: FactshiftSimulationLink["source"] | FactshiftSimulationL
   return getLinkNode(node)?.y ?? 0;
 }
 
+function getLinkEndpointId(
+  node: FactshiftSimulationLink["source"] | FactshiftSimulationLink["target"],
+): string {
+  if (typeof node === "object" && node !== null) {
+    return String(node.id ?? "");
+  }
+  return String(node ?? "");
+}
+
+function getLinkKey(link: FactshiftSimulationLink): string {
+  return [
+    getLinkEndpointId(link.source),
+    getLinkEndpointId(link.target),
+    String(link.kind ?? ""),
+    String(link.colorindex ?? ""),
+    String(link.strength ?? 1),
+  ].join("|");
+}
+
+function dedupeLinks(links: FactshiftSimulationLink[]): FactshiftSimulationLink[] {
+  const seen = new Set<string>();
+  return links.filter(link => {
+    const key = getLinkKey(link);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
 function init(nodes: FactshiftSimulationNode[]): FactshiftSimulationLink[] {
-  return appendLinks(...linkBySpwParts(nodes));
+  return replaceLinkCollection(
+    dedupeLinks([
+      ...getLinkCollection(),
+      ...linkBySpwParts(nodes),
+    ]),
+  );
 }
 
 function update(

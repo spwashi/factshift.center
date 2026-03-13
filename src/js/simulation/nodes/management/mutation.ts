@@ -3,16 +3,20 @@ import {
   setNodeCollection,
 } from "./collection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+import { reconcileSelection } from "../../selection";
 
 export function replaceNodeCollection(
   nodes: FactshiftSimulationNode[],
 ): FactshiftSimulationNode[] {
-  return setNodeCollection(nodes);
+  const nextNodes = setNodeCollection(nodes);
+  reconcileSelection(nextNodes);
+  return nextNodes;
 }
 
 export function pushNodes(...nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
   const currentNodes = getNodeCollection();
   currentNodes.push(...nodes);
+  reconcileSelection(currentNodes);
   return currentNodes;
 }
 
@@ -24,11 +28,15 @@ export function pushUniqueNodes(
   const uniqueNewNodes = newNodes.filter(node => !existingNodeIds.has(node.id));
   const updatedNodes = [...currentNodes, ...uniqueNewNodes];
 
-  return setNodeCollection(updatedNodes);
+  const nextNodes = setNodeCollection(updatedNodes);
+  reconcileSelection(nextNodes);
+  return nextNodes;
 }
 
 export function clearNodeCollection(): FactshiftSimulationNode[] {
-  return setNodeCollection([]);
+  const nextNodes = setNodeCollection([]);
+  reconcileSelection(nextNodes);
+  return nextNodes;
 }
 
 export function filterNodeCollection(
@@ -39,13 +47,17 @@ export function filterNodeCollection(
   ) => boolean,
 ): FactshiftSimulationNode[] {
   const filteredNodes = getNodeCollection().filter(filter);
-  return setNodeCollection(filteredNodes);
+  const nextNodes = setNodeCollection(filteredNodes);
+  reconcileSelection(nextNodes);
+  return nextNodes;
 }
 
 export function trimNodeCollection(amountToRemove: number): FactshiftSimulationNode[] {
   const nodes = getNodeCollection();
   nodes.length = Math.max(0, nodes.length - amountToRemove);
-  return setNodeCollection(nodes);
+  const nextNodes = setNodeCollection(nodes);
+  reconcileSelection(nextNodes);
+  return nextNodes;
 }
 
 export function removeNodeFromCollection(
@@ -58,5 +70,6 @@ export function removeNodeFromCollection(
     nodes.splice(index, 1);
   }
 
+  reconcileSelection(nodes);
   return nodes;
 }

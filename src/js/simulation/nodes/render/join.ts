@@ -83,7 +83,5 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
 }
 
 function removeNodes(remove: NodeWrapperSelection): void {
-  remove.select('g.node-shape').remove();
-  remove.select('g.node-label').remove();
-  remove.select('g.node-image').remove();
+  remove.remove();
 }

@@ -1,17 +1,64 @@
 import type { FactshiftSimulationNode } from "../../ts/types/global";
+import { renderSpwSelectionContext } from "../../ts/spw/session-context";
 import { replaceSpwashiSelectedNodes } from "../spwashi/editor-state";
 import { selectNodesInRect } from "./nodes/data/selectors/multiple";
+import { getNodeCollection } from "./nodes/management/collection";
 import { tickSpwashi } from "../spwashi/simulation-state";
 
 // ── selection state ──────────────────────────────────────────────
 
 const selectionState = {
+  ids: new Set<NonNullable<FactshiftSimulationNode["id"]>>(),
   nodes: [] as FactshiftSimulationNode[],
   rectElement: null as SVGRectElement | null,
   origin: { x: 0, y: 0 },
   dragging: false,
   dragOrigin: { x: 0, y: 0 },
 };
+
+function selectedNodeIds(
+  nodes: FactshiftSimulationNode[],
+): Set<NonNullable<FactshiftSimulationNode["id"]>> {
+  const ids = new Set<NonNullable<FactshiftSimulationNode["id"]>>();
+  for (const node of nodes) {
+    if (node.id !== undefined && node.id !== null && node.id !== '') {
+      ids.add(node.id);
+    }
+  }
+  return ids;
+}
+
+function replaceSelection(nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
+  selectionState.nodes = nodes;
+  replaceSpwashiSelectedNodes([...nodes]);
+  renderSpwSelectionContext(nodes);
+  return nodes;
+}
+
+export function reconcileSelection(
+  nodes: FactshiftSimulationNode[] = getNodeCollection(),
+): FactshiftSimulationNode[] {
+  const liveNodes: FactshiftSimulationNode[] = [];
+  const liveIds = new Set<NonNullable<FactshiftSimulationNode["id"]>>();
+
+  for (const node of nodes) {
+    const nodeId = node.id;
+    const selected = nodeId !== undefined && nodeId !== null && selectionState.ids.has(nodeId);
+    node.selected = selected;
+    if (selected) {
+      liveNodes.push(node);
+      liveIds.add(nodeId);
+    }
+  }
+
+  for (const id of Array.from(selectionState.ids)) {
+    if (!liveIds.has(id)) {
+      selectionState.ids.delete(id);
+    }
+  }
+
+  return replaceSelection(liveNodes);
+}
 
 export function getSelectedNodes(): FactshiftSimulationNode[] {
   return selectionState.nodes;
@@ -21,32 +68,59 @@ export function clearSelection(): void {
   for (const node of selectionState.nodes) {
     node.selected = false;
   }
-  selectionState.nodes = [];
-  replaceSpwashiSelectedNodes([]);
+  selectionState.ids.clear();
+  replaceSelection([]);
 }
 
 export function setSelection(nodes: FactshiftSimulationNode[]): void {
-  clearSelection();
-  selectionState.nodes = nodes;
+  for (const node of selectionState.nodes) {
+    node.selected = false;
+  }
+  selectionState.ids = selectedNodeIds(nodes);
+  const nextNodes = nodes.filter((node, index) => {
+    const nodeId = node.id;
+    if (nodeId === undefined || nodeId === null || nodeId === '') {
+      return nodes.indexOf(node) === index;
+    }
+    return nodes.findIndex(candidate => candidate.id === nodeId) === index;
+  });
   for (const node of nodes) {
     node.selected = true;
   }
-  replaceSpwashiSelectedNodes(nodes);
+  replaceSelection(nextNodes);
 }
 
 export function isNodeSelected(node: FactshiftSimulationNode): boolean {
+  if (node.id !== undefined && node.id !== null) {
+    return selectionState.ids.has(node.id);
+  }
   return selectionState.nodes.includes(node);
 }
 
 export function toggleNodeSelection(node: FactshiftSimulationNode): void {
-  if (isNodeSelected(node)) {
+  const nodeId = node.id;
+  if (nodeId !== undefined && nodeId !== null && nodeId !== '') {
+    if (selectionState.ids.has(nodeId)) {
+      selectionState.ids.delete(nodeId);
+      node.selected = false;
+      replaceSelection(selectionState.nodes.filter(n => n.id !== nodeId));
+      return;
+    }
+
+    selectionState.ids.add(nodeId);
+    node.selected = true;
+    replaceSelection([...selectionState.nodes, node]);
+    return;
+  }
+
+  if (selectionState.nodes.includes(node)) {
     selectionState.nodes = selectionState.nodes.filter(n => n !== node);
     node.selected = false;
   } else {
     selectionState.nodes.push(node);
     node.selected = true;
   }
-  replaceSpwashiSelectedNodes([...selectionState.nodes]);
+  replaceSelection([...selectionState.nodes]);
 }
 
 // ── rectangle selection ──────────────────────────────────────────

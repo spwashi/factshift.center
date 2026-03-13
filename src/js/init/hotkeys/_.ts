@@ -23,6 +23,9 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { getDocumentMode } from "../../modes";
 import { focusNextNode, focusPrevNode, nudgeFocusedNode, activateFocusedNode, clearNodeFocus } from "../../simulation/node-focus";
 import { initToolPalette, updateToolPalette } from "../../ui/tool-palette";
+import { focusFocalSquare } from "../../ui/focal-point";
+import { toggleMainMenu } from "./handlers/toggle-main-menu";
+import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
 import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
 
 // ── superpower cycle mirrors the 7D action surface ──
@@ -106,6 +109,21 @@ export function initKeystrokes() {
         // backtick → toggle Spw command mode (quick access)
         event.preventDefault();
         setDocumentMode(getDocumentMode() === 'spw' ? null : 'spw', false, true);
+        return;
+      }
+      case '[': {
+        event.preventDefault();
+        toggleMainMenu();
+        return;
+      }
+      case ']': {
+        event.preventDefault();
+        focusFocalSquare();
+        return;
+      }
+      case '?': {
+        event.preventDefault();
+        toggleHotkeyMenu();
         return;
       }
 
@@ -218,6 +236,10 @@ export function initKeystrokes() {
         const prev = SUPERPOWER_CYCLE[(idx - 1 + SUPERPOWER_CYCLE.length) % SUPERPOWER_CYCLE.length];
         assignSpwashiState({ superpower: { name: prev, intent: 1 } });
         updateToolIndicator(prev);
+      }
+      if (key === '?') {
+        plainKeyHandler(key, event);
+        return;
       }
       // allow Shift+Arrow through for focused-node pin mode
       if (!['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(key)) {

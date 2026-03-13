@@ -40,7 +40,8 @@ export async function reinit(): Promise<void> {
     assignSpwashiBindings({ tick, internalTicker });
 
     // Attach the ticker to the simulation's 'tick' event
-    simulation.on('tick', internalTicker);
+    simulation.on('tick.render', null);
+    simulation.on('tick.render', internalTicker);
 
     // Update the output element with current parameters
     const outputElement = document.querySelector<HTMLElement>('#output');

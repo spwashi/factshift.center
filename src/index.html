@@ -74,9 +74,10 @@
      aria-label="Focal controls"
      data-region="focal">
     <button id="focal-square"
-            data-focal-status="inactive"
+            data-focal-status="active"
             data-spw-feature="mode-navigation"
-            aria-label="Toggle mode menu"></button>
+            aria-label="Focal control"
+            title="Focal control: click to reopen the current mode, drag or arrow-key to reposition"></button>
     <output id="tool-indicator"
             aria-label="Active tool"
             data-role="tool-indicator"></output>
@@ -96,11 +97,20 @@
     <section id="spw-mode-container" data-mode-panel="spw">
         <div id="spw-container" data-role="spw-input">
             <label>
-                <span>input</span>
+                <span>Spw input</span>
                 <textarea id="spw-parse-field"
                           aria-label="Spw expression input"></textarea>
             </label>
-            <button id="parse-spw" data-action="parse-spw">parse</button>
+            <button id="parse-spw"
+                    data-action="parse-spw"
+                    title="Run Spw input (Cmd/Ctrl+Enter)">run</button>
+            <output id="spw-selection-context"
+                    aria-live="polite"
+                    data-role="spw-selection-context"></output>
+            <output id="spw-prompt-status"
+                    aria-live="polite"
+                    data-role="spw-prompt-status"></output>
+            <p data-role="spw-hint">Cmd/Ctrl+Enter runs. Esc jumps to the focal control. Alt+click selects nodes.</p>
         </div>
     </section>
     <section id="story-mode-container" data-mode-panel="story">

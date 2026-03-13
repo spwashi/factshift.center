@@ -23,6 +23,40 @@
     }
   }
 }
+#spw-container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  [data-role=spw-hint] {
+    margin: 0;
+    font-family: monospace;
+    font-size: 0.85rem;
+    opacity: 0.75;
+  }
+
+  [data-role=spw-selection-context] {
+    min-height: 1.25rem;
+    font-family: monospace;
+    font-size: 0.8rem;
+    color: rgba(245, 222, 179, 0.85);
+  }
+
+  [data-role=spw-prompt-status] {
+    min-height: 1.25rem;
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: var(--accent-color-main);
+    opacity: 0.9;
+  }
+}
 #spw-parse-field {
   display: flex;
   flex-direction: column;
@@ -35,8 +69,13 @@
   color: var(--mainmenu-text-color);
   background: #222;
   padding: 2rem;
+  resize: vertical;
+  line-height: 1.4;
   &:focus {
     outline: thin solid var(--accent-color-main);
+  }
+  &::placeholder {
+    color: rgba(255, 255, 255, 0.45);
   }
 }
 [data-mode=spw] {

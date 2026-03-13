@@ -2,6 +2,7 @@ import { initDocumentMousedown } from "./initDocumentMousedown";
 import { attachFocalPointToElementPosition, focalPoint, initFocalSquare, updateFocalPoint } from "../../ui/focal-point";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
+import { focusSpwParseField } from "../../modes/spw/process-spw-input";
 import {
   invokeSpwashiCallback,
   resetSpwashiArrowCallbacks,
@@ -50,9 +51,10 @@ function initializeFocalPoint(button: HTMLElement): void {
 
 // Map of mode-specific actions
 const modeActions: Record<string, ModeAction> = {
-  spw: direct => {
+  spw: (_direct) => {
     const container = document.querySelector<HTMLElement>('#spw-mode-container');
-    setFocus(container, direct);
+    setFocus(container, false);
+    focusSpwParseField();
   },
   reflex: (_direct) => {
     onReflexModeStart();

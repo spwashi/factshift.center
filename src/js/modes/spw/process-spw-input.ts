@@ -1,28 +1,61 @@
 import {initPageImage, setPageImage} from "../../ui/page-image";
+import {focusFocalSquare} from "../../ui/focal-point";
 import {processLine}                 from "./process-line";
 import {processNode}                 from "../../simulation/nodes/data/process";
 import {getNodeCollection}          from "../../simulation/nodes/management/collection";
 import {NODE_MANAGER}                from "../../simulation/nodes/nodes";
 import {forEachNode}                 from "../../simulation/nodes/data/operate";
 import {acknowledgeSpwashiLonging}   from "../../spwashi/callbacks";
-import {
-  replaceSpwashiSelectedNodes,
-} from "../../spwashi/editor-state";
+import { setSelection } from "../../simulation/selection";
 import {reinitSpwashi}               from "../../spwashi/simulation-state";
 import {getSpwashiItem}              from "../../spwashi/storage";
 import type {FactshiftSimulationNode} from "../../../ts/types/global";
 import type {SpwInputResult, SpwSideEffects} from "./types";
 
+function getSpwParseField(): HTMLInputElement | HTMLTextAreaElement | null {
+  return document.querySelector<HTMLInputElement | HTMLTextAreaElement>('#spw-parse-field');
+}
+
+function getSpwParseButton(): HTMLButtonElement | null {
+  return document.querySelector<HTMLButtonElement>('#parse-spw');
+}
+
+export function focusSpwParseField(selectAll = false): void {
+  const spwInput = getSpwParseField();
+  if (!spwInput) {
+    return;
+  }
+
+  spwInput.focus({ preventScroll: true });
+
+  if (selectAll) {
+    spwInput.select();
+    return;
+  }
+
+  const caret = spwInput.value.length;
+  spwInput.setSelectionRange(caret, caret);
+}
+
 export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | undefined {
   const value = getSpwashiItem('parameters.spw-parse-field');
-  const spwInput = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-    '#spw-parse-field',
-  );
+  const spwInput = getSpwParseField();
   if (!spwInput) {
     acknowledgeSpwashiLonging('wondering about spw input');
     return;
   }
   spwInput.value = typeof value === 'string' ? value : '';
+  spwInput.spellcheck = false;
+  spwInput.autocomplete = 'off';
+  spwInput.setAttribute('autocapitalize', 'off');
+  spwInput.setAttribute('autocorrect', 'off');
+  spwInput.setAttribute('enterkeyhint', 'go');
+  spwInput.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter Escape');
+  spwInput.title = 'Runtime-first Spw prompt. Cmd/Ctrl+Enter runs. Esc jumps to the focal control.';
+  spwInput.setAttribute(
+    'placeholder',
+    '*boon{"signal"}\nselected\ncenter\n\nCmd/Ctrl+Enter runs.',
+  );
   // Keep the paste handler idempotent across repeated editor initialization.
   spwInput.onpaste = (event: ClipboardEvent) => {
     const items = event.clipboardData?.items;
@@ -46,6 +79,23 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
         };
         fileReader.readAsDataURL(blob);
       }
+    }
+  };
+  spwInput.onkeydown = (event: KeyboardEvent) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault();
+      getSpwParseButton()?.click();
+      return;
+    }
+
+    if (
+      event.key === 'Escape'
+      && !event.metaKey
+      && !event.ctrlKey
+      && !event.altKey
+    ) {
+      event.preventDefault();
+      focusFocalSquare();
     }
   };
   return spwInput;
@@ -95,7 +145,7 @@ export function processSpwInput(inputValue: string | string[]): SpwInputResult {
     node.strokeWidth = 10;
     selectedNodes.push(node);
   });
-  replaceSpwashiSelectedNodes(selectedNodes);
+  setSelection(selectedNodes);
   const activeNodeCount = getNodeCollection().length;
   sideEffects.nodesAdded.forEach((node, index) => {
     NODE_MANAGER.normalize(node, activeNodeCount + index);
