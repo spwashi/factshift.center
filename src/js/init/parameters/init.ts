@@ -1,4 +1,5 @@
 import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { FORCE_DEFAULTS } from "../../../ts/simulation/force-config";
 
 export function initParameters(): void {
   const spwashi = ensureSpwashiInterface();
@@ -25,12 +26,12 @@ export function initParameters(): void {
   spwashi.parameters.nodes                  ??= {};
   spwashi.parameters.nodes.count            ??= 13;
   spwashi.parameters.nodes.radiusMultiplier ??= 20;
-  spwashi.parameters.forces.alpha           ??= 1;
-  spwashi.parameters.forces.alphaTarget     ??= 0;
-  spwashi.parameters.forces.alphaDecay      ??= 0.0228;
-  spwashi.parameters.forces.velocityDecay   ??= 0.4;
-  spwashi.parameters.forces.charge          ??= -30;
-  spwashi.parameters.forces.centerStrength  ??= 0.05;
+  spwashi.parameters.forces.alpha           ??= FORCE_DEFAULTS.alpha;
+  spwashi.parameters.forces.alphaTarget     ??= FORCE_DEFAULTS.alphaTarget;
+  spwashi.parameters.forces.alphaDecay      ??= FORCE_DEFAULTS.alphaDecay;
+  spwashi.parameters.forces.velocityDecay   ??= FORCE_DEFAULTS.velocityDecay;
+  spwashi.parameters.forces.charge          ??= FORCE_DEFAULTS.charge;
+  spwashi.parameters.forces.centerStrength  ??= FORCE_DEFAULTS.centerStrength;
   spwashi.parameters.forces.boundingBox     = typeof spwashi.parameters.forces.boundingBox !== 'undefined' ? spwashi.parameters.forces.boundingBox : true;
   spwashi.parameters.forces.centerPos       ??= {};
   spwashi.parameters.forces.centerPos.x     ??= spwashi.parameters.startPos.x;

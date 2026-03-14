@@ -3,6 +3,7 @@ import {atHandler}              from "./atHandler";
 import {
   alphaHandler,
   alphaDecayHandler,
+  alphaTargetHandler,
   centerStrengthHandler,
 }                               from "./alphaHandler";
 import {boxHandler}             from "./boxHandler";
@@ -38,6 +39,7 @@ export const patternsAndHandlers: SpwHandlerMap = {
   add:             addHandler,
   alpha:           alphaHandler,
   alphaDecay:      alphaDecayHandler,
+  alphaTarget:     alphaTargetHandler,
   centerStrength:  centerStrengthHandler,
   box:             boxHandler,
   charge:          chargeHandler,

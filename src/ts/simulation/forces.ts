@@ -8,6 +8,10 @@ import {
 
 import { isForceEnabled } from '../../js/simulation/active-forces'
 import { getSpwashiState } from '../spwashi/state'
+import {
+  FORCE_DEFAULTS,
+  FORCE_INTERACTION_DEFAULTS,
+} from './force-config'
 import { applyDimensionalForces } from './dimensional-forces'
 import { regionForce } from './regions'
 
@@ -27,17 +31,26 @@ type ForceName =
   | 'dimensional'
   | 'link'
 
-const DEFAULT_ALPHA = 1
-const DEFAULT_ALPHA_TARGET = 0
-const DEFAULT_ALPHA_DECAY = 0.0228
-const DEFAULT_VELOCITY_DECAY = 0.4
-const DEFAULT_CHARGE = -30
-const DEFAULT_CENTER_STRENGTH = 0.05
+const DEFAULT_ALPHA = FORCE_DEFAULTS.alpha
+const DEFAULT_ALPHA_TARGET = FORCE_DEFAULTS.alphaTarget
+const DEFAULT_ALPHA_DECAY = FORCE_DEFAULTS.alphaDecay
+const DEFAULT_VELOCITY_DECAY = FORCE_DEFAULTS.velocityDecay
+const DEFAULT_CHARGE = FORCE_DEFAULTS.charge
+const DEFAULT_CENTER_STRENGTH = FORCE_DEFAULTS.centerStrength
 const DEFAULT_NODE_RADIUS = 20
 const DEFAULT_BOUNDING_VELOCITY_MULTIPLIER = 0.8
-const DEFAULT_BOUNDING_ALPHA_MULTIPLIER = 0.3
-const DEFAULT_GRAVITY_STRENGTH = 0.5
+const DEFAULT_BOUNDING_ALPHA_MULTIPLIER = FORCE_INTERACTION_DEFAULTS.boundingBoxStrength
+const DEFAULT_GRAVITY_STRENGTH = FORCE_INTERACTION_DEFAULTS.gravityStrength
 const MIN_GRAVITY_DISTANCE = 30
+
+export interface ResolvedForceParameters {
+  alpha: number
+  alphaTarget: number
+  alphaDecay: number
+  velocityDecay: number
+  charge: number
+  centerStrength: number
+}
 
 function getAppState(): FactshiftAppState {
   return getSpwashiState()
@@ -58,7 +71,7 @@ function clearForce(name: ForceName): void {
 }
 
 function getAlpha(state: FactshiftAppState): number {
-  return state.parameters.forces.alpha ?? DEFAULT_ALPHA
+  return state.parameters.forces.alpha ?? FORCE_DEFAULTS.alpha
 }
 
 function getAlphaTarget(state: FactshiftAppState): number {
@@ -90,19 +103,33 @@ function getChargeStrength(
   return node => node.charge ?? state.parameters.forces.charge ?? DEFAULT_CHARGE
 }
 
+export function getResolvedForceParameters(
+  state: FactshiftAppState = getAppState(),
+): ResolvedForceParameters {
+  return {
+    alpha: getAlpha(state),
+    alphaTarget: getAlphaTarget(state),
+    alphaDecay: getDecay(state),
+    velocityDecay: getVelocityDecay(state),
+    charge: state.parameters.forces.charge ?? DEFAULT_CHARGE,
+    centerStrength: getCenterStrength(state),
+  }
+}
+
 function getCollisionRadius(node: FactshiftSimulationNode): number {
   return node.collisionRadius ?? node.r ?? DEFAULT_NODE_RADIUS
 }
 
 function boundingBoxForce(
   nodes: FactshiftSimulationNode[],
-  _alpha: number,
+  alpha: number,
   state: FactshiftAppState
 ): void {
   const width = state.parameters.width ?? window.innerWidth
   const height = state.parameters.height ?? window.innerHeight
   const margin = 20
   const strength = DEFAULT_BOUNDING_ALPHA_MULTIPLIER
+    * Math.max(alpha, FORCE_INTERACTION_DEFAULTS.boundingAlphaFloor)
 
   for (const node of nodes) {
     const r = node.r ?? 5
@@ -306,11 +333,12 @@ export function initializeForces(): void {
   const simulation = getSimulation()
   const nodes = (state.nodes ?? []) as FactshiftSimulationNode[]
   const links = (state.links ?? []) as FactshiftSimulationLink[]
+  const resolved = getResolvedForceParameters(state)
 
-  simulation.alpha(getAlpha(state))
-  simulation.alphaTarget(getAlphaTarget(state))
-  simulation.alphaDecay(getDecay(state))
-  simulation.velocityDecay(getVelocityDecay(state))
+  simulation.alpha(resolved.alpha)
+  simulation.alphaTarget(resolved.alphaTarget)
+  simulation.alphaDecay(resolved.alphaDecay)
+  simulation.velocityDecay(resolved.velocityDecay)
 
   setLinkForce(isForceEnabled('link'), links)
   setCollideForce(isForceEnabled('collide'), nodes)
@@ -332,4 +360,38 @@ export function initializeForces(): void {
   } else {
     simulation.force('regions', null)
   }
+
+  simulation.restart()
+}
+
+export function reheatSimulationForInteraction(): void {
+  const simulation = getSimulation()
+  const resolved = getResolvedForceParameters()
+  const nextAlpha = Math.max(
+    simulation.alpha(),
+    resolved.alpha,
+    FORCE_INTERACTION_DEFAULTS.dragAlpha,
+  )
+
+  simulation
+    .alpha(nextAlpha)
+    .alphaTarget(Math.max(resolved.alphaTarget, FORCE_INTERACTION_DEFAULTS.dragAlphaTarget))
+    .restart()
+}
+
+export function restoreSimulationAfterInteraction(): void {
+  const simulation = getSimulation()
+  const resolved = getResolvedForceParameters()
+
+  simulation.alphaTarget(resolved.alphaTarget)
+}
+
+export function settleSimulation(): void {
+  const simulation = getSimulation()
+  const resolved = getResolvedForceParameters()
+
+  simulation
+    .alpha(Math.min(simulation.alpha(), FORCE_INTERACTION_DEFAULTS.settleAlpha))
+    .alphaTarget(resolved.alphaTarget)
+    .restart()
 }

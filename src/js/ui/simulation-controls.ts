@@ -1,4 +1,5 @@
 import {generateNodes} from "../simulation/nodes/data/generate";
+import { reheatSimulationForInteraction } from "../simulation/forces";
 import {forEachNode}   from "../simulation/nodes/data/operate";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
 import {
@@ -47,7 +48,7 @@ export function initializeForceSimulationControls(): void {
   };
 
   startButton.onclick = () => {
-    forceSimulation.restart();
+    reheatSimulationForInteraction();
   };
 
   stopButton.onclick = () => {

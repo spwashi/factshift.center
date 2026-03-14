@@ -1,6 +1,10 @@
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 import { renderSpwSelectionContext } from "../../ts/spw/session-context";
 import { replaceSpwashiSelectedNodes } from "../spwashi/editor-state";
+import {
+  reheatSimulationForInteraction,
+  restoreSimulationAfterInteraction,
+} from "./forces";
 import { selectNodesInRect } from "./nodes/data/selectors/multiple";
 import { getNodeCollection } from "./nodes/management/collection";
 import { tickSpwashi } from "../spwashi/simulation-state";
@@ -218,6 +222,7 @@ export function finishRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
 
 export function beginGroupDrag(e: MouseEvent, svg: SVGSVGElement): void {
   const pt = svgPoint(svg, e.clientX, e.clientY);
+  reheatSimulationForInteraction();
   selectionState.dragging = true;
   selectionState.dragOrigin.x = pt.x;
   selectionState.dragOrigin.y = pt.y;
@@ -255,6 +260,7 @@ export function updateGroupDrag(e: MouseEvent, svg: SVGSVGElement): void {
 export function endGroupDrag(e?: MouseEvent): void {
   if (!selectionState.dragging) return;
   selectionState.dragging = false;
+  restoreSimulationAfterInteraction();
 
   if (!e?.shiftKey) {
     // release and apply momentum

@@ -10,9 +10,17 @@ export const alphaHandler: SpwHandler = {
 };
 
 export const alphaDecayHandler: SpwHandler = {
-  regex:   /^decay=(-?\d*\.?\d+)/,
+  regex:   /^(?:decay|alphaDecay)=(-?\d*\.?\d+)/,
   handler: (sideEffects, value) => {
     getSpwashiForces().alphaDecay = parseFloat(value);
+    sideEffects.physicsChange = true;
+  }
+};
+
+export const alphaTargetHandler: SpwHandler = {
+  regex:   /^(?:target|alphaTarget)=(-?\d*\.?\d+)/,
+  handler: (sideEffects, value) => {
+    getSpwashiForces().alphaTarget = parseFloat(value);
     sideEffects.physicsChange = true;
   }
 };

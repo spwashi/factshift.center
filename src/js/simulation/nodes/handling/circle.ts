@@ -2,6 +2,10 @@ import { drag, type D3DragEvent } from "d3";
 
 import { CLICKED_NODES } from "../../../modes/spw/commands/clicked";
 import { removeNodeEdges } from "../../edges/data/set";
+import {
+  reheatSimulationForInteraction,
+  restoreSimulationAfterInteraction,
+} from "../../forces";
 import { getAllNodes } from "../data/selectors/multiple";
 import { sortNodes } from "../data/sort";
 import {
@@ -126,6 +130,7 @@ export function createCircleDragBehavior() {
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        reheatSimulationForInteraction();
         node.x = event.x;
         node.y = event.y;
         node.ondrag = node.callbacks?.ondrag || (() => {});
@@ -174,6 +179,7 @@ export function createCircleDragBehavior() {
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
         const pinned = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
         tickSpwashi();
+        restoreSimulationAfterInteraction();
         delete node.ondrag;
 
         if (pinned) {

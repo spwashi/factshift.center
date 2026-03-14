@@ -1,1 +1,7 @@
-export {initializeForces} from "../../ts/simulation/forces";
+export {
+  getResolvedForceParameters,
+  initializeForces,
+  reheatSimulationForInteraction,
+  restoreSimulationAfterInteraction,
+  settleSimulation,
+} from "../../ts/simulation/forces";
