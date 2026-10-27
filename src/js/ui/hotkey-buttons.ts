@@ -4,6 +4,7 @@ import {
   getSpwashiKeystrokeOptions,
   getSpwashiKeystrokeRevealOrder,
 } from "../spwashi/ui";
+import { clearKeystrokeStates, refreshKeystrokeStates, registerKeystrokeState } from "./keystroke-states";
 import type { FactshiftKeystrokeOption } from "../../ts/types/global";
 
 export function initHotkeyButtons(): void {
@@ -21,22 +22,39 @@ export function initHotkeyButtons(): void {
   hotkeyMenuToggle.onclick = () => {
     toggleHotkeyMenu();
   };
+  clearKeystrokeStates();
+  let previousCategory = '';
   getSpwashiKeystrokeOptions()
     .map(option => option as FactshiftKeystrokeOption)
     .filter(option => (option.revealOrder ?? 0) <= getSpwashiKeystrokeRevealOrder())
-    .forEach(({shortcut, categories = [], title, callback, shortcutName}) => {
+    .forEach(({shortcut, categories = [], title, callback, shortcutName, state}) => {
       if (!title || !callback) return;
       const handler = (): void => {
         callback();
+        refreshKeystrokeStates();
       };
       const li = keystrokeOptions.appendChild(document.createElement('li'));
       li.dataset.shortcut = shortcutName || shortcut || '';
+      // A category is named once, on the first row of its run.
+      const category = categories.join(' ');
       const ctg = li.appendChild(document.createElement('span'));
       ctg.className = 'keystroke-category';
-      ctg.innerHTML = categories.map(category => `<span data-category="${category}">[${category}]</span>`).join('');
+      if (category !== previousCategory) {
+        ctg.innerHTML = categories.map(name => `<span data-category="${name}">[${name}]</span>`).join('');
+      }
+      previousCategory = category;
       const button = li.appendChild(document.createElement('button'));
+      button.type = 'button';
       button.onclick = handler;
-      button.innerHTML = title;
+      button.textContent = title;
+      if (state) {
+        // A word or number is part of the button's name; on and off are already
+        // said by aria-pressed, so their mark is for the eye only.
+        const mark = button.appendChild(document.createElement('span'));
+        mark.className = 'keystroke-state';
+        if (typeof state() === 'boolean') mark.setAttribute('aria-hidden', 'true');
+        registerKeystrokeState(button, state);
+      }
       const kbd = li.appendChild(document.createElement('kbd'));
       kbd.innerHTML = `ctrl + <strong>${shortcutName || shortcut || ''}</strong>`;
     });

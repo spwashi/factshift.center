@@ -23,7 +23,8 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { getDocumentMode } from "../../modes";
 import { focusNextNode, focusPrevNode, nudgeFocusedNode, activateFocusedNode, clearNodeFocus } from "../../simulation/node-focus";
 import { initToolPalette, updateToolPalette } from "../../ui/tool-palette";
-import { focusFocalSquare } from "../../ui/focal-point";
+import { reorientFocalPoint } from "../../ui/focal-point";
+import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
 import { primeSpwPromptByShortcut } from "../../modes/spw/prime";
@@ -122,7 +123,7 @@ export function initKeystrokes() {
       }
       case ']': {
         event.preventDefault();
-        focusFocalSquare();
+        reorientFocalPoint();
         return;
       }
       case '?': {
@@ -284,6 +285,7 @@ export function initKeystrokes() {
           option.callback();
         }
       }
+      refreshKeystrokeStates();
       return;
     }
 

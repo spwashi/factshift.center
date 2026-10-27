@@ -1,3 +1,4 @@
+import { initLineReading } from "./line-reading";
 import {initPageImage, setPageImage} from "../../ui/page-image";
 import {focusFocalSquare} from "../../ui/focal-point";
 import {processLine}                 from "./process-line";
@@ -56,11 +57,12 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
   spwInput.setAttribute('autocorrect', 'off');
   spwInput.setAttribute('enterkeyhint', 'go');
   spwInput.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter Escape');
-  spwInput.title = 'Runtime-first Spw prompt. Cmd/Ctrl+Enter runs. Cmd/Ctrl+Shift+2/3/8 or Cmd/Ctrl+Shift+. primes a spell. Esc jumps to the focal control.';
+  spwInput.title = 'Spw prompt';
   spwInput.setAttribute(
     'placeholder',
-    '*boon{"signal"}\nselected\ncenter\n\nShift+2/3/8 or Shift+. primes outside the prompt. Cmd/Ctrl+Enter runs.',
+    '*boon{"signal"}',
   );
+  initLineReading(spwInput);
   syncSpwPrimeUi();
   // Keep the paste handler idempotent across repeated editor initialization.
   spwInput.onpaste = (event: ClipboardEvent) => {

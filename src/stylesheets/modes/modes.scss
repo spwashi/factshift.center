@@ -71,7 +71,7 @@ label[for=mode-selector], #mode-selector {
     }
   }
   li {
-    &:has([aria-selected="true"]):before {
+    &:has([aria-pressed="true"]):before {
       color: #222;
     }
     &:before {
@@ -126,3 +126,54 @@ body.frame-mode {
 @import "./reflex-mode";
 @import "./spw-mode";
 @import "./story-mode";
+
+/* The menu and a mode's panel share the corner above [...]: while the menu is
+   open, the panel steps back. */
+body[data-interface-depth="hotkey-menu"] #mode-container {
+  display: none;
+}
+
+/* With no mode open, the mode square has nothing to frame. */
+body:is(:not([data-mode]), [data-mode=""]) #mode-container {
+  outline: none;
+}
+
+/* Pocket: one surface at a time. A mode's panel docks across the screen just
+   above the focal mark and steps back while a menu is open; the mode list
+   packs three to a row. */
+@media (max-width: 40rem) {
+  #mode-container {
+    outline: none;
+  }
+  #mode-container > section {
+    position: fixed;
+    left: .25rem;
+    right: .25rem;
+    bottom: calc(100vh - var(--focal-y) + 1.5rem);
+    bottom: calc(100dvh - var(--focal-y) + 1.5rem);
+    max-height: calc(var(--focal-y) - 2rem);
+    overflow: auto;
+    box-sizing: border-box;
+  }
+  body[data-interface-depth="main-menu"] #mode-container {
+    display: none;
+  }
+  #mainmenu-shortcuts #menu-toggle {
+    width: 12rem;
+    height: 2.5rem;
+  }
+  #mainmenu-shortcuts {
+    ol {
+      flex-direction: row-reverse;
+      flex-wrap: wrap-reverse;
+      width: 12rem;
+      & > li > button {
+        width: 4rem;
+        height: 4rem;
+      }
+    }
+    li:before {
+      content: none;
+    }
+  }
+}

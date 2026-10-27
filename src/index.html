@@ -38,11 +38,11 @@
 <main role="main" data-region="canvas">
     <div id="content" data-role="simulation-viewport">
         <svg id="simulation"
-             role="img"
+             role="group"
              aria-label="Force simulation canvas">
             <g class="simulation-content" data-layer="scene">
-                <g class="simulation-rects" data-layer="rects"></g>
-                <g class="simulation-edges" data-layer="edges"></g>
+                <g class="simulation-rects" data-layer="rects" aria-hidden="true"></g>
+                <g class="simulation-edges" data-layer="edges" aria-hidden="true"></g>
                 <g class="simulation-nodes" data-layer="nodes"></g>
             </g>
         </svg>
@@ -92,7 +92,6 @@
 
 <!-- ── mode panels ────────────────────────────────────────────── -->
 <aside id="mode-container"
-       role="tabpanel"
        aria-label="Mode panels"
        data-region="modes"
        data-spw-feature="mode-navigation">
@@ -103,6 +102,7 @@
                 <textarea id="spw-parse-field"
                           aria-label="Spw expression input"></textarea>
             </label>
+            <div id="spw-reading" data-role="spw-reading" aria-label="Reading of the line" hidden></div>
             <button id="parse-spw"
                     data-action="parse-spw"
                     title="Run Spw input (Cmd/Ctrl+Enter)">run</button>
@@ -133,7 +133,7 @@
             <output id="spw-prompt-status"
                     aria-live="polite"
                     data-role="spw-prompt-status"></output>
-            <p data-role="spw-hint">Shift+2/3/8 or Shift+. primes outside the prompt. Cmd/Ctrl+Shift+2/3/8 or Cmd/Ctrl+Shift+. primes inside it. Esc jumps to the focal control. Alt+click selects nodes.</p>
+            <p data-role="spw-hint">Cmd/Ctrl+Enter: run · Esc: focal mark</p>
         </div>
     </section>
     <section id="story-mode-container" data-mode-panel="story">
@@ -160,7 +160,7 @@
     <section id="node-mode-container" data-mode-panel="node">
         <div id="node-input-container" data-role="node-input">
             <label>
-                <span>Nodes Input</span>
+                <span>node names</span>
                 <input id="nodes-input" aria-label="Node names input"/>
             </label>
             <div class="action-group" data-group="node-input">
@@ -171,7 +171,7 @@
         <div id="controls" data-role="simulation-controls">
             <section data-group="data">
                 <label>
-                    <span>Data Buttons</span>
+                    <span>node store</span>
                 </label>
                 <div class="action-group" data-group="data-actions">
                     <button class="save-nodes" data-action="save-nodes">save</button>
@@ -183,7 +183,7 @@
             </section>
             <section data-group="simulation">
                 <label>
-                    <span>Simulation Buttons</span>
+                    <span>simulation</span>
                 </label>
                 <div class="action-group" data-group="simulation-actions">
                     <button class="stop" data-action="sim-stop">stop</button>
@@ -195,7 +195,7 @@
         </div>
     </section>
     <section id="color-mode-container" data-mode-panel="color">
-        <div id="colors" role="radiogroup" aria-label="Color palette">
+        <div id="colors" role="group" aria-label="Color palette">
             <button data-dataindex="spwashi-datum-0" class="color-swatch color-swatch--0" aria-label="Color 0"></button>
             <button data-dataindex="spwashi-datum-1" class="color-swatch color-swatch--1" aria-label="Color 1"></button>
             <button data-dataindex="spwashi-datum-2" class="color-swatch color-swatch--2" aria-label="Color 2"></button>

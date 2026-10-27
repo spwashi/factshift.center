@@ -12,10 +12,18 @@ let focusedIndex = -1;
 const NUDGE_PX = 5;
 const IMPULSE_STRENGTH = 15;
 
+// The focused node is the one whose group holds focus now. Once focus has moved
+// to a button or a field, Enter, Space and the arrows are theirs again.
 function getFocusedNode(): FactshiftSimulationNode | null {
+  const active = document.activeElement;
+  const group = active instanceof Element ? active.closest('g.node-group') : null;
+  if (!group) return null;
+  const id = group.getAttribute('data-node-id');
   const nodes = getAllNodes();
-  if (focusedIndex < 0 || focusedIndex >= nodes.length) return null;
-  return nodes[focusedIndex];
+  const index = nodes.findIndex(node => String(node.id) === id);
+  if (index < 0) return null;
+  focusedIndex = index;
+  return nodes[index];
 }
 
 function applyFocusRing(node: FactshiftSimulationNode | null): void {

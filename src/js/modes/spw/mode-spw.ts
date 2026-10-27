@@ -62,7 +62,7 @@ function setSpwPromptStatus(text: string): void {
 }
 
 function defaultSpwPromptStatus(): void {
-  setSpwPromptStatus('runtime-first · Cmd/Ctrl+Enter run · Shift+2/3/8 or Shift+. prime · Esc focal');
+  setSpwPromptStatus('');
 }
 
 function getPerspectiveMap(): PerspectiveMap {

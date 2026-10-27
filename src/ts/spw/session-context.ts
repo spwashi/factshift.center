@@ -398,6 +398,8 @@ export function renderSpwPrimeContext(
   }
 
   element.textContent = describeSpwPrimeContext(prime)
+  // An empty readout says nothing; it waits until there is a prime to show.
+  element.hidden = !prime
 }
 
 export function describeSpwSelectionContext(
@@ -426,4 +428,5 @@ export function renderSpwSelectionContext(
   }
 
   element.textContent = describeSpwSelectionContext(selectedNodes)
+  element.hidden = selectedNodes.length === 0
 }

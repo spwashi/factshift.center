@@ -12,6 +12,15 @@ type WrapperSelection = SimulationElements["wrapper"];
 type NodeWrapperSelection = Selection<any, FactshiftSimulationNode, any, any>;
 type JoinSelection = Selection<any, FactshiftSimulationNode, any, any>;
 
+/** A node's name, with its place in a line's anatomy and its frame, when it has them. */
+function nodeLabel(d: FactshiftSimulationNode): string {
+  const parts = [String(d.name ?? d.identity ?? 'node')];
+  const role = String(d.kind ?? '').split(' + ').slice(1).join(' ');
+  if (role) parts.push(role);
+  if (d.frame) parts.push(`[${d.frame}]`);
+  return parts.join(', ');
+}
+
 export function updateNodes(
   g: WrapperSelection,
   nodes: FactshiftSimulationNode[],
@@ -29,7 +38,7 @@ function enterNodes(enter: JoinSelection): NodeWrapperSelection {
     .classed('node-group', true)
     .attr('tabindex', 0)
     .attr('role', 'button')
-    .attr('aria-label', d => d.name ?? d.identity ?? 'node')
+    .attr('aria-label', nodeLabel)
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
     .attr('data-node-name', d => d.name ?? null);
@@ -60,7 +69,7 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
     .attr('data-node-kind', d => d.kind ?? null)
     .attr('data-node-name', d => d.name ?? null)
     .attr('data-node-layer', d => d.layer?.join(' ') ?? null)
-    .attr('aria-label', d => d.name ?? d.identity ?? 'node')
+    .attr('aria-label', nodeLabel)
     .attr('transform', nodeTransform);
 
   const update = outerG.select('g.node-shape');

@@ -340,6 +340,8 @@ export interface FactshiftKeystrokeOption {
   shortcut?: string
   categories?: string[]
   title?: string
+  /** The indicator: true/false is on/off; a word or number is shown beside the title. */
+  state?: () => boolean | string
   callback?: () => void
   shortcutName?: string
   [key: string]: unknown

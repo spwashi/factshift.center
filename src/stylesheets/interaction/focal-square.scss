@@ -47,3 +47,17 @@
     display: none;
   }
 }
+
+/* A menu is open: the next tap closes it and hands over the tool. */
+#focal-square[data-focal-next=tool] {
+  background: rgba(245, 222, 179, .35);
+  box-shadow: 0 0 0 2px rgba(245, 222, 179, .25);
+}
+
+@media (max-width: 40rem) {
+  #tool-indicator {
+    top: auto;
+    bottom: calc(100vh - var(--focal-y) + 1.25rem);
+    bottom: calc(100dvh - var(--focal-y) + 1.25rem);
+  }
+}

@@ -15,7 +15,8 @@ export function updateRegionRects(
     regionLayer = content
       .insert('g', '.simulation-edges')
       .classed('simulation-regions', true)
-      .attr('data-layer', 'regions') as unknown as Selection<SVGGElement, unknown, BaseType, unknown>;
+      .attr('data-layer', 'regions')
+      .attr('aria-hidden', 'true') as unknown as Selection<SVGGElement, unknown, BaseType, unknown>;
   }
 
   regionLayer

@@ -2,8 +2,12 @@
   position: absolute;
   top: calc(var(--focal-y) + 2rem);
   left: var(--focal-x);
-  transform: translateX(-50%);
+  /* Centered under the mark, and held inside the screen. */
+  translate: clamp(calc(.5rem - var(--focal-x)), -50%, calc(100vw - var(--focal-x) - 100% - .5rem));
+  max-width: calc(100vw - 1rem);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
   opacity: 0.5;
   transition: opacity var(--transition-fast);
@@ -27,4 +31,21 @@
   }
 
   body.frame-mode & { display: none; }
+}
+
+@media (pointer: coarse) {
+  #tool-palette button {
+    min-height: 2.75rem;
+    padding-inline: .6rem;
+    font-size: .8rem;
+  }
+}
+
+/* Pocket: the mark lives near the bottom, so its tools open above it. */
+@media (max-width: 40rem) {
+  #tool-palette {
+    top: auto;
+    bottom: calc(100vh - var(--focal-y) + 2.75rem);
+    bottom: calc(100dvh - var(--focal-y) + 2.75rem);
+  }
 }

@@ -76,3 +76,46 @@
     font-family: monospace;
   }
 }
+
+/* Pocket: the node panel stacks, names first, and its actions wrap as rows. */
+@media (max-width: 40rem) {
+  [data-mode=node] #node-mode-container {
+    flex-direction: column;
+    margin-left: 0;
+    gap: .25rem;
+    padding-bottom: .5rem;
+    background: var(--node-input-container-background);
+  }
+  #node-input-container {
+    padding: .5rem .5rem 0;
+    input {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .action-group {
+      justify-content: flex-start;
+      gap: .5rem;
+    }
+  }
+  #controls {
+    margin: 0;
+    padding: 0 .5rem;
+    flex-direction: column;
+    align-items: stretch;
+    & > section {
+      margin: 0 0 .25rem;
+    }
+    .action-group {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: .25rem;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  #node-mode-container button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

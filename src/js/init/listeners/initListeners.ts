@@ -1,5 +1,5 @@
 import { initDocumentMousedown } from "./initDocumentMousedown";
-import { focalPoint, initFocalSquare, updateFocalPoint } from "../../ui/focal-point";
+import { focalPoint, homeFocalPoint, initFocalSquare } from "../../ui/focal-point";
 import { syncFocalActions } from "../../ui/focal-actions";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
@@ -35,10 +35,7 @@ function initializeFocalPoint(): void {
   initFocalSquare();
   // The mark keeps its place. Choosing a mode does not park it on the menu.
   if (focalPoint.fx === undefined || focalPoint.fy === undefined) {
-    updateFocalPoint({
-      x: window.innerWidth * 0.2,
-      y: window.innerHeight * 0.75,
-    }, true);
+    homeFocalPoint();
   }
 }
 
@@ -82,18 +79,7 @@ export function initListeners(): void {
         setSpwashiItem('mode', mode, 'focal.root');
       }
 
-      // Deselect the currently selected mode
-      document
-        .querySelector<HTMLElement>('[data-mode-action] [aria-selected="true"]')
-        ?.setAttribute('aria-selected', 'false');
-
-      // Select the new mode button and initialize the focal point
-      const button = mode
-        ? document.querySelector<HTMLElement>(`#mode-selector--${mode}`)
-        : null;
-      if (button) {
-        button.setAttribute('aria-selected', 'true');
-      }
+      // The mode buttons say which one is open with aria-pressed (syncFocalActions).
       initializeFocalPoint();
 
       // Reset arrow callbacks

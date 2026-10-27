@@ -39,17 +39,32 @@
     border: none;
     background: none;
     color: var(--mainmenu-text-color);
-    outline: thin solid var(--standard-outline);
+    /* No box per row: the list's own ground holds them. */
+    outline: none;
     cursor: pointer;
     font-weight: bold;
     transition: background-color .1s;
+    /* Hover is a hint; focus and a toggle's state carry the weight. */
     &:hover {
-      background: rgba(245, 222, 179, 0.3);
+      background: rgba(245, 222, 179, 0.12);
     }
     &:focus {
       background: var(--accent-color-main);
       color: #222;
     }
+    &[aria-pressed="false"] {
+      color: rgba(245, 222, 179, 0.55);
+    }
+  }
+  .keystroke-state {
+    flex: 0 0 auto;
+    margin-left: .5rem;
+    font-size: .8em;
+    font-weight: normal;
+    opacity: .7;
+  }
+  button[aria-pressed="true"] .keystroke-state {
+    color: var(--accent-color-main);
   }
   ul {
     list-style: none;
@@ -93,6 +108,44 @@
 }
 #keystroke-options li :is(span, kbd) {
 }
-#keystroke-options li:focus, #keystroke-options li:has(button:hover) {
+#keystroke-options li:focus-within {
   background: var(--keystroke-options-hover-background);
+}
+
+/* Pocket: the list fits beside the [...] box and wraps its words. */
+@media (max-width: 40rem) {
+  #keystroke-options {
+    max-width: calc(100vw - 7rem - .5rem);
+    box-sizing: border-box;
+    padding: .25rem;
+    width: calc(100vw - 7rem - .5rem);
+    li {
+      white-space: normal;
+      align-items: center;
+      padding: 0 .25rem;
+      .keystroke-category {
+        flex: 0 0 4rem;
+        margin-right: .25rem;
+        font-size: .65rem;
+      }
+      button {
+        flex: 1 1 auto;
+        font-size: .85rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        text-align: left;
+      }
+    }
+  }
+}
+
+/* A touch screen has no ctrl key to show, and wants a full-size target. */
+@media (pointer: coarse) {
+  #keystroke-options kbd {
+    display: none;
+  }
+  #keystroke-options button {
+    min-height: 44px;
+  }
 }
