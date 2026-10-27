@@ -49,9 +49,9 @@ const SITE_CONFIGS: Record<string, SiteConfig> = {
   'factshift.com': {
     site: 'factshift.com',
   },
+  // factshift.com's interface is the ground; the center wears it unchanged.
   'factshift.center': {
     site: 'factshift.center',
-    defaultName: '[ item ]',
   },
   'boon.land': {
     site: 'boon.land',

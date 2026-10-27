@@ -177,11 +177,6 @@ export function initFocalSquare(): void {
       && typeof prevFocalPoint.y === 'number'
     ) {
       updateFocalPoint(prevFocalPoint as StoredFocalPoint, true);
-    } else {
-      updateFocalPoint({
-        x: window.innerWidth * 0.2,
-        y: window.innerHeight * 0.75,
-      });
     }
 
     focalPointElement.onmousedown = onMouseDownHandler;

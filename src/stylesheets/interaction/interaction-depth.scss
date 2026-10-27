@@ -32,3 +32,9 @@ body:not([data-interface-depth="main-menu"]) #mainmenu-shortcuts [data-interface
 body[data-interface-depth="main-menu"] [data-interface-element="main-menu"], body[data-interface-depth="hotkey-menu"] [data-interface-element="hotkey-menu"] {
   display: flex;
 }
+
+/* factshift.center opens with factshift.com's layout. Its own controls (the menu
+   button, tools, transport, socket) appear once the menu is open. */
+body:not([data-interface-depth="main-menu"]) :is(#menu-toggle, #tool-palette, #tool-indicator, #timeline-controls, #ws-toggle) {
+  display: none;
+}

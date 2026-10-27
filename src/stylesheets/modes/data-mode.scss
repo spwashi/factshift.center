@@ -1,7 +1,7 @@
 body {
   &:not([data-debug=debug]) {
     g {
-      &.rects {
+      &.rects, &.simulation-rects {
         display: none;
       }
     }

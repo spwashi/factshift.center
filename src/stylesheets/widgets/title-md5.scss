@@ -5,7 +5,7 @@
   top: var(--page-margin-y);
   left: var(--page-margin-x);
 }
-body:not([data-mode=null]) {
+body:not([data-mode=null]):not([data-mode=""]):not([data-mode=nothing]) {
   #title-md5 {
     top: unset;
     left: unset;
