@@ -25,6 +25,10 @@
 [data-interface-element="main-menu"], [data-interface-element="hotkey-menu"] {
   display: none;
 }
+/* A mode highlight also sets display:flex. The list stays shut until Menu is open. */
+body:not([data-interface-depth="main-menu"]) #mainmenu-shortcuts [data-interface-element="main-menu"] {
+  display: none;
+}
 body[data-interface-depth="main-menu"] [data-interface-element="main-menu"], body[data-interface-depth="hotkey-menu"] [data-interface-element="hotkey-menu"] {
   display: flex;
 }

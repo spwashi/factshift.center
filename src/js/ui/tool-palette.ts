@@ -2,9 +2,14 @@ import { assignSpwashiState } from "../spwashi/interface";
 import { getSpwashiSuperpower } from "../spwashi/parameters";
 
 const TOOLS = ['hyperlink', 'grow', 'shrink', 'prune', 'colorindex', 'z', 'spin'] as const;
-const SHORT_LABELS: Record<string, string> = {
-  hyperlink: 'link', grow: 'grow', shrink: 'shrk',
-  prune: 'prn', colorindex: 'clr', z: 'z', spin: 'spin',
+const TOOL_COPY: Record<string, { label: string; action: string }> = {
+  hyperlink: { label: 'link', action: "Open this node's link" },
+  grow: { label: 'grow', action: 'Grow this node' },
+  shrink: { label: 'shrink', action: 'Shrink this node' },
+  prune: { label: 'remove', action: 'Remove this node' },
+  colorindex: { label: 'color', action: "Step this node's color" },
+  z: { label: 'raise', action: 'Raise this node' },
+  spin: { label: 'spin', action: 'Spin this node' },
 };
 
 export function initToolPalette(): void {
@@ -15,9 +20,11 @@ export function initToolPalette(): void {
 
   for (const tool of TOOLS) {
     const btn = document.createElement('button');
+    const copy = TOOL_COPY[tool];
     btn.dataset.tool = tool;
-    btn.textContent = SHORT_LABELS[tool] ?? tool;
-    btn.setAttribute('aria-label', tool);
+    btn.textContent = copy?.label ?? tool;
+    btn.setAttribute('aria-label', copy?.action ?? tool);
+    btn.title = copy?.action ?? tool;
     btn.addEventListener('click', () => {
       assignSpwashiState({ superpower: { name: tool, intent: 1 } });
       updateToolPalette(tool);

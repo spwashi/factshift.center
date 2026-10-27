@@ -1,5 +1,6 @@
 import { initDocumentMousedown } from "./initDocumentMousedown";
-import { attachFocalPointToElementPosition, focalPoint, initFocalSquare, updateFocalPoint } from "../../ui/focal-point";
+import { focalPoint, initFocalSquare, updateFocalPoint } from "../../ui/focal-point";
+import { syncFocalActions } from "../../ui/focal-actions";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
 import { focusSpwParseField } from "../../modes/spw/process-spw-input";
@@ -30,22 +31,14 @@ function setFocus(container: HTMLElement | null, direct: boolean): void {
 }
 
 // Helper function to initialize the focal point
-function initializeFocalPoint(button: HTMLElement): void {
-  const fixedFocalPoint = focalPoint as typeof focalPoint & {
-    fx?: number
-    fy?: number
-  };
-
+function initializeFocalPoint(): void {
   initFocalSquare();
-  if (document.body.dataset.interfaceDepth === 'main-menu') {
-    attachFocalPointToElementPosition(button);
-  } else {
-    if (fixedFocalPoint.fx === undefined) {
-      updateFocalPoint({
-        x: window.innerWidth * 0.2,
-        y: window.innerHeight * 0.75,
-      });
-    }
+  // The mark keeps its place. Choosing a mode does not park it on the menu.
+  if (focalPoint.fx === undefined || focalPoint.fy === undefined) {
+    updateFocalPoint({
+      x: window.innerWidth * 0.2,
+      y: window.innerHeight * 0.75,
+    }, true);
   }
 }
 
@@ -100,8 +93,8 @@ export function initListeners(): void {
         : null;
       if (button) {
         button.setAttribute('aria-selected', 'true');
-        initializeFocalPoint(button);
       }
+      initializeFocalPoint();
 
       // Reset arrow callbacks
       resetArrows();
@@ -109,8 +102,9 @@ export function initListeners(): void {
       // Execute the mode-specific action if it exists
       mode && modeActions[mode]?.(direct);
 
-      // Reset the interface depth
+      // A mode is the one open practice. The menu closes behind it.
       resetInterfaceDepth();
+      syncFocalActions();
     },
     onDataIndexChange: (_dataindex: unknown) => {
       // Placeholder for future implementation

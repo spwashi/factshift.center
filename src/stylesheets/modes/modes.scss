@@ -29,17 +29,32 @@
 label[for=mode-selector], #mode-selector {
   display: none !important;
 }
+#menu-toggle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 5rem;
+  height: 2.5rem;
+  border: thin solid var(--standard-outline);
+  background: var(--mainmenu-background);
+  color: var(--mainmenu-text-color);
+  cursor: pointer;
+  font-family: monospace;
+}
 #mainmenu-shortcuts {
   position: absolute;
   top: 0;
   left: 0;
   ol {
+    margin-top: 2.5rem;
     padding: 0;
     display: flex;
     flex-direction: column-reverse;
     & > li {
       & > button {
         display: inline-flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
         width: 5rem;
@@ -49,6 +64,13 @@ label[for=mode-selector], #mode-selector {
         color: var(--mainmenu-text-color);
         cursor: pointer;
         font-family: monospace;
+        &::after {
+          content: attr(data-action-label);
+          display: block;
+          font-size: 0.65rem;
+          font-weight: normal;
+          opacity: 0.8;
+        }
         &:focus {
           border: .5rem solid var(--mainmenu-text-color);
           z-index: 2;

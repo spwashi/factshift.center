@@ -105,9 +105,9 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { revealOrder: 1, shortcut: '.', categories: ['position'], title: 'Fix Position',    callback: fixPositions },
 
   // ── interface: signal dimension (honk) — container pairs [ ] ──
-  { revealOrder: 0, shortcut: '[', categories: ['interface'], title: 'Toggle Main Menu',  callback: toggleMainMenu },
-  { revealOrder: 0, shortcut: ']', categories: ['interface'], title: 'Focus Focal Point', callback: toggleFocalPoint },
-  { revealOrder: 1, shortcut: '/', categories: ['interface'], title: 'Toggle Hotkey Menu', callback: toggleHotkeyMenu },
+  { revealOrder: 0, shortcut: '[', categories: ['interface'], title: 'Open or close the mode menu', callback: toggleMainMenu },
+  { revealOrder: 0, shortcut: ']', categories: ['interface'], title: 'Move to the focal mark', callback: toggleFocalPoint },
+  { revealOrder: 1, shortcut: '/', categories: ['interface'], title: 'Open or close shortcuts', callback: toggleHotkeyMenu },
 
   // ── data: structure dimension (bone) ──
   { revealOrder: 1, shortcut: 'k', categories: ['data'], title: 'Clear Nodes',       callback: clearActiveNodes },

@@ -1,5 +1,7 @@
 import { setDocumentMode } from "../modes";
 import { getSpwashiItem, setSpwashiItem } from "../spwashi/storage";
+import { focalNextAction, syncFocalActions } from "./focal-actions";
+import { toggleMainMenu } from "../init/hotkeys/handlers/toggle-main-menu";
 
 type FocalPointPosition = {
   x: number
@@ -32,10 +34,13 @@ export const focalPoint: FocalPointState = {
   x: 0,
   y: 0,
   queuedAction: () => {
-    const mode = getSpwashiItem('mode', 'focal.root');
-    if (typeof mode === 'string' || mode === null || mode === undefined) {
-      setDocumentMode(mode);
+    const next = focalNextAction();
+    if (next.verb === 'menu') {
+      toggleMainMenu();
+      return;
     }
+    const mode = getSpwashiItem('mode', 'focal.root');
+    if (typeof mode === 'string' && mode) setDocumentMode(mode);
   },
   onFocus: () => {},
 };
@@ -59,22 +64,8 @@ function syncFocalPointElement(): void {
 
   const x = Math.round(focalPoint.x);
   const y = Math.round(focalPoint.y);
-  const mode = getSpwashiItem('mode', 'focal.root');
-  const modeLabel = typeof mode === 'string' && mode ? mode : 'current mode';
-  const status = focalPointElement.dataset.focalStatus === 'inactive'
-    ? 'inactive'
-    : 'active';
-
-  focalPointElement.textContent = '◎';
   focalPointElement.dataset.focalLabel = `${x},${y}`;
-  focalPointElement.setAttribute(
-    'aria-label',
-    `Focal control at ${x}, ${y}. Arrow keys move it. Enter reopens ${modeLabel}. Status: ${status}.`,
-  );
-  focalPointElement.setAttribute(
-    'title',
-    `Focal ${x}, ${y} · ${status} · Arrow keys move · Enter reopens ${modeLabel}`,
-  );
+  syncFocalActions();
 }
 
 function nudgeFocalPoint(dx: number, dy: number): void {
@@ -186,6 +177,11 @@ export function initFocalSquare(): void {
       && typeof prevFocalPoint.y === 'number'
     ) {
       updateFocalPoint(prevFocalPoint as StoredFocalPoint, true);
+    } else {
+      updateFocalPoint({
+        x: window.innerWidth * 0.2,
+        y: window.innerHeight * 0.75,
+      });
     }
 
     focalPointElement.onmousedown = onMouseDownHandler;

@@ -74,10 +74,14 @@
      aria-label="Focal controls"
      data-region="focal">
     <button id="focal-square"
+            type="button"
             data-focal-status="active"
             data-spw-feature="mode-navigation"
-            aria-label="Focal control"
-            title="Focal control: click to reopen the current mode, drag or arrow-key to reposition"></button>
+            aria-label="Open menu. Drag to move the mark."
+            title="Open menu. Drag moves the mark.">
+        <span id="focal-mark" aria-hidden="true">◎</span>
+        <span id="focal-action">menu</span>
+    </button>
     <output id="tool-indicator"
             aria-label="Active tool"
             data-role="tool-indicator"></output>
@@ -222,16 +226,22 @@
 <!-- ── navigation: mode shortcuts + hotkeys ───────────────────── -->
 <nav id="mainmenu-shortcuts"
      role="navigation"
-     aria-label="Mode shortcuts"
+     aria-label="Mode menu"
      data-region="shortcuts"
      data-spw-feature="mode-navigation">
-    <ol role="list"></ol>
+    <button id="menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="mode-menu"
+            data-action="toggle-menu">Menu</button>
+    <ol id="mode-menu" role="list"></ol>
 </nav>
 <button id="hotkey-menu-toggle"
-        aria-label="Toggle keyboard shortcuts"
+        type="button"
+        aria-label="Shortcuts"
         aria-expanded="false"
         data-action="toggle-hotkeys"
-        data-spw-feature="mode-navigation">[...]</button>
+        data-spw-feature="mode-navigation">Shortcuts</button>
 <nav id="hotkey-container"
      role="navigation"
      aria-label="Keyboard shortcuts"

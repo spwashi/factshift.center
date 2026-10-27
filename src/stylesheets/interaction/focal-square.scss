@@ -2,24 +2,38 @@
   position: absolute;
   top: calc(var(--focal-y) - 1.375rem);
   left: calc(var(--focal-x) - 1.375rem);
-  width: 2.75rem;
   height: 2.75rem;
   border: thin solid var(--accent-color-main);
   border-radius: 0.5rem;
   z-index: 1;
-  background: rgba(245, 222, 179, .1);
+  background: var(--mainmenu-background);
+  color: var(--mainmenu-text-color);
   cursor: grab;
   touch-action: none;
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
+  gap: 0.3rem;
+  width: auto;
+  min-width: 2.75rem;
+  padding: 0 0.45rem;
   font-family: monospace;
   font-size: 0.95rem;
-  color: var(--accent-color-main);
-  opacity: 0.9;
+  opacity: 1;
+  white-space: nowrap;
+}
+#focal-mark {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+#focal-action {
+  font-size: 1rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
 }
 #focal-square[data-focal-status=active] {
-  background: rgba(245, 222, 179, .2);
+  background: var(--mainmenu-background);
 }
 #focal-square:is(:focus-visible, :hover) {
   box-shadow: 0 0 0 2px rgba(245, 222, 179, .2);
