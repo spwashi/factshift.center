@@ -63,6 +63,9 @@ function loadInitialKeystrokeOptions(): Promise<void> {
   return initialKeyStrokeOptionsPromise;
 }
 
+/** Ctrl or Cmd with these zooms the page; the canvas never takes them. */
+const BROWSER_ZOOM_KEYS = new Set(['-', '=', '+', '0']);
+
 function isTextInputTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLInputElement ||
@@ -158,15 +161,20 @@ export function initKeystrokes() {
 
       // ── node focus: Tab cycles through simulation nodes ──
       case 'Tab': {
-        event.preventDefault();
         const spwField = document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
         if (spwField && getDocumentMode() === 'spw') {
+          event.preventDefault();
           spwField.focus();
-        } else if (event.shiftKey) {
-          focusPrevNode();
-        } else {
-          focusNextNode();
+          return;
         }
+        // Tab walks the nodes only from the canvas. From a button or a link, or on
+        // an empty canvas, it moves focus the way it does on any page.
+        const from = document.activeElement;
+        const onCanvas = !from || from === document.body || Boolean(from.closest('svg'));
+        if (!onCanvas || getAllNodes().length === 0) return;
+        event.preventDefault();
+        if (event.shiftKey) focusPrevNode();
+        else focusNextNode();
         return;
       }
 
@@ -258,13 +266,16 @@ export function initKeystrokes() {
 
     // ── Ctrl/Cmd: structural integration shortcuts ──
     if (event.metaKey || event.ctrlKey) {
-      if (!isTextInputTarget(document.activeElement)) {
-        // Ctrl+A: select all
-        if (key === 'a') {
-          event.preventDefault();
-          setSelection(getAllNodes());
-          return;
-        }
+      // The browser's own keys come first: nothing fires from a text field, copy
+      // works on a selection, and page zoom is never taken.
+      if (isTextInputTarget(document.activeElement)) return;
+      if (key === 'c' && String(window.getSelection?.() ?? '').trim()) return;
+      if (BROWSER_ZOOM_KEYS.has(key)) return;
+      // Ctrl+A: select all
+      if (key === 'a') {
+        event.preventDefault();
+        setSelection(getAllNodes());
+        return;
       }
       // registered keystroke options (force toggles, interface toggles, etc.)
       for (const option of getSpwashiKeystrokeOptions()) {

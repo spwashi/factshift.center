@@ -7,18 +7,14 @@ import {refreshSpwashiNodeInputs} from "../../../spwashi/node-input";
 import {setSpwashiItem} from "../../../spwashi/storage";
 
 export function saveActiveNodes() {
-  const socket = getSpwashiSocket();
-  if (!socket) {
-    acknowledgeSpwashiLonging('wondering about websocket connection');
-    return;
-  }
   const nodes = getAllNodes();
   forEachNode(NODE_MANAGER.cacheNode);
   setSpwashiItem('parameters.nodes-input', nodes);
   setSpwashiItem('parameters.nodes-input-map-fn-string', 'data => data');
   refreshSpwashiNodeInputs();
 
-  console.log('ws://', {updates: nodes});
+  const socket = getSpwashiSocket();
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
   socket.send(JSON.stringify({
     route_id: window.location.pathname,
     user_id: 'user_id',

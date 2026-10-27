@@ -86,6 +86,13 @@ function handleYoink(): void {
 //   interface → honk dimension (signal)
 //   data      → bone dimension (structure)
 
+/** A shortcut that empties what this browser kept asks first. */
+function askFirst(question: string, act: () => void): () => void {
+  return () => {
+    if (window.confirm(question)) act();
+  };
+}
+
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // ── forces (bonk: kinetic dimension) ──
   { revealOrder: 0, shortcut: 'l', categories: ['forces'], title: 'Toggle Link Force',        callback: () => toggleForce('link') },
@@ -111,8 +118,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
 
   // ── data: structure dimension (bone) ──
   { revealOrder: 1, shortcut: 'k', categories: ['data'], title: 'Clear Nodes',       callback: clearActiveNodes },
-  { revealOrder: 1, shortcut: '-', categories: ['data'], title: 'Clear Node Cache',   callback: clearCachedNodes },
-  { revealOrder: 1, shortcut: '\\', categories: ['data'], title: 'Reset Interface',   callback: resetInterface },
+  { revealOrder: 1, shortcut: '-', categories: ['data'], title: 'Clear Node Cache',   callback: askFirst('Clear the nodes this browser saved?', clearCachedNodes) },
+  { revealOrder: 1, shortcut: '\\', categories: ['data'], title: 'Reset Interface',   callback: askFirst('Reset the interface and clear what this browser stored?', resetInterface) },
 
   // ── transport (yoink: absorption dimension, boof) ──
   { revealOrder: 0, shortcut: 'y', categories: ['transport'], title: 'Yoink', callback: handleYoink },

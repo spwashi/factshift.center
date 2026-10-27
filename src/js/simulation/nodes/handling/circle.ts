@@ -43,7 +43,10 @@ function handleSuperpowerAction(
     case 'hyperlink': {
       const url = node.url || node.getUrl?.();
       node.url = url;
-      if (url) logMainEvent('hyperlink: ' + url);
+      if (url) {
+        logMainEvent('hyperlink: ' + url);
+        if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener');
+      }
       break;
     }
     case 'prune': {

@@ -1,5 +1,6 @@
 export type FactshiftSiteName =
   | 'factshift.com'
+  | 'factshift.center'
   | 'boon.land'
   | 'bane.land'
   | 'bone.land'
@@ -47,6 +48,10 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
 const SITE_CONFIGS: Record<string, SiteConfig> = {
   'factshift.com': {
     site: 'factshift.com',
+  },
+  'factshift.center': {
+    site: 'factshift.center',
+    defaultName: '[ item ]',
   },
   'boon.land': {
     site: 'boon.land',

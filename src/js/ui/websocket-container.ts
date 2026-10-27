@@ -402,11 +402,15 @@ class SpwashiWebSocketContainer extends HTMLElement {
   setupWebSocketContainer(): void {
     this.shadow = this.attachShadow({ mode: 'open' });
     this.render();
+    setSpwashiWebSocketContainer(this as HTMLElement & { ws?: WebSocket | null });
+  }
 
+  /** The socket opens the first time its panel does; a page load alone opens nothing. */
+  connect(): void {
+    if (this.ws) return;
     const room = document.getElementById('title-md5')?.textContent?.trim() ?? '';
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.ws = new WebSocket(`${protocol}//${window.location.host}/ws/${room}`);
-    setSpwashiWebSocketContainer(this as HTMLElement & { ws?: WebSocket | null });
     setSpwashiSocket(this.ws);
     this.setupWebSocket();
   }
@@ -659,6 +663,7 @@ export function initWebSocketContainer(): void {
   }
 
   document.getElementById('ws-toggle')?.addEventListener('click', () => {
-    document.body.toggleAttribute('data-ws-visible');
+    const visible = document.body.toggleAttribute('data-ws-visible');
+    if (visible) document.querySelector<SpwashiWebSocketContainer>('spwashi-websocket-container')?.connect();
   });
 }
