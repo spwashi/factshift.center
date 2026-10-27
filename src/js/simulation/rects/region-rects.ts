@@ -9,7 +9,10 @@ export function updateRegionRects(
 ): void {
   let regionLayer = g.select<SVGGElement>('.simulation-regions');
   if (regionLayer.empty()) {
-    regionLayer = g.select('.simulation-content')
+    // The frame renderer hands over .simulation-content itself; a search inside
+    // it for .simulation-content found nothing, and no region was ever drawn.
+    const content = g.classed('simulation-content') ? g : g.select<SVGGElement>('.simulation-content');
+    regionLayer = content
       .insert('g', '.simulation-edges')
       .classed('simulation-regions', true)
       .attr('data-layer', 'regions') as unknown as Selection<SVGGElement, unknown, BaseType, unknown>;
