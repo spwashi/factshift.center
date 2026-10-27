@@ -58,7 +58,14 @@ export function normalize(
   const defaults = createDefaultNode(i);
   const targetNode = (isMutable ? node : { ...node }) as FactshiftSimulationNode;
 
-  Object.assign(targetNode, defaults, override, {
+  // Defaults fill what a node leaves out. They used to overwrite it, so every
+  // reinit undid a grown radius, a stepped colour, and a projection's own
+  // sizes, charges and click handlers.
+  const fillable = targetNode as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(defaults)) {
+    if (fillable[key] === undefined) fillable[key] = value;
+  }
+  Object.assign(targetNode, override, {
     name: node.name || node.identity || defaults.name,
   });
 
