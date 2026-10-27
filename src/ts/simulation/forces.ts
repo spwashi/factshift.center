@@ -14,6 +14,7 @@ import {
 } from './force-config'
 import { applyDimensionalForces } from './dimensional-forces'
 import { regionForce } from './regions'
+import { anchorForce } from './anchors'
 
 import type {
   FactshiftAppState,
@@ -352,6 +353,7 @@ export function initializeForces(): void {
   cachedWellIndices = null
   simulation.force('gravity', alpha => gravityWellForce(nodes, alpha))
   simulation.force('spin', alpha => spinForce(nodes, alpha))
+  simulation.force('anchor', alpha => anchorForce(nodes, alpha))
 
   // region physics — apply spatial zone effects
   const regions = state.regions ?? []

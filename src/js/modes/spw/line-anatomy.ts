@@ -1,0 +1,298 @@
+// A line of Spw laid out as the concept it holds: the word at the center, its
+// [ ] mode drawn as a frame around it, the parts of its { } definition held to
+// it, its < > concept pulling outward, and its ( ) scene as a field nearby. A
+// part that is itself an expression is laid out the same way, so a body inside
+// a body reads as a frame inside a frame. Two lines joined by a mark (~ ^ & @)
+// sit side by side, tied by the bond the mark names.
+//
+// Workbench relation: harmony. The slots are read the way spwashi.com's slot
+// reader reads them (public/js/semantic/expression-query.js); the names are the
+// workbench's: mode, definition, concept, scene, and @ as perspective.
+import {
+  getNodeCollection,
+  replaceNodeCollection,
+} from "../../simulation/nodes/nodes";
+import { replaceLinkCollection } from "../../simulation/edges/management";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { NODE_MANAGER } from "../../simulation/nodes/nodes";
+import type {
+  FactshiftRegion,
+  FactshiftSimulationLink,
+  FactshiftSimulationNode,
+} from "../../../ts/types/global";
+
+export const ANATOMY_KIND = "anatomy";
+
+const VALENCE = "bone|boon|bane|bonk|honk";
+const LEADING_CHARGE = new RegExp(`^((?:${VALENCE})(?:\\.(?:${VALENCE}))*)(?:\\s+|(?=\\[))`);
+const BONDS: Record<string, string> = { "~": "induct", "^": "project", "&": "subject", "@": "perspective" };
+
+export interface LineSlots {
+  charge: string;
+  scene: string;
+  word: string;
+  mode: string;
+  body: string;
+  concept: string;
+}
+
+/** The closing index of the brace that opens at `start`, counting nested pairs of the same kind. */
+function closeOf(text: string, start: number, open: string, close: string): number {
+  let depth = 0;
+  for (let i = start; i < text.length; i += 1) {
+    if (text[i] === open) depth += 1;
+    else if (text[i] === close && --depth === 0) return i;
+  }
+  return text.length;
+}
+
+/** One expression's slots, in reading order; a body may hold whole expressions. */
+export function readLineSlots(line: string): LineSlots {
+  let rest = line.trim();
+  const slots: LineSlots = { charge: "", scene: "", word: "", mode: "", body: "", concept: "" };
+  const charge = LEADING_CHARGE.exec(rest);
+  if (charge) {
+    slots.charge = charge[1];
+    rest = rest.slice(charge[0].length);
+  }
+  const take = (open: string, close: string): string => {
+    const end = closeOf(rest, 0, open, close);
+    const inner = rest.slice(1, end);
+    rest = rest.slice(end + 1);
+    return inner.trim();
+  };
+  if (rest.startsWith("(")) slots.scene = take("(", ")");
+  const word = /^[^[{<(\s]*/.exec(rest)?.[0] ?? "";
+  slots.word = word;
+  rest = rest.slice(word.length);
+  if (rest.startsWith("[")) slots.mode = take("[", "]");
+  if (rest.startsWith("{")) slots.body = take("{", "}");
+  if (rest.startsWith("(")) slots.scene ||= take("(", ")");
+  if (rest.startsWith("<")) slots.concept = take("<", ">");
+  return slots;
+}
+
+/** Split at a separator only where no brace is open. */
+function splitTopLevel(text: string, separator: RegExp): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if ("[{(<".includes(ch)) depth += 1;
+    else if ("]})>".includes(ch) && !(ch === ">" && text[i - 1] === "~")) depth -= 1;
+    if (depth === 0) {
+      const match = separator.exec(text.slice(i));
+      if (match && match.index === 0) {
+        parts.push(current);
+        current = "";
+        i += match[0].length - 1;
+        continue;
+      }
+    }
+    current += ch;
+  }
+  parts.push(current);
+  return parts.map(part => part.trim()).filter(Boolean);
+}
+
+/** The parts of a definition: a sequence (;), a list (,), a movement (~>) or a tight body (.). */
+export function partsOf(body: string): string[] {
+  for (const separator of [/^;/, /^,/, /^~>/]) {
+    const parts = splitTopLevel(body, separator);
+    if (parts.length > 1) return parts;
+  }
+  const tight = splitTopLevel(body, /^\./);
+  return tight.length > 1 ? tight : body ? [body] : [];
+}
+
+/** Two whole lines joined by a spaced mark, or null. */
+export function compoundOf(line: string): { left: string; mark: string; right: string } | null {
+  const parts = splitTopLevel(line, /^\s[~^&@]\s/);
+  if (parts.length !== 2) return null;
+  const mark = line.slice(parts[0].length).trim()[0];
+  return { left: parts[0], mark, right: parts[1] };
+}
+
+const isExpression = (text: string): boolean => /[[{<]/.test(text);
+
+interface Box { x: number; y: number; w: number; h: number }
+
+export interface Anatomy {
+  nodes: FactshiftSimulationNode[];
+  links: FactshiftSimulationLink[];
+  regions: FactshiftRegion[];
+  root: string;
+}
+
+/**
+ * Each slot has a place on the page and a physics to match. The scene is a slow
+ * field to the left, the concept a field to the right where the line is going,
+ * and the definition a band below the word where its parts settle in a ring. A
+ * part that is an expression gets its own box inside its parent's definition,
+ * so nesting reads as regions within regions and frames within frames.
+ */
+const PLACES = {
+  scene: { x: 0.02, y: 0.06, w: 0.22, h: 0.5, title: "( ) scene", effects: { friction: 0.8, gravityStrength: 0.05 } },
+  concept: { x: 0.76, y: 0.06, w: 0.22, h: 0.5, title: "< > concept", effects: { gravityStrength: 0.05 } },
+  definition: { x: 0.18, y: 0.56, w: 0.64, h: 0.4, title: "{ } definition", effects: { friction: 0.92, gravityStrength: 0.04 } },
+} as const;
+
+const REGION_FILL = "rgba(245, 222, 179, 0.04)";
+const REGION_STROKE = "rgba(245, 222, 179, 0.35)";
+
+function place(box: Box, key: keyof typeof PLACES, id: string, extra = ""): FactshiftRegion {
+  const at = PLACES[key];
+  return {
+    id,
+    title: extra ? `${at.title} ${extra}` : at.title,
+    x: box.x + box.w * at.x,
+    y: box.y + box.h * at.y,
+    width: box.w * at.w,
+    height: box.h * at.h,
+    fill: REGION_FILL,
+    stroke: REGION_STROKE,
+    effects: { ...at.effects },
+  };
+}
+
+const centerOf = (region: FactshiftRegion) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 });
+
+/** One line's anatomy inside `box`; the outermost word is pinned at the box's heart. */
+export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0): Anatomy {
+  const compound = compoundOf(line);
+  if (compound) {
+    const gap = box.w * 0.04;
+    const half = (box.w - gap) / 2;
+    const left = lineAnatomy(compound.left, { ...box, w: half }, `${path}:a`, depth);
+    const right = lineAnatomy(compound.right, { ...box, x: box.x + half + gap, w: half }, `${path}:b`, depth);
+    return {
+      nodes: [...left.nodes, ...right.nodes],
+      links: [
+        ...left.links,
+        ...right.links,
+        { source: left.root, target: right.root, strength: 0.3, colorindex: 5, kind: `${ANATOMY_KIND} + bond`, bond: BONDS[compound.mark] ?? compound.mark },
+      ],
+      regions: [...left.regions, ...right.regions],
+      root: left.root,
+    };
+  }
+
+  const slots = readLineSlots(line);
+  const kind = (role: string) => `${ANATOMY_KIND} + ${role}`;
+  const wordId = `${path}:word`;
+  const heart = { x: box.x + box.w / 2, y: box.y + box.h * (depth ? 0.22 : 0.3) };
+  const nodes: FactshiftSimulationNode[] = [{
+    id: wordId,
+    identity: wordId,
+    name: slots.word || "·",
+    kind: kind("word"),
+    r: depth ? 24 : 34,
+    charge: -260,
+    colorindex: 4,
+    frame: slots.mode,
+    x: heart.x,
+    y: heart.y,
+    ...(depth ? { anchor: { ...heart, strength: 0.15 } } : { fx: heart.x, fy: heart.y }),
+    text: { fontSize: depth ? 14 : 18 },
+  }];
+  const links: FactshiftSimulationLink[] = [];
+  const regions: FactshiftRegion[] = [];
+  const hold = (id: string, role: string, strength: number, colorindex: number) => {
+    links.push({ source: wordId, target: id, strength, colorindex, kind: kind(role) });
+  };
+
+  const parts = partsOf(slots.body);
+  if (parts.length) {
+    const region = place(box, "definition", `${path}:definition`);
+    regions.push(region);
+    const nested = parts.filter(isExpression);
+    // Plain parts sit evenly on a ring at the definition's center: n parts, an n-gon.
+    const ring = centerOf(region);
+    const radius = Math.min(region.width, region.height) * 0.28;
+    const plain = parts.filter(part => !isExpression(part));
+    plain.forEach((part, index) => {
+      const id = `${path}:part${parts.indexOf(part)}`;
+      const angle = (2 * Math.PI * index) / Math.max(plain.length, 1) - Math.PI / 2;
+      const at = nested.length ? { x: region.x + region.width * 0.15, y: region.y + region.height * (0.3 + 0.4 * index / Math.max(plain.length, 1)) }
+        : { x: ring.x + radius * Math.cos(angle), y: ring.y + radius * Math.sin(angle) };
+      nodes.push({ id, identity: id, name: part, kind: kind("part"), r: 16, charge: -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: 0.12 } });
+      hold(id, "holds", 0.03, 6);
+    });
+    // Each nested expression gets a column of the definition to be its own box.
+    nested.forEach((part, index) => {
+      const column = region.width * (plain.length ? 0.7 : 1) / nested.length;
+      const inner = lineAnatomy(part, {
+        x: region.x + region.width * (plain.length ? 0.3 : 0) + column * index,
+        y: region.y + 18,
+        w: column,
+        h: region.height - 18,
+      }, `${path}:part${parts.indexOf(part)}`, depth + 1);
+      nodes.push(...inner.nodes);
+      links.push(...inner.links);
+      regions.push(...inner.regions);
+      hold(inner.root, "holds", 0.03, 6);
+    });
+  }
+
+  if (slots.concept) {
+    const region = place(box, "concept", `${path}:concept-region`);
+    regions.push(region);
+    const id = `${path}:concept`;
+    const at = centerOf(region);
+    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: 20, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
+    hold(id, "goes", 0.02, 8);
+  }
+  if (slots.scene) {
+    const region = place(box, "scene", `${path}:scene-region`);
+    regions.push(region);
+    const id = `${path}:scene`;
+    const at = centerOf(region);
+    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: 26, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
+    hold(id, "stages", 0.02, 7);
+  }
+  if (slots.charge) {
+    const id = `${path}:charge`;
+    nodes.push({ id, identity: id, name: slots.charge, kind: kind("charge"), r: 12, charge: -80, colorindex: 11, x: heart.x - 50, y: heart.y + 40, anchor: { x: heart.x - 60, y: heart.y + 30, strength: 0.15 } });
+    hold(id, "charges", 0.5, 11);
+  }
+  return { nodes, links, regions, root: wordId };
+}
+
+/** Words that recur in one concept echo each other: a faint link, and one colour. */
+export function resonate(nodes: FactshiftSimulationNode[]): FactshiftSimulationLink[] {
+  const byName = new Map<string, FactshiftSimulationNode[]>();
+  for (const node of nodes) {
+    const name = String(node.name ?? "").toLowerCase();
+    if (!/^[\w-]+$/.test(name)) continue;
+    if (!byName.has(name)) byName.set(name, []);
+    byName.get(name)!.push(node);
+  }
+  const links: FactshiftSimulationLink[] = [];
+  for (const echoes of byName.values()) {
+    if (echoes.length < 2) continue;
+    echoes.forEach((node, index) => {
+      node.colorindex = 9;
+      node.kind = `${node.kind} + resonant`;
+      if (index) links.push({ source: echoes[index - 1].id!, target: node.id!, strength: 0.03, colorindex: 9, kind: `${ANATOMY_KIND} + resonance` });
+    });
+  }
+  return links;
+}
+
+const isAnatomy = (kind: unknown): boolean => String(kind ?? "").split(" + ").includes(ANATOMY_KIND);
+
+/** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
+export function projectLineAnatomy(line: string): number {
+  const spwashi = ensureSpwashiInterface();
+  const width = spwashi.parameters.width ?? window.innerWidth;
+  const height = spwashi.parameters.height ?? window.innerHeight;
+  const anatomy = lineAnatomy(line, { x: width * 0.04, y: height * 0.08, w: width * 0.92, h: height * 0.84 });
+  const echoes = resonate(anatomy.nodes);
+  const retainedNodes = getNodeCollection().filter(node => !isAnatomy(node.kind));
+  const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
+  replaceNodeCollection([...retainedNodes, ...projected]);
+  replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind)), ...anatomy.links, ...echoes]);
+  spwashi.regions = [...(spwashi.regions ?? []).filter(region => !region.id.startsWith("anatomy")), ...anatomy.regions];
+  return projected.length;
+}

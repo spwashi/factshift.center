@@ -105,6 +105,10 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   identity?: string
   /** Display name rendered in the node label */
   name?: string
+  /** A [ ] mode drawn as a frame around the node, labelled with the mode */
+  frame?: string
+  /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
+  anchor?: { x: number; y: number; strength: number }
   /** Semantic kind — space-delimited classifier chain
    *  (e.g. "operator + delimiter + conceptual.open", "nominal", "phrasal") */
   kind?: string

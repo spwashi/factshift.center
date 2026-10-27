@@ -1,0 +1,44 @@
+// The expressions held on the canvas, in the corner opposite [...], in its box.
+#held-expressions {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  max-width: min(36rem, 60vw);
+  background: #222;
+  color: var(--accent-color-main);
+  border: thin solid var(--standard-outline);
+  font-family: monospace;
+  &[hidden] {
+    display: none;
+  }
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  button {
+    display: block;
+    width: 100%;
+    min-height: 4rem;
+    padding: 0 1rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &:focus-visible, &:hover {
+      outline: thin solid var(--accent-color-main);
+      outline-offset: -0.35rem;
+    }
+  }
+}
+// A held expression is the title; it wraps rather than run off the page.
+h1[data-expression] {
+  max-width: min(36rem, 70vw);
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}

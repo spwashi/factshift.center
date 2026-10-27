@@ -1,0 +1,15 @@
+import type { FactshiftSimulationNode } from '../types/global'
+
+/**
+ * Nodes with an anchor are drawn back toward it each tick, wherever they are.
+ * Regions pull only what is already inside them; an anchor is how a part finds
+ * its slot's place on the page and keeps the shape a line gave it.
+ */
+export function anchorForce(nodes: FactshiftSimulationNode[], alpha: number): void {
+  for (const node of nodes) {
+    const anchor = node.anchor
+    if (!anchor || node.fx != null) continue
+    node.vx = (node.vx ?? 0) + (anchor.x - (node.x ?? 0)) * anchor.strength * alpha
+    node.vy = (node.vy ?? 0) + (anchor.y - (node.y ?? 0)) * anchor.strength * alpha
+  }
+}

@@ -5,7 +5,10 @@ import {pushHelpTopics}     from "../modes/spw/commands/help";
 import {setDocumentMode}    from "../modes";
 import {processSpwInput}    from "../modes/spw/process-spw-input";
 import {getSpwashiEditor}   from "../spwashi/editor-state";
-import {getSpwashiItem}     from "../spwashi/storage";
+import {getSpwashiItem, setSpwashiItem} from "../spwashi/storage";
+import {projectLineAnatomy} from "../modes/spw/line-anatomy";
+import {showHeldExpressions} from "../ui/held-expressions";
+import {reinitSpwashi}      from "../spwashi/simulation-state";
 
 const DEMO_SPW_INPUT = [
   'bonk',
@@ -30,22 +33,29 @@ const DEMO_SPW_INPUT = [
 const SPW_LINE_LIMIT = 400;
 
 /**
- * ?spw=<line> holds one line of Spw on the canvas. Spw mode opens with the line
- * in its editor and runs it through the workbench runtime, as pressing parse
- * would, so the concept lands on the canvas and stays in reach to rework.
- * Query-string physics, for words.
+ * ?spw=<line> holds one line of Spw on the canvas as the concept it names: the
+ * word at the center, its mode as a frame, its parts held, its concept pulling
+ * outward. The line also waits in the Spw editor, so Spw mode can rework it or
+ * run it through the workbench runtime. Query-string physics, for words.
  */
 function holdSpwLineFromAddress(): void {
-  const line = new URLSearchParams(window.location.search).get('spw')?.trim().slice(0, SPW_LINE_LIMIT);
+  const params = new URLSearchParams(window.location.search);
+  const line = params.get('spw')?.trim().slice(0, SPW_LINE_LIMIT);
   if (!line) return;
+  setSpwashiItem('parameters.spw-parse-field', line);
+  // The held expression is the page's concept, unless ?title= names another.
+  if (!params.has('title')) {
+    document.title = line;
+    const heading = document.querySelector('h1');
+    if (heading) {
+      heading.innerText = line;
+      heading.dataset.expression = '';
+    }
+  }
+  showHeldExpressions([line]);
   setTimeout(() => {
-    setDocumentMode('spw', false, true);
-    setTimeout(() => {
-      const spwEditor = getSpwashiEditor();
-      if (!spwEditor) return;
-      spwEditor.value = line;
-      document.querySelector<HTMLButtonElement>('#parse-spw')?.click();
-    }, 100);
+    projectLineAnatomy(line);
+    reinitSpwashi();
   }, 100);
 }
 

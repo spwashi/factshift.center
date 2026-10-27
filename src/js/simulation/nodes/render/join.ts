@@ -41,6 +41,7 @@ function enterNodes(enter: JoinSelection): NodeWrapperSelection {
   makeImage(image as Parameters<typeof makeImage>[0]);
   makeCircle(node as Parameters<typeof makeCircle>[0]);
   makeRect(node as Parameters<typeof makeRect>[0]);
+  node.append('text').classed('node-frame-label', true);
   makeText(text as Parameters<typeof makeText>[0]);
 
   return outerG;
@@ -70,14 +71,27 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
   updateNodeTextSvg(text as unknown as Parameters<typeof updateNodeTextSvg>[0]);
   updateNodeImage(image as unknown as Parameters<typeof updateNodeImage>[0]);
 
+  // A node with a [ ] mode wears it as a frame: a square around the circle,
+  // labelled with the mode at its top edge. Other nodes keep an empty rect.
+  const frameHalf = (d: FactshiftSimulationNode): number => (d.r ?? 0) + 12;
   update
       .select('rect')
-      .attr('stroke-width', '1px')
-      .attr('fill', getNodeColor)
-      .attr('stroke', getNodeStrokeColor)
+      .attr('stroke-width', d => (d.frame ? '1.5px' : '1px'))
+      .attr('stroke', d => (d.frame ? null : getNodeStrokeColor(d)))
+      .style('stroke', d => (d.frame ? 'var(--accent-color-main)' : null))
       .attr('fill', 'none')
-      .attr('x', d => (d.x ?? 0) - (d.r ?? 0))
-      .attr('y', d => (d.y ?? 0) - (d.r ?? 0));
+      .attr('width', d => (d.frame ? frameHalf(d) * 2 : 0))
+      .attr('height', d => (d.frame ? frameHalf(d) * 2 : 0))
+      .attr('x', d => (d.x ?? 0) - (d.frame ? frameHalf(d) : (d.r ?? 0)))
+      .attr('y', d => (d.y ?? 0) - (d.frame ? frameHalf(d) : (d.r ?? 0)));
+  update
+      .select('text.node-frame-label')
+      .text(d => (d.frame ? `[${d.frame}]` : ''))
+      .attr('x', d => (d.x ?? 0) - frameHalf(d))
+      .attr('y', d => (d.y ?? 0) - frameHalf(d) - 4)
+      .style('fill', 'var(--accent-color-main)')
+      .attr('font-family', 'monospace')
+      .attr('font-size', 12);
 
   return outerG;
 }
