@@ -12,6 +12,11 @@ const TOOL_COPY: Record<string, { label: string; action: string }> = {
   spin: { label: 'spin', action: 'Spin this node' },
 };
 
+/** A tool's word as the palette shows it; empty when no tool is in hand. */
+export function toolLabel(name: string): string {
+  return name ? TOOL_COPY[name]?.label ?? name : '';
+}
+
 export function initToolPalette(): void {
   const container = document.getElementById('tool-palette');
   if (!container) return;
@@ -25,9 +30,11 @@ export function initToolPalette(): void {
     btn.textContent = copy?.label ?? tool;
     btn.setAttribute('aria-label', copy?.action ?? tool);
     btn.title = copy?.action ?? tool;
+    // A tool is picked up and put down: tapping the one in hand puts it down.
     btn.addEventListener('click', () => {
-      assignSpwashiState({ superpower: { name: tool, intent: 1 } });
-      updateToolPalette(tool);
+      const next = getSpwashiSuperpower().name === tool ? '' : tool;
+      assignSpwashiState({ superpower: { name: next, intent: 1 } });
+      updateToolPalette(next);
     });
     container.appendChild(btn);
   }
@@ -38,6 +45,13 @@ export function updateToolPalette(name: string): void {
   const container = document.getElementById('tool-palette');
   if (!container) return;
   for (const btn of container.querySelectorAll<HTMLButtonElement>('button')) {
-    btn.toggleAttribute('data-active', btn.dataset.tool === name);
+    const active = btn.dataset.tool === name;
+    btn.toggleAttribute('data-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+  const indicator = document.getElementById('tool-indicator');
+  if (indicator) {
+    indicator.textContent = toolLabel(name);
+    indicator.hidden = !name;
   }
 }

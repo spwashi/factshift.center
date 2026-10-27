@@ -11,9 +11,9 @@
   }
 }
 [data-mode=node] {
+  /* No margin: the focal mark is this panel's handle, at its corner. */
   #node-mode-container {
     display: flex;
-    margin-left: 1rem;
   }
 }
 #node-input-container {

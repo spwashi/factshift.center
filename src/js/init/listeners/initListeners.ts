@@ -1,5 +1,5 @@
 import { initDocumentMousedown } from "./initDocumentMousedown";
-import { focalPoint, homeFocalPoint, initFocalSquare } from "../../ui/focal-point";
+import { initFocalSquare, restFocalPoint } from "../../ui/focal-point";
 import { syncFocalActions } from "../../ui/focal-actions";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
@@ -33,10 +33,9 @@ function setFocus(container: HTMLElement | null, direct: boolean): void {
 // Helper function to initialize the focal point
 function initializeFocalPoint(): void {
   initFocalSquare();
-  // The mark keeps its place. Choosing a mode does not park it on the menu.
-  if (focalPoint.fx === undefined || focalPoint.fy === undefined) {
-    homeFocalPoint();
-  }
+  // The mark is the open tool's handle: unless a hand placed it, it rests at
+  // the new tool's corner (Spw centered, the others at home).
+  requestAnimationFrame(restFocalPoint);
 }
 
 // Map of mode-specific actions

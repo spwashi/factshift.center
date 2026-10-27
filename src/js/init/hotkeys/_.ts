@@ -33,13 +33,12 @@ import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
 // ── superpower cycle mirrors the 7D action surface ──
 // hyperlink (navigate) → grow (create) → shrink (entropy) →
 // prune (structure) → colorindex (signal) → z (depth/narrative)
-const SUPERPOWER_CYCLE = ['hyperlink', 'grow', 'shrink', 'prune', 'colorindex', 'z', 'spin'] as const;
+// The cycle ends with no tool in hand.
+const SUPERPOWER_CYCLE = ['hyperlink', 'grow', 'shrink', 'prune', 'colorindex', 'z', 'spin', ''] as const;
 let keystrokesInitialized = false;
 let initialKeyStrokeOptionsPromise: Promise<void> | null = null;
 
 function updateToolIndicator(name: string): void {
-  const el = document.getElementById('tool-indicator');
-  if (el) el.textContent = name;
   updateToolPalette(name);
 }
 

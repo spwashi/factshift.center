@@ -55,7 +55,9 @@ export function initHotkeyButtons(): void {
         if (typeof state() === 'boolean') mark.setAttribute('aria-hidden', 'true');
         registerKeystrokeState(button, state);
       }
-      const kbd = li.appendChild(document.createElement('kbd'));
-      kbd.innerHTML = `ctrl + <strong>${shortcutName || shortcut || ''}</strong>`;
+      if (shortcut) {
+        const kbd = li.appendChild(document.createElement('kbd'));
+        kbd.innerHTML = `ctrl + <strong>${shortcutName || shortcut}</strong>`;
+      }
     });
 }

@@ -1,17 +1,30 @@
 import { HOTKEY_OPTION, MAIN_MENU_OPTION } from "../util/toggle-interface-depth";
 
+// The tool a tap brings back: the last one put away, Spw the first time.
+let lastTool = 'spw';
+
+export function getLastTool(): string {
+  return lastTool;
+}
+
+export function setLastTool(mode: string): void {
+  if (mode) lastTool = mode;
+}
+
 /**
- * The focal mark holds a place. Its tap names where it leads, as a noun: with a
- * menu open, the open mode's tool; with none, the menu (and Spw, when no mode
- * is open).
+ * The focal mark is the open tool's handle, and its tap toggles the tool:
+ * with a menu open, the menu closes and the tool returns; with a tool open,
+ * it is put away; with none, the last tool comes back. The label is the noun
+ * a tap leads to.
  */
-export function focalNextAction(): { verb: 'tool' | 'menu'; label: string } {
+export function focalNextAction(): { verb: 'tool' | 'menu' | 'away'; label: string } {
   const depth = document.body.dataset.interfaceDepth ?? '';
   const mode = document.body.dataset.mode || '';
   if (depth === HOTKEY_OPTION || depth === MAIN_MENU_OPTION) {
-    return { verb: 'tool', label: `${mode || 'spw'} tool` };
+    return { verb: 'tool', label: `${mode || lastTool} tool` };
   }
-  return { verb: 'menu', label: mode ? 'menu' : 'spw and menu' };
+  if (mode) return { verb: 'away', label: 'no tool' };
+  return { verb: 'menu', label: `${lastTool} tool` };
 }
 
 /** A toggle is named for what it toggles; aria-expanded is its state. */
@@ -38,11 +51,11 @@ export function syncFocalActions(): void {
   const depth = document.body.dataset.interfaceDepth ?? '';
   const menu = document.querySelector<HTMLButtonElement>('#menu-toggle');
   if (menu) {
-    setPressed(menu, depth === MAIN_MENU_OPTION, 'Mode menu', 'modes');
+    setPressed(menu, depth === MAIN_MENU_OPTION, 'Mode menu');
   }
   const keys = document.querySelector<HTMLButtonElement>('#hotkey-menu-toggle');
   if (keys) {
-    setPressed(keys, depth === HOTKEY_OPTION, 'Menu', '[...]');
+    setPressed(keys, depth === HOTKEY_OPTION, 'Primary menu', '[...]');
   }
 
   const openMode = document.body.dataset.mode ?? '';

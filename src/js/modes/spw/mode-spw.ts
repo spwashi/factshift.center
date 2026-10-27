@@ -140,10 +140,15 @@ function initSpwPrimeControls(): void {
     };
   });
 
-  const clearButton = document.querySelector<HTMLButtonElement>('[data-action=clear-spw-prime]');
-  if (clearButton) {
+  // Clear empties the prompt (and any prime held from the keyboard).
+  const clearButton = document.querySelector<HTMLButtonElement>('[data-action=clear-spw-prompt]');
+  const field = document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
+  if (clearButton && field) {
     clearButton.onclick = () => {
+      field.value = '';
+      setSpwashiItem('parameters.spw-parse-field', '');
       clearSpwPrime();
+      field.dispatchEvent(new Event('input'));
       focusSpwParseField();
     };
   }

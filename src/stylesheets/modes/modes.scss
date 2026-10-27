@@ -133,47 +133,82 @@ body[data-interface-depth="hotkey-menu"] #mode-container {
   display: none;
 }
 
-/* With no mode open, the mode square has nothing to frame. */
+/* The larger square is the tool's slot. Empty, it is outlined and answers the
+   handle's gestures (focal-point.ts); the open tool fills it. */
 body:is(:not([data-mode]), [data-mode=""]) #mode-container {
-  outline: none;
+  outline: thin solid rgba(245, 222, 179, .2);
+  cursor: pointer;
+  touch-action: none;
+  &:hover {
+    outline-color: rgba(245, 222, 179, .35);
+  }
+}
+body[data-mode]:not([data-mode=""]) #mode-container {
+  outline-color: transparent;
 }
 
-/* Pocket: one surface at a time. A mode's panel docks across the screen just
-   above the focal mark and steps back while a menu is open; the mode list
-   packs three to a row. */
+/* In hand: while the handle is held or carried, its tool lifts. */
+body[data-handle] #mode-container {
+  outline-color: var(--accent-color-main);
+}
+body[data-handle] #mode-container > section {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+  outline: thin solid var(--accent-color-main);
+}
+
+/* Pocket: one surface at a time. A mode's panel hangs from the focal mark,
+   its handle, at the panel's bottom-left corner, and reaches to the frame's
+   right edge; it steps back while a menu is open. The mode list stays one
+   column, in squares a thumb can take. */
 @media (max-width: 40rem) {
-  #mode-container {
-    outline: none;
-  }
   #mode-container > section {
     position: fixed;
-    left: .25rem;
-    right: .25rem;
-    bottom: calc(100vh - var(--focal-y) + 1.5rem);
-    bottom: calc(100dvh - var(--focal-y) + 1.5rem);
-    max-height: calc(var(--focal-y) - 2rem);
+    left: var(--focal-x);
+    right: auto;
+    width: calc(95vw - var(--focal-x));
+    bottom: calc(100vh - var(--focal-y));
+    bottom: calc(100dvh - var(--focal-y));
+    max-height: calc(var(--focal-y) - 5vh);
     overflow: auto;
     box-sizing: border-box;
   }
   body[data-interface-depth="main-menu"] #mode-container {
     display: none;
   }
-  #mainmenu-shortcuts #menu-toggle {
-    width: 12rem;
-    height: 2.5rem;
+  /* The open mode is marked on its own button, not by its row's outline. */
+  #mainmenu-shortcuts li[data-mode-action] {
+    outline: none;
+    background: none;
   }
   #mainmenu-shortcuts {
-    ol {
-      flex-direction: row-reverse;
-      flex-wrap: wrap-reverse;
-      width: 12rem;
-      & > li > button {
-        width: 4rem;
-        height: 4rem;
-      }
+    ol > li > button {
+      width: max(44px, 3.5rem);
+      height: max(44px, 3.5rem);
+      font-size: .75rem;
     }
     li:before {
       content: none;
     }
   }
+}
+
+/* ↑ from the focal mark slides along the mode column: the mode level with the
+   finger lights, and letting go there chooses it. */
+#mode-menu li[data-scrub] > button {
+  background: rgba(245, 222, 179, .25);
+  outline: thin solid var(--accent-color-main);
+}
+
+#mode-menu button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 0 var(--accent-color-main);
+  color: var(--accent-color-main);
+}
+
+/* The mode column is its solid squares alone. It closes from the handle, by
+   choosing a mode, or with [, so it carries no label or toggle of its own. */
+#mainmenu-shortcuts #menu-toggle {
+  display: none;
+}
+#mainmenu-shortcuts ol {
+  margin-top: 0;
 }

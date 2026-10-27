@@ -17,7 +17,8 @@ import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
 import { getSpwashiForces } from "../../spwashi/parameters";
-import { isFocalPointHome } from "../../ui/focal-point";
+import { isFocalPointHome, teachFocalGestures } from "../../ui/focal-point";
+import { gestureProgress } from "../../ui/gesture-found";
 import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/simulation-state";
 import type {
   FactshiftKeystrokeOption,
@@ -120,6 +121,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // ── interface: signal dimension (honk) — container pairs [ ] ──
   { revealOrder: 0, shortcut: '[', categories: ['interface'], title: 'mode menu', callback: toggleMainMenu },
   { revealOrder: 0, shortcut: ']', categories: ['interface'], title: 'focal mark', state: () => (isFocalPointHome() ? 'home' : 'moved'), callback: toggleFocalPoint },
+  // Found by playing: tap, hold and swipe the mark and the nodes; the count is this browser's.
+  { revealOrder: 0, categories: ['interface'], title: 'gestures', state: () => { const { found, total } = gestureProgress(); return `${found}/${total} found`; }, callback: teachFocalGestures },
   { revealOrder: 1, shortcut: '/', categories: ['interface'], title: 'shortcuts', callback: toggleHotkeyMenu },
 
   // ── data: structure dimension (bone) ──

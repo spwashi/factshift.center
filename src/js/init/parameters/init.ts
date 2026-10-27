@@ -10,7 +10,7 @@ export function initParameters(): void {
   spwashi.values.r                          = [];
   spwashi.values.text                       ??= {};
   spwashi.values.text.fontSize              ??= [];
-  spwashi.superpower                        ??= {name: 'hyperlink', intent: 1};
+  spwashi.superpower                        ??= {name: '', intent: 1};
   spwashi.parameters.links                  ??= {};
   spwashi.parameters.forces                 ??= {};
   spwashi.parameters.debug                  = false;

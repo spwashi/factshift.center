@@ -1,0 +1,55 @@
+// The gesture compass: a held surface's legend, and a swipe's landing.
+#gesture-card,
+#gesture-landing {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  background: #222;
+  color: var(--accent-color-main);
+  border: thin solid var(--standard-outline);
+  font-family: monospace;
+  font-size: .75rem;
+  &[hidden] {
+    display: none;
+  }
+}
+#gesture-card {
+  padding: .35rem .5rem;
+  p {
+    margin: 0 0 .25rem;
+    color: var(--mainmenu-text-color);
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    gap: .1rem .6rem;
+    margin: 0;
+  }
+  dt {
+    color: rgba(245, 222, 179, .55);
+  }
+  dd {
+    margin: 0;
+  }
+  dd[data-quiet] {
+    opacity: .35;
+  }
+}
+#gesture-landing {
+  padding: .2rem .45rem;
+  font-size: .85rem;
+}
+
+// ↑ from the handle: the new node's name, typed where the node appeared.
+#node-name-editor {
+  position: fixed;
+  z-index: 30;
+  translate: -50% calc(-100% - 1.5rem);
+  width: 10rem;
+  padding: .35rem .5rem;
+  background: #222;
+  color: var(--accent-color-main);
+  border: thin solid var(--accent-color-main);
+  font-family: monospace;
+  font-size: 1rem;
+}

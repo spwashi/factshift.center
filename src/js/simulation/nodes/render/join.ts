@@ -5,6 +5,7 @@ import { makeCircle, updateCircle } from "../ui/circle";
 import { makeImage, updateNodeImage } from "../ui/image";
 import { makeRect } from "../ui/rect";
 import { makeText, updateNodeTextSvg } from "../ui/text";
+import { nodeLabel } from "../attr/label";
 import type { SimulationElements } from "../../basic";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -12,14 +13,6 @@ type WrapperSelection = SimulationElements["wrapper"];
 type NodeWrapperSelection = Selection<any, FactshiftSimulationNode, any, any>;
 type JoinSelection = Selection<any, FactshiftSimulationNode, any, any>;
 
-/** A node's name, with its place in a line's anatomy and its frame, when it has them. */
-function nodeLabel(d: FactshiftSimulationNode): string {
-  const parts = [String(d.name ?? d.identity ?? 'node')];
-  const role = String(d.kind ?? '').split(' + ').slice(1).join(' ');
-  if (role) parts.push(role);
-  if (d.frame) parts.push(`[${d.frame}]`);
-  return parts.join(', ');
-}
 
 export function updateNodes(
   g: WrapperSelection,

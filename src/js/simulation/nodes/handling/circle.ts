@@ -19,7 +19,18 @@ import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
 import { invalidateWellCache } from "../../../../ts/simulation/forces";
+import { flashCompass } from "../../../ui/gesture-compass";
+import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
+import { nodeLabel } from "../attr/label";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+
+// A node answers the same grammar as every surface: a tap runs the tool, a
+// hold names the node and selects it (the touch screen's Alt+click), and a
+// drag places it, thrown on release.
+const NODE_HOLD_MS = 420;
+const NODE_SLOP = 8;
+registerGestureKinds(['node:tap', 'node:hold', 'node:place']);
+const heldNodes = new WeakSet<FactshiftSimulationNode>();
 
 type CircleInteractionEvent = MouseEvent | KeyboardEvent;
 type CircleDragEvent = D3DragEvent<SVGCircleElement, FactshiftSimulationNode, unknown>;
@@ -94,8 +105,14 @@ export function handleCircleInteraction(
   node: FactshiftSimulationNode,
 ): void {
   const superpower = getSpwashiSuperpower();
+  // The click that ends a hold is not a tap.
+  if (heldNodes.has(node)) {
+    heldNodes.delete(node);
+    return;
+  }
   CLICKED_NODES.push(node);
   logMainEvent('clicked: ' + node.id, JSON.stringify(node, null, 3));
+  if (!isKeyboardEvent(event)) markGestureFound('node:tap');
   node.callbacks?.click?.(event, node);
 
   if (event.defaultPrevented) return;
@@ -107,6 +124,14 @@ export function handleCircleInteraction(
   }
 
   let intent = superpower.intent;
+
+  // With no tool in hand, a tap changes nothing: the node is named, and the
+  // palette is where a tool is picked up.
+  if (!superpower.name && (!isKeyboardEvent(event) || event.key === ' ')) {
+    const group = (event.target as Element | null)?.closest?.('g.node-group');
+    if (group) flashCompass(group, nodeLabel(node));
+    return;
+  }
 
   if (isKeyboardEvent(event) && event.key === 'x') {
     node.fx = isUnsetNumber(node.fx) ? node.x : node.fx;
@@ -130,9 +155,25 @@ export function createCircleDragBehavior() {
   let groupOffsets: Array<{ node: FactshiftSimulationNode; dx: number; dy: number }> = [];
   let dragPrev = { x: 0, y: 0 };
   let dragVx = 0, dragVy = 0;
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let dragStart = { x: 0, y: 0 };
+  let moved = false;
+  let dragGroup: Element | null = null;
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        dragStart = { x: event.x, y: event.y };
+        moved = false;
+        const group = (event.sourceEvent?.target as Element | null)?.closest('g.node-group');
+        dragGroup = group ?? null;
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          if (moved) return;
+          heldNodes.add(node);
+          toggleNodeSelection(node);
+          markGestureFound('node:hold');
+          if (group) flashCompass(group, nodeLabel(node));
+        }, NODE_HOLD_MS);
         reheatSimulationForInteraction();
         node.x = event.x;
         node.y = event.y;
@@ -160,6 +201,11 @@ export function createCircleDragBehavior() {
         }
       })
       .on('drag', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        if (!moved && Math.hypot(event.x - dragStart.x, event.y - dragStart.y) > NODE_SLOP) {
+          moved = true;
+          clearTimeout(holdTimer);
+          dragGroup?.setAttribute('data-dragging', '');
+        }
         node.fx = event.x;
         node.fy = event.y;
         node.ondrag?.(event, node);
@@ -180,6 +226,10 @@ export function createCircleDragBehavior() {
         }
       })
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        clearTimeout(holdTimer);
+        dragGroup?.removeAttribute('data-dragging');
+        dragGroup = null;
+        if (moved) markGestureFound('node:place');
         const pinned = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
         tickSpwashi();
         restoreSimulationAfterInteraction();

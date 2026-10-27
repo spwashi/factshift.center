@@ -1,7 +1,9 @@
-// The Spw prompt reads its line back while it is written: each slot named for
-// what it holds, the bond when two expressions join, the words the canvas
-// already holds, and anything no slot read. It is the same slot reader the
-// canvas lays out (line-anatomy.ts), so the prompt and the canvas agree.
+// The Spw prompt answers the line at the caret with one quiet line, only
+// when there is something worth saying: the bond when two expressions join,
+// the words the canvas already holds (each one a way to the node), or that no
+// slot reads it. The slots themselves are on the canvas and in the heading's
+// form; repeating them here was noise. It uses the slot reader the canvas
+// lays out (line-anatomy.ts), so the prompt and the canvas agree.
 import { compoundOf, partsOf, readLineSlots } from "./line-anatomy";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 
@@ -18,17 +20,10 @@ function lineAtCaret(field: Field): string {
   return text.slice(start, end === -1 ? undefined : end).trim();
 }
 
-/** One expression's slots as rows of (slot, value), in reading order. */
-function slotRows(expression: string): Array<[string, string]> {
+/** Whether any slot reads the expression. */
+function isRead(expression: string): boolean {
   const slots = readLineSlots(expression);
-  const rows: Array<[string, string]> = [];
-  if (slots.charge) rows.push(["charge", slots.charge]);
-  if (slots.word) rows.push(["word", slots.word]);
-  if (slots.mode) rows.push(["mode", `[${slots.mode}]`]);
-  if (slots.body) rows.push(["definition", partsOf(slots.body).join(" · ")]);
-  if (slots.scene) rows.push(["scene", `(${slots.scene})`]);
-  if (slots.concept) rows.push(["concept", `<${slots.concept}>`]);
-  return rows;
+  return Boolean(slots.word || slots.mode || slots.body || slots.scene || slots.concept);
 }
 
 /** The bare words a line names, for matching against what the canvas holds. */
@@ -45,14 +40,33 @@ function canvasWords(): Set<string> {
     .filter(Boolean));
 }
 
-function appendRows(list: HTMLDListElement, rows: Array<[string, string]>): void {
-  for (const [slot, value] of rows) {
-    const term = list.appendChild(document.createElement("dt"));
-    term.textContent = slot;
-    const detail = list.appendChild(document.createElement("dd"));
-    detail.textContent = value;
-    detail.dataset.slot = slot;
+/** The node a canvas word names, to go to it. */
+function nodeGroupFor(word: string): HTMLElement | null {
+  for (const group of document.querySelectorAll<HTMLElement>("g.node-group[data-node-name]")) {
+    const name = (group.dataset.nodeName ?? "").replace(/^[<(]|[>)]$/g, "").trim();
+    if (name === word) return group;
   }
+  return null;
+}
+
+/**
+ * The prompt's form, as a mode on its heading: spw[line], spw[join] for two
+ * expressions bonded, spw[lines] for more than one line, spw[unread] when no
+ * slot reads it, and plain spw while it is empty.
+ */
+function formOf(field: Field, line: string, read: boolean): string {
+  const lines = field.value.split("\n").filter(text => text.trim()).length;
+  if (!lines) return "";
+  if (lines > 1) return "lines";
+  if (!read) return "unread";
+  return compoundOf(line) ? "join" : "line";
+}
+
+function renderForm(field: Field, line: string, read: boolean): void {
+  const heading = document.querySelector<HTMLElement>("[data-role=spw-form]");
+  if (!heading) return;
+  const form = formOf(field, line, read);
+  heading.textContent = form ? `spw[${form}]` : "spw";
 }
 
 export function renderLineReading(field: Field): void {
@@ -60,23 +74,33 @@ export function renderLineReading(field: Field): void {
   if (!reading) return;
   const line = lineAtCaret(field);
   reading.replaceChildren();
-  reading.hidden = !line;
-  if (!line) return;
+  if (!line) {
+    renderForm(field, line, false);
+    return;
+  }
 
   const compound = compoundOf(line);
   const sides = compound ? [compound.left, compound.right] : [line];
-  const list = reading.appendChild(document.createElement("dl"));
-  sides.forEach((side, index) => {
-    if (index === 1 && compound) appendRows(list, [["bond", `${compound.mark} ${BOND_NAMES[compound.mark] ?? "join"}`]]);
-    appendRows(list, slotRows(side));
-  });
+  const read = sides.some(isRead);
+  const say = (text: string) => reading.append(document.createTextNode(text));
 
+  if (compound) say(`${compound.mark} ${BOND_NAMES[compound.mark] ?? "join"}`);
   const held = canvasWords();
   const echoes = [...new Set(sides.flatMap(wordsOf))].filter(word => held.has(word));
-  if (echoes.length) appendRows(list, [["on the canvas", echoes.join(" · ")]]);
-  if (!list.querySelector("dd[data-slot]:not([data-slot='on the canvas'])")) {
-    appendRows(list, [["unread", line]]);
+  if (echoes.length) {
+    if (compound) say(" · ");
+    say("on the canvas: ");
+    echoes.forEach((word, index) => {
+      if (index) say(" ");
+      const go = reading.appendChild(document.createElement("button"));
+      go.type = "button";
+      go.textContent = word;
+      go.title = `Go to ${word} on the canvas`;
+      go.onclick = () => nodeGroupFor(word)?.focus({ preventScroll: true });
+    });
   }
+  if (!read) say("unread");
+  renderForm(field, line, read);
 }
 
 /** Read the line at the caret as it changes; wired once per field. */

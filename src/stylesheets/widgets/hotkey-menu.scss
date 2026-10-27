@@ -39,8 +39,7 @@
     border: none;
     background: none;
     color: var(--mainmenu-text-color);
-    /* No box per row: the list's own ground holds them. */
-    outline: none;
+    outline: thin solid var(--standard-outline);
     cursor: pointer;
     font-weight: bold;
     transition: background-color .1s;
@@ -48,22 +47,29 @@
     &:hover {
       background: rgba(245, 222, 179, 0.12);
     }
+    /* Focus is a ring, for the keyboard only: a tapped toggle keeps focus, and
+       a filled button would hide its state and fight the hover. */
     &:focus {
-      background: var(--accent-color-main);
-      color: #222;
+      outline-color: var(--standard-outline);
     }
-    &[aria-pressed="false"] {
-      color: rgba(245, 222, 179, 0.55);
+    &:focus-visible {
+      outline: 2px solid var(--accent-color-main);
+      outline-offset: 1px;
     }
   }
+  /* A toggle's state is a small box beside its name: lightly filled when on,
+     outlined when off; the name keeps full contrast either way. */
   .keystroke-state {
     flex: 0 0 auto;
     margin-left: .5rem;
+    padding: 0 .35em;
     font-size: .8em;
     font-weight: normal;
-    opacity: .7;
+    border: thin solid currentColor;
   }
   button[aria-pressed="true"] .keystroke-state {
+    background: rgba(245, 222, 179, .25);
+    border-color: var(--accent-color-main);
     color: var(--accent-color-main);
   }
   ul {
@@ -118,23 +124,25 @@
     max-width: calc(100vw - 7rem - .5rem);
     box-sizing: border-box;
     padding: .25rem;
-    width: calc(100vw - 7rem - .5rem);
+    /* The list's containing block is the [...] box, so without a width it
+       would shrink to its narrowest word. */
+    width: max-content;
     li {
       white-space: normal;
       align-items: center;
-      padding: 0 .25rem;
+      padding: .15rem .25rem;
       .keystroke-category {
-        flex: 0 0 4rem;
         margin-right: .25rem;
         font-size: .65rem;
       }
       button {
-        flex: 1 1 auto;
+        flex: 0 0 auto;
         font-size: .85rem;
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        text-align: left;
+        /* A border, not an outline: the row would clip an outline. */
+        outline: none;
+        border: thin solid var(--standard-outline);
       }
     }
   }

@@ -5,7 +5,7 @@
   align-items: center;
   color: var(--spw-container-text-color);
   background: #222;
-  padding: .75rem;
+  padding: 1rem 1.25rem;
   position: absolute;
   &:focus {
     outline: thick solid var(--accent-color-main);
@@ -35,14 +35,21 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    padding: 0;
     & > span {
+      padding: 0;
       text-align: start;
     }
   }
 
-  #parse-spw {
-    align-self: flex-start;
-    margin: 0;
+  /* run at one end, clear at the other. */
+  [data-role=spw-actions] {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    button {
+      margin: 0;
+    }
   }
 
   [data-role=spw-hint] {
@@ -50,25 +57,6 @@
     font-family: monospace;
     font-size: 0.85rem;
     opacity: 0.75;
-  }
-
-  [data-role=spw-prime-controls] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-
-    button {
-      margin: 0;
-      padding: 0.55rem 0.8rem;
-      font-size: 0.8rem;
-      letter-spacing: 0.03em;
-    }
-
-    button[data-active=true] {
-      border-color: var(--accent-color-main);
-      color: var(--accent-color-main);
-      background: rgba(255, 255, 255, 0.06);
-    }
   }
 
   [data-role=spw-prime-context] {
@@ -141,31 +129,43 @@
 /* The reading: slot names in one column, what each holds in the next, on the
    panel's content edge. */
 #spw-reading {
-  dl {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: .15rem .75rem;
-    margin: .5rem 0;
-    font-family: monospace;
-    font-size: .85rem;
-  }
-  dt {
-    color: rgba(245, 222, 179, .55);
-  }
-  dd {
+  /* One quiet line, its height kept so the panel never jumps as it fills. */
+  margin: 0;
+  min-height: 1.4em;
+  font-family: monospace;
+  font-size: .8rem;
+  color: rgba(245, 222, 179, .6);
+  overflow-wrap: anywhere;
+  button {
     margin: 0;
+    padding: 0 .15em;
+    border: none;
+    background: none;
     color: var(--accent-color-main);
-    overflow-wrap: anywhere;
-  }
-  dd[data-slot="unread"] {
-    color: rgba(245, 222, 179, .55);
-    font-style: italic;
+    font: inherit;
+    text-decoration: underline dotted;
+    cursor: pointer;
   }
 }
 
 @media (max-width: 40rem) {
   #spw-mode-container {
     align-items: stretch;
-    padding: .5rem;
+    padding: .75rem 1rem;
   }
+}
+
+/* Spw rests centered, as a stage, with the focal mark at its bottom-left
+   corner as its handle (focal-point.ts restFocalPoint); its width is the
+   frame's on a phone. */
+#mode-container > #spw-mode-container {
+  width: min(40rem, 90vw);
+  box-sizing: border-box;
+}
+#spw-container #spw-parse-field {
+  width: 100%;
+  box-sizing: border-box;
+}
+#spw-container [data-role=spw-form] {
+  font-family: monospace;
 }

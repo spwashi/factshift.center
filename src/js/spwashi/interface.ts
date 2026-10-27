@@ -289,7 +289,7 @@ export function ensureSpwashiInterface(): FactshiftAppState {
   spwashi.ui ??= {} as FactshiftAppState["ui"]
   spwashi.nodeInput ??= {} as FactshiftNodeInputSurface
   spwashi.editorState ??= {} as FactshiftEditorStateSurface
-  spwashi.superpower ??= { name: 'hyperlink', intent: 1 }
+  spwashi.superpower ??= { name: '', intent: 1 }
 
   spwashi.callbacks.acknowledgeLonging ??= noop
   spwashi.callbacks.arrowRight ??= noop
