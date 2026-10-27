@@ -54,7 +54,6 @@ label[for=mode-selector], #mode-selector {
     & > li {
       & > button {
         display: inline-flex;
-        flex-direction: column;
         align-items: center;
         justify-content: center;
         width: 5rem;
@@ -64,13 +63,6 @@ label[for=mode-selector], #mode-selector {
         color: var(--mainmenu-text-color);
         cursor: pointer;
         font-family: monospace;
-        &::after {
-          content: attr(data-action-label);
-          display: block;
-          font-size: 0.65rem;
-          font-weight: normal;
-          opacity: 0.8;
-        }
         &:focus {
           border: .5rem solid var(--mainmenu-text-color);
           z-index: 2;

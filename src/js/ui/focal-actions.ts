@@ -17,9 +17,9 @@ export function focalNextAction(): { verb: string; label: string; phrase: string
   return { verb: 'menu', label: 'Open menu', phrase: 'menu' };
 }
 
-function setPressed(button: HTMLButtonElement, open: boolean, name: string): void {
+function setPressed(button: HTMLButtonElement, open: boolean, name: string, face?: string): void {
   const label = open ? `Close ${name.toLowerCase()}` : `Open ${name.toLowerCase()}`;
-  button.textContent = open ? 'Close' : name;
+  button.textContent = face ?? (open ? 'Close' : name);
   button.setAttribute('aria-expanded', String(open));
   button.setAttribute('aria-label', label);
   button.title = label;
@@ -27,9 +27,7 @@ function setPressed(button: HTMLButtonElement, open: boolean, name: string): voi
 
 /** Name the next open or close on the focal mark, the mode list, and the shortcut list. */
 export function syncFocalActions(): void {
-  const { phrase, label } = focalNextAction();
-  const action = document.getElementById('focal-action');
-  if (action) action.textContent = phrase;
+  const { label } = focalNextAction();
 
   const focal = document.getElementById('focal-square');
   if (focal) {
@@ -46,7 +44,7 @@ export function syncFocalActions(): void {
   }
   const keys = document.querySelector<HTMLButtonElement>('#hotkey-menu-toggle');
   if (keys) {
-    setPressed(keys, depth === HOTKEY_OPTION, 'Shortcuts');
+    setPressed(keys, depth === HOTKEY_OPTION, 'Shortcuts', '[...]');
   }
 
   const openMode = document.body.dataset.mode ?? '';
@@ -54,7 +52,6 @@ export function syncFocalActions(): void {
     const mode = button.closest<HTMLElement>('[data-mode-action]')?.dataset.modeAction ?? '';
     const open = mode !== '' && mode === openMode;
     const word = open ? 'Close' : 'Open';
-    button.dataset.actionLabel = open ? 'close' : 'open';
     button.setAttribute('aria-pressed', String(open));
     button.setAttribute('aria-label', `${word} ${mode}`);
     button.title = `${word} ${mode}`;
