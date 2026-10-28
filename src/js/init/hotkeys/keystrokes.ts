@@ -24,6 +24,7 @@ import { isStageMoved, resetStageView } from "../../simulation/pinch";
 import { applyNodeVerb, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
 import { openNameEditor } from "../../simulation/editable-node";
+import { saveStatus } from "../../ui/save-state";
 import { getNameWord, setNameWord } from "../../simulation/nodes/data/names";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/simulation-state";
@@ -184,6 +185,9 @@ function editNameWord(): void {
 const forceRow = (name: Parameters<typeof toggleForce>[0], noun: string) => () => (isForceEnabled(name) ? `${noun} off` : `${noun} on`);
 
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
+  // ── the menu: first, a row of its own ──
+  { family: 'menu', shortcut: '[', categories: ['this'], title: 'menu', callback: toggleMainMenu },
+
   // ── the selection: its verbs, while there is one ──
   { family: 'selection', categories: selectedCount, title: 'linked in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
   { family: 'selection', categories: selectedCount, title: 'linked to each other', when: () => selection().length > 2, callback: () => linkEachOther(selection()) },
@@ -209,7 +213,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'more', categories: ['nodes'], title: 'names', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
 
   // ── store: structure dimension (bone) ──
-  { family: 'store', shortcut: 's',  categories: ['nodes'], title: 'save',             when: hasNodes, callback: saveActiveNodes },
+  // Save says whether the canvas matches what this browser keeps.
+  { family: 'store', shortcut: 's',  categories: ['nodes'], title: 'save',             when: hasNodes, state: saveStatus, callback: saveActiveNodes },
   { family: 'store', shortcut: 'k',  categories: ['nodes'], title: 'empty canvas',     when: hasNodes, callback: clearActiveNodes },
   { family: 'store', shortcut: '-',  categories: ['nodes'], title: 'empty node cache', callback: askFirst('Clear the nodes this browser saved?', clearCachedNodes) },
   { family: 'store', shortcut: '\\', categories: ['nodes'], title: 'fresh interface',  callback: askFirst('Reset the interface and clear what this browser stored?', resetInterface) },
@@ -221,7 +226,6 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
 
   // ── interface: signal dimension (honk) — container pairs [ ] ──
   { family: 'interface', categories: ['this'], title: 'whole stage', when: isStageMoved, callback: resetStageView },
-  { family: 'interface', shortcut: '[', categories: ['this'], title: 'mode menu', callback: toggleMainMenu },
   { family: 'interface', shortcut: ']', categories: ['this'], title: 'reset handle', when: () => !isFocalPointHome(), callback: toggleFocalPoint },
   // The lens, the tool's gesture surface: named for what a press leaves.
   { family: 'interface', categories: ['this'], title: () => (isLensShown() ? 'lens hidden' : 'lens shown'), callback: () => toggleLens() },

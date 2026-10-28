@@ -2,7 +2,9 @@
 // menu. Steps go by where the controls sit, so a tool's submenus (its rows of
 // controls) are what ↑ and ↓ move between:
 //
-//   ↑ ↓   the nearest control above or below; a held slide keeps stepping
+//   ↑ ↓   the row above or below, at the control nearest the column the
+//         steps began in (as a text cursor keeps its column); a held slide
+//         keeps stepping
 //   ← →   along the row, crawling past its end onto the next row and past
 //         its start onto the row above; ← from the first control steps out
 //   tap   press the one stepped to (a field takes focus); with none, enter
@@ -16,6 +18,8 @@ const CONTROLS = 'button, input, select, textarea, a[href], [tabindex]:not([tabi
 const SLIDE_STEP = 32;
 
 let stepped: HTMLElement | null = null;
+// The column vertical steps keep: set by a step along a row or into the tool.
+let column: number | null = null;
 // A slide in progress: where it began, the steps taken, and what was stepped
 // before it (a slide taken back returns there).
 let slide: { anchorY: number; from: number; before: HTMLElement | null } | null = null;
@@ -83,9 +87,10 @@ const centerOf = (control: HTMLElement) => {
 };
 
 /**
- * The nearest control that way from the stepped one, or, with none, from the
- * nub itself: the first step goes from where the thumb is. Off the way's line
- * counts double, so a row's neighbor wins over a diagonal.
+ * The control that way from the stepped one, or, with none, from the nub
+ * itself: the first step goes from where the thumb is. Along a row it
+ * crawls; up and down it goes a row at a time, to the control nearest the
+ * kept column.
  */
 function neighbor(way: Way, from: HTMLElement | null = current()): HTMLElement | undefined {
   const controls = toolControls();
@@ -94,15 +99,24 @@ function neighbor(way: Way, from: HTMLElement | null = current()): HTMLElement |
   const origin = from ?? document.querySelector<HTMLElement>('#tool-lens');
   if (!origin) return undefined;
   const at = centerOf(origin);
+  if (way === 'up' || way === 'down') {
+    const rows = rowsOf(controls);
+    const index = from ? rows.findIndex(row => row.includes(from)) : -1;
+    const target = from
+      ? rows[index + (way === 'down' ? 1 : -1)]
+      : (way === 'up' ? [...rows].reverse().find(row => centerOf(row[0]).y < at.y) : rows.find(row => centerOf(row[0]).y > at.y));
+    if (!target) return undefined;
+    const x = column ?? at.x;
+    return target.reduce((best, control) => (Math.abs(centerOf(control).x - x) < Math.abs(centerOf(best).x - x) ? control : best));
+  }
+  // Sideways from the nub: the nearest control that way, off its line counting double.
   let best: HTMLElement | undefined;
   let bestScore = Infinity;
   for (const control of controls) {
-    if (control === from) continue;
     const { x, y } = centerOf(control);
-    const along = way === 'down' ? y - at.y : way === 'up' ? at.y - y : way === 'right' ? x - at.x : at.x - x;
-    const across = way === 'down' || way === 'up' ? Math.abs(x - at.x) : Math.abs(y - at.y);
+    const along = way === 'right' ? x - at.x : at.x - x;
     if (along <= 4) continue;
-    const score = along + across * 2;
+    const score = along + Math.abs(y - at.y) * 2;
     if (score < bestScore) {
       bestScore = score;
       best = control;
@@ -117,7 +131,11 @@ export const stepName = (way: Way): string => labelOf(neighbor(way));
 /** Step that way; false when there is nothing there. */
 export function stepTool(way: Way): boolean {
   const next = neighbor(way);
-  if (next) mark(next);
+  if (next) {
+    // A step along a row (or the first step in) sets the column; up and down keep it.
+    if (way === 'left' || way === 'right' || column === null) column = centerOf(next).x;
+    mark(next);
+  }
   return Boolean(next);
 }
 
@@ -168,6 +186,7 @@ export function enterTool(): boolean {
     nearest.focus({ preventScroll: true });
   } else {
     mark(nearest);
+    column = centerOf(nearest).x;
   }
   return true;
 }
@@ -191,5 +210,6 @@ export const steppedName = (): string => labelOf(current() ?? undefined);
 export function stepOut(): boolean {
   if (!current()) return false;
   mark(null);
+  column = null;
   return true;
 }

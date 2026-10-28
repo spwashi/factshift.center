@@ -46,8 +46,18 @@ const DEFAULT_NODE_COUNT = 13;
 const DEFAULT_LINK_STRENGTH = 0.1;
 
 type ReflexHandler = () => unknown;
-/** A reflex: its label, what it does, and what it is set to now (a toggle's on or off, a cycle's value). */
-type ReflexEntry = [label: string, handler: ReflexHandler, state?: () => string];
+/**
+ * A reflex: its label, what it does, what it is set to now (a toggle's on or
+ * off, a cycle's value), and what a press would make of its card's value
+ * ("→ −130"), so a mutation can be read before it is made.
+ */
+type ReflexEntry = [label: string, handler: ReflexHandler, state?: () => string, outcome?: () => string];
+
+/** A number as the panel writes it: −10k, −1.5k, 120. */
+const shortNumber = (value: number): string => {
+  const rounded = Math.round(value);
+  return Math.abs(rounded) >= 1000 ? `${Math.round(rounded / 100) / 10}k` : String(rounded);
+};
 /**
  * A card of reflexes: its title, the value it changes (shown beside the
  * title, so a press is answered), and its reflexes in one row or in labelled
@@ -447,7 +457,8 @@ export function initializeReflexMode(): void {
           },
         ],
         [
-          '*13',
+          // It multiplies by ten; the label said 13 (factshift.com's too).
+          '*10',
           () => {
             forces.charge = (forces.charge ?? 0) * 10;
             reinitSpwashi();
@@ -544,10 +555,11 @@ export function initializeReflexMode(): void {
            ]
   };
   // Top to bottom (the panel stacks its cards from the bottom up, so the
-  // last here is the first seen): motion, size, charge, and lore by the thumb.
-  // Size reads smaller, reset, larger; charge's set and nudge share one
-  // number line; lore is mirrored around its middle, creation and entropy at
-  // the ends.
+  // last here is the first seen): lore, motion, size, and charge by the
+  // thumb, where its mutations are played. Size reads smaller, reset,
+  // larger; charge's set and nudge share one number line; lore is mirrored
+  // around its middle, creation and entropy at the ends. Each mutation shows
+  // what it would make of the value before it is pressed.
   const chargeReflexes: ReflexCard = {
     title: 'charge',
     state: () => String(forces.charge ?? 0),
@@ -557,13 +569,33 @@ export function initializeReflexMode(): void {
       { label: 'nudge', reflexes: chargeTweakReflexes.reflexes },
     ],
   };
-  radiusReflexes.reflexes = inOrder(radiusReflexes.reflexes, ['/=2.3', '=10', '*=3.2']);
+  const charge = () => forces.charge ?? 0;
+  const nudged: Record<string, (value: number) => number> = {
+    '-100': value => value - 100,
+    '-10': value => value - 10,
+    '*-1': value => -value,
+    '+10': value => value + 10,
+    '*10': value => value * 10,
+  };
+  chargeReflexes.rows![1].reflexes = chargeReflexes.rows![1].reflexes.map(([label, handler]) =>
+    [label, handler, undefined, () => `→ ${shortNumber(nudged[label]?.(charge()) ?? charge())}`] as ReflexEntry);
+  const meanRadius = () => {
+    const nodes = getNodeCollection();
+    return nodes.length ? nodes.reduce((sum, node) => sum + (node.r ?? 0), 0) / nodes.length : 0;
+  };
+  const resized: Record<string, (value: number) => number> = {
+    '/=2.3': value => value / 2.3,
+    '=10': () => 10,
+    '*=3.2': value => value * 3.2,
+  };
+  radiusReflexes.reflexes = inOrder(radiusReflexes.reflexes, ['/=2.3', '=10', '*=3.2']).map(([label, handler]) =>
+    [label, handler, undefined, () => `r ${Math.round(resized[label]?.(meanRadius()) ?? meanRadius())}`] as ReflexEntry);
   loreReflexes.reflexes = inOrder(loreReflexes.reflexes, ['boon', 'bone', 'bonk', 'lore', 'honk', 'boof', 'bane']);
   const reflexes: ReflexCard[] = [
-    loreReflexes,
     chargeReflexes,
     radiusReflexes,
     forceReflexes,
+    loreReflexes,
   ];
   const reflexContainer = document.querySelector<HTMLElement>('#reflexes');
   if (!reflexContainer) {
@@ -606,10 +638,14 @@ export function initializeReflexMode(): void {
       }
       const buttonContainer = line.appendChild(document.createElement('div'));
       buttonContainer.classList.add('action-group');
-      row.reflexes.forEach(([label, handler, entryState]) => {
+      row.reflexes.forEach(([label, handler, entryState, outcome]) => {
         const button = buttonContainer.appendChild(document.createElement('button'));
         button.type = 'button';
         button.append(label);
+        if (outcome) {
+          const value = button.appendChild(document.createElement('small'));
+          refreshers.push(() => { value.textContent = outcome(); });
+        }
         if (entryState) {
           const value = button.appendChild(document.createElement('small'));
           refreshers.push(() => {

@@ -5,12 +5,14 @@ import {acknowledgeSpwashiLonging} from "../../../spwashi/callbacks";
 import {getSpwashiSocket} from "../../../spwashi/integration";
 import {refreshSpwashiNodeInputs} from "../../../spwashi/node-input";
 import {setSpwashiItem} from "../../../spwashi/storage";
+import { markSaved } from "../../../ui/save-state";
 
 export function saveActiveNodes() {
   const nodes = getAllNodes();
   forEachNode(NODE_MANAGER.cacheNode);
   setSpwashiItem('parameters.nodes-input', nodes);
   setSpwashiItem('parameters.nodes-input-map-fn-string', 'data => data');
+  markSaved();
   refreshSpwashiNodeInputs();
 
   const socket = getSpwashiSocket();

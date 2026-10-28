@@ -39,6 +39,11 @@ const keyOf = (option: FactshiftKeystrokeOption, index: number): string =>
  * to another. Rows are listed only while a verb in them can act. The list is
  * rebuilt after a press, and focus stays on its row.
  */
+// The row last pressed, lit for a moment after the list rebuilds, so a tap
+// on a phone is seen to land.
+let pressed: { row: string; at: number } | null = null;
+const PRESSED_MS = 700;
+
 export function initHotkeyButtons(): void {
   const keystrokeOptions = document.querySelector<HTMLElement>('#keystroke-options');
   if (!keystrokeOptions) {
@@ -116,9 +121,18 @@ export function initHotkeyButtons(): void {
         swiped = false;
         return;
       }
+      pressed = { row: family, at: performance.now() };
+      button.setAttribute('data-pressed', '');
       callback?.();
       refreshKeystrokeStates();
     };
+    if (pressed?.row === family) {
+      const left = PRESSED_MS - (performance.now() - pressed.at);
+      if (left > 0) {
+        button.setAttribute('data-pressed', '');
+        setTimeout(() => button.removeAttribute('data-pressed'), left);
+      }
+    }
     button.addEventListener('keydown', (event) => {
       if (members.length < 2) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {

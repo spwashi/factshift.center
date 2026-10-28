@@ -11,6 +11,7 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSelection } from "../../simulation/selection";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import { sayInNodePanel } from "../../ui/node-panel";
+import { markSaved } from "../../ui/save-state";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 import { getSpwashiItem, setSpwashiItem } from "../../spwashi/storage";
 import type {
@@ -234,6 +235,7 @@ export function initializeDirectMode(): void {
         'parameters.nodes-input',
         nodes.map(duplicateNode),
       );
+      markSaved();
       sayInNodePanel(`saved ${nodes.length} in this browser`);
     },
   )) {

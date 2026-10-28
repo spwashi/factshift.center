@@ -43,9 +43,19 @@
     cursor: pointer;
     font-weight: bold;
     transition: background-color .1s;
-    /* Hover is a hint; focus and a toggle's state carry the weight. */
-    &:hover {
-      background: rgba(245, 222, 179, 0.12);
+    /* Hover is a hint; focus and a toggle's state carry the weight. Only
+       where a pointer hovers: a phone keeps it after a tap. */
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(245, 222, 179, 0.12);
+      }
+    }
+    /* A press is seen: filled while held, and lit a moment after it lands
+       (hotkey-buttons.ts keeps it through the list's rebuild). */
+    &:active,
+    &[data-pressed] {
+      background: rgba(245, 222, 179, 0.28);
+      transition: none;
     }
     /* Focus is a ring, for the keyboard only: a tapped toggle keeps focus, and
        a filled button would hide its state and fight the hover. */

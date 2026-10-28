@@ -385,6 +385,11 @@ export function projectLineAnatomy(line: string): number {
       node.fx = before.fx;
       node.fy = before.fy;
     }
+    // A node a hand resized (a pinch, the ring, a reflex) keeps its size.
+    if (before && typeof before.r === "number" && before.r !== node.r) {
+      node.r = before.r;
+      node.mass = undefined;
+    }
   }
   const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
   replaceNodeCollection([...retainedNodes, ...projected]);
