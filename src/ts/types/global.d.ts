@@ -270,6 +270,8 @@ export interface FactshiftParameters {
     }
     charge?: number
     _charge?: number
+    /** A multiplier on every relation's link pull (1 = each relation's own) */
+    linkScale?: number
     boundingBox?: boolean
     [key: string]: unknown
   }

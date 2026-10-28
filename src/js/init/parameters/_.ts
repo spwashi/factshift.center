@@ -16,6 +16,7 @@ import {fy}             from "./options/fy";
 import {height}         from "./options/height";
 import {intent}         from "./options/intent";
 import {linkStrength}   from "./options/linkStrength";
+import {linkPull}       from "./options/linkPull";
 import {linkStyle}      from "./options/linkStyle";
 import {mode}           from "./options/mode";
 import {names}          from "./options/names";
@@ -51,6 +52,7 @@ export const parameterList: ParameterLoader[] = [
   height,
   intent,
   linkStrength,
+  linkPull,
   linkStyle,
   mode,
   names,

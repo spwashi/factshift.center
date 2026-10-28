@@ -25,18 +25,29 @@
   .card {
     background: var(--form-background);
   }
+  /* Three levels, each its own look when scanning: a card's title is a
+     shaded band, small capitals on the left and its state or toggle on the
+     right; a row's label is a dim divider with a hairline; the controls are
+     outlined squares. */
   .card-header {
     display: flex;
-    justify-content: center;
-    align-items: baseline;
+    justify-content: space-between;
+    align-items: center;
     gap: .6em;
-    padding: .2rem .5rem;
-    font-size: .75rem;
-    letter-spacing: .06em;
+    padding: .3rem .6rem;
+    background: rgba(245, 222, 179, .09);
+    border-bottom: thin solid var(--standard-outline);
+    font-size: .7rem;
+    font-weight: bold;
+    letter-spacing: .14em;
+    text-transform: uppercase;
   }
   .node-panel-state {
+    font-weight: normal;
+    letter-spacing: normal;
+    text-transform: none;
     font-variant-numeric: tabular-nums;
-    opacity: .65;
+    opacity: .7;
   }
   .card-body {
     display: flex;
@@ -91,6 +102,51 @@
     }
     &:focus-visible {
       outline: thick solid var(--mainmenu-text-color);
+    }
+  }
+  /* The feel card's toggle: a small chip in its header, barred when on. */
+  .card-header .node-feel-toggle {
+    min-width: 0;
+    height: auto;
+    padding: .05rem .4rem;
+    font-size: .65rem;
+    font-weight: normal;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  /* The feel: each row's name above its words, the chosen one barred. */
+  .node-feels {
+    gap: .65rem;
+  }
+  .node-feel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .25rem;
+    /* The row's label: a dim divider, the line running on to the right. */
+    span {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      font-size: .65rem;
+      font-style: italic;
+      opacity: .6;
+      &::after {
+        content: "";
+        flex: 1;
+        border-top: thin solid currentColor;
+        opacity: .5;
+      }
+    }
+    .action-group {
+      flex-wrap: nowrap;
+    }
+    button {
+      /* Even when a choice is one digit (as a parameter, "0" or "1"). */
+      min-width: 2.5rem;
+      height: 2.25rem;
+      padding: 0 .45rem;
+      font-size: .7rem;
     }
   }
   [data-role=node-said] {

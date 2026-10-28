@@ -272,7 +272,8 @@ function setLinkForce(
       // by a pinch or the ring pushes what it is linked to outward instead of
       // swallowing it; at the usual sizes the relation's length holds.
       .distance(link => Math.max(pullOf(link).distance, radiusOf(link.source) + radiusOf(link.target) + LINK_GAP))
-      .strength(link => pullOf(link).strength)
+      // The motion card's link pull scales every relation's (physics-params.ts).
+      .strength(link => pullOf(link).strength * (getAppState().parameters.forces.linkScale ?? 1))
   )
 }
 

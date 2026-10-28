@@ -16,18 +16,28 @@
   .card {
     background: var(--form-background);
   }
+  /* A card's title is a shaded band, small capitals on the left and its
+     value on the right, apart from the rows and their labels (node-mode.scss
+     reads the same). */
   .card-header {
     display: flex;
-    justify-content: center;
-    align-items: baseline;
+    justify-content: space-between;
+    align-items: center;
     gap: .6em;
-    padding: .2rem .5rem;
-    font-size: .75rem;
-    letter-spacing: .06em;
+    padding: .3rem .6rem;
+    background: rgba(245, 222, 179, .09);
+    border-bottom: thin solid var(--standard-outline);
+    font-size: .7rem;
+    font-weight: bold;
+    letter-spacing: .14em;
+    text-transform: uppercase;
   }
   .reflex-state {
+    font-weight: normal;
+    letter-spacing: normal;
+    text-transform: none;
     font-variant-numeric: tabular-nums;
-    opacity: .65;
+    opacity: .7;
   }
   .card-body {
     display: flex;
@@ -48,7 +58,8 @@
   }
   .reflex-row-label {
     font-size: .65rem;
-    opacity: .65;
+    font-style: italic;
+    opacity: .6;
     text-align: end;
     padding-inline-end: .4rem;
   }

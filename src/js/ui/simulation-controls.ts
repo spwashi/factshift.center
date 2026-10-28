@@ -8,6 +8,7 @@ import {
 } from "../spwashi/simulation-state";
 import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
 import { isMotionPaused, sayInNodePanel, setMotionPaused, syncMotionState, watchNodePanel } from "./node-panel";
+import { initPhysicsParams } from "./physics-params";
 
 function getControlButton(
   controls: Element,
@@ -79,6 +80,7 @@ export function initializeForceSimulationControls(): void {
     sayInNodePanel(`${getAllNodes().length - before} more, selected`);
   };
 
+  initPhysicsParams();
   watchNodePanel();
   syncMotionState();
 }

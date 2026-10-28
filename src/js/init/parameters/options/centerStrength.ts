@@ -1,6 +1,9 @@
-export function centerStrength(searchParameters: URLSearchParams) {
-  if (searchParameters.has('centerStrength')) {
+import { getSpwashiForces } from "../../../spwashi/parameters";
 
+export function centerStrength(searchParameters: URLSearchParams) {
+  const forces = getSpwashiForces();
+  if (searchParameters.has('centerStrength')) {
+    forces.centerStrength = Number(searchParameters.get('centerStrength') || 0);
   }
-  return ['centerStrength', undefined];
+  return ['centerStrength', forces.centerStrength];
 }
