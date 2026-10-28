@@ -2,8 +2,10 @@
 // [ ] mode drawn as a frame around it, the parts of its { } definition held to
 // it, its < > concept pulling outward, and its ( ) scene as a field nearby. A
 // part that is itself an expression is laid out the same way, so a body inside
-// a body reads as a frame inside a frame. Two lines joined by a mark (~ ^ & @)
-// sit side by side, tied by the bond the mark names.
+// a body reads as a frame inside a frame. Two lines joined by a mark (~ ^ & @),
+// spaced or not, sit side by side, tied by the bond the mark names: so
+// ecestudent@ece.120~?[transistors work.how] reads as a student situated in a
+// course (@), holding open (~) a wonder (?) about how transistors work.
 //
 // Workbench relation: harmony. The slots are read the way spwashi.com's slot
 // reader reads them (public/js/semantic/expression-query.js); the names are the
@@ -25,7 +27,9 @@ export const ANATOMY_KIND = "anatomy";
 
 const VALENCE = "bone|boon|bane|bonk|honk";
 const LEADING_CHARGE = new RegExp(`^((?:${VALENCE})(?:\\.(?:${VALENCE}))*)(?:\\s+|(?=\\[))`);
-const BONDS: Record<string, string> = { "~": "induct", "^": "project", "&": "subject", "@": "perspective" };
+// The joins' names, as the operator table has them (.spw/language/
+// operator-namespace-alignment.spw; the workbench's names).
+const BONDS: Record<string, string> = { "~": "potential", "^": "ascension", "&": "subject", "@": "perspective" };
 
 export interface LineSlots {
   charge: string;
@@ -151,7 +155,8 @@ export function editLine(
     const [side, ...rest] = segments;
     const left = side === "a" ? editLine(compound.left, rest, edit) : compound.left;
     const right = side === "b" ? editLine(compound.right, rest, edit) : compound.right;
-    return `${left} ${compound.mark} ${right}`;
+    const space = compound.spaced ? " " : "";
+    return `${left}${space}${compound.mark}${space}${right}`;
   }
   const slots = readLineSlots(line);
   const separator = separatorOf(slots.body);
@@ -171,12 +176,33 @@ export function editLine(
 /** An anatomy node's place: the path segments after "anatomy". */
 export const segmentsOf = (id: unknown): string[] => String(id ?? "").split(":").slice(1);
 
-/** Two whole lines joined by a spaced mark, or null. */
-export function compoundOf(line: string): { left: string; mark: string; right: string } | null {
-  const parts = splitTopLevel(line, /^\s[~^&@]\s/);
-  if (parts.length !== 2) return null;
-  const mark = line.slice(parts[0].length).trim()[0];
-  return { left: parts[0], mark, right: parts[1] };
+/**
+ * Two lines joined by a mark (~ ^ & @), or null: the last mark outside every
+ * brace and quote, so a chain groups to the left (a@b~c is (a@b)~c). Spaced
+ * or not; a mark with nothing before it (a handle, @name) or ~> (an ordered
+ * separator) joins nothing.
+ */
+export function compoundOf(line: string): { left: string; mark: string; right: string; spaced: boolean } | null {
+  const closers: Record<string, string> = { "(": ")", "[": "]", "{": "}", "<": ">" };
+  const open: string[] = [];
+  let quote = "";
+  let at = -1;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (quote) {
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "`") quote = char;
+    else if (closers[char]) open.push(closers[char]);
+    else if (open.length && char === open[open.length - 1]) open.pop();
+    else if (!open.length && "~^&@".includes(char) && !(char === "~" && line[i + 1] === ">")) {
+      if (line.slice(0, i).trim() && line.slice(i + 1).trim()) at = i;
+    }
+  }
+  if (at < 0) return null;
+  const spaced = line[at - 1] === " " || line[at + 1] === " ";
+  return { left: line.slice(0, at).trim(), mark: line[at], right: line.slice(at + 1).trim(), spaced };
 }
 
 const isExpression = (text: string): boolean => /[[{<]/.test(text);
@@ -188,6 +214,8 @@ export interface Anatomy {
   links: FactshiftSimulationLink[];
   regions: FactshiftRegion[];
   root: string;
+  /** The word at a chain's far end (a@b~c: c's), where the next join ties on; a single line's is its root. */
+  tail?: string;
 }
 
 /**
@@ -236,10 +264,12 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       links: [
         ...left.links,
         ...right.links,
-        { source: left.root, target: right.root, strength: 0.3, colorindex: 5, kind: `${ANATOMY_KIND} + bond`, bond: BONDS[compound.mark] ?? compound.mark },
+        // A chain ties each piece to the next: a —@— b —~— c.
+        { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: 5, kind: `${ANATOMY_KIND} + bond`, bond: BONDS[compound.mark] ?? compound.mark },
       ],
       regions: [...left.regions, ...right.regions],
       root: left.root,
+      tail: right.tail ?? right.root,
     };
   }
 

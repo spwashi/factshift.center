@@ -7,7 +7,8 @@
 import { compoundOf, partsOf, readLineSlots } from "./line-anatomy";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 
-const BOND_NAMES: Record<string, string> = { "~": "induct", "^": "project", "&": "subject", "@": "perspective" };
+// The joins' names, as the operator table has them (line-anatomy.ts too).
+const BOND_NAMES: Record<string, string> = { "~": "potential", "^": "ascension", "&": "subject", "@": "perspective" };
 const READ_DELAY_MS = 150;
 
 type Field = HTMLInputElement | HTMLTextAreaElement;

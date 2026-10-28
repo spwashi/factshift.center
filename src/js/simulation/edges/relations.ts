@@ -50,9 +50,17 @@ export function relationOf(link: FactshiftSimulationLink): Relation {
   return 'other';
 }
 
+// A join's own dash, by what it does: potential holds a path open (dashed),
+// ascension lifts (dotted); perspective and subject bind (solid).
+const BOND_DASH: Record<string, string> = { potential: '7 5', ascension: '2 4' };
+
 /** The pull a link exerts: its relation's, or, for a link from elsewhere, its own strength. */
 export function pullOf(link: FactshiftSimulationLink): Pull {
   const relation = relationOf(link);
+  if (relation === 'bond') {
+    const bond = String((link as { bond?: string }).bond ?? '');
+    return { ...RELATIONS.bond, dash: BOND_DASH[bond] ?? RELATIONS.bond.dash };
+  }
   if (relation !== 'other') return RELATIONS[relation];
   return { ...RELATIONS.other, strength: link.strength ?? RELATIONS.other.strength };
 }
@@ -74,7 +82,17 @@ export function describeLink(link: FactshiftSimulationLink): string {
     case 'stages': return `${s} is staged in ${t}: a loose tie`;
     case 'goes': return `${s} goes toward ${t}: a loose tie`;
     case 'charges': return `${t} charges ${s}: held tight`;
-    case 'bond': return `${s} ${String((link as { bond?: string }).bond ?? 'joins')} ${t}: two expressions joined`;
+    case 'bond': {
+      // In the operator table's words (.spw/language/operator-namespace-alignment.spw).
+      const bond = String((link as { bond?: string }).bond ?? '');
+      const reading: Record<string, string> = {
+        perspective: `${s} @ ${t}: the viewer situated at the subject`,
+        potential: `${s} ~ ${t}: a path held open, not collapsed`,
+        ascension: `${s} ^ ${t}: lifted into a relation to look at`,
+        subject: `${s} & ${t}: the focus of a relation, bound`,
+      };
+      return reading[bond] ?? `${s} ${bond || 'joins'} ${t}: two expressions joined`;
+    }
     case 'resonance': return `${s} and ${t} are the same word: a faint pull`;
     case 'drawn': return `${s} and ${t}, linked by hand`;
     default: return `${s} and ${t}, linked`;
