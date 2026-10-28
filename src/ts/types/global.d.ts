@@ -338,7 +338,9 @@ export interface FactshiftNavigationSurface {
 export interface FactshiftKeystrokeOption {
   revealOrder?: number
   shortcut?: string
-  categories?: string[]
+  categories?: string[] | (() => string[])
+  /** Verbs of one family share a row; the row shows one and swipes to the others. */
+  family?: string
   /** What a press leads to, as a noun or an end state; a function when it changes. */
   title?: string | (() => string)
   /** Listed only while there is something to act on. */

@@ -55,7 +55,9 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
   spwInput.autocomplete = 'off';
   spwInput.setAttribute('autocapitalize', 'off');
   spwInput.setAttribute('autocorrect', 'off');
-  spwInput.setAttribute('enterkeyhint', 'go');
+  // Enter makes a new line here (a prompt may hold several); run is the
+  // button, or Cmd/Ctrl+Enter. The keyboard's key says so, not "go".
+  spwInput.setAttribute('enterkeyhint', 'enter');
   spwInput.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter Escape');
   spwInput.title = 'Spw prompt';
   spwInput.setAttribute(

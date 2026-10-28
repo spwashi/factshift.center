@@ -1,3 +1,8 @@
+import { initStagePinch } from "./pinch";
+import { openVerbRing, releaseVerbRing, trackVerbRing } from "./nodes/verb-ring";
+import { addEditableNode, openNameEditor, PLACEHOLDER, writeSlot } from "./editable-node";
+import { getHeldLine, setHeldLine } from "../modes/spw/held-line";
+import { compoundOf, editLine } from "../modes/spw/line-anatomy";
 import { drag, zoom } from "d3";
 
 import type { FactshiftSimulationNode } from "../../ts/types/global";
@@ -16,6 +21,7 @@ import {
   endGroupDrag,
   hitTestSelected,
   getSelectedNodes,
+  clearSelection,
   svgPoint,
 } from "./selection";
 import { quickAddNode } from "./sketch";
@@ -26,6 +32,57 @@ const nodeG_transform = {x: 0, y: 0};
 // ── rectangle selection + group drag (Alt+drag or bare drag in select mode) ──
 // Works in ALL modes — Alt+mousedown starts a selection marquee.
 // When selected nodes exist, Alt+click on one starts group drag.
+
+// The canvas's ring: each brace where its container sits in a line's anatomy,
+// ( ) scene to the left, < > concept to the right, { } definition below, [ ]
+// mode above, and a loose node up and to the right.
+const CANVAS_PRESS_MS = 450;
+const CANVAS_VERBS = [
+  { verb: 'mode', label: '[ ]', angle: -90 },
+  { verb: 'node', label: 'node', angle: -45 },
+  { verb: 'concept', label: '< >', angle: 0 },
+  { verb: 'definition', label: '{ }', angle: 90 },
+  { verb: 'scene', label: '( )', angle: 180 },
+];
+
+/**
+ * A container spawned into the held line with a placeholder (·) to fill: a
+ * new part in the definition, or a scene, concept or mode where there was
+ * none. Its name field opens where it appeared; Escape leaves the · showing,
+ * an honest gap. "node" adds a loose node, named in place.
+ */
+function spawnInLine(verb: string, at: { x: number; y: number }): void {
+  if (verb === 'node') {
+    addEditableNode(at.x, at.y);
+    return;
+  }
+  const line = getHeldLine() || PLACEHOLDER;
+  const prefix = compoundOf(line) ? ['a'] : [];
+  let target = '';
+  const next = editLine(line, [...prefix, ''], (_target, slots, parts) => {
+    if (verb === 'definition') {
+      parts.push(PLACEHOLDER);
+      target = `part${parts.length - 1}`;
+    } else if (verb === 'scene' || verb === 'concept' || verb === 'mode') {
+      slots[verb] ||= PLACEHOLDER;
+      target = verb;
+    }
+  });
+  if (!target) return;
+  setHeldLine(next);
+  const nodeId = ['anatomy', ...prefix, target === 'mode' ? 'word' : target].join(':');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(nodeId)}"]`)?.getBoundingClientRect();
+    openNameEditor({
+      x: box ? box.left + box.width / 2 : at.x,
+      y: box ? box.top : at.y,
+      label: `Name the new ${verb}`,
+      onSettle: (value) => {
+        if (value) writeSlot([...prefix, target], value);
+      },
+    });
+  }));
+}
 
 type Interaction = 'idle' | 'selecting' | 'group-dragging';
 let interaction: Interaction = 'idle';
@@ -42,6 +99,66 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
     const pt = svgPoint(svgEl, e.clientX, e.clientY);
     quickAddNode(pt.x, pt.y);
     logMainEvent('sketch:add-node');
+  });
+
+  // Two fingers: a node resizes, the stage zooms and pans (pinch.ts).
+  initStagePinch(svgEl);
+
+  // A long-press on empty canvas opens the canvas's ring (spawnInLine).
+  let pressTimer: ReturnType<typeof setTimeout> | undefined;
+  let pressAt = { x: 0, y: 0 };
+  let ringFromPress = false;
+  const stopPress = () => {
+    clearTimeout(pressTimer);
+    pressTimer = undefined;
+  };
+  svgEl.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.button !== 0 || e.altKey) return;
+    if (!e.isPrimary) {
+      stopPress();
+      return;
+    }
+    // Anywhere but a node: the regions cover most of the stage.
+    if ((e.target as Element).closest('g.node-group')) return;
+    pressAt = { x: e.clientX, y: e.clientY };
+    stopPress();
+    pressTimer = setTimeout(() => {
+      pressTimer = undefined;
+      ringFromPress = true;
+      openVerbRing('canvas', pressAt, (verb: string) => spawnInLine(verb, pressAt), 'the canvas', { list: CANVAS_VERBS });
+      // The same touch may slide to a brace and let go there.
+      const follow = (moved: PointerEvent) => trackVerbRing(moved.clientX, moved.clientY);
+      const release = () => {
+        document.removeEventListener('pointermove', follow);
+        document.removeEventListener('pointerup', release);
+        const verb = releaseVerbRing();
+        if (verb) spawnInLine(verb, pressAt);
+      };
+      document.addEventListener('pointermove', follow);
+      document.addEventListener('pointerup', release);
+    }, CANVAS_PRESS_MS);
+  }, true);
+  // Capture, so a handler inside the stage that stops the event cannot hide
+  // the press from the stage.
+  svgEl.addEventListener('pointermove', (e: PointerEvent) => {
+    if (pressTimer && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 8) stopPress();
+  }, true);
+  window.addEventListener('pointerup', stopPress, true);
+  window.addEventListener('pointercancel', stopPress, true);
+  svgEl.addEventListener('contextmenu', (e: MouseEvent) => {
+    if (!(e.target as Element).closest('g.node-group')) e.preventDefault();
+  });
+
+  // A tap on empty canvas clears the selection (Alt keeps it, for the marquee).
+  svgEl.addEventListener('click', (e: MouseEvent) => {
+    if (ringFromPress) {
+      ringFromPress = false;
+      return;
+    }
+    if (e.altKey) return;
+    const target = e.target as Element;
+    if (target.closest('g.node-group, g.region-group')) return;
+    if (getSelectedNodes().length) clearSelection();
   });
 
   // Use native listeners so they fire regardless of D3 zoom/drag

@@ -1,3 +1,4 @@
+import { setHeldLine } from "../modes/spw/held-line";
 import {initSimulationRoot} from "../simulation/simulation";
 import {initCallbacks}      from "./callbacks/initCallbacks";
 import {initListeners}      from "./listeners/initListeners";
@@ -42,17 +43,8 @@ function holdSpwLineFromAddress(): void {
   const params = new URLSearchParams(window.location.search);
   const line = params.get('spw')?.trim().slice(0, SPW_LINE_LIMIT);
   if (!line) return;
-  setSpwashiItem('parameters.spw-parse-field', line);
   // The held expression is the page's concept, unless ?title= names another.
-  if (!params.has('title')) {
-    document.title = line;
-    const heading = document.querySelector('h1');
-    if (heading) {
-      heading.innerText = line;
-      heading.dataset.expression = '';
-    }
-  }
-  showHeldExpressions([line]);
+  setHeldLine(line, { project: false, address: false, title: !params.has('title') });
   setTimeout(() => {
     projectLineAnatomy(line);
     reinitSpwashi();

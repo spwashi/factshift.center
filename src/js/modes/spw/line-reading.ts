@@ -70,6 +70,9 @@ function renderForm(field: Field, line: string, read: boolean): void {
 }
 
 export function renderLineReading(field: Field): void {
+  // Clear exists only while there is something to clear.
+  const clear = document.querySelector<HTMLElement>('[data-action="clear-spw-prompt"]');
+  if (clear) clear.hidden = !field.value.trim();
   const reading = document.querySelector<HTMLElement>("#spw-reading");
   if (!reading) return;
   const line = lineAtCaret(field);

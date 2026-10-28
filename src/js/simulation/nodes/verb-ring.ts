@@ -5,9 +5,11 @@
 // act; let go in the middle and the ring stays, to be tapped; tap anywhere
 // else and it closes.
 
-export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select';
+export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link-selection';
 
-export const NODE_VERBS: ReadonlyArray<{ verb: NodeVerb; label: string; angle: number }> = Object.freeze([
+export interface RingVerb<V extends string = string> { verb: V; label: string; angle: number }
+
+export const NODE_VERBS: ReadonlyArray<RingVerb<NodeVerb>> = Object.freeze([
   { verb: 'grow', label: 'grow', angle: -90 },
   { verb: 'z', label: 'raise', angle: -45 },
   { verb: 'colorindex', label: 'color', angle: 0 },
@@ -24,16 +26,20 @@ const EDGE = 8;
 
 let ring: HTMLElement | null = null;
 let center = { x: 0, y: 0 };
-let lit: NodeVerb | '' = '';
-let choose: ((verb: NodeVerb) => void) | null = null;
+let lit = '';
+let choose: ((verb: string) => void) | null = null;
+let verbs: ReadonlyArray<RingVerb> = NODE_VERBS;
+// The ring opens under a finger; the click that ends that touch must not
+// land on whatever ring item is under it. Items answer a touch begun after.
+let armed = false;
 
 /** The verb a point lands on: the nearest direction, past the middle. */
-export function verbAt(dx: number, dy: number): NodeVerb | '' {
+export function verbAt(dx: number, dy: number, among: ReadonlyArray<RingVerb> = verbs): string {
   if (Math.hypot(dx, dy) < DEAD_ZONE) return '';
   const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-  let best: NodeVerb | '' = '';
+  let best = '';
   let bestGap = Infinity;
-  for (const { verb, angle: at } of NODE_VERBS) {
+  for (const { verb, angle: at } of among) {
     const gap = Math.abs(((angle - at + 540) % 360) - 180);
     if (gap < bestGap) {
       bestGap = gap;
@@ -51,25 +57,46 @@ export function isVerbRingOpen(): boolean {
   return Boolean(ring);
 }
 
-export function openVerbRing(name: string, at: { x: number; y: number }, onChoose: (verb: NodeVerb) => void, described = name): void {
+export function openVerbRing<V extends string>(
+  name: string,
+  at: { x: number; y: number },
+  onChoose: (verb: V) => void,
+  described = name,
+  { list = NODE_VERBS as unknown as ReadonlyArray<RingVerb<V>>, onName }: { list?: ReadonlyArray<RingVerb<V>>; onName?: () => void } = {},
+): void {
   closeVerbRing();
   const reach = RADIUS + 30;
   center = {
     x: Math.min(Math.max(at.x, reach + EDGE), window.innerWidth - reach - EDGE),
     y: Math.min(Math.max(at.y, reach + EDGE), window.innerHeight - reach - EDGE),
   };
-  choose = onChoose;
+  choose = onChoose as (verb: string) => void;
+  verbs = list;
   lit = '';
+  armed = false;
   ring = document.body.appendChild(document.createElement('div'));
   ring.id = 'verb-ring';
+  ring.addEventListener('pointerdown', () => {
+    armed = true;
+  }, true);
   ring.setAttribute('role', 'group');
   ring.setAttribute('aria-label', `Verbs for ${described}`);
   ring.style.left = `${center.x}px`;
   ring.style.top = `${center.y}px`;
-  const label = ring.appendChild(document.createElement('span'));
+  // The name at the center; tapped, it primes the Spw tool with itself.
+  const label = ring.appendChild(document.createElement(onName ? 'button' : 'span'));
   label.className = 'verb-ring-name';
   label.textContent = name;
-  for (const { verb, label: word, angle } of NODE_VERBS) {
+  if (onName && label instanceof HTMLButtonElement) {
+    label.type = 'button';
+    label.title = `${name} in the Spw prompt`;
+    label.addEventListener('click', () => {
+      if (!armed) return;
+      closeVerbRing();
+      onName();
+    });
+  }
+  for (const { verb, label: word, angle } of verbs) {
     const button = ring.appendChild(document.createElement('button'));
     button.type = 'button';
     button.dataset.verb = verb;
@@ -78,6 +105,7 @@ export function openVerbRing(name: string, at: { x: number; y: number }, onChoos
     button.style.left = `${Math.cos(radians) * RADIUS}px`;
     button.style.top = `${Math.sin(radians) * RADIUS}px`;
     button.addEventListener('click', () => {
+      if (!armed) return;
       const act = choose;
       closeVerbRing();
       act?.(verb);
@@ -87,7 +115,7 @@ export function openVerbRing(name: string, at: { x: number; y: number }, onChoos
 }
 
 /** Follow the finger: light the verb it points toward. */
-export function trackVerbRing(clientX: number, clientY: number): NodeVerb | '' {
+export function trackVerbRing(clientX: number, clientY: number): string {
   if (!ring) return '';
   lit = verbAt(clientX - center.x, clientY - center.y);
   for (const button of ring.querySelectorAll<HTMLElement>('button')) {
@@ -97,7 +125,7 @@ export function trackVerbRing(clientX: number, clientY: number): NodeVerb | '' {
 }
 
 /** Let go: the lit verb, closing the ring; or nothing, leaving it open to tap. */
-export function releaseVerbRing(): NodeVerb | '' {
+export function releaseVerbRing(): string {
   const verb = lit;
   if (verb) closeVerbRing();
   return verb;
@@ -109,4 +137,5 @@ export function closeVerbRing(): void {
   ring = null;
   lit = '';
   choose = null;
+  verbs = NODE_VERBS;
 }

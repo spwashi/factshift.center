@@ -40,10 +40,13 @@ function initializeFocalPoint(): void {
 
 // Map of mode-specific actions
 const modeActions: Record<string, ModeAction> = {
-  spw: (_direct) => {
+  spw: (direct) => {
     const container = document.querySelector<HTMLElement>('#spw-mode-container');
     setFocus(container, false);
-    focusSpwParseField();
+    // The prompt takes focus (and a phone's keyboard opens) only when asked
+    // for directly: a key, → into the tool, or "rework". Opening Spw from the
+    // mode column, a lens tap or a slide leaves the keyboard down.
+    if (direct) focusSpwParseField();
   },
   reflex: (_direct) => {
     onReflexModeStart();

@@ -154,3 +154,31 @@
     min-height: 2.5rem;
   }
 }
+
+/* A row of verbs turns: swipe across its button, or its › at the right edge. */
+#keystroke-options {
+  li button[data-part="verb"] {
+    touch-action: pan-y;
+  }
+  .keystroke-turn {
+    flex: 0 0 1.75rem;
+    align-self: stretch;
+    margin-left: .25rem;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: rgba(245, 222, 179, .55);
+    font-size: 1.1rem;
+    cursor: pointer;
+    &:hover {
+      color: var(--accent-color-main);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent-color-main);
+    }
+  }
+  .keystroke-turn--none {
+    display: block;
+  }
+}

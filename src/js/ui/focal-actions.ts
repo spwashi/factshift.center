@@ -12,19 +12,28 @@ export function setLastTool(mode: string): void {
 }
 
 /**
- * The focal mark is the open tool's handle, and its tap toggles the tool:
- * with a menu open, the menu closes and the tool returns; with a tool open,
- * it is put away; with none, the last tool comes back. The label is the noun
- * a tap leads to.
+ * What the lens's tap leads to: the tool it opens (the last one put away,
+ * Spw the first time), or, with the tool open, the tool primed (its field in
+ * focus); a menu, if open, closes first.
  */
-export function focalNextAction(): { verb: 'tool' | 'menu' | 'away'; label: string } {
+export function focalNextAction(): { verb: 'tool' | 'menu'; label: string } {
   const depth = document.body.dataset.interfaceDepth ?? '';
   const mode = document.body.dataset.mode || '';
   if (depth === HOTKEY_OPTION || depth === MAIN_MENU_OPTION) {
     return { verb: 'tool', label: `${mode || lastTool} tool` };
   }
-  if (mode) return { verb: 'away', label: 'no tool' };
-  return { verb: 'menu', label: `${lastTool} tool` };
+  // Open, the lens primes the tool; closed, it opens it.
+  return { verb: 'menu', label: mode ? `${mode} primed` : `${lastTool} tool` };
+}
+
+/** What the handle's tap leads to, as an end state: it steps back one. */
+export function handleTapLabel(): string {
+  const depth = document.body.dataset.interfaceDepth ?? '';
+  const mode = document.body.dataset.mode || '';
+  if (depth === HOTKEY_OPTION || depth === MAIN_MENU_OPTION) return 'menu closed';
+  if (mode) return `${mode} closed`;
+  const lens = document.getElementById('tool-lens');
+  return lens && !lens.hidden ? 'lens hidden' : 'lens';
 }
 
 /** A toggle is named for what it toggles; aria-expanded is its state. */
@@ -46,9 +55,8 @@ export function syncFocalActions(): void {
     // The handle carries the tool and shows or hides its lens; the lens is
     // where a tap toggles the tool (label) and the arrows choose.
     const lens = document.getElementById('tool-lens');
-    const lensShown = Boolean(lens && !lens.hidden);
-    focal.setAttribute('aria-label', `Handle${where}: ${lensShown ? 'lens shown' : 'lens hidden'}. Drag carries the tool.`);
-    focal.title = lensShown ? 'handle: lens hidden' : 'handle: lens';
+    focal.setAttribute('aria-label', `Handle${where}: tap, ${handleTapLabel()}. Drag carries the tool.`);
+    focal.title = `handle: ${handleTapLabel()}`;
     focal.dataset.focalNext = focalNextAction().verb;
     if (lens) lens.setAttribute('aria-label', `Lens: ${label}. Arrows: modes, menu, tool, new node.`);
   }

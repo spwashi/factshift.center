@@ -102,20 +102,23 @@
        data-spw-feature="mode-navigation">
     <section id="spw-mode-container" data-mode-panel="spw">
         <div id="spw-container" data-role="spw-input">
-            <label>
-                <span data-role="spw-form">spw</span>
-                <textarea id="spw-parse-field"
-                          aria-label="Spw expression input"></textarea>
-            </label>
+            <div class="spw-field">
+                <label>
+                    <span data-role="spw-form">spw</span>
+                    <textarea id="spw-parse-field"
+                              aria-label="Spw expression input"></textarea>
+                </label>
+                <button type="button"
+                        data-action="clear-spw-prompt"
+                        title="Empty the prompt"
+                        hidden>clear</button>
+            </div>
             <p id="spw-reading" data-role="spw-reading" aria-label="What the line meets"></p>
             <div data-role="spw-actions">
                 <button id="parse-spw"
                         type="button"
                         data-action="parse-spw"
                         title="Run Spw input (Cmd/Ctrl+Enter)">run</button>
-                <button type="button"
-                        data-action="clear-spw-prompt"
-                        title="Empty the prompt">clear</button>
             </div>
             <output id="spw-prime-context"
                     aria-live="polite"

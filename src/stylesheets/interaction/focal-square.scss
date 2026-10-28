@@ -22,7 +22,7 @@
 #focal-square::before {
   content: '';
   position: absolute;
-  inset: -10px;
+  inset: -12px;
 }
 #focal-square[data-focal-status=active] {
   background: rgba(245, 222, 179, .2);

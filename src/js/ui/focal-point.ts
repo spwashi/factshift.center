@@ -1,7 +1,8 @@
 import { setDocumentMode } from "../modes";
 import { getSpwashiItem, setSpwashiItem } from "../spwashi/storage";
-import { focalNextAction, getLastTool, setLastTool, syncFocalActions } from "./focal-actions";
+import { focalNextAction, getLastTool, handleTapLabel, setLastTool, syncFocalActions } from "./focal-actions";
 import { addEditableNode } from "../simulation/editable-node";
+import { getSelectedNodes } from "../simulation/selection";
 import { isSpwashiMinimalismEnabled } from "../spwashi/ui";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
@@ -42,6 +43,34 @@ const focalPointMeta = {
 };
 
 /** Bring the open mode's tool to hand: its first field, or its first control. */
+/**
+ * The tool's submit: what → on the lens does. Spw runs its prompt; another
+ * tool presses its marked submit (data-submit), else its first button.
+ */
+function submitTool(): void {
+  const mode = document.body.dataset.mode;
+  if (!mode) {
+    setDocumentMode(getLastTool());
+    return;
+  }
+  const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${mode}"]`);
+  const submit = panel?.querySelector<HTMLButtonElement>('#parse-spw, [data-submit]')
+    ?? panel?.querySelector<HTMLButtonElement>('button');
+  submit?.click();
+}
+
+/** The lens's tap: open the tool (keyboard down), or, open, prime it (its field in focus). */
+function lensTap(): void {
+  if (isMenuOpen()) closeMenus();
+  if (!document.body.dataset.mode) {
+    setDocumentMode(getLastTool());
+    focalPointElement?.focus({ preventScroll: true });
+  } else {
+    activateTool();
+  }
+  syncFocalActions();
+}
+
 function activateTool(): void {
   if (!document.body.dataset.mode) setDocumentMode('spw');
   const mode = document.body.dataset.mode;
@@ -118,28 +147,35 @@ export function isLensShown(): boolean {
   return Boolean(lensElement && !lensElement.hidden);
 }
 
+/**
+ * The handle's tap steps back: an open menu closes; else an open tool window
+ * closes (the lens returns in its place); else the lens shows or hides.
+ */
+function stepBack(): void {
+  const mode = document.body.dataset.mode || '';
+  if (isMenuOpen()) closeMenus();
+  else if (mode) {
+    setLastTool(mode);
+    setDocumentMode(null);
+  } else toggleLens();
+  focalPointElement?.focus({ preventScroll: true });
+  syncFocalActions();
+}
+
 export const focalPoint: FocalPointState = {
   x: 0,
   y: 0,
-  queuedAction: () => toggleLens(),
+  queuedAction: stepBack,
   onFocus: () => {},
 };
 
 /**
- * Where the mark rests when no hand has placed it: at the bottom-left corner
- * of the open tool, as its handle, so each tool is a tablet held by its
- * corner. Spw rests centered, as a stage; the other tools, and no tool, rest
- * at home above [...].
+ * Where the handle rests when no hand has placed it: home, above [...]. It
+ * does not move when a tool opens or closes; the window opens from it. A
+ * handle carried somewhere (Spw centered, as a stage) stays there.
  */
 export function restFocalPoint(): void {
   if (focalPointMeta.placed) return;
-  const mode = document.body.dataset.mode;
-  const panel = mode ? document.querySelector<HTMLElement>(`[data-mode-panel="${mode}"]`) : null;
-  if (mode === 'spw' && panel?.getClientRects().length) {
-    const { width, height } = panel.getBoundingClientRect();
-    updateFocalPoint({ x: (window.innerWidth - width) / 2, y: (window.innerHeight + height) / 2 }, true);
-    return;
-  }
   updateFocalPoint(focalHome(), true);
 }
 
@@ -234,7 +270,7 @@ function lensKeys(event: KeyboardEvent): void {
       return;
     case 'ArrowRight':
       event.preventDefault();
-      handOverTool();
+      submitTool();
       return;
     case 'ArrowUp':
       event.preventDefault();
@@ -243,14 +279,68 @@ function lensKeys(event: KeyboardEvent): void {
     case 'Enter':
     case ' ':
       event.preventDefault();
-      toggleTool();
-      lensElement?.focus({ preventScroll: true });
+      lensTap();
       return;
     case 'Escape':
       event.preventDefault();
       focalPointElement?.focus({ preventScroll: true });
       return;
   }
+}
+
+/**
+ * Desktop (a pointer that hovers and is fine: a trackpad or a mouse): an open
+ * tool window's edges are grab bands. Hover lights the edge under the
+ * pointer; a drag from it carries the window, its handle keeping the
+ * pointer's offset. The bands lie in the window's padding.
+ */
+const EDGE_BAND = 10;
+
+function edgeOf(panel: HTMLElement, x: number, y: number): string {
+  const r = panel.getBoundingClientRect();
+  if (x - r.left < EDGE_BAND) return 'left';
+  if (r.right - x < EDGE_BAND) return 'right';
+  if (y - r.top < EDGE_BAND) return 'top';
+  if (r.bottom - y < EDGE_BAND) return 'bottom';
+  return '';
+}
+
+function initWindowEdges(host: HTMLElement): void {
+  if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+  let carrying = false;
+  const clear = () => host.querySelectorAll<HTMLElement>(':scope > section[data-edge]').forEach(panel => delete panel.dataset.edge);
+  host.addEventListener('pointermove', (event) => {
+    if (carrying || event.pointerType === 'touch') return;
+    const panel = (event.target as Element | null)?.closest<HTMLElement>('#mode-container > section');
+    clear();
+    if (!panel) return;
+    const edge = edgeOf(panel, event.clientX, event.clientY);
+    if (edge) panel.dataset.edge = edge;
+  });
+  host.addEventListener('pointerleave', clear);
+  host.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' || event.button !== 0) return;
+    const panel = (event.target as Element | null)?.closest<HTMLElement>('#mode-container > section');
+    if (!panel || !edgeOf(panel, event.clientX, event.clientY)) return;
+    event.preventDefault();
+    carrying = true;
+    panel.setPointerCapture?.(event.pointerId);
+    focalPointMeta.placed = true;
+    carryOffset = { x: focalPoint.x - event.clientX, y: focalPoint.y - event.clientY };
+    document.body.dataset.handle = 'carrying';
+    const move = (moved: PointerEvent) => updateFocalPoint({ x: moved.clientX + carryOffset.x, y: moved.clientY + carryOffset.y }, true);
+    const end = () => {
+      carrying = false;
+      delete document.body.dataset.handle;
+      refreshKeystrokeStates();
+      panel.removeEventListener('pointermove', move);
+      panel.removeEventListener('pointerup', end);
+      panel.removeEventListener('pointercancel', end);
+    };
+    panel.addEventListener('pointermove', move);
+    panel.addEventListener('pointerup', end);
+    panel.addEventListener('pointercancel', end);
+  }, true);
 }
 
 /** Held or carried: the handle and its tool show they are in hand. */
@@ -273,7 +363,7 @@ const grip = {
  */
 export const handleGestures: GestureMap = {
   surface: 'handle',
-  tap: () => (isLensShown() ? 'lens hidden' : 'lens'),
+  tap: () => handleTapLabel(),
   dragImmediately: true,
   grip,
   place: {
@@ -285,6 +375,8 @@ export const handleGestures: GestureMap = {
       document.body.dataset.handle = 'carrying';
     },
     move: (event) => updateFocalPoint({ x: event.clientX + carryOffset.x, y: event.clientY + carryOffset.y }, true),
+    // A handle moved off its home changes the menu ("reset handle" appears).
+    end: () => refreshKeystrokeStates(),
   },
 };
 
@@ -295,10 +387,14 @@ export const lensGestures: GestureMap = {
   swipe: {
     left: { name: () => 'modes', track: slideModes, act: chooseSlid },
     down: {
-      name: () => (document.body.dataset.interfaceDepth === HOTKEY_OPTION ? '' : 'primary menu'),
+      name: () => (document.body.dataset.interfaceDepth === HOTKEY_OPTION ? ''
+        : getSelectedNodes().length ? `menu for ${getSelectedNodes().length} selected` : 'primary menu'),
       act: openMenu,
     },
-    right: { name: () => `${document.body.dataset.mode || getLastTool()} tool`, act: handOverTool },
+    right: {
+      name: () => (document.body.dataset.mode ? (document.body.dataset.mode === 'spw' ? 'run' : 'submit') : `${getLastTool()} tool`),
+      act: submitTool,
+    },
     up: {
       name: () => 'new node',
       act: (event) => {
@@ -405,13 +501,18 @@ export function initFocalSquare(): void {
     registerGestureKinds(gestureKinds(handleGestures));
     focalPointElement.onclick = () => focalPoint.queuedAction();
 
+    const windows = document.querySelector<HTMLElement>('#mode-container');
+    if (windows) initWindowEdges(windows);
+
     // The lens: the tool's gesture surface, at the handle's corner.
     lensElement = document.querySelector<HTMLElement>('#tool-lens');
     if (lensElement) {
       lensElement.hidden = !readLensShown();
       attachGestures(lensElement, lensGestures);
       registerGestureKinds(gestureKinds(lensGestures));
-      lensElement.addEventListener('click', () => toggleTool());
+      lensElement.addEventListener('click', () => lensTap());
+      // The lens is the closed tool's face: it steps aside while a tool's
+      // window is open, so it never covers the window's controls.
       lensElement.addEventListener('keydown', lensKeys);
     }
     focalPointElement.onfocus = () => focalPoint.onFocus();
@@ -469,6 +570,7 @@ export function focusFocalSquare(): void {
  * mark already home and focused stays as it is and shows what could be next.
  */
 export function reorientFocalPoint(): void {
+  queueMicrotask(refreshKeystrokeStates);
   if (!isFocalPointHome()) homeFocalPoint();
   else if (focalPointElement && document.activeElement === focalPointElement) {
     teachFocalGestures();

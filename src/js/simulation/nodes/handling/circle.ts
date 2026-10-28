@@ -21,23 +21,90 @@ import { deriveMass } from "../data/normalize";
 import { invalidateWellCache } from "../../../../ts/simulation/forces";
 import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
 import { nodeLabel } from "../attr/label";
-import { openVerbRing, releaseVerbRing, trackVerbRing, type NodeVerb } from "../verb-ring";
-import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+import { NODE_VERBS, openVerbRing, releaseVerbRing, trackVerbRing, type NodeVerb } from "../verb-ring";
+import { renameNode } from "../../editable-node";
+import { dropIntoLine } from "../anatomy-drop";
+import { isPinching } from "../../pinch";
+import { openInSpw } from "../../../ui/held-expressions";
+import { refreshKeystrokeStates } from "../../../ui/keystroke-states";
+import { appendLinks, getLinkCollection, setLinkCollection } from "../../edges/management/index";
+import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../../ts/types/global";
 
 // A node answers the same grammar as every surface: a tap runs the tool in
 // hand, a hold opens the node's verbs in a ring around it (verb-ring.ts), and
 // a drag places it, thrown on release.
 const NODE_HOLD_MS = 420;
 const NODE_SLOP = 8;
-registerGestureKinds(['node:tap', 'node:hold', 'node:place']);
+registerGestureKinds(['node:tap', 'node:hold', 'node:place', 'node:link']);
 const heldNodes = new WeakSet<FactshiftSimulationNode>();
+
+/** Whether two nodes already share a link, in either direction. */
+function linkBetween(a: FactshiftSimulationNode, b: FactshiftSimulationNode): FactshiftSimulationLink | undefined {
+  const idOf = (end: unknown) => (end && typeof end === 'object' ? (end as FactshiftSimulationNode).id : end);
+  return getLinkCollection().find((link) => {
+    const s = idOf(link.source);
+    const t = idOf(link.target);
+    return (s === a.id && t === b.id) || (s === b.id && t === a.id);
+  });
+}
+
+/**
+ * Drop a node on another to link them; the whole selection links when the
+ * dragged node is in it. A drop on a node it is already linked to unlinks.
+ */
+export function linkByDrop(sources: FactshiftSimulationNode[], target: FactshiftSimulationNode): void {
+  const from = sources.filter((source) => source !== target);
+  if (!from.length) return;
+  const unlink = from.every((source) => linkBetween(source, target));
+  if (unlink) {
+    const gone = new Set(from.map((source) => linkBetween(source, target)));
+    setLinkCollection(getLinkCollection().filter((link) => !gone.has(link)));
+    logMainEvent(`unlinked ${from.length} from ${target.id}`);
+  } else {
+    appendLinks(...from
+      .filter((source) => !linkBetween(source, target))
+      .map((source) => ({ source, target, strength: 0.1, kind: 'drawn', colorindex: 3 } as FactshiftSimulationLink)));
+    logMainEvent(`linked ${from.length} to ${target.id}`);
+  }
+  markGestureFound('node:link');
+  reinitSpwashi();
+}
+
+/** Link nodes one to the next, in the order given (a selection's order). */
+export function linkInARow(nodes: FactshiftSimulationNode[]): void {
+  const pairs = nodes.slice(1).map((node, index) => [nodes[index], node] as const);
+  appendLinks(...pairs
+    .filter(([a, b]) => !linkBetween(a, b))
+    .map(([source, target]) => ({ source, target, strength: 0.1, kind: 'drawn', colorindex: 3 } as FactshiftSimulationLink)));
+  reinitSpwashi();
+}
 
 /** A verb from the ring, once, on this node. */
 export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): void {
   if (verb === 'select') toggleNodeSelection(node);
+  else if (verb === 'link-selection') linkByDrop(getSelectedNodes(), node);
   else handleSuperpowerAction(node, 1, verb);
   cacheNode(node);
+  refreshKeystrokeStates();
 }
+
+/**
+ * A node's ring: its verbs, with ← linking the selection to it when there is
+ * one it is not part of; the name at the center primes Spw with itself.
+ */
+function openNodeRing(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
+  const linking = getSelectedNodes().length > 0 && !isNodeSelected(node);
+  const list = NODE_VERBS.map(entry => (linking && entry.verb === 'hyperlink'
+    ? { ...entry, verb: 'link-selection' as NodeVerb, label: `link ${getSelectedNodes().length}` }
+    : entry));
+  const name = String(node.name ?? node.identity ?? 'node');
+  openVerbRing<NodeVerb>(name, at, (verb) => applyNodeVerb(node, verb), nodeLabel(node), { list, onName: () => openInSpw(name) });
+}
+
+// Two taps on one node within this window rename it.
+const DOUBLE_TAP_MS = 320;
+// Node objects are rebuilt on a reinit, so the two taps are matched by id.
+let lastTap: { id: unknown; time: number } = { id: null, time: 0 };
 
 function clientPoint(source: unknown): { x: number; y: number } | null {
   const event = source as (MouseEvent & TouchEvent) | undefined;
@@ -140,15 +207,23 @@ export function handleCircleInteraction(
 
   let intent = superpower.intent;
 
-  // With no tool in hand, a tap opens the node's verbs around it, to be
-  // tapped (the ring is the hold's, waiting); with a tool, the tap uses it.
+  // With no tool in hand, a tap selects (or deselects) the node; tapping
+  // several builds a selection, and a tap on empty canvas clears it. A hold
+  // opens the node's verbs; a tool in hand makes the tap use it.
   if (!superpower.name && (!isKeyboardEvent(event) || event.key === ' ')) {
-    const group = (event.target as Element | null)?.closest?.('g.node-group');
-    const box = group?.getBoundingClientRect();
-    if (box) {
-      openVerbRing(String(node.name ?? node.identity ?? 'node'), { x: box.left + box.width / 2, y: box.top + box.height / 2 }, (verb) => applyNodeVerb(node, verb), nodeLabel(node));
-      if (isKeyboardEvent(event)) document.querySelector<HTMLButtonElement>('#verb-ring button')?.focus({ preventScroll: true });
+    const now = performance.now();
+    if (!isKeyboardEvent(event) && lastTap.id === node.id && now - lastTap.time < DOUBLE_TAP_MS) {
+      // A double-tap renames: undo the first tap's selection, then name it.
+      lastTap = { id: null, time: 0 };
+      toggleNodeSelection(node);
+      const box = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();
+      if (box) renameNode(node, { x: box.left + box.width / 2, y: box.top });
+      refreshKeystrokeStates();
+      return;
     }
+    lastTap = { id: node.id, time: now };
+    toggleNodeSelection(node);
+    refreshKeystrokeStates();
     return;
   }
 
@@ -179,10 +254,13 @@ export function createCircleDragBehavior() {
   let moved = false;
   let dragGroup: Element | null = null;
   let ringOpen = false;
+  let linkGroup: SVGGElement | null = null;
+  let startedAt = { x: 0, y: 0 };
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
         dragStart = { x: event.x, y: event.y };
+        startedAt = { x: node.x ?? event.x, y: node.y ?? event.y };
         moved = false;
         const group = (event.sourceEvent?.target as Element | null)?.closest('g.node-group');
         dragGroup = group ?? null;
@@ -197,7 +275,7 @@ export function createCircleDragBehavior() {
           heldNodes.add(node);
           ringOpen = true;
           markGestureFound('node:hold');
-          openVerbRing(String(node.name ?? node.identity ?? 'node'), at, (verb) => applyNodeVerb(node, verb), nodeLabel(node));
+          openNodeRing(node, at);
         }, NODE_HOLD_MS);
         reheatSimulationForInteraction();
         node.x = event.x;
@@ -226,6 +304,8 @@ export function createCircleDragBehavior() {
         }
       })
       .on('drag', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        // Two fingers: the node is being resized (pinch.ts), not moved.
+        if (isPinching()) return;
         // Held: the finger chooses a verb on the ring; the node stays put.
         if (ringOpen) {
           const at = clientPoint(event.sourceEvent);
@@ -240,6 +320,38 @@ export function createCircleDragBehavior() {
         node.fx = event.x;
         node.fy = event.y;
         node.ondrag?.(event, node);
+
+        // Near another node: it is ringed, and letting go links to it. The
+        // catch is generous (the node's radius and 16px more, nearest first),
+        // since nodes drift under charge while one is dragged toward them;
+        // nodes moving with this one (its selection) are not targets.
+        const point = clientPoint(event.sourceEvent);
+        let under: SVGGElement | null = null;
+        if (point) {
+          const carried = isNodeSelected(node);
+          let nearest = Infinity;
+          for (const g of document.querySelectorAll<SVGGElement>('g.node-group')) {
+            if (g === dragGroup || (carried && g.classList.contains('selected'))) continue;
+            const circle = g.querySelector('circle')?.getBoundingClientRect();
+            if (!circle || !circle.width) continue;
+            const gap = Math.hypot(point.x - (circle.left + circle.width / 2), point.y - (circle.top + circle.height / 2));
+            if (gap < circle.width / 2 + 16 && gap < nearest) {
+              nearest = gap;
+              under = g;
+            }
+          }
+        }
+        if (under !== linkGroup) {
+          linkGroup?.removeAttribute('data-link-target');
+          linkGroup = under;
+          if (linkGroup) {
+            // The ring says what letting go will do: link, or unlink.
+            const targetNode = getAllNodes().find(each => String(each.id) === linkGroup?.getAttribute('data-node-id'));
+            const sources = isNodeSelected(node) ? getSelectedNodes() : [node];
+            const unlink = targetNode && sources.filter(source => source !== targetNode).every(source => linkBetween(source, targetNode));
+            linkGroup.setAttribute('data-link-target', unlink ? 'unlink' : 'link');
+          }
+        }
 
         // track velocity with EMA smoothing
         const rawVx = event.x - dragPrev.x;
@@ -262,11 +374,42 @@ export function createCircleDragBehavior() {
         dragGroup = null;
         if (ringOpen) {
           ringOpen = false;
-          const verb = releaseVerbRing();
+          const verb = releaseVerbRing() as NodeVerb | '';
           if (verb) {
             markGestureFound(`node:${verb}`);
             applyNodeVerb(node, verb);
           }
+          restoreSimulationAfterInteraction();
+          delete node.ondrag;
+          return;
+        }
+        const targetId = linkGroup?.getAttribute('data-node-id');
+        linkGroup?.removeAttribute('data-link-target');
+        linkGroup = null;
+        const target = targetId ? getAllNodes().find((each) => String(each.id) === targetId) : undefined;
+        if (moved && target) {
+          const sources = isNodeSelected(node) ? getSelectedNodes() : [node];
+          // A link is drawn, not a move: the dragged node springs back.
+          node.x = startedAt.x;
+          node.y = startedAt.y;
+          node.vx = 0;
+          node.vy = 0;
+          node.fx = undefined;
+          node.fy = undefined;
+          for (const { node: n, dx, dy } of groupOffsets) {
+            n.x = startedAt.x + dx + (dragStart.x - startedAt.x);
+            n.y = startedAt.y + dy + (dragStart.y - startedAt.y);
+            n.fx = undefined;
+            n.fy = undefined;
+          }
+          restoreSimulationAfterInteraction();
+          delete node.ondrag;
+          linkByDrop(sources, target);
+          return;
+        }
+        // Let go inside one of its expression's containers, a node of the held
+        // line changes the line (anatomy-drop.ts).
+        if (moved && dropIntoLine(node, { x: _event.x, y: _event.y })) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;

@@ -1,0 +1,38 @@
+// The line of Spw held on the canvas. It arrives from the address (?spw=),
+// and every structural edit on the canvas (a rename, a node moved into a
+// container, a reorder, a spawned slot) rewrites it here: the title, the
+// heading, the corner box, the address and the anatomy follow.
+import { projectLineAnatomy } from "./line-anatomy";
+import { showHeldExpressions } from "../../ui/held-expressions";
+import { setSpwashiItem } from "../../spwashi/storage";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
+
+let heldLine = '';
+
+export function getHeldLine(): string {
+  return heldLine;
+}
+
+export function setHeldLine(line: string, { project = true, address = true, title = true } = {}): void {
+  heldLine = line;
+  setSpwashiItem('parameters.spw-parse-field', line);
+  if (title) {
+    document.title = line;
+    const heading = document.querySelector('h1');
+    if (heading) {
+      heading.innerText = line;
+      heading.dataset.expression = '';
+    }
+  }
+  showHeldExpressions(line ? [line] : []);
+  if (address) {
+    const url = new URL(window.location.href);
+    if (line) url.searchParams.set('spw', line);
+    else url.searchParams.delete('spw');
+    history.replaceState(history.state, '', url);
+  }
+  if (project) {
+    projectLineAnatomy(line);
+    reinitSpwashi();
+  }
+}

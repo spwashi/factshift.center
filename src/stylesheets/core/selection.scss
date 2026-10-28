@@ -40,3 +40,27 @@ g.node-group.selected {
     fill: var(--accent-color-main);
   }
 }
+
+// ── a node a dragged node would link to ─────────────────────────
+// Dashed, so it reads as "will connect" and not as selected.
+g.node-group[data-link-target="unlink"] circle {
+  stroke: #e8a0a0;
+  stroke-width: 4px;
+  stroke-dasharray: 2 4;
+}
+g.node-group[data-link-target="link"] circle {
+  stroke: var(--accent-color-main);
+  stroke-width: 4px;
+  stroke-dasharray: 5 4;
+}
+
+// ── what takes a node's touches ─────────────────────────────────
+// The circle does. A node's picture layer can be larger than its circle and
+// sat over its neighbors, so a tap meant for one node went to another's
+// picture, which listens for nothing; its label likewise.
+g.node-group .node-image,
+g.node-group .node-image *,
+g.node-group .node-label,
+g.node-group .node-label * {
+  pointer-events: none;
+}

@@ -25,9 +25,24 @@ function createDefaultNode(i: number): FactshiftSimulationNode {
     x: parameters.startPos?.x ?? window.innerWidth / 2,
     y: parameters.startPos?.y ?? window.innerHeight / 2,
     colorindex: getDocumentDataIndex(),
-    name: `node:${i}`,
+    name: letterName(i),
     idx: i,
   };
+}
+
+/**
+ * A node that has no name of its own gets a short one: a, b, … z, aa, ab, …
+ * They read on the canvas, are words a line of Spw can use, and a double-tap
+ * renames them.
+ */
+export function letterName(index: number): string {
+  let n = Math.max(0, Math.floor(index));
+  let name = '';
+  do {
+    name = String.fromCharCode(97 + (n % 26)) + name;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return name;
 }
 
 /** Derive mass from radius: area-proportional (πr²), normalized so r=20 → mass≈1 */

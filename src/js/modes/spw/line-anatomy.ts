@@ -106,6 +106,71 @@ export function partsOf(body: string): string[] {
   return tight.length > 1 ? tight : body ? [body] : [];
 }
 
+/** The separator a body's parts were written with: ; , ~> . or none. */
+export function separatorOf(body: string): string {
+  for (const [separator, mark] of [[/^;/, ";"], [/^,/, ","], [/^~>/, "~>"]] as const) {
+    if (splitTopLevel(body, separator).length > 1) return mark;
+  }
+  return splitTopLevel(body, /^\./).length > 1 ? "." : "";
+}
+
+/** Parts in order (. ; ~>) or in common (,): the order of an ordinal body is meaning. */
+export const isOrdinal = (separator: string): boolean => separator !== ",";
+
+export function joinParts(parts: string[], separator: string): string {
+  const mark = separator || ".";
+  const glue = mark === "." ? "." : mark === "~>" ? " ~> " : `${mark} `;
+  return parts.join(glue);
+}
+
+/** One expression's slots written back as a line, in reading order. */
+export function writeLineSlots(slots: LineSlots): string {
+  return [
+    slots.charge ? `${slots.charge} ` : "",
+    slots.word,
+    slots.mode ? `[${slots.mode}]` : "",
+    slots.body ? `{${slots.body}}` : "",
+    slots.scene ? `(${slots.scene})` : "",
+    slots.concept ? `<${slots.concept}>` : "",
+  ].join("");
+}
+
+/**
+ * Edit one place in a line, named by an anatomy node's id ("anatomy:part1:word"
+ * is the word of the second part). The edit gets the target's role at its own
+ * level (word, mode, scene, concept, charge, part<i>, or "" for the expression)
+ * with that expression's slots and parts, and the line is written back.
+ */
+export function editLine(
+  line: string,
+  segments: string[],
+  edit: (target: string, slots: LineSlots, parts: string[]) => void,
+): string {
+  const compound = compoundOf(line);
+  if (compound && (segments[0] === "a" || segments[0] === "b")) {
+    const [side, ...rest] = segments;
+    const left = side === "a" ? editLine(compound.left, rest, edit) : compound.left;
+    const right = side === "b" ? editLine(compound.right, rest, edit) : compound.right;
+    return `${left} ${compound.mark} ${right}`;
+  }
+  const slots = readLineSlots(line);
+  const separator = separatorOf(slots.body);
+  const parts = partsOf(slots.body);
+  const head = segments[0] ?? "";
+  const nested = /^part(\d+)$/.exec(head);
+  if (nested && segments.length > 1) {
+    const index = Number(nested[1]);
+    parts[index] = editLine(parts[index], segments.slice(1), edit);
+  } else {
+    edit(head, slots, parts);
+  }
+  slots.body = joinParts(parts.filter(part => part !== ""), separator);
+  return writeLineSlots(slots);
+}
+
+/** An anatomy node's place: the path segments after "anatomy". */
+export const segmentsOf = (id: unknown): string[] => String(id ?? "").split(":").slice(1);
+
 /** Two whole lines joined by a spaced mark, or null. */
 export function compoundOf(line: string): { left: string; mark: string; right: string } | null {
   const parts = splitTopLevel(line, /^\s[~^&@]\s/);
@@ -207,7 +272,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const region = place(box, "definition", `${path}:definition`);
     regions.push(region);
     const nested = parts.filter(isExpression);
-    // Plain parts sit evenly on a ring at the definition's center: n parts, an n-gon.
+    // Parts in common (a, b) sit evenly on a ring: n parts, an n-gon. Parts in
+    // order (a.b.c) sit in a row, left to right, so their order shows and a
+    // drag along the row reorders them.
+    const ordinal = isOrdinal(separatorOf(slots.body));
     const ring = centerOf(region);
     const radius = Math.min(region.width, region.height) * 0.28;
     const plain = parts.filter(part => !isExpression(part));
@@ -215,6 +283,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       const id = `${path}:part${parts.indexOf(part)}`;
       const angle = (2 * Math.PI * index) / Math.max(plain.length, 1) - Math.PI / 2;
       const at = nested.length ? { x: region.x + region.width * 0.15, y: region.y + region.height * (0.3 + 0.4 * index / Math.max(plain.length, 1)) }
+        : ordinal ? { x: region.x + region.width * (index + 1) / (plain.length + 1), y: ring.y }
         : { x: ring.x + radius * Math.cos(angle), y: ring.y + radius * Math.sin(angle) };
       nodes.push({ id, identity: id, name: part, kind: kind("part"), r: 16, charge: -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: 0.12 } });
       hold(id, "holds", 0.03, 6);
@@ -289,7 +358,16 @@ export function projectLineAnatomy(line: string): number {
   const height = spwashi.parameters.height ?? window.innerHeight;
   const anatomy = lineAnatomy(line, { x: width * 0.04, y: height * 0.08, w: width * 0.92, h: height * 0.84 });
   const echoes = resonate(anatomy.nodes);
+  const previous = new Map(getNodeCollection().filter(node => isAnatomy(node.kind)).map(node => [node.id, node]));
   const retainedNodes = getNodeCollection().filter(node => !isAnatomy(node.kind));
+  // A node that is still there after an edit keeps where it was.
+  for (const node of anatomy.nodes) {
+    const before = previous.get(node.id);
+    if (before && node.fx == null && typeof before.x === "number") {
+      node.x = before.x;
+      node.y = before.y;
+    }
+  }
   const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
   replaceNodeCollection([...retainedNodes, ...projected]);
   replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind)), ...anatomy.links, ...echoes]);

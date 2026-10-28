@@ -24,9 +24,11 @@
      phone whose address bar shows). */
   top: calc(var(--focal-y) - 5rem);
   left: var(--focal-x);
+  /* A window sits on top of the lens (this box): the stack is the window,
+     the lens, and the handle at the lens's corner. */
   & > section {
     position: absolute;
-    bottom: 0;
+    bottom: 100%;
     transition: opacity var(--transition-normal);
   }
 }
@@ -152,11 +154,16 @@ body[data-handle] #mode-container > section {
     position: fixed;
     left: var(--focal-x);
     right: auto;
-    width: calc(95vw - var(--focal-x));
-    top: var(--focal-y);
+    /* A fixed size that fits the stage with a margin each side, the same as
+       the handle's home inset (0.75rem + half the handle); held inside the
+       screen if the handle is carried far right. */
+    width: calc(90vw - 3.5rem);
+    max-width: calc(95vw - var(--focal-x) - .5rem);
+    /* On top of the lens: its bottom edge is the lens's top. */
+    top: calc(var(--focal-y) - 5rem);
     bottom: auto;
     translate: 0 -100%;
-    max-height: calc(var(--focal-y) - 5vh);
+    max-height: calc(var(--focal-y) - 5rem - 5vh);
     overflow: auto;
     box-sizing: border-box;
   }
@@ -199,4 +206,20 @@ body[data-handle] #mode-container > section {
 }
 #mainmenu-shortcuts ol {
   margin-top: 0;
+}
+
+/* Desktop: a tool window's edges are grab bands (focal-point.ts). The edge
+   under the pointer lights, and a drag from it carries the window. */
+@media (hover: hover) and (pointer: fine) {
+  #mode-container > section[data-edge] {
+    cursor: grab;
+  }
+  #mode-container > section[data-edge="left"] { box-shadow: inset 3px 0 0 var(--accent-color-main); }
+  #mode-container > section[data-edge="right"] { box-shadow: inset -3px 0 0 var(--accent-color-main); }
+  #mode-container > section[data-edge="top"] { box-shadow: inset 0 3px 0 var(--accent-color-main); }
+  #mode-container > section[data-edge="bottom"] { box-shadow: inset 0 -3px 0 var(--accent-color-main); }
+}
+body[data-handle="carrying"],
+body[data-handle="carrying"] * {
+  cursor: grabbing;
 }

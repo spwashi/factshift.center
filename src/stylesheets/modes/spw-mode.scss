@@ -155,11 +155,12 @@
   }
 }
 
-/* Spw rests centered, as a stage, with the focal mark at its bottom-left
-   corner as its handle (focal-point.ts restFocalPoint); its width is the
-   frame's on a phone. */
+/* Spw opens from its handle, at the window's bottom-left corner, at a fixed
+   size that fits the stage with a margin each side (the frame is inset 5%,
+   the handle's home 1.75rem more); held inside the screen if carried far. */
 #mode-container > #spw-mode-container {
-  width: min(40rem, 90vw);
+  width: min(40rem, calc(90vw - 3.5rem));
+  max-width: calc(95vw - var(--focal-x) - .5rem);
   box-sizing: border-box;
 }
 #spw-container #spw-parse-field {
@@ -168,4 +169,31 @@
 }
 #spw-container [data-role=spw-form] {
   font-family: monospace;
+}
+
+/* Clear lives inside the prompt's bottom-right corner, apart from run, and
+   only while there is something to clear. It sits left of the resize grip. */
+#spw-container .spw-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  [data-action="clear-spw-prompt"] {
+    position: absolute;
+    right: 1.4rem;
+    bottom: .4rem;
+    margin: 0;
+    padding: .2rem .5rem;
+    font-size: .75rem;
+    background: #222;
+    color: var(--mainmenu-text-color);
+    border: thin solid var(--standard-outline);
+    opacity: .85;
+    &:hover {
+      opacity: 1;
+      border-color: var(--accent-color-main);
+    }
+    &[hidden] {
+      display: none;
+    }
+  }
 }

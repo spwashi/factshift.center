@@ -146,7 +146,9 @@ export function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number): 
   const pt = svg.createSVGPoint();
   pt.x = clientX;
   pt.y = clientY;
-  const ctm = svg.getScreenCTM();
+  // The stage's content may be zoomed and panned (pinch.ts): read its own CTM.
+  const content = svg.querySelector<SVGGElement>('.simulation-content');
+  const ctm = (content ?? svg).getScreenCTM();
   if (ctm) {
     const transformed = pt.matrixTransform(ctm.inverse());
     return { x: transformed.x, y: transformed.y };
