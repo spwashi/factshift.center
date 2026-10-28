@@ -6,9 +6,11 @@ import { getSelectedNodes } from "../simulation/selection";
 import { isSpwashiMinimalismEnabled } from "../spwashi/ui";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
-import { initToolWindows, syncLensDirection, toolWindowLimits } from './tool-window';
+import { initToolWindows, syncLensDirection, toolWindowLimits, turnToward } from './tool-window';
 import { initLensPinch } from '../simulation/pinch';
 import { endSlide, enterTool, hasStepped, isToolOpen, pressStepped, slideTool, stepName, stepOut, stepTool } from './tool-steps';
+import { getHeldLine } from '../modes/spw/held-line';
+import { selectionAsLine } from '../simulation/selection-line';
 import { showCompass } from "./gesture-compass";
 import { registerGestureKinds } from "./gesture-found";
 import { getSpwashiModeOrder } from "../spwashi/navigation";
@@ -50,11 +52,32 @@ const focalPointMeta = {
  * The tool's submit: what → on the lens does. Spw runs its prompt; another
  * tool presses its marked submit (data-submit), else its first button.
  */
+/**
+ * What → fills an empty Spw prompt with: the selection as a line, else the
+ * held line; empty when there is neither.
+ */
+function spwFill(): string {
+  return selectionAsLine() || getHeldLine() || '';
+}
+
+const spwPrompt = () => document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
+
 function submitTool(): void {
   const mode = document.body.dataset.mode;
   if (!mode) {
     setDocumentMode(getLastTool());
     return;
+  }
+  // Spw: an empty prompt is filled first (the keyboard stays down); with
+  // text in it, → runs it.
+  const prompt = mode === 'spw' ? spwPrompt() : null;
+  if (prompt && !prompt.value.trim()) {
+    const line = spwFill();
+    if (line) {
+      prompt.value = line;
+      prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
   }
   const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${mode}"]`);
   const submit = panel?.querySelector<HTMLButtonElement>('#parse-spw, [data-submit]')
@@ -417,7 +440,8 @@ export const lensGestures: GestureMap = {
     },
     right: {
       name: () => (hasStepped() ? stepName('right')
-        : document.body.dataset.mode ? (document.body.dataset.mode === 'spw' ? 'run' : 'submit') : `${getLastTool()} tool`),
+        : document.body.dataset.mode === 'spw' ? (spwPrompt()?.value.trim() || !spwFill() ? 'run' : 'fill')
+        : document.body.dataset.mode ? 'submit' : `${getLastTool()} tool`),
       act: () => {
         if (hasStepped()) stepTool('right');
         else submitTool();
@@ -620,8 +644,10 @@ export function reorientFocalPoint(): void {
 
 export function updateFocalPoint({ x, y }: FocalPointPosition, fix = false): void {
   const { halfWidth, halfHeight } = getFocalElementBounds();
-  // With a window open, the handle stops where the window (and the lens on
-  // its far corner) would cross the screen's edge: the window keeps its size.
+  // With a window open, the handle stops where the window would cross the
+  // screen's edge: the window keeps its size. Carried across the middle, the
+  // window first turns to face it from the other side (tool-window.ts).
+  turnToward(x, y);
   const limits = toolWindowLimits();
   const within = (value: number, low: number, high: number, lowLimit = -Infinity, highLimit = Infinity) => {
     const lo = Math.max(low, lowLimit);

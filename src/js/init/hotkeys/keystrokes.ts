@@ -24,6 +24,7 @@ import { isStageMoved, resetStageView } from "../../simulation/pinch";
 import { applyNodeVerb, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
 import { openNameEditor } from "../../simulation/editable-node";
+import { selectionAsLine } from "../../simulation/selection-line";
 import { saveStatus } from "../../ui/save-state";
 import { getNameWord, setNameWord } from "../../simulation/nodes/data/names";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
@@ -122,10 +123,6 @@ const onSelection = (verb: NodeVerb) => () => {
   reinitSpwashi();
 };
 /** The selection's names as one Spw expression, in the order they were chosen. */
-const selectionAsLine = () => {
-  const names = selection().map(node => String(node.name ?? node.identity ?? '').replace(/^[(<]|[)>]$/g, '')).filter(Boolean);
-  return names.length === 1 ? names[0] : `{${names.join('.')}}`;
-};
 const linkEachOther = (nodes: FactshiftSimulationNode[]) => {
   for (let i = 0; i < nodes.length; i += 1) for (let j = i + 1; j < nodes.length; j += 1) linkInARow([nodes[i], nodes[j]]);
 };

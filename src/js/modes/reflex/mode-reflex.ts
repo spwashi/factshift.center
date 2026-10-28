@@ -1,3 +1,8 @@
+import { sayNearHandle } from "../../ui/handle-said";
+import { setLastTool } from "../../ui/focal-actions";
+import { setDocumentMode } from "../index";
+import { getSpwashiSimulation } from "../../spwashi/simulation-state";
+import { stageOrigin } from "../../../ts/simulation/forces";
 import {
   appendLinks,
   forEachLinkCollection,
@@ -201,10 +206,23 @@ export function initializeReflexMode(): void {
         }
       }
 
+      // Boon grows from the simulation's origin: each node starts at the
+      // point centering pulls toward, its place on a small ring by its
+      // count, and sets off outward as fast as the simulation is warm, so
+      // the batch blooms while it is hot and settles as it cools.
       async function run() {
         const nodes: FactshiftSimulationNode[] = [];
         for await (const i of loop(nodeTimeout, nodeCount)) {
           const node = boonConcept['@node'](i, nodeCount) as FactshiftSimulationNode;
+          const [x, y] = stageOrigin();
+          const angle = (2 * Math.PI * i) / Math.max(nodeCount, 1);
+          const speed = 2 + 12 * (getSpwashiSimulation()?.alpha() ?? 0);
+          Object.assign(node, {
+            x: x + Math.cos(angle) * 4,
+            y: y + Math.sin(angle) * 4,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+          });
           pushNode(node);
           reinitSpwashi();
           nodes.push(node);
@@ -654,8 +672,9 @@ export function initializeReflexMode(): void {
             if (now === 'on' || now === 'off') button.setAttribute('aria-pressed', String(now === 'on'));
           });
         }
-        // A press acts and the panel stays: the card's value and the line
-        // by the thumb say what changed, and the next reflex is in reach.
+        // A press acts and the panel closes, as factshift.com's did; what
+        // changed is said beside the handle for a moment (and at the panel's
+        // foot, for when it opens again). A tap on the handle brings it back.
         button.onclick = () => {
           // The value that answers: the button's own (box on, decay 0.3),
           // else its card's (charge, size).
@@ -666,6 +685,10 @@ export function initializeReflexMode(): void {
           refresh();
           const after = read?.() ?? '';
           said.textContent = before !== after && (before || after) ? `${named} ${before} → ${after}` : `${title}: ${label}`;
+          setLastTool('reflex');
+          setDocumentMode(null);
+          sayNearHandle(said.textContent);
+          document.querySelector<HTMLButtonElement>('#mode-selector--reflex')?.focus({ preventScroll: true });
         };
         button.dataset.actionindex = getActionIndexForNumber(i);
         i += 1;

@@ -308,6 +308,11 @@ function setChargeForce(enabled: boolean, state: FactshiftAppState): void {
   )
 }
 
+/** The simulation's origin: the point centering pulls toward (the stage's middle unless set). */
+export function stageOrigin(): [number, number] {
+  return getCenterPosition(getAppState())
+}
+
 /** A node's home and its reason (homes.ts), read from the live state. */
 export function homeOfNode(node: FactshiftSimulationNode, options?: { placed?: boolean }): Home {
   const state = getAppState()

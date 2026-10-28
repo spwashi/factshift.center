@@ -1,10 +1,12 @@
 // A tool's window is a solid thing. One of its corners is the handle's
 // center, and it opens toward the screen's center: the quadrant the handle
 // is in picks the corner (from the lower left it opens up and to the right;
-// from the upper right, down and to the left). It takes its direction and
-// its size from the room it has when it opens, and keeps both: carried toward
-// an edge, the handle stops before the window would cross it, and the window
-// never squeezes or flips.
+// from the upper right, down and to the left). It takes its size from the
+// room it has when it opens, and keeps it: carried toward an edge, the
+// handle stops before the window would cross it, and the window never
+// squeezes. Carried across the screen's middle (past a margin, so it does not
+// flicker at the line), the window turns to face the middle again from the
+// other side, so the handle can go anywhere with a tool open.
 //
 // The lens follows the same rule: with no window open, it is a square whose
 // corner is the handle's center, opening toward the screen's center and
@@ -75,6 +77,31 @@ function orient(container: HTMLElement, { sx, sy }: { sx: number; sy: number }):
   container.dataset.openY = sy < 0 ? "up" : "down";
   document.documentElement.style.setProperty("--window-sx", String(sx));
   document.documentElement.style.setProperty("--window-sy", String(sy));
+}
+
+// How far past the screen's middle the handle is carried before an open
+// window turns, as a share of the screen.
+const TURN_PAST = 0.1;
+
+/**
+ * While a window is open, the handle carried across the screen's middle turns
+ * it to face the middle from the other side. Read from where the hand is,
+ * not where the handle stopped: a handle held short of the middle by its
+ * window must still be able to turn it.
+ */
+export function turnToward(x: number, y: number): void {
+  const container = document.querySelector<HTMLElement>("#mode-container");
+  if (!opened || !container) return;
+  const w = screenWidth();
+  const h = screenHeight();
+  let { sx, sy } = openedToward;
+  if (sx > 0 && x > w * (0.5 + TURN_PAST)) sx = -1;
+  else if (sx < 0 && x < w * (0.5 - TURN_PAST)) sx = 1;
+  if (sy < 0 && y < h * (0.5 - TURN_PAST)) sy = 1;
+  else if (sy > 0 && y > h * (0.5 + TURN_PAST)) sy = -1;
+  if (sx === openedToward.sx && sy === openedToward.sy) return;
+  openedToward = { sx, sy };
+  orient(container, openedToward);
 }
 
 /**
