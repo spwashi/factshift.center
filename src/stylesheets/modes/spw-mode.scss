@@ -170,6 +170,24 @@
   font-family: monospace;
 }
 
+/* The trace toggle: a small chip at the right of the prompt's heading,
+   outside its label so a tap on it never focuses the prompt; barred when on. */
+#spw-container .spw-field [data-action="spw-trace"] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  padding: .05rem .4rem;
+  font-size: .65rem;
+  background: #222;
+  color: var(--mainmenu-text-color);
+  border: thin solid var(--standard-outline);
+  cursor: pointer;
+  &[aria-pressed="true"] {
+    box-shadow: inset 0 -2px 0 var(--accent-color-main);
+  }
+}
+
 /* Clear lives inside the prompt's bottom-right corner, apart from run, and
    only while there is something to clear. It sits left of the resize grip. */
 #spw-container .spw-field {

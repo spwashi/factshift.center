@@ -112,6 +112,12 @@
                         data-action="clear-spw-prompt"
                         title="Empty the prompt"
                         hidden>clear</button>
+                <!-- A run holds the line on the canvas; with trace on, the
+                     runtime's own trace (its stages and registers) is shown. -->
+                <button type="button"
+                        data-action="spw-trace"
+                        aria-pressed="false"
+                        title="Show the runtime's trace on the canvas instead of the line">trace</button>
             </div>
             <p id="spw-reading" data-role="spw-reading" aria-label="What the line meets"></p>
             <div data-role="spw-actions">

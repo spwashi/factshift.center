@@ -9,6 +9,7 @@ import {
   processSpwInput,
 } from "./process-spw-input";
 import {
+  clearWorkbenchRuntimeProjection,
   renderWorkbenchRuntime,
   syncWorkbenchRuntimeProjection,
 } from "./workbench-runtime";
@@ -37,6 +38,34 @@ import {
 } from "./prime";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
+import { setHeldLine } from "./held-line";
+
+// Whether a run shows the runtime's trace on the canvas in place of the line.
+const TRACE_KEY = 'factshift.spw-trace';
+let traceShown = (() => {
+  try {
+    return localStorage.getItem(TRACE_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+const isRuntimeTraceShown = (): boolean => traceShown;
+
+function initRuntimeTraceToggle(): void {
+  const toggle = document.querySelector<HTMLButtonElement>('[data-action="spw-trace"]');
+  if (!toggle) return;
+  toggle.setAttribute('aria-pressed', String(traceShown));
+  toggle.onclick = () => {
+    traceShown = !traceShown;
+    toggle.setAttribute('aria-pressed', String(traceShown));
+    try {
+      localStorage.setItem(TRACE_KEY, traceShown ? '1' : '0');
+    } catch {
+      // A private window keeps nothing; the toggle holds for this visit.
+    }
+    setSpwPromptStatus(traceShown ? 'a run shows the runtime\'s trace' : 'a run holds the line');
+  };
+}
 
 type SpwToken = FactshiftSimulationNode & {
   identity: string
@@ -181,6 +210,7 @@ export function initializeSpwParseField(): void {
   syncSpwPrimeUi();
   renderSpwSelectionContext(getSelectedNodes());
   defaultSpwPromptStatus();
+  initRuntimeTraceToggle();
   button.onclick = () => {
     const spwashi = ensureSpwashiInterface();
     const {
@@ -198,6 +228,28 @@ export function initializeSpwParseField(): void {
     if (!trimmedSource) {
       defaultSpwPromptStatus();
       focusSpwParseField();
+      return;
+    }
+
+    // A run holds the line on the canvas, as ?spw= does (held-line.ts): its
+    // anatomy is what it means there, and canvas edits write back to it. The
+    // workbench still reads it, and the status says how. The runtime's own
+    // trace (its stages and registers as nodes) is the trace toggle's.
+    if (!isRuntimeTraceShown()) {
+      const lines = trimmedSource.split('\n').map(line => line.trim()).filter(Boolean);
+      clearWorkbenchRuntimeProjection();
+      setHeldLine(lines[0]);
+      let status = 'held on the canvas';
+      if (workbench) {
+        const registers = createSpwSessionRegisterBank(getSelectedNodes(), getSpwashiOperatorPriming());
+        const run = workbench.runSession(trimmedSource, registers ? { registers } : undefined);
+        renderWorkbenchRuntime(run);
+        status = run.result.success
+          ? 'held · the runtime reads it'
+          : `held · the runtime found ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
+      }
+      if (lines.length > 1) status += ` · the first of ${lines.length} lines`;
+      setSpwPromptStatus(status);
       return;
     }
 

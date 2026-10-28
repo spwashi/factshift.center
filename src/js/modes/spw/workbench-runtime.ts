@@ -1368,6 +1368,13 @@ export function renderWorkbenchRuntime(
   writeWorkbenchOutput(summarizeRuntimeRun(run));
 }
 
+/** Take the runtime's trace (its stages and registers as nodes) off the canvas. */
+export function clearWorkbenchRuntimeProjection(): void {
+  const spwashi = ensureSpwashiInterface();
+  replaceNodeCollection(getNodeCollection().filter(node => !isWorkbenchRuntimeNode(node)));
+  replaceLinkCollection(spwashi.links.filter(link => !isWorkbenchRuntimeLink(link)));
+}
+
 export function syncWorkbenchRuntimeProjection(
   run: FactshiftWorkbenchRun,
 ): void {
