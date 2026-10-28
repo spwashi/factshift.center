@@ -201,10 +201,12 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'selection', categories: selectedCount, title: 'none selected',   when: hasSelection, callback: clearSelection },
 
   // ── nodes: creation ↔ entropy symmetry (boon ↔ bane) ──
-  { family: 'nodes', shortcut: 'ArrowUp',   categories: ['nodes'], shortcutName: '↑', title: 'more nodes',  callback: moreNodes },
-  { family: 'nodes', shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'fewer nodes', when: hasNodes, callback: lessNodes },
+  // More and fewer are rows of their own; names turns up from more, since it
+  // names what more makes.
+  { family: 'more', shortcut: 'ArrowUp',   categories: ['nodes'], shortcutName: '↑', title: 'more',  callback: moreNodes },
+  { family: 'fewer', shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'fewer', when: hasNodes, callback: lessNodes },
   // The word new nodes are named with (names.ts): node:0, node:1, …
-  { family: 'nodes', categories: ['nodes'], title: 'names', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
+  { family: 'more', categories: ['nodes'], title: 'names', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
 
   // ── store: structure dimension (bone) ──
   { family: 'store', shortcut: 's',  categories: ['nodes'], title: 'save',             when: hasNodes, callback: saveActiveNodes },

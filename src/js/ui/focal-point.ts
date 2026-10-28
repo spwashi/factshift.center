@@ -8,7 +8,7 @@ import { refreshKeystrokeStates } from "./keystroke-states";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { initToolWindows, syncLensDirection, toolWindowLimits } from './tool-window';
 import { initLensPinch } from '../simulation/pinch';
-import { endSlide, hasStepped, isToolOpen, pressStepped, slideTool, stepName, stepOut, stepTool } from './tool-steps';
+import { endSlide, enterTool, hasStepped, isToolOpen, pressStepped, slideTool, stepName, stepOut, stepTool } from './tool-steps';
 import { showCompass } from "./gesture-compass";
 import { registerGestureKinds } from "./gesture-found";
 import { getSpwashiModeOrder } from "../spwashi/navigation";
@@ -72,7 +72,8 @@ function lensTap(): void {
   if (!document.body.dataset.mode) {
     setDocumentMode(getLastTool());
     focalPointElement?.focus({ preventScroll: true });
-  } else {
+  } else if (!enterTool()) {
+    // Enter the tool at the control nearest the nub (tool-steps.ts).
     activateTool();
   }
   syncFocalActions();

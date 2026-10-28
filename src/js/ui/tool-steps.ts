@@ -3,8 +3,10 @@
 // controls) are what ↑ and ↓ move between:
 //
 //   ↑ ↓   the nearest control above or below; a held slide keeps stepping
-//   ← →   along the row; ← past its start steps back out to the nub
-//   tap   press the one stepped to (a field takes focus)
+//   ← →   along the row, crawling past its end onto the next row and past
+//         its start onto the row above; ← from the first control steps out
+//   tap   press the one stepped to (a field takes focus); with none, enter
+//         the tool at the control nearest the nub (a field takes focus)
 //
 // With nothing stepped, → is the tool's submit and ← the mode column
 // (focal-point.ts). A stepped control is ringed (data-stepped), not focused,
@@ -55,6 +57,26 @@ const labelOf = (control: HTMLElement | undefined): string =>
 
 export type Way = 'up' | 'down' | 'left' | 'right';
 
+/** The controls in rows (their centers within half a control's height), top to bottom, each left to right. */
+function rowsOf(controls: HTMLElement[]): HTMLElement[][] {
+  const rows: Array<{ y: number; controls: HTMLElement[] }> = [];
+  for (const control of [...controls].sort((a, b) => centerOf(a).y - centerOf(b).y)) {
+    const { y } = centerOf(control);
+    const tolerance = control.getBoundingClientRect().height / 2;
+    const row = rows.find(each => Math.abs(each.y - y) <= tolerance);
+    if (row) row.controls.push(control);
+    else rows.push({ y, controls: [control] });
+  }
+  return rows.map(row => row.controls.sort((a, b) => centerOf(a).x - centerOf(b).x));
+}
+
+/** Along the rows: the next control in reading order (or the previous), crawling onto the next row. */
+function crawl(from: HTMLElement, way: 'left' | 'right'): HTMLElement | undefined {
+  const order = rowsOf(toolControls()).flat();
+  const at = order.indexOf(from);
+  return at < 0 ? undefined : order[at + (way === 'right' ? 1 : -1)];
+}
+
 const centerOf = (control: HTMLElement) => {
   const { left, top, width, height } = control.getBoundingClientRect();
   return { x: left + width / 2, y: top + height / 2 };
@@ -68,6 +90,7 @@ const centerOf = (control: HTMLElement) => {
 function neighbor(way: Way, from: HTMLElement | null = current()): HTMLElement | undefined {
   const controls = toolControls();
   if (!controls.length) return undefined;
+  if (from && (way === 'left' || way === 'right')) return crawl(from, way);
   const origin = from ?? document.querySelector<HTMLElement>('#tool-lens');
   if (!origin) return undefined;
   const at = centerOf(origin);
@@ -120,11 +143,40 @@ export function endSlide(): void {
   slide = null;
 }
 
+const isField = (control: HTMLElement) =>
+  control.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), textarea, select');
+
+/** How far a point is from a control's box (zero inside it). */
+function reachTo(control: HTMLElement, x: number, y: number): number {
+  const { left, top, right, bottom } = control.getBoundingClientRect();
+  return Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+}
+
+/**
+ * Enter the open tool at the control nearest the nub: a field takes focus (a
+ * tap on Spw's nub primes its prompt), anything else is stepped to. False
+ * when there is nothing to enter.
+ */
+export function enterTool(): boolean {
+  const nub = document.querySelector<HTMLElement>('#tool-lens');
+  const controls = toolControls();
+  if (!nub || !controls.length) return false;
+  const { x, y } = centerOf(nub);
+  const nearest = controls.reduce((best, control) => (reachTo(control, x, y) < reachTo(best, x, y) ? control : best));
+  if (isField(nearest)) {
+    mark(null);
+    nearest.focus({ preventScroll: true });
+  } else {
+    mark(nearest);
+  }
+  return true;
+}
+
 /** Press the stepped control; false when none is stepped. */
 export function pressStepped(): boolean {
   const control = current();
   if (!control) return false;
-  if (control.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), textarea, select')) {
+  if (isField(control)) {
     control.focus({ preventScroll: true });
   } else {
     control.click();

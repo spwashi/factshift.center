@@ -47,25 +47,48 @@ h1[data-title-edge] {
   transform: scaleY(1);
   pointer-events: auto;
   position: relative;
+  /* The field and its button on one row, under the title (forms are
+     columns elsewhere, core/form.scss). */
+  display: flex;
+  flex-direction: row;
+  gap: .5rem;
+  padding: 0;
+  margin-top: .6rem;
 }
+/* Editing: the title box takes the screen's width less its margins, at its
+   own size and place (a pinch's scale and move wait until it closes). */
+body h1:has(> .h1-form--visible) {
+  width: min(32rem, calc(100vw - 2rem));
+  max-width: none;
+  box-sizing: border-box;
+  scale: none;
+  translate: none;
+}
+/* 16px at least: a phone zooms the page into a smaller field. */
 #h1-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: .35rem .5rem;
   background: #222;
   color: var(--accent-color-main);
-  padding: 1rem;
-  margin: 1rem;
-  line-height: 1;
-  font-size: 2rem;
-  outline: thin solid var(--accent-color-main);
   font-family: monospace;
+  font-size: max(16px, 1rem);
+  line-height: 1.3;
+  outline: thin solid var(--accent-color-main);
   & + button {
+    flex: none;
+    margin: 0;
+    padding: .35rem .7rem;
     background: #222;
     color: var(--accent-color-main);
-    padding: 1rem;
-    margin: 1rem;
-    line-height: 1;
-    font-size: 2rem;
-    outline: thin solid var(--accent-color-main);
     font-family: monospace;
+    font-size: .9rem;
+    line-height: 1.3;
+    outline: thin solid var(--accent-color-main);
+    border: none;
+    cursor: pointer;
   }
 }
 #h1-input:focus, #h1-input + button:focus {

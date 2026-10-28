@@ -1,5 +1,4 @@
 import {NODE_MANAGER}          from "../../simulation/nodes/nodes";
-import {setDocumentMode}       from "../index";
 import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
@@ -7,9 +6,11 @@ import {getAllNodes}           from "../../simulation/nodes/data/selectors/multi
 import {
   assignSpwashiNodeInputSurface,
   readSpwashiNodeInputs,
-  refreshSpwashiNodeInputs,
 } from "../../spwashi/node-input";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
+import { setSelection } from "../../simulation/selection";
+import { refreshKeystrokeStates } from "../../ui/keystroke-states";
+import { sayInNodePanel } from "../../ui/node-panel";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 import { getSpwashiItem, setSpwashiItem } from "../../spwashi/storage";
 import type {
@@ -114,34 +115,40 @@ export function processRawInputAsJson(input: string): ParsedNodeInput | null {
   return emptyNodeInput();
 }
 
+/** Words, as new nodes: "seed sprout root", or "seed, sprout root". */
+function wordsAsNodes(input: string): ParsedNodeInput {
+  const names = input.split(/[\s,]+/).map(word => word.trim()).filter(Boolean);
+  const stamp = Date.now();
+  // Their own ids, so the selection holds them as they arrive.
+  return { nodes: names.map((name, index) => ({ id: `named-${stamp}-${index}`, name, identity: name })), links: [] };
+}
+
+/** What this browser saved of the canvas (save writes it). */
+function savedNodes(): FactshiftSimulationNode[] {
+  return (getSpwashiItem<DuplicatedNode[]>('parameters.nodes-input') || []) as FactshiftSimulationNode[];
+}
+
+/**
+ * The node tool's names card and what this browser keeps. The field takes
+ * names (or nodes as JSON); add puts them on the canvas, selected, and
+ * replace swaps the canvas for them, asking first when it holds nodes. Save
+ * keeps the canvas in this browser and load brings it back; empty clears the
+ * canvas and what was saved of it, asking first. The panel stays open, and
+ * its foot says what each press did (node-panel.ts).
+ */
 export function initializeDirectMode(): void {
   assignSpwashiNodeInputSurface({
-    refresh() {
-      const nodesInputElement = getNodesInputElement();
-      if (!nodesInputElement) {
-        acknowledgeSpwashiLonging('wondering about nodes input');
-        return;
-      }
-      const nodesInputText = getSpwashiItem<DuplicatedNode[]>('parameters.nodes-input') || [];
-      nodesInputElement.value = JSON.stringify(nodesInputText);
-    },
+    // The field is for names; what is saved stays in storage.
+    refresh() {},
     read() {
-      const input = getNodesInputElement()?.value;
-      if (!input) {
-        setSpwashiItem('parameters.nodes-input', null);
-        console.log('no input');
-        return emptyNodeInput();
-      }
-      const data = processRawInputAsJson(input);
-      if (!data) {
-        return emptyNodeInput();
-      }
-      return data;
+      const input = getNodesInputElement()?.value?.trim();
+      if (!input) return emptyNodeInput();
+      return processRawInputAsJson(input) ?? wordsAsNodes(input);
     }
   });
 
-  refreshSpwashiNodeInputs();
-  pushNode(...readSpwashiNodeInputs().nodes.filter(NODE_MANAGER.filterNode));
+  // What was saved comes back when the page opens.
+  pushNode(...savedNodes().filter(NODE_MANAGER.filterNode));
   forEachNode((node: FactshiftSimulationNode, index: number) => {
     processNode(node, index);
   });
@@ -153,24 +160,50 @@ export function initializeDirectMode(): void {
     return;
   }
 
-  // select all on focus
-  nodesInput.onfocus = () => nodesInput.select();
+  // Enter adds.
+  nodesInput.onkeydown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    readNodeInputs(true);
+  };
 
   const readNodeInputs = (append = true): void => {
     const nodes = readSpwashiNodeInputs().nodes;
+    if (!nodes.length) {
+      sayInNodePanel('type names first');
+      nodesInput.focus({ preventScroll: true });
+      return;
+    }
+    const held = getAllNodes().length;
+    if (!append && held && !window.confirm(`Replace the ${held} nodes on the canvas?`)) return;
     if (!append) {
       removeAllNodes();
-      reinitSpwashi();
     }
-    pushNode(...nodes);
+    const base = getAllNodes().length;
+    const added = nodes.map((node, index) => processNode(node, base + index));
+    pushNode(...added);
     reinitSpwashi();
-    setDocumentMode('');
+    setSelection(added);
+    refreshKeystrokeStates();
+    nodesInput.value = '';
+    const names = added.map(node => String(node.name ?? '')).filter(Boolean);
+    sayInNodePanel(`${append ? 'added' : 'replaced with'} ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}`);
   };
 
   if (!bindNodeInputButton(
     '#controls button.read-nodes',
-    'read nodes button',
-    () => readNodeInputs(true),
+    'load nodes button',
+    () => {
+      const onCanvas = new Set(getAllNodes().map(node => String(node.id)));
+      const missing = savedNodes().filter(node => !onCanvas.has(String(node.id)));
+      if (!missing.length) {
+        sayInNodePanel(savedNodes().length ? 'all saved nodes are here' : 'nothing saved yet');
+        return;
+      }
+      pushNode(...missing);
+      reinitSpwashi();
+      sayInNodePanel(`loaded ${missing.length}`);
+    },
   )) {
     return;
   }
@@ -195,13 +228,13 @@ export function initializeDirectMode(): void {
     '#controls button.save-nodes',
     'save nodes button',
     () => {
-    const nodes = getAllNodes();
+      const nodes = getAllNodes();
       nodes.map(NODE_MANAGER.cacheNode);
       setSpwashiItem(
         'parameters.nodes-input',
         nodes.map(duplicateNode),
       );
-      refreshSpwashiNodeInputs();
+      sayInNodePanel(`saved ${nodes.length} in this browser`);
     },
   )) {
     return;
@@ -209,9 +242,14 @@ export function initializeDirectMode(): void {
 
   bindNodeInputButton(
     '#controls button.clear-saved-nodes',
-    'clear saved nodes button',
+    'empty nodes button',
     () => {
       const nodes = getAllNodes();
+      if (!nodes.length) {
+        sayInNodePanel('the canvas is empty');
+        return;
+      }
+      if (!window.confirm(`Empty the canvas of its ${nodes.length} nodes, and what this browser saved of them?`)) return;
       nodes.forEach(node => {
         const id = node.id;
         for (const prop in node) {
@@ -222,7 +260,7 @@ export function initializeDirectMode(): void {
       });
       nodes.length = 0;
       reinitSpwashi();
-      setDocumentMode('');
+      sayInNodePanel('emptied');
     },
   );
 }
