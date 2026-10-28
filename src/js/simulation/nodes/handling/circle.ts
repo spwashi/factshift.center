@@ -19,18 +19,33 @@ import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
 import { invalidateWellCache } from "../../../../ts/simulation/forces";
-import { flashCompass } from "../../../ui/gesture-compass";
 import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
 import { nodeLabel } from "../attr/label";
+import { openVerbRing, releaseVerbRing, trackVerbRing, type NodeVerb } from "../verb-ring";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
-// A node answers the same grammar as every surface: a tap runs the tool, a
-// hold names the node and selects it (the touch screen's Alt+click), and a
-// drag places it, thrown on release.
+// A node answers the same grammar as every surface: a tap runs the tool in
+// hand, a hold opens the node's verbs in a ring around it (verb-ring.ts), and
+// a drag places it, thrown on release.
 const NODE_HOLD_MS = 420;
 const NODE_SLOP = 8;
 registerGestureKinds(['node:tap', 'node:hold', 'node:place']);
 const heldNodes = new WeakSet<FactshiftSimulationNode>();
+
+/** A verb from the ring, once, on this node. */
+export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): void {
+  if (verb === 'select') toggleNodeSelection(node);
+  else handleSuperpowerAction(node, 1, verb);
+  cacheNode(node);
+}
+
+function clientPoint(source: unknown): { x: number; y: number } | null {
+  const event = source as (MouseEvent & TouchEvent) | undefined;
+  const touch = event?.changedTouches?.[0] ?? event?.touches?.[0];
+  if (touch) return { x: touch.clientX, y: touch.clientY };
+  if (event && typeof event.clientX === 'number') return { x: event.clientX, y: event.clientY };
+  return null;
+}
 
 type CircleInteractionEvent = MouseEvent | KeyboardEvent;
 type CircleDragEvent = D3DragEvent<SVGCircleElement, FactshiftSimulationNode, unknown>;
@@ -48,9 +63,9 @@ function isUnsetNumber(value: number | null | undefined): boolean {
 function handleSuperpowerAction(
   node: FactshiftSimulationNode,
   intent: number,
+  verb: string = getSpwashiSuperpower().name,
 ): void {
-  const superpower = getSpwashiSuperpower();
-  switch (superpower.name) {
+  switch (verb) {
     case 'hyperlink': {
       const url = node.url || node.getUrl?.();
       node.url = url;
@@ -125,11 +140,15 @@ export function handleCircleInteraction(
 
   let intent = superpower.intent;
 
-  // With no tool in hand, a tap changes nothing: the node is named, and the
-  // palette is where a tool is picked up.
+  // With no tool in hand, a tap opens the node's verbs around it, to be
+  // tapped (the ring is the hold's, waiting); with a tool, the tap uses it.
   if (!superpower.name && (!isKeyboardEvent(event) || event.key === ' ')) {
     const group = (event.target as Element | null)?.closest?.('g.node-group');
-    if (group) flashCompass(group, nodeLabel(node));
+    const box = group?.getBoundingClientRect();
+    if (box) {
+      openVerbRing(String(node.name ?? node.identity ?? 'node'), { x: box.left + box.width / 2, y: box.top + box.height / 2 }, (verb) => applyNodeVerb(node, verb), nodeLabel(node));
+      if (isKeyboardEvent(event)) document.querySelector<HTMLButtonElement>('#verb-ring button')?.focus({ preventScroll: true });
+    }
     return;
   }
 
@@ -159,6 +178,7 @@ export function createCircleDragBehavior() {
   let dragStart = { x: 0, y: 0 };
   let moved = false;
   let dragGroup: Element | null = null;
+  let ringOpen = false;
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
@@ -166,13 +186,18 @@ export function createCircleDragBehavior() {
         moved = false;
         const group = (event.sourceEvent?.target as Element | null)?.closest('g.node-group');
         dragGroup = group ?? null;
+        ringOpen = false;
+        const at = clientPoint(event.sourceEvent) ?? (() => {
+          const box = group?.getBoundingClientRect();
+          return box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : { x: 0, y: 0 };
+        })();
         clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
           if (moved) return;
           heldNodes.add(node);
-          toggleNodeSelection(node);
+          ringOpen = true;
           markGestureFound('node:hold');
-          if (group) flashCompass(group, nodeLabel(node));
+          openVerbRing(String(node.name ?? node.identity ?? 'node'), at, (verb) => applyNodeVerb(node, verb), nodeLabel(node));
         }, NODE_HOLD_MS);
         reheatSimulationForInteraction();
         node.x = event.x;
@@ -201,6 +226,12 @@ export function createCircleDragBehavior() {
         }
       })
       .on('drag', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
+        // Held: the finger chooses a verb on the ring; the node stays put.
+        if (ringOpen) {
+          const at = clientPoint(event.sourceEvent);
+          if (at) trackVerbRing(at.x, at.y);
+          return;
+        }
         if (!moved && Math.hypot(event.x - dragStart.x, event.y - dragStart.y) > NODE_SLOP) {
           moved = true;
           clearTimeout(holdTimer);
@@ -229,6 +260,17 @@ export function createCircleDragBehavior() {
         clearTimeout(holdTimer);
         dragGroup?.removeAttribute('data-dragging');
         dragGroup = null;
+        if (ringOpen) {
+          ringOpen = false;
+          const verb = releaseVerbRing();
+          if (verb) {
+            markGestureFound(`node:${verb}`);
+            applyNodeVerb(node, verb);
+          }
+          restoreSimulationAfterInteraction();
+          delete node.ondrag;
+          return;
+        }
         if (moved) markGestureFound('node:place');
         const pinned = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
         tickSpwashi();

@@ -53,3 +53,53 @@
   font-family: monospace;
   font-size: 1rem;
 }
+
+// A node's verbs in a ring around it (verb-ring.ts). Each verb keeps its
+// direction; the one the finger points toward is lit.
+#verb-ring {
+  position: fixed;
+  z-index: 950;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  .verb-ring-name {
+    position: absolute;
+    translate: -50% -50%;
+    padding: .1rem .35rem;
+    background: #222;
+    color: var(--mainmenu-text-color);
+    font-family: monospace;
+    font-size: .7rem;
+    white-space: nowrap;
+  }
+  button {
+    position: absolute;
+    translate: -50% -50%;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0 .35rem;
+    pointer-events: auto;
+    background: #222;
+    color: var(--accent-color-main);
+    border: thin solid var(--standard-outline);
+    font-family: monospace;
+    font-size: .75rem;
+    cursor: pointer;
+    &:hover {
+      background: rgba(245, 222, 179, .2);
+      border-color: var(--accent-color-main);
+    }
+    /* Lit while the finger points at it: a passing guide, so it may fill. */
+    &[data-lit] {
+      background: var(--accent-color-main);
+      border-color: var(--accent-color-main);
+      color: #222;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent-color-main);
+    }
+    &[data-verb="prune"] {
+      color: #e8a0a0;
+    }
+  }
+}

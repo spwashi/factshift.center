@@ -339,7 +339,10 @@ export interface FactshiftKeystrokeOption {
   revealOrder?: number
   shortcut?: string
   categories?: string[]
-  title?: string
+  /** What a press leads to, as a noun or an end state; a function when it changes. */
+  title?: string | (() => string)
+  /** Listed only while there is something to act on. */
+  when?: () => boolean
   /** The indicator: true/false is on/off; a word or number is shown beside the title. */
   state?: () => boolean | string
   callback?: () => void

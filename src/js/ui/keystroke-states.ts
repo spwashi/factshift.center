@@ -1,10 +1,16 @@
-// The shortcut list's indicators. Each toggle's button shows its state: on or
-// off as aria-pressed, a word or number in a small mark beside the title. The
-// list refreshes after any shortcut runs, from a tap or a key.
+// The shortcut list's indicators, and its rebuild. A row's title can follow
+// state (an end state like "link force off") and a row can come and go (only
+// listed while it has something to act on), so after any shortcut runs, from
+// a tap or a key, the list is rebuilt; a word or number mark is repainted.
 
 type StateReader = () => boolean | string;
 
 const readers = new Map<HTMLButtonElement, StateReader>();
+let rerender: (() => void) | null = null;
+
+export function setKeystrokeRerender(render: () => void): void {
+  rerender = render;
+}
 
 export function registerKeystrokeState(button: HTMLButtonElement, state: StateReader): void {
   readers.set(button, state);
@@ -16,6 +22,10 @@ export function clearKeystrokeStates(): void {
 }
 
 export function refreshKeystrokeStates(): void {
+  if (rerender) {
+    rerender();
+    return;
+  }
   for (const [button, state] of readers) {
     if (!button.isConnected) {
       readers.delete(button);

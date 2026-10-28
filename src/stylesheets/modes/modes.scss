@@ -17,8 +17,12 @@
   position: absolute;
   height: 5rem;
   width: 5rem;
-  outline: thin solid rgba(245, 222, 179, .1);
-  bottom: calc(var(--focal-y-basis) - var(--focal-y));
+  /* The square at the handle's corner is the lens (focal-square.scss). */
+  outline: none;
+  /* Placed from the top, as the handle is: its bottom-left corner is the
+     handle's center on every screen (100vh is not the visible height on a
+     phone whose address bar shows). */
+  top: calc(var(--focal-y) - 5rem);
   left: var(--focal-x);
   & > section {
     position: absolute;
@@ -133,24 +137,7 @@ body[data-interface-depth="hotkey-menu"] #mode-container {
   display: none;
 }
 
-/* The larger square is the tool's slot. Empty, it is outlined and answers the
-   handle's gestures (focal-point.ts); the open tool fills it. */
-body:is(:not([data-mode]), [data-mode=""]) #mode-container {
-  outline: thin solid rgba(245, 222, 179, .2);
-  cursor: pointer;
-  touch-action: none;
-  &:hover {
-    outline-color: rgba(245, 222, 179, .35);
-  }
-}
-body[data-mode]:not([data-mode=""]) #mode-container {
-  outline-color: transparent;
-}
-
 /* In hand: while the handle is held or carried, its tool lifts. */
-body[data-handle] #mode-container {
-  outline-color: var(--accent-color-main);
-}
 body[data-handle] #mode-container > section {
   box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
   outline: thin solid var(--accent-color-main);
@@ -166,8 +153,9 @@ body[data-handle] #mode-container > section {
     left: var(--focal-x);
     right: auto;
     width: calc(95vw - var(--focal-x));
-    bottom: calc(100vh - var(--focal-y));
-    bottom: calc(100dvh - var(--focal-y));
+    top: var(--focal-y);
+    bottom: auto;
+    translate: 0 -100%;
     max-height: calc(var(--focal-y) - 5vh);
     overflow: auto;
     box-sizing: border-box;

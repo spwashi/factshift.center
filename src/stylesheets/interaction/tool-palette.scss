@@ -45,7 +45,8 @@
 @media (max-width: 40rem) {
   #tool-palette {
     top: auto;
-    bottom: calc(100vh - var(--focal-y) + 2.75rem);
-    bottom: calc(100dvh - var(--focal-y) + 2.75rem);
+    top: calc(var(--focal-y) - 2.75rem);
+    bottom: auto;
+    translate: clamp(calc(.5rem - var(--focal-x)), -50%, calc(100vw - var(--focal-x) - 100% - .5rem)) -100%;
   }
 }

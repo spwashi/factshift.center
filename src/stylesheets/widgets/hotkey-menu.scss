@@ -118,28 +118,25 @@
   background: var(--keystroke-options-hover-background);
 }
 
-/* Pocket: the list fits beside the [...] box and wraps its words. */
+/* Pocket: factshift.com's alignment, held inside the screen: each row's
+   category on one left edge, outlined buttons on one right edge. */
 @media (max-width: 40rem) {
   #keystroke-options {
     max-width: calc(100vw - 7rem - .5rem);
     box-sizing: border-box;
-    padding: .25rem;
+    padding: .5rem 1.5rem 1rem;
     /* The list's containing block is the [...] box, so without a width it
        would shrink to its narrowest word. */
     width: max-content;
     li {
-      white-space: normal;
-      align-items: center;
-      padding: .15rem .25rem;
+      padding: .4rem 0;
       .keystroke-category {
-        margin-right: .25rem;
-        font-size: .65rem;
+        margin-right: 1.5rem;
       }
       button {
-        flex: 0 0 auto;
-        font-size: .85rem;
         display: flex;
         align-items: center;
+        white-space: nowrap;
         /* A border, not an outline: the row would clip an outline. */
         outline: none;
         border: thin solid var(--standard-outline);
@@ -154,6 +151,6 @@
     display: none;
   }
   #keystroke-options button {
-    min-height: 44px;
+    min-height: 2.5rem;
   }
 }

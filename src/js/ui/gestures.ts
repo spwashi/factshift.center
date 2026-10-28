@@ -34,6 +34,8 @@ export interface GestureMap {
   surface: string;
   /** What a tap does here, as a noun ("menu"), for the compass. */
   tap?: () => string;
+  /** A body to move, not a handle to flick: any drag carries it at once. */
+  dragImmediately?: boolean;
   /** Whether a touch here is this map's (a slot answers only when empty). */
   accept?: (event: Event) => boolean;
   /** Held: the surface shows it is gripped, until it is let go. */
@@ -124,7 +126,13 @@ export function attachGestures(element: HTMLElement, map: GestureMap): void {
 
     if (phase === "pending" && distance > MOVE_SLOP) {
       clearTimeout(holdTimer);
-      phase = "swiping";
+      if (map.dragImmediately && map.place) {
+        phase = "placing";
+        map.grip?.start();
+        map.place.start?.(event);
+      } else {
+        phase = "swiping";
+      }
     }
     if (phase === "held" && distance > MOVE_SLOP && map.place) {
       phase = "placing";

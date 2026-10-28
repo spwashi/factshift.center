@@ -38,3 +38,47 @@
     display: flex;
   }
 }
+
+/* Pocket: the reflex panel fits its tablet. Each group is one row of small
+   squares on the panel's left edge, under a small label, so the panel is
+   about as tall as its five groups and never wider than the frame. */
+@media (max-width: 40rem) {
+  #reflexes {
+    margin: 0;
+    border: none;
+    width: 100%;
+    .card {
+      margin: 0 0 .5rem;
+      border: none;
+      background: none;
+    }
+    .card-header {
+      padding: 0 0 .2rem;
+      border: none;
+      text-align: start;
+      font-size: .7rem;
+      opacity: .7;
+    }
+    .card-body {
+      justify-content: flex-start;
+      padding: 0;
+      border: none;
+    }
+    .action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem;
+    }
+  }
+  /* Raised past the older phone sheet (form-factors/style.css). */
+  #reflex-mode-container #reflexes button {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0;
+    padding: 0;
+    font-size: .7rem;
+  }
+  #reflex-mode-container {
+    padding: .5rem .75rem;
+  }
+}

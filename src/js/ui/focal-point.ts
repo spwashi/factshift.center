@@ -32,6 +32,8 @@ type FocalPointState = StoredFocalPoint & {
 };
 
 let focalPointElement: HTMLElement | null;
+let lensElement: HTMLElement | null = null;
+const LENS_KEY = 'factshift.lens';
 
 const focalPointMeta = {
   // Placed by a hand (drag or arrow keys). Only a placed mark is remembered;
@@ -92,10 +94,34 @@ function openMenu(): void {
   requestAnimationFrame(restFocalPoint);
 }
 
+function readLensShown(): boolean {
+  try {
+    return localStorage.getItem(LENS_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/** The handle's tap: show or hide the lens, the tool's gesture surface. */
+export function toggleLens(show = Boolean(lensElement?.hidden)): void {
+  if (!lensElement) return;
+  lensElement.hidden = !show;
+  try {
+    localStorage.setItem(LENS_KEY, show ? '1' : '0');
+  } catch {
+    // A private window keeps nothing; the lens still toggles.
+  }
+  syncFocalActions();
+}
+
+export function isLensShown(): boolean {
+  return Boolean(lensElement && !lensElement.hidden);
+}
+
 export const focalPoint: FocalPointState = {
   x: 0,
   y: 0,
-  queuedAction: toggleTool,
+  queuedAction: () => toggleLens(),
   onFocus: () => {},
 };
 
@@ -184,6 +210,49 @@ function chooseSlid(): void {
 
 let carryOffset = { x: 0, y: 0 };
 
+/**
+ * The lens by keyboard, the same moves as its swipes: ← the mode column (focus
+ * lands on the open mode's square), ↓ the primary menu, → into the tool, ↑ a
+ * new node at the lens; Enter or Space toggles the tool; Escape returns to the
+ * handle.
+ */
+function lensKeys(event: KeyboardEvent): void {
+  const at = lensElement?.getBoundingClientRect();
+  switch (event.key) {
+    case 'ArrowLeft': {
+      event.preventDefault();
+      setDepth(MAIN_MENU_OPTION);
+      const open = document.body.dataset.mode || '';
+      const square = document.querySelector<HTMLElement>(`#mode-selector--${open}`)
+        ?? document.querySelector<HTMLElement>('#mode-menu button');
+      square?.focus({ preventScroll: true });
+      return;
+    }
+    case 'ArrowDown':
+      event.preventDefault();
+      openMenu();
+      return;
+    case 'ArrowRight':
+      event.preventDefault();
+      handOverTool();
+      return;
+    case 'ArrowUp':
+      event.preventDefault();
+      if (at) addEditableNode(at.left + at.width / 2, at.top - 24);
+      return;
+    case 'Enter':
+    case ' ':
+      event.preventDefault();
+      toggleTool();
+      lensElement?.focus({ preventScroll: true });
+      return;
+    case 'Escape':
+      event.preventDefault();
+      focalPointElement?.focus({ preventScroll: true });
+      return;
+  }
+}
+
 /** Held or carried: the handle and its tool show they are in hand. */
 const grip = {
   start: () => {
@@ -195,14 +264,32 @@ const grip = {
 };
 
 /**
- * The focal mark is the handle of the open tool, and a swipe points at where
- * the thing it opens lives: left to the mode column on the left edge, down to
- * the primary menu below it, right into the tool; up adds a node where the
- * swipe lets go, named in place. A tap toggles the tool; a hold grips it, and
- * moving carries it.
+ * The tool is a handle and a lens. The handle is for carrying: any drag moves
+ * it (with its lens and its tool) at once, and a tap shows or hides the lens.
+ * The lens, the larger square at the handle's corner, is where the tool is
+ * used: a tap toggles the tool, and a swipe points at where the thing it opens
+ * lives: left to the mode column on the left edge, down to the primary menu,
+ * right into the tool; up adds a node where the swipe lets go, named in place.
  */
-export const focalGestures: GestureMap = {
-  surface: 'focal mark',
+export const handleGestures: GestureMap = {
+  surface: 'handle',
+  tap: () => (isLensShown() ? 'lens hidden' : 'lens'),
+  dragImmediately: true,
+  grip,
+  place: {
+    // Carried from wherever it was gripped: the handle keeps its offset from
+    // the finger, so it does not jump to it.
+    start: (event) => {
+      focalPointMeta.placed = true;
+      carryOffset = { x: focalPoint.x - event.clientX, y: focalPoint.y - event.clientY };
+      document.body.dataset.handle = 'carrying';
+    },
+    move: (event) => updateFocalPoint({ x: event.clientX + carryOffset.x, y: event.clientY + carryOffset.y }, true),
+  },
+};
+
+export const lensGestures: GestureMap = {
+  surface: 'lens',
   tap: () => focalNextAction().label,
   grip,
   swipe: {
@@ -219,22 +306,17 @@ export const focalGestures: GestureMap = {
       },
     },
   },
-  place: {
-    // Carried from wherever it was gripped: the handle keeps its offset from
-    // the finger, so the slot or the mark does not jump to it.
-    start: (event) => {
-      focalPointMeta.placed = true;
-      carryOffset = { x: focalPoint.x - event.clientX, y: focalPoint.y - event.clientY };
-      document.body.dataset.handle = 'carrying';
-    },
-    move: (event) => updateFocalPoint({ x: event.clientX + carryOffset.x, y: event.clientY + carryOffset.y }, true),
+  // Held a moment, the lens carries too.
+  get place() {
+    return handleGestures.place;
   },
 };
 
 /** Show the focal mark's compass on request (the [...] menu's gestures row). */
 export function teachFocalGestures(): void {
   initFocalSquare();
-  if (focalPointElement) showCompass(focalPointElement, focalGestures, 2600);
+  if (lensElement && !lensElement.hidden) showCompass(lensElement, lensGestures, 2600);
+  else if (focalPointElement) showCompass(focalPointElement, handleGestures, 2600);
 }
 
 export function isMenuOpen(): boolean {
@@ -318,21 +400,19 @@ export function initFocalSquare(): void {
       else restFocalPoint();
     });
 
-    // Tap, hold, swipe and hold-then-drag (gestures.ts); a tap is the click.
-    attachGestures(focalPointElement, focalGestures);
-    registerGestureKinds(gestureKinds(focalGestures));
+    // The handle: a tap shows or hides the lens; any drag carries the tool.
+    attachGestures(focalPointElement, handleGestures);
+    registerGestureKinds(gestureKinds(handleGestures));
     focalPointElement.onclick = () => focalPoint.queuedAction();
 
-    // The larger square is the tool's slot: the space the open tool fills.
-    // Empty, it answers the handle's gestures as a thumb-sized target; once a
-    // tool fills it, the tool's own controls take every touch.
-    const slot = document.querySelector<HTMLElement>('#mode-container');
-    if (slot) {
-      const empty = (event: Event) => event.target === slot && !document.body.dataset.mode;
-      attachGestures(slot, { ...focalGestures, accept: empty });
-      slot.addEventListener('click', (event) => {
-        if (empty(event)) focalPoint.queuedAction();
-      });
+    // The lens: the tool's gesture surface, at the handle's corner.
+    lensElement = document.querySelector<HTMLElement>('#tool-lens');
+    if (lensElement) {
+      lensElement.hidden = !readLensShown();
+      attachGestures(lensElement, lensGestures);
+      registerGestureKinds(gestureKinds(lensGestures));
+      lensElement.addEventListener('click', () => toggleTool());
+      lensElement.addEventListener('keydown', lensKeys);
     }
     focalPointElement.onfocus = () => focalPoint.onFocus();
     focalPointElement.onkeydown = (event: KeyboardEvent) => {

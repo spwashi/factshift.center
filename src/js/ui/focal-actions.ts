@@ -43,9 +43,14 @@ export function syncFocalActions(): void {
   if (focal) {
     const place = focal.dataset.focalLabel;
     const where = place ? ` at ${place}` : '';
-    focal.setAttribute('aria-label', `Focal mark: ${label}${where}. Drag moves it.`);
-    focal.title = `focal mark: ${label}`;
+    // The handle carries the tool and shows or hides its lens; the lens is
+    // where a tap toggles the tool (label) and the arrows choose.
+    const lens = document.getElementById('tool-lens');
+    const lensShown = Boolean(lens && !lens.hidden);
+    focal.setAttribute('aria-label', `Handle${where}: ${lensShown ? 'lens shown' : 'lens hidden'}. Drag carries the tool.`);
+    focal.title = lensShown ? 'handle: lens hidden' : 'handle: lens';
     focal.dataset.focalNext = focalNextAction().verb;
+    if (lens) lens.setAttribute('aria-label', `Lens: ${label}. Arrows: modes, menu, tool, new node.`);
   }
 
   const depth = document.body.dataset.interfaceDepth ?? '';
