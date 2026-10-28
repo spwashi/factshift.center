@@ -7,6 +7,7 @@ import { isSpwashiMinimalismEnabled } from "../spwashi/ui";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { initToolWindows, syncLensDirection, toolWindowLimits } from './tool-window';
+import { initLensPinch } from '../simulation/pinch';
 import { endSlide, hasStepped, isToolOpen, pressStepped, slideTool, stepName, stepOut, stepTool } from './tool-steps';
 import { showCompass } from "./gesture-compass";
 import { registerGestureKinds } from "./gesture-found";
@@ -544,6 +545,8 @@ export function initFocalSquare(): void {
       forgetLensChoice();
       lensElement.hidden = false;
       attachGestures(lensElement, lensGestures);
+      // A pinch from the lens zooms the camera (pinch.ts).
+      initLensPinch(lensElement);
       registerGestureKinds(gestureKinds(lensGestures));
       lensElement.addEventListener('click', () => lensTap());
       // With a window open, the lens sits on the window's top-right corner

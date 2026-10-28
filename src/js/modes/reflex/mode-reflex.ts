@@ -1,4 +1,3 @@
-import {setDocumentMode}       from "../index";
 import {
   appendLinks,
   forEachLinkCollection,
@@ -39,15 +38,32 @@ import type {
 } from "../../../ts/types/global";
 
 const dataindexPrefix = 'spwashi-action-';
+// The last link pattern the motion card chose, shown on its button.
+let linkPattern = '';
+// Reads every card's and button's value again (set when the panel is built).
+let refreshReflexes: () => void = () => {};
 const DEFAULT_NODE_COUNT = 13;
 const DEFAULT_LINK_STRENGTH = 0.1;
 
 type ReflexHandler = () => unknown;
-type ReflexEntry = [label: string, handler: ReflexHandler];
+/** A reflex: its label, what it does, and what it is set to now (a toggle's on or off, a cycle's value). */
+type ReflexEntry = [label: string, handler: ReflexHandler, state?: () => string];
+/**
+ * A card of reflexes: its title, the value it changes (shown beside the
+ * title, so a press is answered), and its reflexes in one row or in labelled
+ * rows that share columns (charge's set and nudge on one number line).
+ */
 type ReflexCard = {
   title: string
+  state?: () => string
   reflexes: ReflexEntry[]
+  rows?: Array<{ label: string; reflexes: ReflexEntry[] }>
 };
+
+/** Entries in the order their labels are given: smaller to larger, or mirrored around a center. */
+function inOrder(entries: ReflexEntry[], labels: string[]): ReflexEntry[] {
+  return labels.map(label => entries.find(([each]) => each === label)).filter((entry): entry is ReflexEntry => Boolean(entry));
+}
 
 type ButtonGroupMap = Map<number, HTMLButtonElement[]>;
 
@@ -335,7 +351,12 @@ export function initializeReflexMode(): void {
   });
 
   const radiusReflexes: ReflexCard = {
-    title: 'Adjust Radius',
+    title: 'size',
+    // The mean radius, which the three reflexes change.
+    state: () => {
+      const nodes = getNodeCollection();
+      return nodes.length ? `r ${Math.round(nodes.reduce((sum, node) => sum + (node.r ?? 0), 0) / nodes.length)}` : '';
+    },
 
     reflexes:
       [
@@ -435,7 +456,7 @@ export function initializeReflexMode(): void {
       ]
   };
   const loreReflexes: ReflexCard = {
-    title: 'Lore',
+    title: 'lore',
 
     reflexes:
       [
@@ -485,7 +506,7 @@ export function initializeReflexMode(): void {
       ]
   };
   const forceReflexes: ReflexCard = {
-    title: 'Forces',
+    title: 'motion',
     reflexes:
            [
              [
@@ -496,9 +517,11 @@ export function initializeReflexMode(): void {
                  > = [linkToCenter, linkBySpwParts];
                  const i = stepSpwashiSessionCounter();
                  const pattern = linkingPatterns[i % linkingPatterns.length];
+                 linkPattern = pattern === linkToCenter ? 'to center' : 'by parts';
                  replaceLinkCollection(pattern(getNodeCollection()));
                  reinitSpwashi();
-               }
+               },
+               () => linkPattern,
              ],
              [
                'speed decay',
@@ -508,6 +531,7 @@ export function initializeReflexMode(): void {
                  forces.velocityDecay = options[i % options.length];
                  reinitSpwashi();
                },
+               () => String(forces.velocityDecay ?? ''),
              ],
              [
                'box',
@@ -515,14 +539,30 @@ export function initializeReflexMode(): void {
                  forces.boundingBox = !forces.boundingBox;
                  reinitSpwashi();
                },
+               () => (forces.boundingBox ? 'on' : 'off'),
              ],
            ]
   };
+  // Top to bottom (the panel stacks its cards from the bottom up, so the
+  // last here is the first seen): motion, size, charge, and lore by the thumb.
+  // Size reads smaller, reset, larger; charge's set and nudge share one
+  // number line; lore is mirrored around its middle, creation and entropy at
+  // the ends.
+  const chargeReflexes: ReflexCard = {
+    title: 'charge',
+    state: () => String(forces.charge ?? 0),
+    reflexes: [],
+    rows: [
+      { label: 'set', reflexes: inOrder(chargeSetReflexes.reflexes, ['-10k', '-1k', '-100', '0', '100']) },
+      { label: 'nudge', reflexes: chargeTweakReflexes.reflexes },
+    ],
+  };
+  radiusReflexes.reflexes = inOrder(radiusReflexes.reflexes, ['/=2.3', '=10', '*=3.2']);
+  loreReflexes.reflexes = inOrder(loreReflexes.reflexes, ['boon', 'bone', 'bonk', 'lore', 'honk', 'boof', 'bane']);
   const reflexes: ReflexCard[] = [
     loreReflexes,
-    chargeSetReflexes,
+    chargeReflexes,
     radiusReflexes,
-    chargeTweakReflexes,
     forceReflexes,
   ];
   const reflexContainer = document.querySelector<HTMLElement>('#reflexes');
@@ -531,34 +571,77 @@ export function initializeReflexMode(): void {
     return;
   }
 
+  // What the last press did, by the thumb (the stack's foot).
+  const said = reflexContainer.appendChild(document.createElement('output'));
+  said.dataset.role = 'reflex-said';
+  said.setAttribute('aria-live', 'polite');
+
+  const refreshers: Array<() => void> = [];
+  const refresh = () => refreshers.forEach(update => update());
+  refreshReflexes = refresh;
+
   let i = 0;
-  reflexes.forEach(({title, reflexes}) => {
+  reflexes.forEach((card) => {
+    const {title, reflexes: entries, rows, state} = card;
     const section = reflexContainer.appendChild(document.createElement('section'));
     section.classList.add('card');
     const header = section.appendChild(document.createElement('header'));
     header.classList.add('card-header');
-    const card = section.appendChild(document.createElement('div'));
-    card.classList.add('card-body');
-    const buttonContainer = card.appendChild(document.createElement('div'));
-    buttonContainer.classList.add('action-group');
+    header.append(title);
+    if (state) {
+      const value = header.appendChild(document.createElement('span'));
+      value.className = 'reflex-state';
+      refreshers.push(() => { value.textContent = state(); });
+    }
+    const body = section.appendChild(document.createElement('div'));
+    body.classList.add('card-body');
 
-
-    header.innerText = title;
-    reflexes.forEach(reflex => {
-      const button = buttonContainer.appendChild(document.createElement('button'));
-      button.innerText = reflex[0];
-      button.onclick = () => {
-        void reflex[1]();
-        setDocumentMode(null);
-        document.querySelector<HTMLButtonElement>('#mode-selector--reflex')?.focus();
-      };
-      button.dataset.actionindex = getActionIndexForNumber(i);
-      i += 1;
-    });
+    for (const row of rows ?? [{ label: '', reflexes: entries }]) {
+      const line = body.appendChild(document.createElement('div'));
+      line.className = 'reflex-row';
+      if (row.label) {
+        const label = line.appendChild(document.createElement('span'));
+        label.className = 'reflex-row-label';
+        label.textContent = row.label;
+      }
+      const buttonContainer = line.appendChild(document.createElement('div'));
+      buttonContainer.classList.add('action-group');
+      row.reflexes.forEach(([label, handler, entryState]) => {
+        const button = buttonContainer.appendChild(document.createElement('button'));
+        button.type = 'button';
+        button.append(label);
+        if (entryState) {
+          const value = button.appendChild(document.createElement('small'));
+          refreshers.push(() => {
+            const now = entryState();
+            value.textContent = now;
+            if (now === 'on' || now === 'off') button.setAttribute('aria-pressed', String(now === 'on'));
+          });
+        }
+        // A press acts and the panel stays: the card's value and the line
+        // by the thumb say what changed, and the next reflex is in reach.
+        button.onclick = () => {
+          // The value that answers: the button's own (box on, decay 0.3),
+          // else its card's (charge, size).
+          const read = entryState ?? state;
+          const named = entryState ? label : title;
+          const before = read?.() ?? '';
+          void handler();
+          refresh();
+          const after = read?.() ?? '';
+          said.textContent = before !== after && (before || after) ? `${named} ${before} → ${after}` : `${title}: ${label}`;
+        };
+        button.dataset.actionindex = getActionIndexForNumber(i);
+        i += 1;
+      });
+    }
   });
+  refresh();
 }
 
 export function onReflexModeStart(): void {
+  // The values may have changed since the panel was built or last open.
+  refreshReflexes();
   const buttons = getReflexButtons();
   buttons[0]?.focus();
 

@@ -1,36 +1,108 @@
 #reflex-mode-container {
   display: none;
 }
+/* The reflexes: factshift.com's cards, each group on its dark ground under a
+   centered label and a rule. The label carries the value the card changes,
+   and the line at the foot says what the last press did; the panel stays
+   open, so reflexes can be played one after another (mode-reflex.ts). The
+   cards stack from the bottom up, so lore sits by the thumb. */
 #reflexes {
-  margin: 1rem;
+  --reflex-size: 2.75rem;
+  margin: 0;
   border: thin solid var(--standard-outline);
   display: flex;
   flex-direction: column-reverse;
+  background: var(--form-background);
+  .card {
+    background: var(--form-background);
+  }
+  .card-header {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: .6em;
+    padding: .2rem .5rem;
+    font-size: .75rem;
+    letter-spacing: .06em;
+  }
+  .reflex-state {
+    font-variant-numeric: tabular-nums;
+    opacity: .65;
+  }
   .card-body {
     display: flex;
-    flex-direction: row;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
+    gap: .25rem;
+    padding: .5rem;
+  }
+  /* A row: an optional label column, then the squares. Rows in one card
+     share columns, so set and nudge line up as one number line. */
+  .reflex-row {
+    display: grid;
+    grid-template-columns: 2.75rem auto;
+    align-items: center;
+    &:not(:has(.reflex-row-label)) {
+      grid-template-columns: auto;
+    }
+  }
+  .reflex-row-label {
+    font-size: .65rem;
+    opacity: .65;
+    text-align: end;
+    padding-inline-end: .4rem;
+  }
+  .action-group {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .25rem;
   }
   button {
-    --outline: var(--standard-outline);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: var(--reflex-size);
+    height: var(--reflex-size);
+    margin: 0;
+    padding: 0;
     cursor: pointer;
-    padding: 1rem;
-    width: 5rem;
-    height: 5rem;
-    margin: .2rem;
-    border: thin solid var(--outline);
+    border: thin solid var(--standard-outline);
+    background: var(--mainmenu-background);
+    color: var(--mainmenu-text-color);
     font-family: monospace;
-    &:before {
-      content: attr(data-reflex);
+    font-size: .7rem;
+    line-height: 1.1;
+    small {
+      font-size: .6rem;
+      opacity: .65;
     }
-    &:is(:focus) {
+    /* Hover only where a pointer hovers: a phone keeps it after a tap. */
+    @media (hover: hover) {
+      &:hover {
+        background: rgba(245, 222, 179, .1);
+      }
+    }
+    &:active {
+      background: rgba(245, 222, 179, .2);
+    }
+    /* On: a bar along the foot, not a fill, so it never reads as hover. */
+    &[aria-pressed="true"] {
+      box-shadow: inset 0 -3px 0 var(--accent-color-main);
+    }
+    &:focus-visible {
       outline: thick solid var(--mainmenu-text-color);
     }
-    &:not(:focus) {
-      background: var(--mainmenu-background);
-      color: var(--mainmenu-text-color);
-    }
+  }
+  [data-role=reflex-said] {
+    min-height: 1.2rem;
+    padding: .25rem .5rem;
+    font-family: monospace;
+    font-size: .7rem;
+    text-align: center;
+    color: var(--accent-color-main);
+    opacity: .85;
   }
 }
 [data-mode=reflex] {
@@ -38,47 +110,20 @@
     display: flex;
   }
 }
-
-/* Pocket: the reflex panel fits its tablet. Each group is one row of small
-   squares on the panel's left edge, under a small label, so the panel is
-   about as tall as its five groups and never wider than the frame. */
 @media (max-width: 40rem) {
   #reflexes {
-    margin: 0;
-    border: none;
     width: 100%;
-    .card {
-      margin: 0 0 .5rem;
-      border: none;
-      background: none;
-    }
-    .card-header {
-      padding: 0 0 .2rem;
-      border: none;
-      text-align: start;
-      font-size: .7rem;
-      opacity: .7;
-    }
-    .card-body {
-      justify-content: flex-start;
-      padding: 0;
-      border: none;
-    }
-    .action-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: .25rem;
-    }
   }
-  /* Raised past the older phone sheet (form-factors/style.css). */
+  #reflex-mode-container {
+    padding: 0;
+  }
+  /* Raised past the older phone sheet (form-factors/style.css), which sizes
+     buttons for a thumb by itself. */
   #reflex-mode-container #reflexes button {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--reflex-size);
+    height: var(--reflex-size);
     margin: 0;
     padding: 0;
     font-size: .7rem;
-  }
-  #reflex-mode-container {
-    padding: .5rem .75rem;
   }
 }

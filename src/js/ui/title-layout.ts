@@ -96,7 +96,7 @@ export function initTitleLayout(title: HTMLElement): void {
   let suppressClickUntil = 0;
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch: { startDistance: number; startMid: { x: number; y: number }; from: TitleLayout } | null = null;
-  let edge: { id: number; startX: number; startOneLine: boolean } | null = null;
+  let edge: { id: number; startX: number; startOneLine: boolean; moved: boolean } | null = null;
 
   const nearLeftEdge = (event: PointerEvent) => {
     const box = title.getBoundingClientRect();
@@ -115,7 +115,7 @@ export function initTitleLayout(title: HTMLElement): void {
       return;
     }
     if (pointers.size === 1 && event.button === 0 && nearLeftEdge(event)) {
-      edge = { id: event.pointerId, startX: event.clientX, startOneLine: layout.oneLine };
+      edge = { id: event.pointerId, startX: event.clientX, startOneLine: layout.oneLine, moved: false };
       title.dataset.titleEdge = "held";
       title.setPointerCapture?.(event.pointerId);
       event.preventDefault();
@@ -137,6 +137,7 @@ export function initTitleLayout(title: HTMLElement): void {
     if (edge && event.pointerId === edge.id) {
       // Out past the snap, one line; in past it, wrapping; between, as it was.
       const dx = event.clientX - edge.startX;
+      if (Math.abs(dx) > 6) edge.moved = true;
       const oneLine = dx <= -SNAP ? true : dx >= SNAP ? false : edge.startOneLine;
       if (oneLine !== layout.oneLine) {
         set(title, { oneLine });
@@ -152,9 +153,10 @@ export function initTitleLayout(title: HTMLElement): void {
       suppressClickUntil = performance.now() + CLICK_WINDOW_MS;
     }
     if (edge && event.pointerId === edge.id) {
+      // A press on the edge that did not move is a tap on the title.
+      if (edge.moved) suppressClickUntil = performance.now() + CLICK_WINDOW_MS;
       edge = null;
       delete title.dataset.titleEdge;
-      suppressClickUntil = performance.now() + CLICK_WINDOW_MS;
     }
   };
   title.addEventListener("pointerup", lift);

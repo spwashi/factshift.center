@@ -25,10 +25,17 @@
   /* A window's corner is that point, and it opens toward the screen's
      center: the handle's quadrant picks the corner when it opens. It keeps
      the direction and the size it opened with (tool-window.ts). */
+  /* A bezel along the window's near edge (the bottom, when it opens up): the
+     handle's corner and the lens's nub sit on it, apart from the tool. */
+  --tool-bezel: 1.5rem;
   & > section {
     position: absolute;
     left: 0;
     bottom: 0;
+    border-bottom: var(--tool-bezel) solid #2a2825;
+    /* Its own size: the container is a point at the handle, so a window
+       without a width of its own is as wide as its content. */
+    width: max-content;
     max-width: var(--window-max-w, none);
     max-height: var(--window-max-h, none);
     overflow: auto;
@@ -42,6 +49,8 @@
   &[data-open-y="down"] > section {
     bottom: auto;
     top: 0;
+    border-bottom: none;
+    border-top: var(--tool-bezel) solid #2a2825;
   }
 }
 label[for=mode-selector], #mode-selector {

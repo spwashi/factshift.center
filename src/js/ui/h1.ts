@@ -131,6 +131,7 @@ export function initH1(): void {
     if (/\d/.test(event.key)) {
       return;
     }
+    lastPointer = '';
     changeTitleButton.click();
   };
 
@@ -162,14 +163,26 @@ export function initH1(): void {
 
   let isEditing = false;
 
+  // A finger's tap opens the editor without raising a phone's keyboard: the
+  // field takes focus only when it is tapped itself. A key or a mouse opens
+  // it ready to type.
+  let lastPointer = '';
+  const notePointer = (event: PointerEvent) => {
+    lastPointer = event.pointerType;
+  };
+  header.addEventListener('pointerdown', notePointer, true);
+  changeTitleButton.addEventListener('pointerdown', notePointer, true);
+
   function showForm(): void {
     if (isEditing) return;
     isEditing = true;
     input.value = currentText;
     form.classList.remove('h1-form--hidden');
     form.classList.add('h1-form--visible');
-    input.focus();
-    input.setSelectionRange(0, input.value.length);
+    if (lastPointer !== 'touch') {
+      input.focus();
+      input.setSelectionRange(0, input.value.length);
+    }
     document.addEventListener('click', outsideClickHandler);
   }
 

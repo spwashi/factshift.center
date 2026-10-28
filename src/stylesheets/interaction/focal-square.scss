@@ -132,7 +132,8 @@ body[data-tool-window] #tool-lens {
   border-radius: 50%;
   outline: none;
   left: calc(var(--focal-x) + var(--window-sx, 1) * var(--nub) - var(--nub) / 2);
-  top: calc(var(--focal-y) - var(--nub) / 2);
+  /* Centered in the window's bezel (modes.scss, 1.5rem). */
+  top: calc(var(--focal-y) + var(--window-sy, -1) * .75rem - var(--nub) / 2);
   &::before {
     content: "";
     position: absolute;

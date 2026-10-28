@@ -210,9 +210,12 @@ export function initSvgEvents(svg: SimulationElements["svg"]): void {
   initSelectionEvents(svg);
 
   if (spwashi.parameters.canzoom) {
+    // Pinches and a trackpad's pinch belong to pinch.ts (nodes on the stage,
+    // the camera from the lens); this keeps factshift.com's shift + scroll,
+    // which scales the charge.
     svg
       .call(zoom<SVGSVGElement, unknown>()
-              .filter((e) => !e.altKey) // let Alt events pass through for selection
+              .filter((e) => Boolean(e.shiftKey) && !e.altKey) // let Alt events pass through for selection
               .on("zoom", e => {
                 const factor = (e.transform.k - 1) * 10;
                 assignSpwashiState({ zoomTransform: { k: factor } });

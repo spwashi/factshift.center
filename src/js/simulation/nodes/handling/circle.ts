@@ -21,7 +21,7 @@ import { deriveMass } from "../data/normalize";
 import { invalidateWellCache, reheatForThrow } from "../../../../ts/simulation/forces";
 import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
 import { nodeLabel } from "../attr/label";
-import { NODE_VERBS, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
+import { NODE_VERBS, closeVerbRing, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
 import { renameNode } from "../../editable-node";
 import { dropIntoLine } from "../anatomy-drop";
 import { isPinching } from "../../pinch";
@@ -274,6 +274,9 @@ export function createCircleDragBehavior() {
   let startedAt = { x: 0, y: 0 };
   let lastDragAt = 0;
   let ringBaseR = 0;
+  // Whether the ring's grow or shrink has changed the node's size, so letting
+  // go elsewhere puts the size back; nothing else does.
+  let ringResized = false;
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
@@ -289,10 +292,12 @@ export function createCircleDragBehavior() {
         })();
         clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
-          if (moved) return;
+          // A second finger makes this a pinch (pinch.ts), not a hold.
+          if (moved || isPinching()) return;
           heldNodes.add(node);
           ringOpen = true;
           ringBaseR = node.r ?? 20;
+          ringResized = false;
           markGestureFound('node:hold');
           openNodeRing(node, at);
           // Held, a node shows what holds it: the line to its home.
@@ -325,8 +330,18 @@ export function createCircleDragBehavior() {
         }
       })
       .on('drag', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
-        // Two fingers: the node is being resized (pinch.ts), not moved.
-        if (isPinching()) return;
+        // Two fingers: the node is being resized (pinch.ts), not moved; a ring
+        // opened before the second finger came is put away, the pinch's size kept.
+        if (isPinching()) {
+          clearTimeout(holdTimer);
+          if (ringOpen) {
+            ringOpen = false;
+            ringResized = false;
+            closeVerbRing();
+            heldNodes.delete(node);
+          }
+          return;
+        }
         // Held: the finger chooses a verb on the ring; the node stays put.
         if (ringOpen) {
           const at = clientPoint(event.sourceEvent);
@@ -337,9 +352,11 @@ export function createCircleDragBehavior() {
             const steps = 1 + reachPastRing(at.x, at.y) / AMOUNT_STEP;
             const factor = verb === 'grow' ? 1 + 0.1 * steps : Math.max(0.1, 1 - 0.1 * steps);
             node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
+            ringResized = true;
             sayAmount(verb, `×${(node.r / ringBaseR).toFixed(1)}`);
           } else {
-            node.r = ringBaseR;
+            if (ringResized) node.r = ringBaseR;
+            ringResized = false;
             sayAmount('', '');
           }
           return;
@@ -422,7 +439,8 @@ export function createCircleDragBehavior() {
             cacheNode(node);
             reinitSpwashi();
           } else {
-            node.r = ringBaseR;
+            if (ringResized) node.r = ringBaseR;
+            ringResized = false;
             if (verb) {
               markGestureFound(`node:${verb}`);
               applyNodeVerb(node, verb);
