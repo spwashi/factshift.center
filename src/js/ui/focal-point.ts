@@ -6,6 +6,8 @@ import { getSelectedNodes } from "../simulation/selection";
 import { isSpwashiMinimalismEnabled } from "../spwashi/ui";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
+import { initToolWindows, syncLensDirection, toolWindowLimits } from './tool-window';
+import { endSlide, hasStepped, isToolOpen, pressStepped, slideTool, stepName, stepOut, stepTool } from './tool-steps';
 import { showCompass } from "./gesture-compass";
 import { registerGestureKinds } from "./gesture-found";
 import { getSpwashiModeOrder } from "../spwashi/navigation";
@@ -59,8 +61,12 @@ function submitTool(): void {
   submit?.click();
 }
 
-/** The lens's tap: open the tool (keyboard down), or, open, prime it (its field in focus). */
+/** The lens's tap: press a stepped control; else open the tool (keyboard down), or, open, prime it (its field in focus). */
 function lensTap(): void {
+  if (pressStepped()) {
+    syncFocalActions();
+    return;
+  }
   if (isMenuOpen()) closeMenus();
   if (!document.body.dataset.mode) {
     setDocumentMode(getLastTool());
@@ -103,7 +109,11 @@ function handOverTool(): void {
   requestAnimationFrame(restFocalPoint);
 }
 
-/** The tap: toggle the tool. A menu closes and the tool returns; an open tool is put away; with none, the last tool comes back. */
+/**
+ * The handle's tap: toggle the tool. A menu closes and the tool returns; an
+ * open tool is put away; with none, the last tool comes back. The lens shows
+ * or hides from the [...] menu's interface row.
+ */
 function toggleTool(): void {
   const mode = document.body.dataset.mode || '';
   if (isMenuOpen()) closeMenus();
@@ -113,6 +123,7 @@ function toggleTool(): void {
   } else setDocumentMode(getLastTool());
   // A tap shows or hides the tool; → is the way in, so focus stays here.
   focalPointElement?.focus({ preventScroll: true });
+  syncFocalActions();
   requestAnimationFrame(restFocalPoint);
 }
 
@@ -123,23 +134,22 @@ function openMenu(): void {
   requestAnimationFrame(restFocalPoint);
 }
 
-function readLensShown(): boolean {
+/**
+ * The lens shows on every load. Hidden from the menu, it stays hidden for
+ * this visit only; a choice kept from when the handle's tap hid it is let go.
+ */
+function forgetLensChoice(): void {
   try {
-    return localStorage.getItem(LENS_KEY) !== '0';
+    localStorage.removeItem(LENS_KEY);
   } catch {
-    return true;
+    // A private window kept nothing.
   }
 }
 
-/** The handle's tap: show or hide the lens, the tool's gesture surface. */
+/** The menu's lens row: show or hide the lens, the tool's gesture surface. */
 export function toggleLens(show = Boolean(lensElement?.hidden)): void {
   if (!lensElement) return;
   lensElement.hidden = !show;
-  try {
-    localStorage.setItem(LENS_KEY, show ? '1' : '0');
-  } catch {
-    // A private window keeps nothing; the lens still toggles.
-  }
   syncFocalActions();
 }
 
@@ -147,25 +157,10 @@ export function isLensShown(): boolean {
   return Boolean(lensElement && !lensElement.hidden);
 }
 
-/**
- * The handle's tap steps back: an open menu closes; else an open tool window
- * closes (the lens returns in its place); else the lens shows or hides.
- */
-function stepBack(): void {
-  const mode = document.body.dataset.mode || '';
-  if (isMenuOpen()) closeMenus();
-  else if (mode) {
-    setLastTool(mode);
-    setDocumentMode(null);
-  } else toggleLens();
-  focalPointElement?.focus({ preventScroll: true });
-  syncFocalActions();
-}
-
 export const focalPoint: FocalPointState = {
   x: 0,
   y: 0,
-  queuedAction: stepBack,
+  queuedAction: toggleTool,
   onFocus: () => {},
 };
 
@@ -257,6 +252,10 @@ function lensKeys(event: KeyboardEvent): void {
   switch (event.key) {
     case 'ArrowLeft': {
       event.preventDefault();
+      if (hasStepped()) {
+        if (!stepTool('left')) stepOut();
+        return;
+      }
       setDepth(MAIN_MENU_OPTION);
       const open = document.body.dataset.mode || '';
       const square = document.querySelector<HTMLElement>(`#mode-selector--${open}`)
@@ -266,15 +265,18 @@ function lensKeys(event: KeyboardEvent): void {
     }
     case 'ArrowDown':
       event.preventDefault();
-      openMenu();
+      if (isToolOpen()) stepTool('down');
+      else openMenu();
       return;
     case 'ArrowRight':
       event.preventDefault();
-      submitTool();
+      if (hasStepped()) stepTool('right');
+      else submitTool();
       return;
     case 'ArrowUp':
       event.preventDefault();
-      if (at) addEditableNode(at.left + at.width / 2, at.top - 24);
+      if (isToolOpen()) stepTool('up');
+      else if (at) addEditableNode(at.left + at.width / 2, at.top - 24);
       return;
     case 'Enter':
     case ' ':
@@ -384,21 +386,49 @@ export const lensGestures: GestureMap = {
   surface: 'lens',
   tap: () => focalNextAction().label,
   grip,
+  // With a tool open, the nub steps through the tool (tool-steps.ts): ↑ ↓
+  // between its rows (a slide keeps going), ← → along a row, and a tap
+  // presses; ← past a row's start steps back out to the nub.
   swipe: {
-    left: { name: () => 'modes', track: slideModes, act: chooseSlid },
+    left: {
+      name: () => (hasStepped() ? stepName('left') || 'out of the tool' : 'modes'),
+      track: (event) => {
+        if (!hasStepped()) slideModes(event);
+      },
+      act: () => {
+        if (hasStepped()) {
+          if (!stepTool('left')) stepOut();
+        } else chooseSlid();
+      },
+    },
     down: {
-      name: () => (document.body.dataset.interfaceDepth === HOTKEY_OPTION ? ''
+      name: () => (isToolOpen() ? stepName('down')
+        : document.body.dataset.interfaceDepth === HOTKEY_OPTION ? ''
         : getSelectedNodes().length ? `menu for ${getSelectedNodes().length} selected` : 'primary menu'),
-      act: openMenu,
+      track: (event) => {
+        if (isToolOpen()) slideTool(event, 'down');
+      },
+      act: () => {
+        if (isToolOpen()) endSlide();
+        else openMenu();
+      },
     },
     right: {
-      name: () => (document.body.dataset.mode ? (document.body.dataset.mode === 'spw' ? 'run' : 'submit') : `${getLastTool()} tool`),
-      act: submitTool,
+      name: () => (hasStepped() ? stepName('right')
+        : document.body.dataset.mode ? (document.body.dataset.mode === 'spw' ? 'run' : 'submit') : `${getLastTool()} tool`),
+      act: () => {
+        if (hasStepped()) stepTool('right');
+        else submitTool();
+      },
     },
     up: {
-      name: () => 'new node',
+      name: () => (isToolOpen() ? stepName('up') : 'new node'),
+      track: (event) => {
+        if (isToolOpen()) slideTool(event, 'up');
+      },
       act: (event) => {
-        if (event) addEditableNode(event.clientX, event.clientY);
+        if (isToolOpen()) endSlide();
+        else if (event) addEditableNode(event.clientX, event.clientY);
       },
     },
   },
@@ -503,16 +533,21 @@ export function initFocalSquare(): void {
 
     const windows = document.querySelector<HTMLElement>('#mode-container');
     if (windows) initWindowEdges(windows);
+    // A window keeps the size it opened with; one that opened with less room
+    // than it needs moves the handle to make room (tool-window.ts).
+    initToolWindows();
+    window.addEventListener('tool-window-open', () => updateFocalPoint({ x: focalPoint.x, y: focalPoint.y }, focalPointMeta.placed));
 
     // The lens: the tool's gesture surface, at the handle's corner.
     lensElement = document.querySelector<HTMLElement>('#tool-lens');
     if (lensElement) {
-      lensElement.hidden = !readLensShown();
+      forgetLensChoice();
+      lensElement.hidden = false;
       attachGestures(lensElement, lensGestures);
       registerGestureKinds(gestureKinds(lensGestures));
       lensElement.addEventListener('click', () => lensTap());
-      // The lens is the closed tool's face: it steps aside while a tool's
-      // window is open, so it never covers the window's controls.
+      // With a window open, the lens sits on the window's top-right corner
+      // (tool-window.ts), out of the tool's way.
       lensElement.addEventListener('keydown', lensKeys);
     }
     focalPointElement.onfocus = () => focalPoint.onFocus();
@@ -581,8 +616,16 @@ export function reorientFocalPoint(): void {
 
 export function updateFocalPoint({ x, y }: FocalPointPosition, fix = false): void {
   const { halfWidth, halfHeight } = getFocalElementBounds();
-  const clampedX = clamp(x, halfWidth, window.innerWidth - halfWidth);
-  const clampedY = clamp(y, halfHeight, window.innerHeight - halfHeight);
+  // With a window open, the handle stops where the window (and the lens on
+  // its far corner) would cross the screen's edge: the window keeps its size.
+  const limits = toolWindowLimits();
+  const within = (value: number, low: number, high: number, lowLimit = -Infinity, highLimit = Infinity) => {
+    const lo = Math.max(low, lowLimit);
+    const hi = Math.min(high, highLimit);
+    return lo <= hi ? clamp(value, lo, hi) : clamp(value, low, high);
+  };
+  const clampedX = within(x, halfWidth, window.innerWidth - halfWidth, limits?.minX, limits?.maxX);
+  const clampedY = within(y, halfHeight, window.innerHeight - halfHeight, limits?.minY, limits?.maxY);
 
   focalPoint.x = clampedX;
   focalPoint.y = clampedY;
@@ -592,6 +635,7 @@ export function updateFocalPoint({ x, y }: FocalPointPosition, fix = false): voi
   }
   document.documentElement.style.setProperty('--focal-x', `${clampedX}px`);
   document.documentElement.style.setProperty('--focal-y', `${clampedY}px`);
+  syncLensDirection(clampedX, clampedY);
   setSpwashiItem(
     'focalPoint',
     { x: clampedX, y: clampedY, fx: clampedX, fy: clampedY, placed: focalPointMeta.placed },

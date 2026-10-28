@@ -102,9 +102,12 @@ export function addEditableNode(clientX: number, clientY: number): void {
   const y = Math.min(Math.max(clientY, frame.top + 24), frame.bottom - 24);
   const at = svgPoint(svg, x, y);
   const node = quickAddNode(at.x, at.y);
+  // It arrives named from the names word (node:3), selected: Enter keeps
+  // the name, typing replaces it, and an emptied name takes the node back.
   openNameEditor({
     x,
     y,
+    value: String(node.name ?? ""),
     label: "Name the new node",
     onSettle: (value) => {
       // A reinit rebuilds the collection, so the node on the canvas is found by

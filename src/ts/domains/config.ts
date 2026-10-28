@@ -40,9 +40,10 @@ export interface SiteConfig {
   defaultForceProfile?: Partial<ForceConfig>
 }
 
+// No defaultName: new nodes are named from the names word (node:0, …), as on
+// factshift.center, which this host serves in development.
 const DEFAULT_SITE_CONFIG: SiteConfig = {
   site: 'localhost',
-  defaultName: '[ item ]',
 }
 
 const SITE_CONFIGS: Record<string, SiteConfig> = {

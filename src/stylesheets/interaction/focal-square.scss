@@ -96,10 +96,11 @@ g.node-group[data-dragging] circle {
    is open. */
 #tool-lens {
   position: absolute;
-  left: var(--focal-x);
-  /* Its bottom-left corner is the handle's center, placed from the top as
-     the handle is. */
-  top: calc(var(--focal-y) - 5rem);
+  /* Its corner is the handle's center, placed from the top as the handle is,
+     and it opens toward the screen's center: --lens-sx is 1 to the right and
+     -1 to the left, --lens-sy -1 up and 1 down (tool-window.ts). */
+  left: calc(var(--focal-x) + min(0, var(--lens-sx, 1)) * 5rem);
+  top: calc(var(--focal-y) + min(0, var(--lens-sy, -1)) * 5rem);
   width: 5rem;
   height: 5rem;
   z-index: 900;
@@ -117,6 +118,50 @@ g.node-group[data-dragging] circle {
   &[hidden] {
     display: none;
   }
+}
+/* With a window open, the lens becomes a nub, like the red point at the
+   center of a ThinkPad's keys: a small solid dot centered on the window's
+   near horizontal edge, just beside the handle (toward the window's middle),
+   where the thumb already is; the handle is centered on the corner, the nub
+   on the edge. Its target is thumb-sized; it answers the same taps and
+   swipes, and gives a little toward the way a push would land. */
+body[data-tool-window] #tool-lens {
+  --nub: max(44px, 2.75rem);
+  width: var(--nub);
+  height: var(--nub);
+  border-radius: 50%;
+  outline: none;
+  left: calc(var(--focal-x) + var(--window-sx, 1) * var(--nub) - var(--nub) / 2);
+  top: calc(var(--focal-y) - var(--nub) / 2);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    /* Oxblood brightened to read on the canvas and on a window, shaded like
+       a rubber point. */
+    background: radial-gradient(circle at 35% 35%, #c9625a, #8e2f2a 70%);
+    box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .45), 0 1px 3px rgba(0, 0, 0, .4);
+  }
+  &:hover::before,
+  &:focus-visible::before {
+    box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .45), 0 0 0 2px var(--accent-color-main);
+  }
+  &[data-gesture-landing=left]::before { translate: -3px 0; }
+  &[data-gesture-landing=right]::before { translate: 3px 0; }
+  &[data-gesture-landing=up]::before { translate: 0 -3px; }
+  &[data-gesture-landing=down]::before { translate: 0 3px; }
+}
+/* The control the nub has stepped to (tool-steps.ts): ringed, not focused. */
+#mode-container [data-stepped] {
+  outline: 2px solid var(--accent-color-main);
+  outline-offset: 2px;
+}
+body[data-tool-window][data-handle] #tool-lens::before {
+  box-shadow: inset 0 -1px 2px rgba(0, 0, 0, .45), 0 0 0 2px var(--accent-color-main);
 }
 body[data-interface-depth="hotkey-menu"] #tool-lens {
   display: none;

@@ -69,6 +69,13 @@ function initMainWonderButton(fillH1: () => HTMLInputElement): HTMLButtonElement
   return mainWonderButton;
 }
 
+let hideTitleEditor: (() => void) | null = null;
+
+/** Close the title's editor, if it is open, without moving focus to the title. */
+export function closeTitleEditor(): void {
+  hideTitleEditor?.();
+}
+
 export function initH1(): void {
   const h1 = document.querySelector<HTMLHeadingElement>('h1');
   if (!h1) {
@@ -195,6 +202,11 @@ export function initH1(): void {
       return;
     }
     hideForm(sideEffects.doFocusH1After);
+  };
+
+  hideTitleEditor = () => {
+    input.blur();
+    hideForm(false);
   };
 
   function fillH1(): HTMLInputElement {

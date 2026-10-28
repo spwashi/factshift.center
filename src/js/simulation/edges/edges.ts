@@ -1,6 +1,11 @@
 import {linkBySpwParts} from "./data/link-spw";
+import { RELATIONS, pullOf, relationOf } from "./relations";
+import { openLinkCard } from "./link-card";
 import {getLinkCollection, replaceLinkCollection} from "./management";
+import { getNodeCollection } from "../nodes/management/collection";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
 import type {
+  FactshiftRegion,
   FactshiftSimulationLink,
   FactshiftSimulationNode,
 } from "../../../ts/types/global";
@@ -64,25 +69,74 @@ function update(
   g: Selection<SVGGElement, unknown, null, undefined>,
   links: FactshiftSimulationLink[],
 ): void {
-  g.select('.simulation-edges')
-    .selectAll<SVGLineElement, FactshiftSimulationLink>('line')
+  const edges = g.select('.simulation-edges');
+  // The line drawn: its relation's width and dash (relations.ts), its colour.
+  edges
+    .selectAll<SVGLineElement, FactshiftSimulationLink>('line.link')
+    .data(links, getLinkKey)
+    .join(
+      enter => enter.append('line').classed('link', true),
+      updateSelection => updateSelection,
+      exit => exit.remove(),
+    )
+    .attr('data-relation', d => relationOf(d))
+    .attr('stroke-width', d => pullOf(d).width)
+    .attr('stroke-dasharray', d => pullOf(d).dash || null)
+    .attr('data-colorindex', d => 'spwashi-stroke-' + d.colorindex)
+    .attr('x1', d => getLinkX(d.source))
+    .attr('y1', d => getLinkY(d.source))
+    .attr('x2', d => getLinkX(d.target))
+    .attr('y2', d => getLinkY(d.target));
+  // Over each, a wide line no one sees, to be tapped: a tap names the link.
+  edges
+    .selectAll<SVGLineElement, FactshiftSimulationLink>('line.link-hit')
     .data(links, getLinkKey)
     .join(
       enter => enter.append('line')
-        .attr('stroke-width', d => (d.strength || 1) * 13)
-        .attr('x1', d => getLinkX(d.source))
-        .attr('y1', d => getLinkY(d.source))
-        .attr('x2', d => getLinkX(d.target))
-        .attr('y2', d => getLinkY(d.target)),
-      updateSelection => updateSelection
-        .attr('x1', d => getLinkX(d.source))
-        .attr('stroke-width', d => (d.strength || 1) * 13)
-        .attr('data-colorindex', d => 'spwashi-stroke-' + d.colorindex)
-        .attr('y1', d => getLinkY(d.source))
-        .attr('x2', d => getLinkX(d.target))
-        .attr('y2', d => getLinkY(d.target)),
-      exit => exit.remove()
+        .classed('link-hit', true)
+        .on('click', (event: MouseEvent, d) => openLinkCard(d, { x: event.clientX, y: event.clientY })),
+      updateSelection => updateSelection,
+      exit => exit.remove(),
     )
+    .attr('x1', d => getLinkX(d.source))
+    .attr('y1', d => getLinkY(d.source))
+    .attr('x2', d => getLinkX(d.target))
+    .attr('y2', d => getLinkY(d.target));
+  updateRegionTies(edges as unknown as Selection<SVGGElement, unknown, null, undefined>);
+}
+
+/**
+ * A word's { } region is tied to it by one line, from the word to the
+ * region's nearest edge (line-anatomy.ts sets heldBy). It is drawn, not a
+ * force: the parts are held by their slots in the region.
+ */
+function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>): void {
+  const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy);
+  const byId = new Map(getNodeCollection().map(node => [String(node.id), node]));
+  const ties = regions
+    .map(region => ({ region, word: byId.get(String(region.heldBy)) }))
+    .filter((tie): tie is { region: FactshiftRegion; word: FactshiftSimulationNode } => Boolean(tie.word));
+  const edgeOf = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }) => ({
+    x: Math.min(Math.max(word.x ?? 0, region.x), region.x + region.width),
+    y: Math.min(Math.max(word.y ?? 0, region.y), region.y + region.height),
+  });
+  const asLink = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }): FactshiftSimulationLink =>
+    ({ source: word, target: { name: region.title.split(' ')[0] === '{' ? '{ }' : region.title } as FactshiftSimulationNode, kind: 'anatomy + defines' });
+  for (const [selector, hit] of [['line.region-tie', false], ['line.region-tie-hit', true]] as const) {
+    edges
+      .selectAll<SVGLineElement, (typeof ties)[number]>(selector)
+      .data(ties, tie => tie.region.id)
+      .join(enter => {
+        const line = enter.append('line').classed(selector.slice(5), true);
+        if (hit) line.on('click', (event: MouseEvent, tie) => openLinkCard(asLink(tie), { x: event.clientX, y: event.clientY }));
+        else line.attr('data-relation', 'defines').attr('data-colorindex', 'spwashi-stroke-6').attr('stroke-width', RELATIONS.defines.width);
+        return line;
+      })
+      .attr('x1', tie => tie.word.x ?? 0)
+      .attr('y1', tie => tie.word.y ?? 0)
+      .attr('x2', tie => edgeOf(tie).x)
+      .attr('y2', tie => edgeOf(tie).y);
+  }
 }
 
 export const EDGE_MANAGER = {

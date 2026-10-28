@@ -54,6 +54,44 @@ g.node-group[data-link-target="link"] circle {
   stroke-dasharray: 5 4;
 }
 
+// ── a node placed by hand ───────────────────────────────────────
+// It stays where it was let go: a thin solid light ring, apart from the
+// selection's glow and the link target's dashes. Thrown, it loses the ring.
+g.node-group[data-placed] > g.node-shape circle {
+  stroke: rgba(245, 222, 179, 0.75);
+  stroke-width: 2px;
+}
+
+// ── the line to a held node's home (home-tether.ts) ─────────────
+// Faint while a release would keep the node where it is; lit while a release
+// would throw it home.
+#home-tether {
+  pointer-events: none;
+  line {
+    stroke: rgba(245, 222, 179, 0.4);
+    stroke-width: 1px;
+    stroke-dasharray: 2 4;
+  }
+  circle {
+    fill: none;
+    stroke: rgba(245, 222, 179, 0.6);
+    stroke-width: 1px;
+  }
+  text {
+    font: 11px monospace;
+    fill: rgba(245, 222, 179, 0.8);
+  }
+  &[data-throw] {
+    line {
+      stroke: var(--accent-color-main);
+      stroke-width: 1.5px;
+      stroke-dasharray: none;
+    }
+    circle { stroke: var(--accent-color-main); }
+    text { fill: var(--accent-color-main); }
+  }
+}
+
 // ── what takes a node's touches ─────────────────────────────────
 // The circle does. A node's picture layer can be larger than its circle and
 // sat over its neighbors, so a tap meant for one node went to another's
@@ -63,4 +101,19 @@ g.node-group .node-image *,
 g.node-group .node-label,
 g.node-group .node-label * {
   pointer-events: none;
+}
+
+// ── links: drawn by relation (relations.ts), tapped to be named ─────────
+#simulation :is(line.link, line.region-tie) {
+  pointer-events: none;
+}
+#simulation line.link[data-relation="drawn"] {
+  stroke: var(--accent-color-main);
+}
+// The wide line no one sees, laid over each link, that takes its tap.
+#simulation :is(line.link-hit, line.region-tie-hit) {
+  stroke: transparent;
+  stroke-width: 18px;
+  pointer-events: stroke;
+  cursor: pointer;
 }

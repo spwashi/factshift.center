@@ -16,13 +16,16 @@ import { moreNodes } from "./handlers/more-nodes";
 import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
-import { isFocalPointHome, teachFocalGestures } from "../../ui/focal-point";
+import { isFocalPointHome, isLensShown, teachFocalGestures, toggleLens } from "../../ui/focal-point";
 import { gestureProgress } from "../../ui/gesture-found";
 import { clearSelection, getSelectedNodes, setSelection } from "../../simulation/selection";
 import { openInSpw } from "../../ui/held-expressions";
 import { isStageMoved, resetStageView } from "../../simulation/pinch";
 import { applyNodeVerb, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
+import { openNameEditor } from "../../simulation/editable-node";
+import { getNameWord, setNameWord } from "../../simulation/nodes/data/names";
+import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import {getSpwashiSimulation, reinitSpwashi} from "../../spwashi/simulation-state";
 import type {
   FactshiftKeystrokeOption,
@@ -160,11 +163,24 @@ const runBetween = (nodes: FactshiftSimulationNode[]) => {
 };
 const pinSelection = (pin: boolean) => {
   for (const node of selection()) {
+    node.placed = pin;
     node.fx = pin ? node.x : undefined;
     node.fy = pin ? node.y : undefined;
   }
   reinitSpwashi();
 };
+/** The names row: a word for new nodes, typed in place; kept in this browser. */
+function editNameWord(): void {
+  openNameEditor({
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 3,
+    value: getNameWord(),
+    label: 'The word new nodes are named with',
+    onSettle: (word) => {
+      if (word && setNameWord(word)) refreshKeystrokeStates();
+    },
+  });
+}
 const forceRow = (name: Parameters<typeof toggleForce>[0], noun: string) => () => (isForceEnabled(name) ? `${noun} off` : `${noun} on`);
 
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
@@ -187,6 +203,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // ── nodes: creation ↔ entropy symmetry (boon ↔ bane) ──
   { family: 'nodes', shortcut: 'ArrowUp',   categories: ['nodes'], shortcutName: '↑', title: 'more nodes',  callback: moreNodes },
   { family: 'nodes', shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'fewer nodes', when: hasNodes, callback: lessNodes },
+  // The word new nodes are named with (names.ts): node:0, node:1, …
+  { family: 'nodes', categories: ['nodes'], title: 'names', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
 
   // ── store: structure dimension (bone) ──
   { family: 'store', shortcut: 's',  categories: ['nodes'], title: 'save',             when: hasNodes, callback: saveActiveNodes },
@@ -203,6 +221,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'interface', categories: ['this'], title: 'whole stage', when: isStageMoved, callback: resetStageView },
   { family: 'interface', shortcut: '[', categories: ['this'], title: 'mode menu', callback: toggleMainMenu },
   { family: 'interface', shortcut: ']', categories: ['this'], title: 'reset handle', when: () => !isFocalPointHome(), callback: toggleFocalPoint },
+  // The lens, the tool's gesture surface: named for what a press leaves.
+  { family: 'interface', categories: ['this'], title: () => (isLensShown() ? 'lens hidden' : 'lens shown'), callback: () => toggleLens() },
   // Found by playing: tap, hold and swipe the handle, the lens and the nodes; the count is this browser's.
   { family: 'interface', categories: ['this'], title: 'gestures', state: () => { const { found, total } = gestureProgress(); return `${found}/${total} found`; }, callback: teachFocalGestures },
   // Keyboard only: listed, it would only close the menu it is listed in.

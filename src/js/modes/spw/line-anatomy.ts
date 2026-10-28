@@ -269,7 +269,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
 
   const parts = partsOf(slots.body);
   if (parts.length) {
-    const region = place(box, "definition", `${path}:definition`);
+    // The { } region is what is tied to its word: one line from the word to
+    // the region (edges.ts), and the parts sit in the region, held by their
+    // slots, not tied to the word one by one.
+    const region = { ...place(box, "definition", `${path}:definition`), heldBy: wordId };
     regions.push(region);
     const nested = parts.filter(isExpression);
     // Parts in common (a, b) sit evenly on a ring: n parts, an n-gon. Parts in
@@ -283,10 +286,16 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       const id = `${path}:part${parts.indexOf(part)}`;
       const angle = (2 * Math.PI * index) / Math.max(plain.length, 1) - Math.PI / 2;
       const at = nested.length ? { x: region.x + region.width * 0.15, y: region.y + region.height * (0.3 + 0.4 * index / Math.max(plain.length, 1)) }
-        : ordinal ? { x: region.x + region.width * (index + 1) / (plain.length + 1), y: ring.y }
+        : ordinal ? { x: region.x + region.width * (index + 0.5) / plain.length, y: ring.y }
         : { x: ring.x + radius * Math.cos(angle), y: ring.y + radius * Math.sin(angle) };
       nodes.push({ id, identity: id, name: part, kind: kind("part"), r: 16, charge: -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: 0.12 } });
-      hold(id, "holds", 0.03, 6);
+      // In order, each part is linked to the next. Dots read as object access
+      // (a.b: b read on a); ; and ~> read as a sequence.
+      const previous = plain[index - 1];
+      if (ordinal && previous !== undefined) {
+        const relation = separatorOf(slots.body) === "." ? "accesses" : "follows";
+        links.push({ source: `${path}:part${parts.indexOf(previous)}`, target: id, strength: 0.02, colorindex: 6, kind: kind(relation) });
+      }
     });
     // Each nested expression gets a column of the definition to be its own box.
     nested.forEach((part, index) => {
@@ -300,7 +309,6 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       nodes.push(...inner.nodes);
       links.push(...inner.links);
       regions.push(...inner.regions);
-      hold(inner.root, "holds", 0.03, 6);
     });
   }
 
@@ -358,14 +366,24 @@ export function projectLineAnatomy(line: string): number {
   const height = spwashi.parameters.height ?? window.innerHeight;
   const anatomy = lineAnatomy(line, { x: width * 0.04, y: height * 0.08, w: width * 0.92, h: height * 0.84 });
   const echoes = resonate(anatomy.nodes);
-  const previous = new Map(getNodeCollection().filter(node => isAnatomy(node.kind)).map(node => [node.id, node]));
+  // A node that is still there after an edit keeps where it was. It is
+  // matched by its role and name: part ids are positions (part0, part1), and
+  // an edit that moves a part shifts them, so an id would hand one word
+  // another's place.
+  const placeOf = (node: FactshiftSimulationNode) => `${String(node.kind ?? "").replace(/ \+ resonant$/, "")}|${node.name ?? ""}`;
+  const previous = new Map(getNodeCollection().filter(node => isAnatomy(node.kind)).map(node => [placeOf(node), node]));
   const retainedNodes = getNodeCollection().filter(node => !isAnatomy(node.kind));
-  // A node that is still there after an edit keeps where it was.
   for (const node of anatomy.nodes) {
-    const before = previous.get(node.id);
+    const before = previous.get(placeOf(node));
     if (before && node.fx == null && typeof before.x === "number") {
       node.x = before.x;
       node.y = before.y;
+    }
+    // A node a hand placed stays placed.
+    if (before?.placed && before.fx != null && before.fy != null) {
+      node.placed = true;
+      node.fx = before.fx;
+      node.fy = before.fy;
     }
   }
   const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));

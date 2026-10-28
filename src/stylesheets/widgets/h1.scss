@@ -13,6 +13,25 @@ h1 {
     outline: thick solid var(--accent-color-main);
   }
 }
+/* Held where a screenshot wants it (title-layout.ts): resized from its
+   top-right corner and moved by a pinch, on one line or wrapping by a drag
+   of its left edge; the square behind it, tapped twice, puts it back. */
+h1 {
+  translate: var(--title-x, 0) var(--title-y, 0);
+  scale: var(--title-scale, 1);
+  transform-origin: top right;
+}
+h1[data-title-one-line],
+h1[data-expression][data-title-one-line] {
+  white-space: nowrap;
+  max-width: none;
+  overflow-wrap: normal;
+}
+/* The left edge, near (a pointer over it) or held (a drag): it lights. */
+h1[data-title-edge] {
+  box-shadow: inset 3px 0 0 var(--accent-color-main);
+  cursor: ew-resize;
+}
 .h1-form {
   transition: opacity 0.2s ease, transform 0.2s ease;
   transform-origin: top right;

@@ -2,8 +2,6 @@ import {
   forceCollide,
   forceLink,
   forceManyBody,
-  forceX,
-  forceY,
 } from 'd3'
 
 import { isForceEnabled } from '../../js/simulation/active-forces'
@@ -15,6 +13,8 @@ import {
 import { applyDimensionalForces } from './dimensional-forces'
 import { regionForce } from './regions'
 import { anchorForce } from './anchors'
+import { pullOf } from '../../js/simulation/edges/relations'
+import { homeOf, type Home } from './homes'
 
 import type {
   FactshiftAppState,
@@ -240,6 +240,10 @@ function spinForce(
   }
 }
 
+const LINK_GAP = 24
+const radiusOf = (end: unknown): number =>
+  (end && typeof end === 'object' ? (end as FactshiftSimulationNode).r : undefined) ?? DEFAULT_NODE_RADIUS
+
 function setLinkForce(
   enabled: boolean,
   links: FactshiftSimulationLink[]
@@ -251,11 +255,24 @@ function setLinkForce(
     return
   }
 
+  // A link's ends are resolved to the live nodes on every setup: a reinit
+  // rebuilds node objects, and an end left holding an old one would draw from
+  // nowhere and pull nothing. d3 resolves an id; it keeps an object as given.
+  for (const link of links) {
+    if (link.source && typeof link.source === 'object') link.source = (link.source as FactshiftSimulationNode).id ?? link.source
+    if (link.target && typeof link.target === 'object') link.target = (link.target as FactshiftSimulationNode).id ?? link.target
+  }
+
   simulation.force(
     'link',
     forceLink<FactshiftSimulationNode, FactshiftSimulationLink>(links)
       .id(node => node.id ?? '')
-      .strength(link => link.strength ?? 1)
+      // Each relation has its own length and pull (edges/relations.ts). A
+      // link is never shorter than its ends' radii and a gap, so a node grown
+      // by a pinch or the ring pushes what it is linked to outward instead of
+      // swallowing it; at the usual sizes the relation's length holds.
+      .distance(link => Math.max(pullOf(link).distance, radiusOf(link.source) + radiusOf(link.target) + LINK_GAP))
+      .strength(link => pullOf(link).strength)
   )
 }
 
@@ -290,28 +307,35 @@ function setChargeForce(enabled: boolean, state: FactshiftAppState): void {
   )
 }
 
-function setCenterForce(enabled: boolean, state: FactshiftAppState): void {
+/** A node's home and its reason (homes.ts), read from the live state. */
+export function homeOfNode(node: FactshiftSimulationNode, options?: { placed?: boolean }): Home {
+  const state = getAppState()
+  return homeOf(node, state.regions ?? [], getCenterPosition(state), options)
+}
+
+function setCenterForce(enabled: boolean, state: FactshiftAppState, nodes: FactshiftSimulationNode[]): void {
   const simulation = getSimulation()
 
-  clearForce('center')
+  clearForce('center-x')
+  clearForce('center-y')
 
   if (!enabled) {
-    clearForce('center-x')
-    clearForce('center-y')
+    clearForce('center')
     return
   }
 
-  const [centerX, centerY] = getCenterPosition(state)
+  // Centering pulls only the nodes whose home is the stage: a node placed, in
+  // its slot, or in a region with a pull is held by that instead (homes.ts).
+  // Read each tick, so a node carried into a region stops being centered.
   const strength = getCenterStrength(state)
-
-  simulation.force(
-    'center-x',
-    forceX<FactshiftSimulationNode>(centerX).strength(strength)
-  )
-  simulation.force(
-    'center-y',
-    forceY<FactshiftSimulationNode>(centerY).strength(strength)
-  )
+  simulation.force('center', alpha => {
+    for (const node of nodes) {
+      const home = homeOfNode(node)
+      if (home.reason !== 'stage') continue
+      node.vx = (node.vx ?? 0) + (home.x - (node.x ?? 0)) * strength * alpha
+      node.vy = (node.vy ?? 0) + (home.y - (node.y ?? 0)) * strength * alpha
+    }
+  })
 }
 
 function setBoundingBoxForce(
@@ -336,7 +360,13 @@ export function initializeForces(): void {
   const links = (state.links ?? []) as FactshiftSimulationLink[]
   const resolved = getResolvedForceParameters(state)
 
-  simulation.alpha(resolved.alpha)
+  // The first setup lays the canvas out from scratch, at full heat. A later
+  // one (a link drawn, a node renamed, resized or moved in the line) only
+  // warms it, and keeps it warm until the parts are home: what changed eases
+  // into place and the rest does not jump.
+  const firstLayout = !laidOut
+  laidOut = true
+  simulation.alpha(firstLayout ? resolved.alpha : Math.max(simulation.alpha(), FORCE_INTERACTION_DEFAULTS.reinitAlpha))
   simulation.alphaTarget(resolved.alphaTarget)
   simulation.alphaDecay(resolved.alphaDecay)
   simulation.velocityDecay(resolved.velocityDecay)
@@ -344,7 +374,7 @@ export function initializeForces(): void {
   setLinkForce(isForceEnabled('link'), links)
   setCollideForce(isForceEnabled('collide'), nodes)
   setChargeForce(isForceEnabled('charge'), state)
-  setCenterForce(isForceEnabled('center'), state)
+  setCenterForce(isForceEnabled('center'), state, nodes)
   setBoundingBoxForce(isForceEnabled('boundingBox'), nodes, state)
 
   simulation.force('dimensional', alpha => applyDimensionalForces(nodes, alpha))
@@ -364,6 +394,45 @@ export function initializeForces(): void {
   }
 
   simulation.restart()
+  if (!firstLayout) {
+    warmUntilHome(nodes.filter(node => node.anchor && node.fx == null), {
+      alpha: FORCE_INTERACTION_DEFAULTS.reinitAlpha,
+      alphaTarget: FORCE_INTERACTION_DEFAULTS.reinitAlphaTarget,
+      within: FORCE_INTERACTION_DEFAULTS.reinitHomeWithin,
+      ms: FORCE_INTERACTION_DEFAULTS.reinitMs,
+      orStill: true,
+    })
+  }
+}
+
+let laidOut = false
+
+/**
+ * Keep the simulation warm, at a steady low heat rather than a spike, until
+ * these nodes are home (homes.ts) or a while has passed; then let it cool. A
+ * home pulls in proportion to the heat, so without this a moved part stops
+ * short of its slot when the heat fades. With `orStill`, nodes that have
+ * stopped moving count as home: charge holds a part a little off its slot,
+ * and warmth past that point is only drift.
+ */
+function warmUntilHome(
+  nodes: FactshiftSimulationNode[],
+  { alpha, alphaTarget, within, ms, orStill = false }: { alpha: number; alphaTarget: number; within: number; ms: number; orStill?: boolean },
+): void {
+  const simulation = getSimulation()
+  const started = performance.now()
+  simulation.alpha(Math.max(simulation.alpha(), alpha)).alphaTarget(alphaTarget).restart()
+  simulation.on('tick.homing', () => {
+    const elapsed = performance.now() - started
+    const away = nodes.some(node => {
+      const home = homeOfNode(node, { placed: false })
+      if (Math.hypot(home.x - (node.x ?? 0), home.y - (node.y ?? 0)) <= within) return false
+      return !(orStill && elapsed > FORCE_INTERACTION_DEFAULTS.stillAfterMs && Math.hypot(node.vx ?? 0, node.vy ?? 0) < FORCE_INTERACTION_DEFAULTS.stillSpeed)
+    })
+    if (away && elapsed < ms) return
+    simulation.on('tick.homing', null)
+    simulation.alphaTarget(getResolvedForceParameters().alphaTarget)
+  })
 }
 
 export function reheatSimulationForInteraction(): void {
@@ -386,6 +455,16 @@ export function restoreSimulationAfterInteraction(): void {
   const resolved = getResolvedForceParameters()
 
   simulation.alphaTarget(resolved.alphaTarget)
+}
+
+/** A thrown node goes home: warmer than a reinit, for the trip. */
+export function reheatForThrow(thrown: FactshiftSimulationNode[]): void {
+  warmUntilHome(thrown, {
+    alpha: FORCE_INTERACTION_DEFAULTS.throwAlpha,
+    alphaTarget: FORCE_INTERACTION_DEFAULTS.throwAlphaTarget,
+    within: FORCE_INTERACTION_DEFAULTS.homeWithin,
+    ms: FORCE_INTERACTION_DEFAULTS.homingMs,
+  })
 }
 
 export function settleSimulation(): void {

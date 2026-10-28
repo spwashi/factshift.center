@@ -1,10 +1,10 @@
 // A node of the held line, let go inside one of its expression's containers,
 // changes the line: into the definition { } it becomes a part; into the scene
 // ( ) or the concept < > it joins that slot; along an ordered definition
-// (a.b.c) it takes the place its x says. A drop elsewhere is only physics.
+// (a.b.c) it takes the slot its drop point falls in. A drop elsewhere is
+// only physics.
 import { editLine, isOrdinal, partsOf, readLineSlots, segmentsOf, separatorOf } from "../../modes/spw/line-anatomy";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
-import { getNodeCollection } from "./management/collection";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
@@ -13,7 +13,7 @@ type Role = "definition" | "scene" | "concept";
 const roleOfNode = (head: string): Role | null =>
   /^part\d+$/.test(head) ? "definition" : head === "scene" ? "scene" : head === "concept" ? "concept" : null;
 
-function regionAt(x: number, y: number): { path: string; role: Role } | null {
+function regionAt(x: number, y: number): { path: string; role: Role; region: FactshiftRegion } | null {
   const regions = (ensureSpwashiInterface().regions ?? []) as FactshiftRegion[];
   const holding = regions
     .filter(region => region.id.startsWith("anatomy") && x >= region.x && x <= region.x + region.width && y >= region.y && y <= region.y + region.height)
@@ -21,7 +21,7 @@ function regionAt(x: number, y: number): { path: string; role: Role } | null {
   if (!holding) return null;
   const match = /^(.*):(definition|scene-region|concept-region)$/.exec(holding.id);
   if (!match) return null;
-  return { path: match[1], role: match[2].replace("-region", "") as Role };
+  return { path: match[1], role: match[2].replace("-region", "") as Role, region: holding };
 }
 
 /** The line, rewritten by this drop; false when the drop was only physics. */
@@ -39,13 +39,18 @@ export function dropIntoLine(node: FactshiftSimulationNode, at: { x: number; y: 
 
   let next = line;
   if (into.role === from && from === "definition") {
-    // Along an ordered definition, the order the parts stand in is the order.
+    // Along an ordered definition, the row is cut into one slot per part
+    // (line-anatomy.ts lays them out the same way), and the dragged part
+    // takes the slot its drop point falls in. The others keep their order:
+    // their places in the physics lag, so they are not read.
+    const index = Number(/^part(\d+)$/.exec(head)?.[1]);
     next = editLine(line, [...parent, ""], (_target, slots, parts) => {
       if (!isOrdinal(separatorOf(slots.body)) || parts.some(part => /[[{<]/.test(part))) return;
-      const nodes = getNodeCollection();
-      const xOf = (index: number) => nodes.find(each => each.id === `${parentPath}:part${index}`)?.x ?? 0;
-      const order = parts.map((part, index) => ({ part, x: xOf(index) })).sort((a, b) => a.x - b.x).map(entry => entry.part);
-      parts.splice(0, parts.length, ...order);
+      const { x, width } = into.region;
+      const slot = Math.max(0, Math.min(parts.length - 1, Math.floor((at.x - x) / width * parts.length)));
+      if (slot === index || !(index in parts)) return;
+      const [moved] = parts.splice(index, 1);
+      parts.splice(slot, 0, moved);
     });
   } else if (into.role !== from) {
     next = editLine(line, [...parent, ""], (_target, slots, parts) => {

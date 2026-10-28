@@ -18,6 +18,7 @@ import {intent}         from "./options/intent";
 import {linkStrength}   from "./options/linkStrength";
 import {linkStyle}      from "./options/linkStyle";
 import {mode}           from "./options/mode";
+import {names}          from "./options/names";
 import {nodeQueue}      from "./options/nodeCount";
 import {perspective}    from "./options/perspective";
 import {r}              from "./options/r";
@@ -52,6 +53,7 @@ export const parameterList: ParameterLoader[] = [
   linkStrength,
   linkStyle,
   mode,
+  names,
   nodeQueue,
   perspective,
   r,

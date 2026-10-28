@@ -59,6 +59,9 @@
 #verb-ring {
   position: fixed;
   z-index: 950;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   width: 0;
   height: 0;
   pointer-events: none;
@@ -101,5 +104,29 @@
     &[data-verb="prune"] {
       color: #e8a0a0;
     }
+  }
+}
+
+// A tapped link, named: what its relation says about its two nodes.
+#link-card {
+  position: fixed;
+  z-index: 960;
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  max-width: min(22rem, calc(100vw - 1rem));
+  padding: .35rem .55rem;
+  background: #222;
+  color: var(--mainmenu-text-color);
+  border: thin solid var(--standard-outline);
+  font-family: monospace;
+  font-size: .8rem;
+  button {
+    padding: .15rem .45rem;
+    background: none;
+    color: var(--accent-color-main);
+    border: thin solid var(--accent-color-main);
+    font: inherit;
+    cursor: pointer;
   }
 }

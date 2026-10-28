@@ -1,4 +1,5 @@
 import type { FactshiftSimulationNode, FactshiftRegion } from '../types/global'
+import { regionPulling } from './homes'
 
 export function regionForce(
   nodes: FactshiftSimulationNode[],
@@ -9,6 +10,9 @@ export function regionForce(
     const node = nodes[i]
     const nx = node.x ?? 0
     const ny = node.y ?? 0
+    // A region pulls only the loose nodes in it, and only the innermost one
+    // with a pull does: a part has its slot, a placed node its place (homes.ts).
+    const pulling = node.anchor || node.fx != null ? undefined : regionPulling(regions, nx, ny)
 
     for (let r = 0; r < regions.length; r++) {
       const region = regions[r]
@@ -32,7 +36,7 @@ export function regionForce(
       }
 
       // gravity toward region center
-      if (effects.gravityStrength != null && effects.gravityStrength > 0) {
+      if (region === pulling && effects.gravityStrength != null && effects.gravityStrength > 0) {
         const cx = region.x + region.width / 2
         const cy = region.y + region.height / 2
         node.vx = (node.vx ?? 0) + (cx - nx) * effects.gravityStrength * alpha

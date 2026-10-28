@@ -1,6 +1,11 @@
 svg {
   display: block;
   overflow: visible;
+  /* A hold on a node is its verb ring, not a text selection or the phone's
+     callout; Safari still needs the prefixed forms. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 line {
   stroke: var(--link-stroke-color);

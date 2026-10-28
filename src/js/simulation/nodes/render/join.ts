@@ -58,6 +58,7 @@ function nodeTransform(d: FactshiftSimulationNode): string | null {
 function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
   outerG
     .classed('selected', d => !!d.selected)
+    .attr('data-placed', d => (d.placed ? '' : null))
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
     .attr('data-node-name', d => d.name ?? null)

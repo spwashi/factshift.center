@@ -26,14 +26,13 @@ export function focalNextAction(): { verb: 'tool' | 'menu'; label: string } {
   return { verb: 'menu', label: mode ? `${mode} primed` : `${lastTool} tool` };
 }
 
-/** What the handle's tap leads to, as an end state: it steps back one. */
+/** What the handle's tap leads to, as an end state: it toggles the tool. */
 export function handleTapLabel(): string {
   const depth = document.body.dataset.interfaceDepth ?? '';
   const mode = document.body.dataset.mode || '';
   if (depth === HOTKEY_OPTION || depth === MAIN_MENU_OPTION) return 'menu closed';
   if (mode) return `${mode} closed`;
-  const lens = document.getElementById('tool-lens');
-  return lens && !lens.hidden ? 'lens hidden' : 'lens';
+  return `${lastTool} tool`;
 }
 
 /** A toggle is named for what it toggles; aria-expanded is its state. */

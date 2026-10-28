@@ -1,0 +1,82 @@
+// What a link is, and so how it pulls and how it looks. Every link names a
+// relation; the table is the one place its length, pull, width and dash are
+// set, so a reader can learn why two nodes move together from how the line
+// between them is drawn, and a tap on the line says it in words.
+//
+//   holds      a part of its word's definition    a gentle tie, thin solid; the
+//              part's anchor in its container sets where it sits
+//   defines    a word and its { } region          one thin solid line, drawn to
+//              (edges.ts; not a force)              the region's nearest edge
+//   accesses   a.b: b read on a, object access    short, light, thin solid
+//   follows    a;b or a ~> b: the next in order   short, light, thin dashed
+//   stages     the word staged in its scene        long, loose, dashed
+//   goes       the word going toward its concept   long, loose, dashed
+//   charges    a charge on its word                close, firm, dotted
+//   bond       two expressions joined (~ ^ & @)    long, strong, thick
+//   resonance  the same word twice                 long, faint, sparse dots
+//   drawn      a link a hand drew                  middling, solid, accent
+//   other      a link from elsewhere (Spw input)   its own strength
+import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
+
+export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'goes' | 'charges' | 'bond' | 'resonance' | 'drawn' | 'other';
+
+export interface Pull {
+  distance: number;
+  strength: number;
+  width: number;
+  dash: string;
+}
+
+export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
+  holds: { distance: 140, strength: 0.02, width: 1.5, dash: '' },
+  defines: { distance: 0, strength: 0, width: 1.5, dash: '' },
+  accesses: { distance: 70, strength: 0.02, width: 1, dash: '' },
+  follows: { distance: 70, strength: 0.02, width: 1, dash: '4 3' },
+  stages: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
+  goes: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
+  charges: { distance: 40, strength: 0.4, width: 1, dash: '2 3' },
+  bond: { distance: 180, strength: 0.25, width: 3, dash: '' },
+  resonance: { distance: 120, strength: 0.02, width: 1, dash: '1 6' },
+  drawn: { distance: 90, strength: 0.12, width: 2, dash: '' },
+  other: { distance: 60, strength: 0.1, width: 1.5, dash: '' },
+});
+
+export function relationOf(link: FactshiftSimulationLink): Relation {
+  const kind = String(link.kind ?? '');
+  if (kind === 'drawn') return 'drawn';
+  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'goes', 'charges', 'bond', 'resonance'] as const) {
+    if (kind.split(' + ').includes(relation)) return relation;
+  }
+  return 'other';
+}
+
+/** The pull a link exerts: its relation's, or, for a link from elsewhere, its own strength. */
+export function pullOf(link: FactshiftSimulationLink): Pull {
+  const relation = relationOf(link);
+  if (relation !== 'other') return RELATIONS[relation];
+  return { ...RELATIONS.other, strength: link.strength ?? RELATIONS.other.strength };
+}
+
+const nameOf = (end: FactshiftSimulationLink['source']): string => {
+  const node = typeof end === 'object' && end !== null ? end as FactshiftSimulationNode : null;
+  return String(node?.name ?? node?.identity ?? end ?? '');
+};
+
+/** The link in words: what it says about the two nodes, and so why they move as they do. */
+export function describeLink(link: FactshiftSimulationLink): string {
+  const s = nameOf(link.source);
+  const t = nameOf(link.target);
+  switch (relationOf(link)) {
+    case 'holds': return `${t} is part of ${s}: it sits in ${s}'s definition`;
+    case 'defines': return `${s} is defined by what ${t} holds`;
+    case 'accesses': return `${s}.${t}: ${t} is read on ${s}, as an object's member`;
+    case 'follows': return `${t} follows ${s}: the next in order`;
+    case 'stages': return `${s} is staged in ${t}: a loose tie`;
+    case 'goes': return `${s} goes toward ${t}: a loose tie`;
+    case 'charges': return `${t} charges ${s}: held tight`;
+    case 'bond': return `${s} ${String((link as { bond?: string }).bond ?? 'joins')} ${t}: two expressions joined`;
+    case 'resonance': return `${s} and ${t} are the same word: a faint pull`;
+    case 'drawn': return `${s} and ${t}, linked by hand`;
+    default: return `${s} and ${t}, linked`;
+  }
+}

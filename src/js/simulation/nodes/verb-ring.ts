@@ -3,7 +3,8 @@
 // shrinks, left links, right steps the color, up-right raises, down-right
 // spins, down-left removes, up-left selects. Slide toward one and let go to
 // act; let go in the middle and the ring stays, to be tapped; tap anywhere
-// else and it closes.
+// else and it closes. A verb that takes an amount (grow, shrink) takes more
+// the farther past the ring the finger goes, and says how much.
 
 export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link-selection';
 
@@ -122,6 +123,19 @@ export function trackVerbRing(clientX: number, clientY: number): string {
     button.toggleAttribute('data-lit', button.dataset.verb === lit);
   }
   return lit;
+}
+
+/** How far past the ring the finger reaches, for a verb that takes an amount. */
+export function reachPastRing(clientX: number, clientY: number): number {
+  return Math.max(0, Math.hypot(clientX - center.x, clientY - center.y) - RADIUS);
+}
+
+/** Say on a verb's button the amount it will take ("grow ×1.4"); empty clears. */
+export function sayAmount(verb: string, amount: string): void {
+  for (const button of ring?.querySelectorAll<HTMLElement>('button[data-verb]') ?? []) {
+    const word = verbs.find(each => each.verb === button.dataset.verb)?.label ?? '';
+    button.textContent = button.dataset.verb === verb && amount ? `${word} ${amount}` : word;
+  }
 }
 
 /** Let go: the lit verb, closing the ring; or nothing, leaving it open to tap. */

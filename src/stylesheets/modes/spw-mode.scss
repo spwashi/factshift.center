@@ -157,10 +157,9 @@
 
 /* Spw opens from its handle, at the window's bottom-left corner, at a fixed
    size that fits the stage with a margin each side (the frame is inset 5%,
-   the handle's home 1.75rem more); held inside the screen if carried far. */
+   the handle's home 1.75rem more). */
 #mode-container > #spw-mode-container {
   width: min(40rem, calc(90vw - 3.5rem));
-  max-width: calc(95vw - var(--focal-x) - .5rem);
   box-sizing: border-box;
 }
 #spw-container #spw-parse-field {
@@ -195,5 +194,42 @@
     &[hidden] {
       display: none;
     }
+  }
+}
+
+/* The window fills with the tool: the prompt and its reading across, then
+   what the prompt meets beside run, which keeps the far end of the last row. */
+#mode-container > #spw-mode-container {
+  align-items: stretch;
+}
+#spw-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "field field"
+    "reading reading"
+    "hint hint"
+    "prime run"
+    "selection run"
+    "status run";
+  .spw-field { grid-area: field; }
+  #spw-reading { grid-area: reading; }
+  [data-role=spw-hint] { grid-area: hint; }
+  [data-role=spw-prime-context] { grid-area: prime; }
+  [data-role=spw-selection-context] { grid-area: selection; }
+  [data-role=spw-prompt-status] { grid-area: status; }
+  [data-role=spw-actions] {
+    grid-area: run;
+    align-self: end;
+  }
+}
+@media (pointer: coarse) {
+  #spw-container {
+    grid-template-areas:
+      "field field"
+      "reading reading"
+      "prime run"
+      "selection run"
+      "status run";
   }
 }

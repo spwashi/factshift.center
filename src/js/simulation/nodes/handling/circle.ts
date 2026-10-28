@@ -18,13 +18,14 @@ import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
-import { invalidateWellCache } from "../../../../ts/simulation/forces";
+import { invalidateWellCache, reheatForThrow } from "../../../../ts/simulation/forces";
 import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
 import { nodeLabel } from "../attr/label";
-import { NODE_VERBS, openVerbRing, releaseVerbRing, trackVerbRing, type NodeVerb } from "../verb-ring";
+import { NODE_VERBS, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
 import { renameNode } from "../../editable-node";
 import { dropIntoLine } from "../anatomy-drop";
 import { isPinching } from "../../pinch";
+import { hideTether, showTether } from "../home-tether";
 import { openInSpw } from "../../../ui/held-expressions";
 import { refreshKeystrokeStates } from "../../../ui/keystroke-states";
 import { appendLinks, getLinkCollection, setLinkCollection } from "../../edges/management/index";
@@ -35,7 +36,19 @@ import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../
 // a drag places it, thrown on release.
 const NODE_HOLD_MS = 420;
 const NODE_SLOP = 8;
-registerGestureKinds(['node:tap', 'node:hold', 'node:place', 'node:link']);
+// A release faster than this (canvas units per move, smoothed) throws the
+// node: it rejoins the physics and goes home. Slower, it stays where it was
+// put. A finger that rested this long before lifting threw nothing: no move
+// comes to say it stopped.
+const THROW_SPEED = 8;
+const REST_MS = 90;
+// Grow and shrink from the ring take an amount: one step (10%) at the ring,
+// and one more for each this many pixels past it. The radius stays within a
+// pinch's bounds.
+const AMOUNT_STEP = 24;
+const MIN_R = 6;
+const MAX_R = 160;
+registerGestureKinds(['node:tap', 'node:hold', 'node:place', 'node:throw', 'node:link']);
 const heldNodes = new WeakSet<FactshiftSimulationNode>();
 
 /** Whether two nodes already share a link, in either direction. */
@@ -61,6 +74,9 @@ export function linkByDrop(sources: FactshiftSimulationNode[], target: Factshift
     setLinkCollection(getLinkCollection().filter((link) => !gone.has(link)));
     logMainEvent(`unlinked ${from.length} from ${target.id}`);
   } else {
+    // The live nodes, not their ids: the link force holds this array and
+    // ticks before the reinit below resolves it (setLinkForce re-resolves
+    // every end by id, so an end left from an older set is mended there).
     appendLinks(...from
       .filter((source) => !linkBetween(source, target))
       .map((source) => ({ source, target, strength: 0.1, kind: 'drawn', colorindex: 3 } as FactshiftSimulationLink)));
@@ -256,6 +272,8 @@ export function createCircleDragBehavior() {
   let ringOpen = false;
   let linkGroup: SVGGElement | null = null;
   let startedAt = { x: 0, y: 0 };
+  let lastDragAt = 0;
+  let ringBaseR = 0;
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
@@ -274,8 +292,11 @@ export function createCircleDragBehavior() {
           if (moved) return;
           heldNodes.add(node);
           ringOpen = true;
+          ringBaseR = node.r ?? 20;
           markGestureFound('node:hold');
           openNodeRing(node, at);
+          // Held, a node shows what holds it: the line to its home.
+          showTether(node);
         }, NODE_HOLD_MS);
         reheatSimulationForInteraction();
         node.x = event.x;
@@ -309,7 +330,18 @@ export function createCircleDragBehavior() {
         // Held: the finger chooses a verb on the ring; the node stays put.
         if (ringOpen) {
           const at = clientPoint(event.sourceEvent);
-          if (at) trackVerbRing(at.x, at.y);
+          if (!at) return;
+          const verb = trackVerbRing(at.x, at.y);
+          // Grow and shrink take more the farther past the ring, live.
+          if (verb === 'grow' || verb === 'shrink') {
+            const steps = 1 + reachPastRing(at.x, at.y) / AMOUNT_STEP;
+            const factor = verb === 'grow' ? 1 + 0.1 * steps : Math.max(0.1, 1 - 0.1 * steps);
+            node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
+            sayAmount(verb, `×${(node.r / ringBaseR).toFixed(1)}`);
+          } else {
+            node.r = ringBaseR;
+            sayAmount('', '');
+          }
           return;
         }
         if (!moved && Math.hypot(event.x - dragStart.x, event.y - dragStart.y) > NODE_SLOP) {
@@ -329,13 +361,17 @@ export function createCircleDragBehavior() {
         let under: SVGGElement | null = null;
         if (point) {
           const carried = isNodeSelected(node);
+          // Parts of one container are reordered by dragging past each other,
+          // so a sibling is a link target only right over its circle.
+          const container = /^(.*):part\d+$/.exec(String(node.id ?? ''))?.[1];
           let nearest = Infinity;
           for (const g of document.querySelectorAll<SVGGElement>('g.node-group')) {
             if (g === dragGroup || (carried && g.classList.contains('selected'))) continue;
             const circle = g.querySelector('circle')?.getBoundingClientRect();
             if (!circle || !circle.width) continue;
+            const sibling = container && /^(.*):part\d+$/.exec(g.getAttribute('data-node-id') ?? '')?.[1] === container;
             const gap = Math.hypot(point.x - (circle.left + circle.width / 2), point.y - (circle.top + circle.height / 2));
-            if (gap < circle.width / 2 + 16 && gap < nearest) {
+            if (gap < circle.width / 2 + (sibling ? 0 : 16) && gap < nearest) {
               nearest = gap;
               under = g;
             }
@@ -359,6 +395,8 @@ export function createCircleDragBehavior() {
         dragVx = 0.3 * rawVx + 0.7 * dragVx;
         dragVy = 0.3 * rawVy + 0.7 * dragVy;
         dragPrev = { x: event.x, y: event.y };
+        lastDragAt = performance.now();
+        if (moved) showTether(node, Math.hypot(dragVx, dragVy) >= THROW_SPEED);
 
         // move group members in lockstep
         for (const { node: n, dx, dy } of groupOffsets) {
@@ -370,14 +408,25 @@ export function createCircleDragBehavior() {
       })
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
         clearTimeout(holdTimer);
+        hideTether();
         dragGroup?.removeAttribute('data-dragging');
         dragGroup = null;
         if (ringOpen) {
           ringOpen = false;
           const verb = releaseVerbRing() as NodeVerb | '';
-          if (verb) {
+          if (verb === 'grow' || verb === 'shrink') {
+            // Already at the size the reach gave it.
             markGestureFound(`node:${verb}`);
-            applyNodeVerb(node, verb);
+            node.mass = deriveMass(node.r ?? 20);
+            invalidateWellCache();
+            cacheNode(node);
+            reinitSpwashi();
+          } else {
+            node.r = ringBaseR;
+            if (verb) {
+              markGestureFound(`node:${verb}`);
+              applyNodeVerb(node, verb);
+            }
           }
           restoreSimulationAfterInteraction();
           delete node.ondrag;
@@ -389,18 +438,19 @@ export function createCircleDragBehavior() {
         const target = targetId ? getAllNodes().find((each) => String(each.id) === targetId) : undefined;
         if (moved && target) {
           const sources = isNodeSelected(node) ? getSelectedNodes() : [node];
-          // A link is drawn, not a move: the dragged node springs back.
+          // A link is drawn, not a move: the dragged node springs back, and
+          // a node that was placed stays placed where it was.
           node.x = startedAt.x;
           node.y = startedAt.y;
           node.vx = 0;
           node.vy = 0;
-          node.fx = undefined;
-          node.fy = undefined;
+          node.fx = node.placed ? startedAt.x : undefined;
+          node.fy = node.placed ? startedAt.y : undefined;
           for (const { node: n, dx, dy } of groupOffsets) {
             n.x = startedAt.x + dx + (dragStart.x - startedAt.x);
             n.y = startedAt.y + dy + (dragStart.y - startedAt.y);
-            n.fx = undefined;
-            n.fy = undefined;
+            n.fx = n.placed ? n.x : undefined;
+            n.fy = n.placed ? n.y : undefined;
           }
           restoreSimulationAfterInteraction();
           delete node.ondrag;
@@ -415,35 +465,36 @@ export function createCircleDragBehavior() {
           return;
         }
         if (moved) markGestureFound('node:place');
-        const pinned = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
+        // Let go slowly, a node stays where it was put (and what it carried
+        // with it); thrown, it rejoins the physics and goes home (homes.ts).
+        // Shift keeps it whatever the speed. Not moved, it is as it was.
+        const rested = performance.now() - lastDragAt > REST_MS;
+        const shift = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
+        const thrown = moved && !shift && !rested && Math.hypot(dragVx, dragVy) >= THROW_SPEED;
+        if (thrown) markGestureFound('node:throw');
         tickSpwashi();
         restoreSimulationAfterInteraction();
         delete node.ondrag;
 
-        if (pinned) {
-          // Shift held: keep fx/fy pinned (opt-in)
-        } else {
-          // Default: release and apply momentum
-          node.fx = undefined;
-          node.fy = undefined;
-          node.vx = dragVx;
-          node.vy = dragVy;
-        }
-
-        cacheNodes([
-          node,
-          ...groupOffsets.map(({ node: groupedNode }) => groupedNode),
-        ]);
-        for (const { node: n } of groupOffsets) {
-          if (pinned) {
-            // keep pinned
+        const carried = [node, ...groupOffsets.map(({ node: groupedNode }) => groupedNode)];
+        for (const each of carried) {
+          if (!moved) {
+            if (!each.placed) each.fx = each.fy = undefined;
+          } else if (thrown) {
+            each.placed = false;
+            each.fx = undefined;
+            each.fy = undefined;
+            each.vx = dragVx;
+            each.vy = dragVy;
           } else {
-            n.fx = undefined;
-            n.fy = undefined;
-            n.vx = dragVx;
-            n.vy = dragVy;
+            each.placed = true;
+            each.fx = each.x = each.fx ?? each.x;
+            each.fy = each.y = each.fy ?? each.y;
           }
+          document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(each.id ?? ''))}"]`)?.toggleAttribute('data-placed', Boolean(each.placed));
         }
+        if (thrown) reheatForThrow(carried);
+        cacheNodes(carried);
         groupOffsets = [];
       });
 }

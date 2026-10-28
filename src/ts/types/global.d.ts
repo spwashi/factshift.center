@@ -109,6 +109,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   frame?: string
   /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
   anchor?: { x: number; y: number; strength: number }
+  /** Placed by a hand: it stays where it was let go (fx, fy) until thrown or loosened */
+  placed?: boolean
   /** Semantic kind — space-delimited classifier chain
    *  (e.g. "operator + delimiter + conceptual.open", "nominal", "phrasal") */
   kind?: string
@@ -212,6 +214,8 @@ export interface FactshiftRegion {
   fill?: string
   stroke?: string
   effects: FactshiftRegionEffects
+  /** The node this region belongs to (a word's { } definition): one line ties them */
+  heldBy?: string
 }
 
 export interface FactshiftRect {

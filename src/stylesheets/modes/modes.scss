@@ -15,21 +15,33 @@
 #mode-container {
   display: flex;
   position: absolute;
-  height: 5rem;
-  width: 5rem;
-  /* The square at the handle's corner is the lens (focal-square.scss). */
+  /* A point at the handle's center, placed from the top as the handle is
+     (100vh is not the visible height on a phone whose address bar shows). */
+  width: 0;
+  height: 0;
   outline: none;
-  /* Placed from the top, as the handle is: its bottom-left corner is the
-     handle's center on every screen (100vh is not the visible height on a
-     phone whose address bar shows). */
-  top: calc(var(--focal-y) - 5rem);
+  top: var(--focal-y);
   left: var(--focal-x);
-  /* A window sits on top of the lens (this box): the stack is the window,
-     the lens, and the handle at the lens's corner. */
+  /* A window's corner is that point, and it opens toward the screen's
+     center: the handle's quadrant picks the corner when it opens. It keeps
+     the direction and the size it opened with (tool-window.ts). */
   & > section {
     position: absolute;
-    bottom: 100%;
+    left: 0;
+    bottom: 0;
+    max-width: var(--window-max-w, none);
+    max-height: var(--window-max-h, none);
+    overflow: auto;
+    box-sizing: border-box;
     transition: opacity var(--transition-normal);
+  }
+  &[data-open-x="left"] > section {
+    left: auto;
+    right: 0;
+  }
+  &[data-open-y="down"] > section {
+    bottom: auto;
+    top: 0;
   }
 }
 label[for=mode-selector], #mode-selector {
@@ -146,26 +158,13 @@ body[data-handle] #mode-container > section {
 }
 
 /* Pocket: one surface at a time. A mode's panel hangs from the focal mark,
-   its handle, at the panel's bottom-left corner, and reaches to the frame's
-   right edge; it steps back while a menu is open. The mode list stays one
-   column, in squares a thumb can take. */
+   its handle, at one corner; it steps back while a menu is open. The mode
+   list stays one column, in squares a thumb can take. */
 @media (max-width: 40rem) {
   #mode-container > section {
-    position: fixed;
-    left: var(--focal-x);
-    right: auto;
     /* A fixed size that fits the stage with a margin each side, the same as
-       the handle's home inset (0.75rem + half the handle); held inside the
-       screen if the handle is carried far right. */
+       the handle's home inset (0.75rem + half the handle). */
     width: calc(90vw - 3.5rem);
-    max-width: calc(95vw - var(--focal-x) - .5rem);
-    /* On top of the lens: its bottom edge is the lens's top. */
-    top: calc(var(--focal-y) - 5rem);
-    bottom: auto;
-    translate: 0 -100%;
-    max-height: calc(var(--focal-y) - 5rem - 5vh);
-    overflow: auto;
-    box-sizing: border-box;
   }
   body[data-interface-depth="main-menu"] #mode-container {
     display: none;
