@@ -18,7 +18,7 @@ import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
-import { invalidateWellCache, reheatForThrow } from "../../../../ts/simulation/forces";
+import { clearCarried, invalidateWellCache, reheatForThrow, setCarried } from "../../../../ts/simulation/forces";
 import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
 import { nodeLabel } from "../attr/label";
 import { NODE_VERBS, closeVerbRing, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
@@ -52,9 +52,15 @@ registerGestureKinds(['node:tap', 'node:hold', 'node:place', 'node:throw', 'node
 const heldNodes = new WeakSet<FactshiftSimulationNode>();
 
 /** Whether two nodes already share a link, in either direction. */
+/**
+ * The link a hand drew between two nodes, if there is one. Only drawn links:
+ * the held line's own links come from the line, and a drop never takes them
+ * away.
+ */
 function linkBetween(a: FactshiftSimulationNode, b: FactshiftSimulationNode): FactshiftSimulationLink | undefined {
   const idOf = (end: unknown) => (end && typeof end === 'object' ? (end as FactshiftSimulationNode).id : end);
   return getLinkCollection().find((link) => {
+    if (link.kind !== 'drawn') return false;
     const s = idOf(link.source);
     const t = idOf(link.target);
     return (s === a.id && t === b.id) || (s === b.id && t === a.id);
@@ -365,6 +371,8 @@ export function createCircleDragBehavior() {
           moved = true;
           clearTimeout(holdTimer);
           dragGroup?.setAttribute('data-dragging', '');
+          // In hand: it neither repels nor shoves what it is brought to.
+          setCarried([node, ...groupOffsets.map(({ node: n }) => n)]);
         }
         node.fx = event.x;
         node.fy = event.y;
@@ -378,17 +386,20 @@ export function createCircleDragBehavior() {
         let under: SVGGElement | null = null;
         if (point) {
           const carried = isNodeSelected(node);
-          // Parts of one container are reordered by dragging past each other,
-          // so a sibling is a link target only right over its circle.
+          // Parts of one container are reordered by dragging past each other.
           const container = /^(.*):part\d+$/.exec(String(node.id ?? ''))?.[1];
           let nearest = Infinity;
           for (const g of document.querySelectorAll<SVGGElement>('g.node-group')) {
             if (g === dragGroup || (carried && g.classList.contains('selected'))) continue;
             const circle = g.querySelector('circle')?.getBoundingClientRect();
             if (!circle || !circle.width) continue;
+            // A part dropped on another part of its own body takes its place
+            // (a reorder), never a link: siblings are not targets. The ring's
+            // link verb or "linked in a row" links them.
             const sibling = container && /^(.*):part\d+$/.exec(g.getAttribute('data-node-id') ?? '')?.[1] === container;
+            if (sibling) continue;
             const gap = Math.hypot(point.x - (circle.left + circle.width / 2), point.y - (circle.top + circle.height / 2));
-            if (gap < circle.width / 2 + (sibling ? 0 : 16) && gap < nearest) {
+            if (gap < circle.width / 2 + 16 && gap < nearest) {
               nearest = gap;
               under = g;
             }
@@ -426,6 +437,7 @@ export function createCircleDragBehavior() {
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
         clearTimeout(holdTimer);
         hideTether();
+        clearCarried();
         dragGroup?.removeAttribute('data-dragging');
         dragGroup = null;
         if (ringOpen) {

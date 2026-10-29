@@ -13,7 +13,7 @@ import {
 import { applyDimensionalForces } from './dimensional-forces'
 import { regionForce } from './regions'
 import { anchorForce } from './anchors'
-import { pullOf } from '../../js/simulation/edges/relations'
+import { pullOf, relationOf } from '../../js/simulation/edges/relations'
 import { homeOf, type Home } from './homes'
 
 import type {
@@ -30,6 +30,7 @@ type ForceName =
   | 'charge'
   | 'collide'
   | 'dimensional'
+  | 'drawn'
   | 'link'
 
 const DEFAULT_ALPHA = FORCE_DEFAULTS.alpha
@@ -98,10 +99,35 @@ function getCenterStrength(state: FactshiftAppState): number {
   return state.parameters.forces.centerStrength ?? DEFAULT_CENTER_STRENGTH
 }
 
+// The nodes in hand (a drag, with its selection): they neither repel nor
+// collide while carried, so a target does not back away or get shoved as one
+// is brought to it. Both return when it is let go.
+const carried = new Set<string>()
+
 function getChargeStrength(
   state: FactshiftAppState
 ): (node: FactshiftSimulationNode) => number {
-  return node => node.charge ?? state.parameters.forces.charge ?? DEFAULT_CHARGE
+  return node => (carried.has(String(node.id)) ? 0 : node.charge ?? state.parameters.forces.charge ?? DEFAULT_CHARGE)
+}
+
+function refreshCarried(): void {
+  const simulation = getAppState().simulationState.instance
+  if (!simulation) return
+  ;(simulation.force('collide') as ReturnType<typeof forceCollide<FactshiftSimulationNode>> | undefined)?.radius(getCollisionRadius)
+  ;(simulation.force('charge') as ReturnType<typeof forceManyBody<FactshiftSimulationNode>> | undefined)?.strength(getChargeStrength(getAppState()))
+}
+
+/** Take these nodes in hand: no charge, no collision, until let go. */
+export function setCarried(nodes: FactshiftSimulationNode[]): void {
+  carried.clear()
+  for (const node of nodes) carried.add(String(node.id))
+  refreshCarried()
+}
+
+export function clearCarried(): void {
+  if (!carried.size) return
+  carried.clear()
+  refreshCarried()
 }
 
 export function getResolvedForceParameters(
@@ -118,7 +144,7 @@ export function getResolvedForceParameters(
 }
 
 function getCollisionRadius(node: FactshiftSimulationNode): number {
-  return node.collisionRadius ?? node.r ?? DEFAULT_NODE_RADIUS
+  return carried.has(String(node.id)) ? 0 : node.collisionRadius ?? node.r ?? DEFAULT_NODE_RADIUS
 }
 
 function boundingBoxForce(
@@ -244,14 +270,50 @@ const LINK_GAP = 24
 const radiusOf = (end: unknown): number =>
   (end && typeof end === 'object' ? (end as FactshiftSimulationNode).r : undefined) ?? DEFAULT_NODE_RADIUS
 
+// What a drawn link may not move: a node in its slot in the held line, or one
+// placed by hand (homes.ts). The link still shows the relation.
+const isHeld = (node: FactshiftSimulationNode): boolean => node.fx != null || Boolean(node.anchor)
+
+/**
+ * A link drawn by hand pulls loose nodes, never held ones: between two loose
+ * nodes it shares the pull, between a loose node and a held one only the
+ * loose node moves, and between two held nodes it only shows the relation.
+ * d3's link force moves both ends by their counts, so a drawn link between
+ * two nodes in their slots fought their anchors, and they drifted to
+ * wherever the heat ran out.
+ */
+function drawnLinkForce(links: FactshiftSimulationLink[], alpha: number): void {
+  const scale = getAppState().parameters.forces.linkScale ?? 1
+  for (const link of links) {
+    const a = link.source as FactshiftSimulationNode
+    const b = link.target as FactshiftSimulationNode
+    if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) continue
+    const aHeld = isHeld(a)
+    const bHeld = isHeld(b)
+    if (aHeld && bHeld) continue
+    const dx = ((b.x ?? 0) + (b.vx ?? 0)) - ((a.x ?? 0) + (a.vx ?? 0)) || 1e-6
+    const dy = ((b.y ?? 0) + (b.vy ?? 0)) - ((a.y ?? 0) + (a.vy ?? 0)) || 1e-6
+    const length = Math.hypot(dx, dy)
+    const distance = Math.max(pullOf(link).distance, radiusOf(a) + radiusOf(b) + LINK_GAP)
+    const pull = ((length - distance) / length) * alpha * pullOf(link).strength * scale
+    const [aShare, bShare] = aHeld ? [0, 1] : bHeld ? [1, 0] : [0.5, 0.5]
+    b.vx = (b.vx ?? 0) - dx * pull * bShare
+    b.vy = (b.vy ?? 0) - dy * pull * bShare
+    a.vx = (a.vx ?? 0) + dx * pull * aShare
+    a.vy = (a.vy ?? 0) + dy * pull * aShare
+  }
+}
+
 function setLinkForce(
   enabled: boolean,
-  links: FactshiftSimulationLink[]
+  links: FactshiftSimulationLink[],
+  nodes: FactshiftSimulationNode[] = [],
 ): void {
   const simulation = getSimulation()
 
   if (!enabled) {
     clearForce('link')
+    clearForce('drawn')
     return
   }
 
@@ -263,9 +325,19 @@ function setLinkForce(
     if (link.target && typeof link.target === 'object') link.target = (link.target as FactshiftSimulationNode).id ?? link.target
   }
 
+  // Drawn links have their own force (drawnLinkForce), with their ends
+  // resolved here to the live nodes, as d3 resolves the rest.
+  const byId = new Map(nodes.map(node => [String(node.id), node]))
+  const drawn = links.filter(link => relationOf(link) === 'drawn')
+  for (const link of drawn) {
+    link.source = byId.get(String(link.source)) ?? link.source
+    link.target = byId.get(String(link.target)) ?? link.target
+  }
+  simulation.force('drawn', alpha => drawnLinkForce(drawn, alpha))
+
   simulation.force(
     'link',
-    forceLink<FactshiftSimulationNode, FactshiftSimulationLink>(links)
+    forceLink<FactshiftSimulationNode, FactshiftSimulationLink>(links.filter(link => relationOf(link) !== 'drawn'))
       .id(node => node.id ?? '')
       // Each relation has its own length and pull (edges/relations.ts). A
       // link is never shorter than its ends' radii and a gap, so a node grown
@@ -377,7 +449,7 @@ export function initializeForces(): void {
   simulation.alphaDecay(resolved.alphaDecay)
   simulation.velocityDecay(resolved.velocityDecay)
 
-  setLinkForce(isForceEnabled('link'), links)
+  setLinkForce(isForceEnabled('link'), links, nodes)
   setCollideForce(isForceEnabled('collide'), nodes)
   setChargeForce(isForceEnabled('charge'), state)
   setCenterForce(isForceEnabled('center'), state, nodes)
