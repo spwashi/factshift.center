@@ -5,6 +5,7 @@ import {
   setSpwashiMode,
 } from "../spwashi/navigation";
 import { acknowledgeSpwashiLonging } from "../spwashi/callbacks";
+import { attachToolTile } from "../ui/tool-tiles";
 
 const MODE_NAVIGATION_FEATURE = 'mode-navigation';
 
@@ -36,6 +37,8 @@ function createModeSelectionItem(mode: string): HTMLLIElement {
   button.dataset.spwFeature = MODE_NAVIGATION_FEATURE;
 
   li.appendChild(button);
+  // A swipe → on the tile takes what the tool has primed (tool-tiles.ts).
+  attachToolTile(button, mode);
   return li;
 }
 

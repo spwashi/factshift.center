@@ -1,26 +1,44 @@
-// Two fingers on the stage resize nodes, as on factshift.com: on a node,
-// that node (the selection with it, when it is selected); anywhere else,
-// every node. A trackpad's pinch (a wheel with ctrl) resizes every node too,
-// and its two-finger scroll pans. The camera zooms from the lens instead
+// Two fingers on the stage resize nodes, as on factshift.com. What a pinch
+// resizes, in order:
+//
+//   the node between the fingers  one a finger is on, else the one nearest
+//                                 the pinch's middle (within a short reach of
+//                                 its edge), alone, even when it is selected
+//   the selection                 a pinch anywhere else, when there is one:
+//                                 select a node, then pinch where there is room
+//   every node                    a pinch anywhere else, with none selected
+//
+// The nodes being resized are ringed, and a note above the fingers names
+// them and their size. A trackpad's pinch (a wheel with ctrl) follows the same
+// order from the node under the pointer, and its two-finger scroll pans. The camera zooms from the lens instead
 // (initLensPinch): a pinch begun on it, or a trackpad's pinch over it,
 // magnifies the stage around the screen's middle. The page itself never
 // zooms: the stage takes its own touches (touch-action: none).
-import { getSelectedNodes, isNodeSelected } from "./selection";
+import { getSelectedNodes } from "./selection";
 import { getAllNodes } from "./nodes/data/selectors/multiple";
+import { cacheNodesNow } from "./nodes/data/store";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { refreshKeystrokeStates } from "../ui/keystroke-states";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3;
+// How far past a node's edge a pinch's middle still counts as around it, and
+// how far apart the fingers may start and still be pinching one node.
+const AROUND = 28;
+const AROUND_SPAN = 240;
+const MIN_R = 6;
+const MAX_R = 160;
 
 const view = { k: 1, x: 0, y: 0 };
 const pointers = new Map<number, { x: number; y: number; nodeId: string | null }>();
+type Scope = 'node' | 'selection' | 'all';
 let pinch: {
   startDistance: number;
   startMid: { x: number; y: number };
   startView: typeof view;
   nodes: Array<{ node: FactshiftSimulationNode; r: number }>;
+  scope: Scope;
 } | null = null;
 
 export const isPinching = (): boolean => Boolean(pinch);
@@ -54,6 +72,62 @@ export function resetStageView(): void {
 
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const clampR = (r: number) => Math.min(MAX_R, Math.max(MIN_R, r));
+const nodeById = (id: string | null) => (id ? getAllNodes().find(each => String(each.id) === id) : undefined);
+
+/** The node nearest a point on screen, within reach of its edge. */
+function nodeAround(at: { x: number; y: number }): FactshiftSimulationNode | undefined {
+  let nearest: string | null = null;
+  let gap = AROUND;
+  document.querySelectorAll<SVGGElement>('#simulation g.node-group').forEach((group) => {
+    const circle = group.querySelector(':scope > g.node-shape circle');
+    if (!circle) return;
+    const box = circle.getBoundingClientRect();
+    const past = Math.hypot(box.left + box.width / 2 - at.x, box.top + box.height / 2 - at.y) - box.width / 2;
+    if (past < gap) {
+      gap = past;
+      nearest = group.getAttribute('data-node-id');
+    }
+  });
+  return nodeById(nearest);
+}
+
+/** What a pinch resizes: a node alone, else the selection, else every node. */
+function pinchTargets(node: FactshiftSimulationNode | undefined): { nodes: FactshiftSimulationNode[]; scope: Scope } {
+  if (node) return { nodes: [node], scope: 'node' };
+  const selected = getSelectedNodes();
+  return selected.length ? { nodes: selected, scope: 'selection' } : { nodes: getAllNodes(), scope: 'all' };
+}
+
+/** Ring the nodes a pinch resizes (not every node: the whole stage says that itself). */
+function markPinched(nodes: FactshiftSimulationNode[]): void {
+  document.querySelectorAll('#simulation g.node-group[data-pinched]').forEach(group => group.removeAttribute('data-pinched'));
+  for (const node of nodes) {
+    document.querySelector(`#simulation g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.setAttribute('data-pinched', '');
+  }
+}
+
+let note: HTMLOutputElement | null = null;
+
+/** The note above the fingers: what is being resized, and to what; null puts it away. */
+function sayPinch(at: { x: number; y: number } | null, nodes: FactshiftSimulationNode[] = [], scope: Scope = 'all', scale = 1): void {
+  if (!note?.isConnected) {
+    note = document.body.appendChild(document.createElement('output'));
+    note.id = 'pinch-said';
+    note.setAttribute('aria-live', 'polite');
+  }
+  if (!at) {
+    delete note.dataset.shown;
+    return;
+  }
+  const times = `r ×${scale.toFixed(2)}`;
+  note.textContent = scope === 'node'
+    ? `${nodes[0]?.name ?? nodes[0]?.id ?? 'node'} · r ${Math.round(nodes[0]?.r ?? 0)}`
+    : scope === 'selection' ? `${nodes.length} selected · ${times}` : `all ${nodes.length} · ${times}`;
+  note.style.setProperty('--at-x', `${at.x}px`);
+  note.style.setProperty('--at-y', `${at.y}px`);
+  note.dataset.shown = '';
+}
 
 export function initStagePinch(svg: SVGSVGElement): void {
   svg.style.touchAction = 'none';
@@ -69,15 +143,19 @@ export function initStagePinch(svg: SVGSVGElement): void {
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, nodeId });
     if (pointers.size !== 2) return;
     const [first, second] = [...pointers.values()];
-    const onNode = first.nodeId ?? second.nodeId;
-    const node = onNode ? getAllNodes().find(each => String(each.id) === onNode) : undefined;
-    const nodes = node ? (isNodeSelected(node) ? getSelectedNodes() : [node]) : getAllNodes();
+    const span = distance(first, second);
+    const mid = midpoint(first, second);
+    const node = nodeById(first.nodeId ?? second.nodeId) ?? (span <= AROUND_SPAN ? nodeAround(mid) : undefined);
+    const { nodes, scope } = pinchTargets(node);
     pinch = {
-      startDistance: Math.max(distance(first, second), 1),
-      startMid: midpoint(first, second),
+      startDistance: Math.max(span, 1),
+      startMid: mid,
       startView: { ...view },
       nodes: nodes.map(each => ({ node: each, r: each.r ?? 20 })),
+      scope,
     };
+    markPinched(scope === 'all' ? [] : nodes);
+    sayPinch(mid, nodes, scope);
   }, true);
 
   svg.addEventListener('pointermove', (event) => {
@@ -89,7 +167,8 @@ export function initStagePinch(svg: SVGSVGElement): void {
     const [first, second] = [...pointers.values()];
     const scale = distance(first, second) / pinch.startDistance;
     if (pinch.nodes.length) {
-      for (const { node, r } of pinch.nodes) node.r = Math.min(160, Math.max(6, r * scale));
+      for (const { node, r } of pinch.nodes) node.r = clampR(r * scale);
+      sayPinch(midpoint(first, second), pinch.nodes.map(each => each.node), pinch.scope, scale);
       return;
     }
     const mid = midpoint(first, second);
@@ -104,7 +183,13 @@ export function initStagePinch(svg: SVGSVGElement): void {
     if (pinch && pointers.size < 2) {
       const resized = pinch.nodes.length > 0;
       pinch = null;
-      if (resized) reinitSpwashi();
+      markPinched([]);
+      sayPinch(null);
+      // The reinit builds its nodes from the cache; the new sizes go in first.
+      if (resized) {
+        cacheNodesNow();
+        reinitSpwashi();
+      }
       refreshKeystrokeStates();
     }
   };
@@ -112,15 +197,30 @@ export function initStagePinch(svg: SVGSVGElement): void {
   window.addEventListener('pointerup', lift, true);
   window.addEventListener('pointercancel', lift, true);
 
-  // A trackpad: pinch (ctrl + wheel) resizes every node; scrolling pans.
+  // A trackpad: pinch (ctrl + wheel) resizes the node under the pointer, else
+  // the selection, else every node; scrolling pans.
   let settle: ReturnType<typeof setTimeout> | undefined;
+  let wheeled: { nodes: FactshiftSimulationNode[]; scope: Scope; scale: number } | null = null;
   svg.addEventListener('wheel', (event) => {
     event.preventDefault();
     if (event.ctrlKey) {
+      if (!wheeled) {
+        const under = (event.target as Element | null)?.closest('g.node-group')?.getAttribute('data-node-id') ?? null;
+        wheeled = { ...pinchTargets(nodeById(under)), scale: 1 };
+        markPinched(wheeled.scope === 'all' ? [] : wheeled.nodes);
+      }
       const factor = Math.exp(-event.deltaY / 200);
-      for (const node of getAllNodes()) node.r = Math.min(160, Math.max(6, (node.r ?? 20) * factor));
+      wheeled.scale *= factor;
+      for (const node of wheeled.nodes) node.r = clampR((node.r ?? 20) * factor);
+      sayPinch({ x: event.clientX, y: event.clientY }, wheeled.nodes, wheeled.scope, wheeled.scale);
       clearTimeout(settle);
-      settle = setTimeout(() => reinitSpwashi(), 250);
+      settle = setTimeout(() => {
+        wheeled = null;
+        markPinched([]);
+        sayPinch(null);
+        cacheNodesNow();
+        reinitSpwashi();
+      }, 250);
     } else {
       view.x -= event.deltaX;
       view.y -= event.deltaY;

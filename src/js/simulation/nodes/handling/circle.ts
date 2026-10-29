@@ -11,6 +11,7 @@ import { sortNodes } from "../data/sort";
 import {
   cacheNode,
   cacheNodes,
+  cacheNodesNow,
 } from "../data/store";
 import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
@@ -473,7 +474,8 @@ export function createCircleDragBehavior() {
             markGestureFound(`node:${verb}`);
             node.mass = deriveMass(node.r ?? 20);
             invalidateWellCache();
-            cacheNode(node);
+            // The reinit builds its nodes from the cache: keep the size first.
+            cacheNodesNow();
             reinitSpwashi();
           } else {
             if (ringResized) node.r = ringBaseR;

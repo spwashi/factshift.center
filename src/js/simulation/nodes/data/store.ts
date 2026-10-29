@@ -22,6 +22,15 @@ export function cacheNodes(
   pendingNodeCacheHandle = window.setTimeout(flushNodeCache, 0);
 }
 
+/**
+ * Keep every node now, not on the next turn: a reinit that follows at once
+ * builds its nodes from this cache, so a size changed just before it holds.
+ */
+export function cacheNodesNow(): void {
+  if (pendingNodeCacheHandle !== null) window.clearTimeout(pendingNodeCacheHandle);
+  flushNodeCache();
+}
+
 export const cacheNode = (node: FactshiftSimulationNode): void => {
   cacheNodes([node]);
 }

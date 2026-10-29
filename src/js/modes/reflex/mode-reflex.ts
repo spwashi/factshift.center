@@ -685,10 +685,14 @@ export function initializeReflexMode(): void {
           refresh();
           const after = read?.() ?? '';
           said.textContent = before !== after && (before || after) ? `${named} ${before} → ${after}` : `${title}: ${label}`;
-          setLastTool('reflex');
-          setDocumentMode(null);
+          // Pressed from its tile (tool-tiles.ts) while another tool is
+          // open, the other tool stays.
+          if (document.body.dataset.mode === 'reflex') {
+            setLastTool('reflex');
+            setDocumentMode(null);
+            document.querySelector<HTMLButtonElement>('#mode-selector--reflex')?.focus({ preventScroll: true });
+          }
           sayNearHandle(said.textContent);
-          document.querySelector<HTMLButtonElement>('#mode-selector--reflex')?.focus({ preventScroll: true });
         };
         button.dataset.actionindex = getActionIndexForNumber(i);
         i += 1;

@@ -1,6 +1,7 @@
 import {initFocalSquare} from "./ui/focal-point";
 import {initH1} from "./ui/h1";
 import { initTitleLayout } from "./ui/title-layout";
+import { initFrameRefresh } from "./ui/frame-refresh";
 import {initUi} from "./init/ui";
 import {initRoot} from "./init/root";
 import {initSvgEvents} from "./simulation/events";
@@ -67,6 +68,7 @@ export async function app(): Promise<void> {
   initH1();
   const title = document.querySelector<HTMLElement>('h1');
   if (title) initTitleLayout(title);
+  initFrameRefresh();
 
   // progressive enhancement
   initUi(getSpwashiInitialMode());

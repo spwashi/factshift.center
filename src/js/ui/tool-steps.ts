@@ -3,8 +3,9 @@
 // (the column of tools), a tool's cards (its submenus: lore, motion, make,
 // keep…), and a card's controls. → and a tap go in a level; ← comes back out:
 //
-//   tool menu  ↑ ↓ the tools; → or tap opens the stepped one, at its first
-//              card; ← lets the menu go
+//   tool menu  ↑ ↓ the tools; a tap opens the stepped one, at its first
+//              card; → takes what it has primed, without opening it
+//              (tool-primed.ts); ← lets the menu go
 //   card       ↑ ↓ the cards; → or tap enters one at its field, else its
 //              first control;
 //              ← the tool menu, at this tool
@@ -34,6 +35,9 @@ type Hooks = {
   openMenu: () => void
   closeMenu: () => void
   openTool: (mode: string) => void
+  /** What a tool has primed, by name, and taking it (tool-primed.ts). */
+  primed: (mode: string) => string
+  perform: (mode: string) => void
 };
 let hooks: Hooks | null = null;
 export function initToolSteps(given: Hooks): void {
@@ -148,8 +152,12 @@ const toolRows = (): HTMLElement[][] => cards().flatMap(card => rowsOf(controlsI
 const nearestTo = (x: number, among: HTMLElement[]) =>
   among.reduce((best, each) => (Math.abs(centerOf(each).x - x) < Math.abs(centerOf(best).x - x) ? each : best));
 
-/** Where a step goes: the thing, its level, and what the page does first (a menu or a tool opening). */
-type Step = { to: HTMLElement | null; level: Level | null; name?: string; first?: () => void };
+/**
+ * Where a step goes: the thing, its level, and what the page does first (a
+ * menu or a tool opening); or, with act, something done where the step is,
+ * which stays stepped.
+ */
+type Step = { to: HTMLElement | null; level: Level | null; name?: string; first?: () => void; act?: () => void };
 
 /** A step into the tool that opens: at its first card, or its first control when it has none. */
 function intoTool(mode: string): Step {
@@ -242,7 +250,10 @@ function neighbor(way: Way): Step | null {
       const to = items[at + (way === 'down' ? 1 : -1)];
       return to ? { to, level: 'menu' } : null;
     }
-    if (way === 'right') return intoTool(modeOf(from));
+    if (way === 'right') {
+      const mode = modeOf(from);
+      return { to: from, level: 'menu', name: hooks?.primed(mode) ?? '', act: () => hooks?.perform(mode) };
+    }
     return { to: null, level: null, name: 'close menu', first: () => hooks?.closeMenu() };
   }
   if (level === 'card') {
@@ -284,6 +295,10 @@ export function stepName(way: Way): string {
 export function stepTool(way: Way): boolean {
   const step = neighbor(way);
   if (!step) return false;
+  if (step.act) {
+    step.act();
+    return true;
+  }
   if (step.first) {
     mark(null, null);
     step.first();
@@ -346,11 +361,29 @@ export function enterTool(): boolean {
   return true;
 }
 
+/** Open a tool, the menus put away, without stepping into it. */
+export function showTool(mode: string): void {
+  hooks?.openTool(mode);
+}
+
+/** Open a tool and step in, at its first card (or its first control, without cards). */
+export function openToolAt(mode: string): void {
+  mark(null, null);
+  intoTool(mode).first?.();
+}
+
 /** The stepped thing's press: a tool opens, a card is entered, a control is pressed (a field takes focus). False when none is stepped. */
 export function pressStepped(): boolean {
   const element = current();
   if (!element) return false;
-  if (level !== 'control') return stepTool('right');
+  if (level === 'menu') {
+    openToolAt(modeOf(element));
+    return true;
+  }
+  if (level === 'card') {
+    enterCard(element);
+    return true;
+  }
   if (isField(element)) element.focus({ preventScroll: true });
   else element.click();
   return true;

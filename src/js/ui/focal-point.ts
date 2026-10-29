@@ -9,8 +9,7 @@ import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { initToolWindows, syncLensDirection, toolWindowLimits, turnToward } from './tool-window';
 import { initLensPinch } from '../simulation/pinch';
 import { canStep, endSlide, enterTool, hasStepped, initToolSteps, pressStepped, slideTool, stepName, stepToMenu, stepTool } from './tool-steps';
-import { getHeldLine } from '../modes/spw/held-line';
-import { selectionAsLine } from '../simulation/selection-line';
+import { initPrimedActions, performPrimed, primedAction } from './tool-primed';
 import { showCompass } from "./gesture-compass";
 import { registerGestureKinds } from "./gesture-found";
 import { getSpwashiModeOrder } from "../spwashi/navigation";
@@ -47,42 +46,17 @@ const focalPointMeta = {
   placed: false,
 };
 
-/** Bring the open mode's tool to hand: its first field, or its first control. */
 /**
- * The tool's submit: what → on the lens does. Spw runs its prompt; another
- * tool presses its marked submit (data-submit), else its first button.
+ * → on the lens: what the open tool has primed (tool-primed.ts), the same as
+ * → on its tile; with no tool open, the last one comes back.
  */
-/**
- * What → fills an empty Spw prompt with: the selection as a line, else the
- * held line; empty when there is neither.
- */
-function spwFill(): string {
-  return selectionAsLine() || getHeldLine() || '';
-}
-
-const spwPrompt = () => document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
-
 function submitTool(): void {
   const mode = document.body.dataset.mode;
   if (!mode) {
     setDocumentMode(getLastTool());
     return;
   }
-  // Spw: an empty prompt is filled first (the keyboard stays down); with
-  // text in it, → runs it.
-  const prompt = mode === 'spw' ? spwPrompt() : null;
-  if (prompt && !prompt.value.trim()) {
-    const line = spwFill();
-    if (line) {
-      prompt.value = line;
-      prompt.dispatchEvent(new Event('input', { bubbles: true }));
-      return;
-    }
-  }
-  const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${mode}"]`);
-  const submit = panel?.querySelector<HTMLButtonElement>('#parse-spw, [data-submit]')
-    ?? panel?.querySelector<HTMLButtonElement>('button');
-  submit?.click();
+  performPrimed(mode);
 }
 
 /** The lens's tap: press a stepped control; else open the tool (keyboard down), or, open, prime it (its field in focus). */
@@ -433,8 +407,7 @@ export const lensGestures: GestureMap = {
     },
     right: {
       name: () => (hasStepped() ? stepName('right')
-        : document.body.dataset.mode === 'spw' ? (spwPrompt()?.value.trim() || !spwFill() ? 'run' : 'fill')
-        : document.body.dataset.mode ? 'submit' : `${getLastTool()} tool`),
+        : document.body.dataset.mode ? primedAction(document.body.dataset.mode).name : `${getLastTool()} tool`),
       act: () => {
         if (hasStepped()) stepTool('right');
         else submitTool();
@@ -555,11 +528,14 @@ export function initFocalSquare(): void {
     // A window keeps the size it opened with; one that opened with less room
     // than it needs moves the handle to make room (tool-window.ts).
     initToolWindows();
+    initPrimedActions();
     // The d-pad's levels ask the page to open the tool menu, let it go, or
     // open a tool from it.
     initToolSteps({
       openMenu: () => setDepth(MAIN_MENU_OPTION),
       closeMenu: closeMenus,
+      primed: (mode) => primedAction(mode).name,
+      perform: performPrimed,
       openTool: (mode) => {
         // A tool may take focus as it opens (reflex's first button); the hand
         // stepping in keeps it, on the lens or the handle.

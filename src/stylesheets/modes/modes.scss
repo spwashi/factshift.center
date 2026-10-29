@@ -98,12 +98,13 @@ label[for=mode-selector], #mode-selector {
       }
     }
   }
-  /* Each tile's number (its key), small and quiet, level with the tile's middle. */
+  /* Each tile's number (its key), small and quiet, level with the tile's
+     middle: the tiles' wheat at three quarters, 4.6:1 on the frame (AA). */
   li {
     align-items: center;
     &:before {
-      color: var(--accent-color-main);
-      opacity: .7;
+      color: var(--mainmenu-text-color);
+      opacity: .75;
       margin: 0 .5rem;
       content: counter(item);
       width: 1.5em;
@@ -203,6 +204,11 @@ body[data-handle] #mode-container > section {
 #mode-menu li[data-scrub] > button,
 #mode-menu button[data-stepped] {
   box-shadow: inset 0 0 0 4px var(--mainmenu-text-color);
+}
+
+/* A tile takes its own swipes (tool-tiles.ts): → is what its tool has primed. */
+#mode-menu li > button {
+  touch-action: none;
 }
 
 /* The open tool looks as the others do. With the whole column out, it stands
