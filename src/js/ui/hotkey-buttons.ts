@@ -141,6 +141,8 @@ export function initHotkeyButtons(): void {
         turn(event.key === 'ArrowRight' ? 1 : -1);
       }
     });
+    // The row's label is part of the press: a tap on it does the row's verb.
+    ctg.addEventListener('click', () => button.click());
     if (state) {
       const mark = button.appendChild(document.createElement('span'));
       mark.className = 'keystroke-state';

@@ -35,6 +35,13 @@
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
   --space-md: 1rem;
+  /* The title box's height (h1.scss: a 2rem line, a space above and below):
+     the tool menu's squares match it. */
+  --title-box: calc(2rem + 2 * var(--space-md));
+  /* How far the title stands in from its corner. The tool column starts as
+     far down from the top, and its open tool, with the column out, stands as
+     far in from the side. */
+  --title-inset: 1rem;
   --transition-fast: 0.15s ease;
   --transition-normal: 0.2s ease;
 

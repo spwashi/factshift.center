@@ -99,7 +99,9 @@
     span {
       flex: 1 0;
     }
+    /* The row's label is part of its press (hotkey-buttons.ts). */
     .keystroke-category {
+      cursor: pointer;
       font-size: .7rem;
       display: flex;
       flex-direction: column;

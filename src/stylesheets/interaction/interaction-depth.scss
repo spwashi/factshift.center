@@ -29,6 +29,14 @@
 body:not([data-interface-depth="main-menu"]) #mainmenu-shortcuts [data-interface-element="main-menu"] {
   display: none;
 }
+/* Except the open tool's badge: while a tool is open and the list shut, its
+   square shows in the top-left corner, as factshift.com shows it: as tall as
+   the title and level with it, flush with the side (modes.scss). */
+@each $mode in reflex, color, map, filter, node, query, debug, story, spw {
+  body[data-mode="#{$mode}"]:not([data-interface-depth="main-menu"]) #mainmenu-shortcuts [data-mode-action="#{$mode}"] {
+    display: flex;
+  }
+}
 body[data-interface-depth="main-menu"] [data-interface-element="main-menu"], body[data-interface-depth="hotkey-menu"] [data-interface-element="hotkey-menu"] {
   display: flex;
 }

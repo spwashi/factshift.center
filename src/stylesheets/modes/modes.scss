@@ -8,8 +8,6 @@
 [data-mode=query] [data-mode-action=query],
 [data-mode=story] [data-mode-action=story],
 [data-mode=debug] [data-mode-action=debug] {
-  outline: thick solid #222;
-  background: var(--accent-color-main);
   display: flex;
 }
 #mode-container {
@@ -83,31 +81,34 @@ label[for=mode-selector], #mode-selector {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 5rem;
-        height: 5rem;
+        /* As tall as the title box, and square. */
+        width: var(--title-box);
+        height: var(--title-box);
         border: thin solid var(--standard-outline);
         background: var(--mainmenu-background);
         color: var(--mainmenu-text-color);
         cursor: pointer;
         font-family: monospace;
-        &:focus {
-          border: .5rem solid var(--mainmenu-text-color);
+        /* A keyboard's focus rings inside the square; its border stays thin. */
+        &:focus-visible {
+          outline: 2px solid var(--mainmenu-text-color);
+          outline-offset: -4px;
           z-index: 2;
         }
       }
     }
   }
+  /* Each tile's number (its key), small and quiet, level with the tile's middle. */
   li {
-    &:has([aria-pressed="true"]):before {
-      color: #222;
-    }
+    align-items: center;
     &:before {
       color: var(--accent-color-main);
-      margin: 0 1rem;
+      opacity: .7;
+      margin: 0 .5rem;
       content: counter(item);
-      border-radius: 100%;
-      width: 1.2em;
-      font-size: 2rem;
+      width: 1.5em;
+      font-size: .75rem;
+      font-variant-numeric: tabular-nums;
       text-align: center;
       display: inline-block;
     }
@@ -185,8 +186,8 @@ body[data-handle] #mode-container > section {
   }
   #mainmenu-shortcuts {
     ol > li > button {
-      width: max(44px, 3.5rem);
-      height: max(44px, 3.5rem);
+      width: var(--title-box);
+      height: var(--title-box);
       font-size: .75rem;
     }
     li:before {
@@ -195,16 +196,19 @@ body[data-handle] #mode-container > section {
   }
 }
 
-/* ↑ from the focal mark slides along the mode column: the mode level with the
-   finger lights, and letting go there chooses it. */
-#mode-menu li[data-scrub] > button {
-  background: rgba(245, 222, 179, .25);
-  outline: thin solid var(--accent-color-main);
+/* The tile a hand is on takes a thick border inside its edge, drawn as a
+   shadow so the tile keeps its size: the one a ← slide along the column
+   lights (letting go there chooses it), and the one the d-pad has stepped to
+   (tool-steps.ts). */
+#mode-menu li[data-scrub] > button,
+#mode-menu button[data-stepped] {
+  box-shadow: inset 0 0 0 4px var(--mainmenu-text-color);
 }
 
-#mode-menu button[aria-pressed="true"] {
-  box-shadow: inset 3px 0 0 var(--accent-color-main);
-  color: var(--accent-color-main);
+/* The open tool looks as the others do. With the whole column out, it stands
+   in from the side as far as the title stands in from its corner. */
+body[data-interface-depth="main-menu"] #mode-menu button[aria-pressed="true"] {
+  translate: var(--title-inset) 0;
 }
 
 /* The mode column is its solid squares alone. It closes from the handle, by
@@ -212,8 +216,9 @@ body[data-handle] #mode-container > section {
 #mainmenu-shortcuts #menu-toggle {
   display: none;
 }
+/* Flush with the side, and down from the top as far as the title. */
 #mainmenu-shortcuts ol {
-  margin-top: 0;
+  margin-top: var(--title-inset);
 }
 
 /* Desktop: a tool window's edges are grab bands (focal-point.ts). The edge

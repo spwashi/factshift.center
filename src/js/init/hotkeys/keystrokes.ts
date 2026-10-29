@@ -182,8 +182,6 @@ function editNameWord(): void {
 const forceRow = (name: Parameters<typeof toggleForce>[0], noun: string) => () => (isForceEnabled(name) ? `${noun} off` : `${noun} on`);
 
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
-  // ── the menu: first, a row of its own ──
-  { family: 'menu', shortcut: '[', categories: ['this'], title: 'menu', callback: toggleMainMenu },
 
   // ── the selection: its verbs, while there is one ──
   { family: 'selection', categories: selectedCount, title: 'linked in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
@@ -210,8 +208,10 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'more', categories: ['nodes'], title: 'names', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
 
   // ── store: structure dimension (bone) ──
-  // Save says whether the canvas matches what this browser keeps.
-  { family: 'store', shortcut: 's',  categories: ['nodes'], title: 'save',             when: hasNodes, state: saveStatus, callback: saveActiveNodes },
+  // Save is a row of its own, never behind a sibling, and there even when the
+  // canvas is empty (an emptied canvas can be saved). It says whether the
+  // canvas matches what this browser keeps.
+  { family: 'save', shortcut: 's',  categories: ['nodes'], title: 'save', state: saveStatus, callback: saveActiveNodes },
   { family: 'store', shortcut: 'k',  categories: ['nodes'], title: 'empty canvas',     when: hasNodes, callback: clearActiveNodes },
   { family: 'store', shortcut: '-',  categories: ['nodes'], title: 'empty node cache', callback: askFirst('Clear the nodes this browser saved?', clearCachedNodes) },
   { family: 'store', shortcut: '\\', categories: ['nodes'], title: 'fresh interface',  callback: askFirst('Reset the interface and clear what this browser stored?', resetInterface) },
@@ -238,4 +238,7 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'forces', shortcut: 'n', categories: ['forces'], title: forceRow('center', 'centering'),          callback: () => toggleForce('center') },
   { family: 'forces', shortcut: 'b', categories: ['forces'], title: forceRow('boundingBox', 'bounding box'),  callback: () => toggleForce('boundingBox') },
   { family: 'forces', shortcut: ';', categories: ['forces'], title: () => `velocity decay ${nextVelocityDecay()}`, callback: bonkVelocityDecay },
+
+  // ── the menu: last, a row of its own ──
+  { family: 'menu', shortcut: '[', categories: ['this'], title: 'tool menu', callback: toggleMainMenu },
 ];

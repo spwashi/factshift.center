@@ -6,7 +6,7 @@
 // else and it closes. A verb that takes an amount (grow, shrink) takes more
 // the farther past the ring the finger goes, and says how much.
 
-export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link-selection';
+export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link' | 'link-selection';
 
 export interface RingVerb<V extends string = string> { verb: V; label: string; angle: number }
 
@@ -17,7 +17,9 @@ export const NODE_VERBS: ReadonlyArray<RingVerb<NodeVerb>> = Object.freeze([
   { verb: 'spin', label: 'spin', angle: 45 },
   { verb: 'shrink', label: 'shrink', angle: 90 },
   { verb: 'prune', label: 'remove', angle: 135 },
-  { verb: 'hyperlink', label: 'link', angle: 180 },
+  // Link: the selection, in a row (circle.ts). Opening a node's page (the
+  // hyperlink superpower) is the tool palette's, not the ring's.
+  { verb: 'link', label: 'link', angle: 180 },
   { verb: 'select', label: 'select', angle: -135 },
 ]);
 

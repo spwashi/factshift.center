@@ -26,6 +26,7 @@ import { renameNode } from "../../editable-node";
 import { dropIntoLine } from "../anatomy-drop";
 import { isPinching } from "../../pinch";
 import { hideTether, showTether } from "../home-tether";
+import { sayNearHandle } from "../../../ui/handle-said";
 import { openInSpw } from "../../../ui/held-expressions";
 import { refreshKeystrokeStates } from "../../../ui/keystroke-states";
 import { appendLinks, getLinkCollection, setLinkCollection } from "../../edges/management/index";
@@ -104,20 +105,44 @@ export function linkInARow(nodes: FactshiftSimulationNode[]): void {
 /** A verb from the ring, once, on this node. */
 export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): void {
   if (verb === 'select') toggleNodeSelection(node);
-  else if (verb === 'link-selection') linkByDrop(getSelectedNodes(), node);
+  else if (verb === 'link-selection') {
+    const count = getSelectedNodes().length;
+    linkByDrop(getSelectedNodes(), node);
+    sayNearHandle(`linked ${count} to ${node.name ?? 'it'}`);
+  } else if (verb === 'link') linkFromRing(node);
   else handleSuperpowerAction(node, 1, verb);
   cacheNode(node);
   refreshKeystrokeStates();
 }
 
 /**
- * A node's ring: its verbs, with ← linking the selection to it when there is
- * one it is not part of; the name at the center primes Spw with itself.
+ * The ring's link: a node of the selection links the selection in a row, in
+ * the order it was selected; a node alone is selected, to link with the next
+ * ones chosen.
+ */
+function linkFromRing(node: FactshiftSimulationNode): void {
+  const selection = getSelectedNodes();
+  if (selection.length >= 2 && isNodeSelected(node)) {
+    linkInARow(selection);
+    sayNearHandle(`linked ${selection.length} in a row`);
+    return;
+  }
+  if (!isNodeSelected(node)) toggleNodeSelection(node);
+  sayNearHandle('select more, then link');
+}
+
+/**
+ * A node's ring: its verbs. ← links: the selection in a row when this node is
+ * part of it, the selection to this node when it is not, and with nothing
+ * selected, this node to the ones chosen next. The name at the center primes
+ * Spw with itself.
  */
 function openNodeRing(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
-  const linking = getSelectedNodes().length > 0 && !isNodeSelected(node);
-  const list = NODE_VERBS.map(entry => (linking && entry.verb === 'hyperlink'
-    ? { ...entry, verb: 'link-selection' as NodeVerb, label: `link ${getSelectedNodes().length}` }
+  const selected = getSelectedNodes().length;
+  const toThis = selected > 0 && !isNodeSelected(node);
+  const list = NODE_VERBS.map(entry => (entry.verb !== 'link' ? entry
+    : toThis ? { ...entry, verb: 'link-selection' as NodeVerb, label: `link ${selected} here` }
+    : selected >= 2 ? { ...entry, label: `link ${selected}` }
     : entry));
   const name = String(node.name ?? node.identity ?? 'node');
   openVerbRing<NodeVerb>(name, at, (verb) => applyNodeVerb(node, verb), nodeLabel(node), { list, onName: () => openInSpw(name) });

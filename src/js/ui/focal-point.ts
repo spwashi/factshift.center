@@ -8,7 +8,7 @@ import { refreshKeystrokeStates } from "./keystroke-states";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { initToolWindows, syncLensDirection, toolWindowLimits, turnToward } from './tool-window';
 import { initLensPinch } from '../simulation/pinch';
-import { endSlide, enterTool, hasStepped, isToolOpen, pressStepped, slideTool, stepName, stepOut, stepTool } from './tool-steps';
+import { canStep, endSlide, enterTool, hasStepped, initToolSteps, pressStepped, slideTool, stepName, stepToMenu, stepTool } from './tool-steps';
 import { getHeldLine } from '../modes/spw/held-line';
 import { selectionAsLine } from '../simulation/selection-line';
 import { showCompass } from "./gesture-compass";
@@ -255,42 +255,36 @@ function slideModes(event: PointerEvent | null): void {
   if (lit) lit.dataset.scrub = '';
 }
 
+/** A ← let go: the tool it lit opens; with none lit, the steps go to the tool menu, at the open tool. */
 function chooseSlid(): void {
   const mode = slide?.mode ?? '';
   document.querySelectorAll<HTMLElement>('#mode-menu li[data-scrub]').forEach(item => delete item.dataset.scrub);
   slide = null;
   if (mode) setDocumentMode(mode);
-  else setDepth(MAIN_MENU_OPTION);
+  else stepToMenu();
   focalPointElement?.focus({ preventScroll: true });
 }
 
 let carryOffset = { x: 0, y: 0 };
 
 /**
- * The lens by keyboard, the same moves as its swipes: ← the mode column (focus
- * lands on the open mode's square), ↓ the primary menu, → into the tool, ↑ a
- * new node at the lens; Enter or Space toggles the tool; Escape returns to the
- * handle.
+ * The lens by keyboard, the same moves as its swipes: the arrows step through
+ * the tool's levels (tool-steps.ts), ← from nothing to the tool menu; with
+ * nothing to step through, ↓ is the primary menu and ↑ a new node at the lens;
+ * Enter or Space is the tap; Escape returns to the handle.
  */
 function lensKeys(event: KeyboardEvent): void {
   const at = lensElement?.getBoundingClientRect();
   switch (event.key) {
     case 'ArrowLeft': {
       event.preventDefault();
-      if (hasStepped()) {
-        if (!stepTool('left')) stepOut();
-        return;
-      }
-      setDepth(MAIN_MENU_OPTION);
-      const open = document.body.dataset.mode || '';
-      const square = document.querySelector<HTMLElement>(`#mode-selector--${open}`)
-        ?? document.querySelector<HTMLElement>('#mode-menu button');
-      square?.focus({ preventScroll: true });
+      if (hasStepped()) stepTool('left');
+      else stepToMenu();
       return;
     }
     case 'ArrowDown':
       event.preventDefault();
-      if (isToolOpen()) stepTool('down');
+      if (canStep()) stepTool('down');
       else openMenu();
       return;
     case 'ArrowRight':
@@ -300,7 +294,7 @@ function lensKeys(event: KeyboardEvent): void {
       return;
     case 'ArrowUp':
       event.preventDefault();
-      if (isToolOpen()) stepTool('up');
+      if (canStep()) stepTool('up');
       else if (at) addEditableNode(at.left + at.width / 2, at.top - 24);
       return;
     case 'Enter':
@@ -411,30 +405,29 @@ export const lensGestures: GestureMap = {
   surface: 'lens',
   tap: () => focalNextAction().label,
   grip,
-  // With a tool open, the nub steps through the tool (tool-steps.ts): ↑ ↓
-  // between its rows (a slide keeps going), ← → along a row, and a tap
-  // presses; ← past a row's start steps back out to the nub.
+  // With a tool open, the nub steps through it in levels (tool-steps.ts):
+  // the tool menu, the tool's cards, a card's controls. ↑ ↓ within a level (a
+  // slide keeps going), → and a tap go in, ← comes back out.
   swipe: {
     left: {
-      name: () => (hasStepped() ? stepName('left') || 'out of the tool' : 'modes'),
+      name: () => (hasStepped() ? stepName('left') : 'tool menu'),
       track: (event) => {
         if (!hasStepped()) slideModes(event);
       },
       act: () => {
-        if (hasStepped()) {
-          if (!stepTool('left')) stepOut();
-        } else chooseSlid();
+        if (hasStepped()) stepTool('left');
+        else chooseSlid();
       },
     },
     down: {
-      name: () => (isToolOpen() ? stepName('down')
+      name: () => (canStep() ? stepName('down')
         : document.body.dataset.interfaceDepth === HOTKEY_OPTION ? ''
         : getSelectedNodes().length ? `menu for ${getSelectedNodes().length} selected` : 'primary menu'),
       track: (event) => {
-        if (isToolOpen()) slideTool(event, 'down');
+        if (canStep()) slideTool(event, 'down');
       },
       act: () => {
-        if (isToolOpen()) endSlide();
+        if (canStep()) endSlide();
         else openMenu();
       },
     },
@@ -448,12 +441,12 @@ export const lensGestures: GestureMap = {
       },
     },
     up: {
-      name: () => (isToolOpen() ? stepName('up') : 'new node'),
+      name: () => (canStep() ? stepName('up') : 'new node'),
       track: (event) => {
-        if (isToolOpen()) slideTool(event, 'up');
+        if (canStep()) slideTool(event, 'up');
       },
       act: (event) => {
-        if (isToolOpen()) endSlide();
+        if (canStep()) endSlide();
         else if (event) addEditableNode(event.clientX, event.clientY);
       },
     },
@@ -562,6 +555,20 @@ export function initFocalSquare(): void {
     // A window keeps the size it opened with; one that opened with less room
     // than it needs moves the handle to make room (tool-window.ts).
     initToolWindows();
+    // The d-pad's levels ask the page to open the tool menu, let it go, or
+    // open a tool from it.
+    initToolSteps({
+      openMenu: () => setDepth(MAIN_MENU_OPTION),
+      closeMenu: closeMenus,
+      openTool: (mode) => {
+        // A tool may take focus as it opens (reflex's first button); the hand
+        // stepping in keeps it, on the lens or the handle.
+        const holder = document.activeElement;
+        setDocumentMode(mode, false);
+        closeMenus();
+        if (holder === lensElement || holder === focalPointElement) (holder as HTMLElement).focus({ preventScroll: true });
+      },
+    });
     window.addEventListener('tool-window-open', () => updateFocalPoint({ x: focalPoint.x, y: focalPoint.y }, focalPointMeta.placed));
 
     // The lens: the tool's gesture surface, at the handle's corner.

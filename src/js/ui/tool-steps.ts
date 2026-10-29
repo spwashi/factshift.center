@@ -1,63 +1,131 @@
 // With a tool open, the nub steps through it, like a pointing stick through a
-// menu. Steps go by where the controls sit, so a tool's submenus (its rows of
-// controls) are what ↑ and ↓ move between:
+// menu. The steps go in levels, the way a hand reads the tools: the tool menu
+// (the column of tools), a tool's cards (its submenus: lore, motion, make,
+// keep…), and a card's controls. → and a tap go in a level; ← comes back out:
 //
-//   ↑ ↓   the row above or below, at the control nearest the column the
-//         steps began in (as a text cursor keeps its column); a held slide
-//         keeps stepping
-//   ← →   along the row, crawling past its end onto the next row and past
-//         its start onto the row above; ← from the first control steps out
-//   tap   press the one stepped to (a field takes focus); with none, enter
-//         the tool at the control nearest the nub (a field takes focus)
+//   tool menu  ↑ ↓ the tools; → or tap opens the stepped one, at its first
+//              card; ← lets the menu go
+//   card       ↑ ↓ the cards; → or tap enters one at its field, else its
+//              first control;
+//              ← the tool menu, at this tool
+//   control    ↑ ↓ the row above or below, at the control nearest the column
+//              the steps began in (as a text cursor keeps its column), on into
+//              the next card; ← → along the row, crawling onto the next row;
+//              ← from a card's first control steps out to the card
+//              tap presses (a field takes focus)
 //
-// With nothing stepped, → is the tool's submit and ← the mode column
-// (focal-point.ts). A stepped control is ringed (data-stepped), not focused,
-// so stepping onto a field does not raise a phone's keyboard; a press does.
+// A tool without cards (Spw, map…) is one card: ← from its first control is
+// the tool menu. With nothing stepped, ← is the tool menu (a slide along the
+// column chooses, focal-point.ts), ↑ ↓ step in at the card (or row) nearest
+// the nub that way, a tap enters at the control nearest the nub, and → is the
+// tool's submit. A held slide keeps stepping, at any level. A stepped thing is
+// ringed (data-stepped), not focused, so stepping onto a field does not raise
+// a phone's keyboard; a press does.
+
+import { MAIN_MENU_OPTION } from '../util/toggle-interface-depth';
 
 const CONTROLS = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 const SLIDE_STEP = 32;
 
+type Level = 'menu' | 'card' | 'control';
+
+/** What a level change asks of the page: focal-point.ts owns the menu and the modes. */
+type Hooks = {
+  openMenu: () => void
+  closeMenu: () => void
+  openTool: (mode: string) => void
+};
+let hooks: Hooks | null = null;
+export function initToolSteps(given: Hooks): void {
+  hooks = given;
+}
+
 let stepped: HTMLElement | null = null;
-// The column vertical steps keep: set by a step along a row or into the tool.
+let level: Level | null = null;
+// The column vertical steps keep: set by a step along a row or into a card.
 let column: number | null = null;
 // A slide in progress: where it began, the steps taken, and what was stepped
 // before it (a slide taken back returns there).
-let slide: { anchorY: number; from: number; before: HTMLElement | null } | null = null;
+let slide: { anchorY: number; from: number; before: HTMLElement | null; level: Level | null } | null = null;
+
+const shown = (element: Element) => element.getClientRects().length > 0;
+const isField = (control: HTMLElement) =>
+  control.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), textarea, select');
+
+const centerOf = (element: HTMLElement) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  return { x: left + width / 2, y: top + height / 2 };
+};
+
+/** In reading order: top to bottom, then left to right. */
+const reading = (a: HTMLElement, b: HTMLElement) => {
+  const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+  return Math.abs(ra.top - rb.top) > 4 ? ra.top - rb.top : ra.left - rb.left;
+};
 
 function openPanel(): HTMLElement | null {
   const mode = document.body.dataset.mode;
   const panel = mode ? document.querySelector<HTMLElement>(`[data-mode-panel="${mode}"]`) : null;
-  return panel && panel.getClientRects().length ? panel : null;
+  return panel && shown(panel) ? panel : null;
+}
+
+function controlsIn(host: HTMLElement): HTMLElement[] {
+  return [...host.querySelectorAll<HTMLElement>(CONTROLS)].filter(control =>
+    shown(control) && !(control as HTMLButtonElement).disabled && !control.closest('[hidden]'));
 }
 
 /** The open tool's controls, in reading order, that a hand could use now. */
 export function toolControls(): HTMLElement[] {
   const panel = openPanel();
-  if (!panel) return [];
-  return [...panel.querySelectorAll<HTMLElement>(CONTROLS)].filter(control =>
-    control.getClientRects().length && !(control as HTMLButtonElement).disabled && !control.closest('[hidden]'));
+  return panel ? controlsIn(panel) : [];
 }
 
 export const isToolOpen = (): boolean => Boolean(openPanel());
 
+/** The open tool's cards in reading order; a tool with fewer than two is its own one card. */
+function cards(): HTMLElement[] {
+  const panel = openPanel();
+  if (!panel) return [];
+  const found = [...panel.querySelectorAll<HTMLElement>('.card')].filter(card => shown(card) && controlsIn(card).length);
+  return found.length > 1 ? found.sort(reading) : [panel];
+}
+const hasCards = () => cards().length > 1;
+const cardOf = (control: HTMLElement) => cards().find(card => card.contains(control)) ?? null;
+
+/** The tool menu's squares, top to bottom, while its column is out. */
+function menuItems(): HTMLElement[] {
+  if (document.body.dataset.interfaceDepth !== MAIN_MENU_OPTION) return [];
+  return [...document.querySelectorAll<HTMLElement>('#mode-menu li[data-mode-action] > button')]
+    .filter(shown)
+    .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+}
+const modeOf = (item: HTMLElement) => item.closest<HTMLElement>('[data-mode-action]')?.dataset.modeAction ?? '';
+
+/** The stepped thing, if it is still there at its level. */
 function current(): HTMLElement | null {
-  if (stepped && !toolControls().includes(stepped)) mark(null);
+  if (!stepped) return null;
+  const there = level === 'menu' ? menuItems() : level === 'card' ? cards() : toolControls();
+  if (!there.includes(stepped)) mark(null, null);
   return stepped;
 }
 
-function mark(control: HTMLElement | null): void {
+function mark(element: HTMLElement | null, at: Level | null): void {
   stepped?.removeAttribute('data-stepped');
-  stepped = control;
-  if (control) {
-    control.setAttribute('data-stepped', '');
-    control.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  stepped = element;
+  level = element ? at : null;
+  if (element) {
+    element.setAttribute('data-stepped', at ?? '');
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 }
 
 /** What a control is called, for the compass and the swipe's name. */
-const labelOf = (control: HTMLElement | undefined): string =>
-  !control ? '' : (control.getAttribute('aria-label') || control.title || control.textContent?.trim()
-    || (control as HTMLInputElement).placeholder || control.tagName.toLowerCase()).slice(0, 24);
+const labelOf = (element: HTMLElement | null | undefined): string => {
+  if (!element) return '';
+  if (element.classList.contains('card')) return element.querySelector('.card-header')?.firstChild?.textContent?.trim() ?? 'card';
+  return (element.getAttribute('aria-label') || element.title || element.textContent?.trim()
+    || (element as HTMLInputElement).placeholder || element.tagName.toLowerCase()).slice(0, 24);
+};
 
 export type Way = 'up' | 'down' | 'left' | 'right';
 
@@ -74,45 +142,83 @@ function rowsOf(controls: HTMLElement[]): HTMLElement[][] {
   return rows.map(row => row.controls.sort((a, b) => centerOf(a).x - centerOf(b).x));
 }
 
-/** Along the rows: the next control in reading order (or the previous), crawling onto the next row. */
-function crawl(from: HTMLElement, way: 'left' | 'right'): HTMLElement | undefined {
-  const order = rowsOf(toolControls()).flat();
-  const at = order.indexOf(from);
-  return at < 0 ? undefined : order[at + (way === 'right' ? 1 : -1)];
+/** Every row of the tool, card by card: a row never mixes two cards. */
+const toolRows = (): HTMLElement[][] => cards().flatMap(card => rowsOf(controlsIn(card)));
+
+const nearestTo = (x: number, among: HTMLElement[]) =>
+  among.reduce((best, each) => (Math.abs(centerOf(each).x - x) < Math.abs(centerOf(best).x - x) ? each : best));
+
+/** Where a step goes: the thing, its level, and what the page does first (a menu or a tool opening). */
+type Step = { to: HTMLElement | null; level: Level | null; name?: string; first?: () => void };
+
+/** A step into the tool that opens: at its first card, or its first control when it has none. */
+function intoTool(mode: string): Step {
+  return {
+    to: null,
+    level: null,
+    name: mode,
+    first: () => {
+      hooks?.openTool(mode);
+      const [card] = cards();
+      if (!card) return;
+      if (hasCards()) mark(card, 'card');
+      else enterCard(card);
+    },
+  };
 }
 
-const centerOf = (control: HTMLElement) => {
-  const { left, top, width, height } = control.getBoundingClientRect();
-  return { x: left + width / 2, y: top + height / 2 };
-};
+/** Out to the tool menu, at the open tool's square. */
+function outToMenu(): Step {
+  return {
+    to: null,
+    level: null,
+    name: 'tool menu',
+    first: () => {
+      hooks?.openMenu();
+      const open = document.body.dataset.mode || '';
+      const items = menuItems();
+      const item = items.find(each => modeOf(each) === open) ?? items[items.length - 1];
+      if (item) mark(item, 'menu');
+    },
+  };
+}
 
-/**
- * The control that way from the stepped one, or, with none, from the nub
- * itself: the first step goes from where the thumb is. Along a row it
- * crawls; up and down it goes a row at a time, to the control nearest the
- * kept column.
- */
-function neighbor(way: Way, from: HTMLElement | null = current()): HTMLElement | undefined {
-  const controls = toolControls();
-  if (!controls.length) return undefined;
-  if (from && (way === 'left' || way === 'right')) return crawl(from, way);
-  const origin = from ?? document.querySelector<HTMLElement>('#tool-lens');
-  if (!origin) return undefined;
-  const at = centerOf(origin);
+/** Into a card: at its field when it has one (Spw's prompt, the names to add), else its first control. */
+function enterCard(card: HTMLElement): void {
+  const order = rowsOf(controlsIn(card)).flat();
+  const first = order.find(isField) ?? order[0];
+  if (!first) return;
+  column = centerOf(first).x;
+  mark(first, 'control');
+}
+
+/** From the nub, nothing stepped: the card (or row) nearest it that way. */
+function fromNub(way: Way): Step | null {
+  const nub = document.querySelector<HTMLElement>('#tool-lens');
+  if (!nub) return null;
+  const at = centerOf(nub);
+  if (!openPanel()) {
+    // The column is out and the tool behind it: ↑ ↓ step into the column.
+    const items = menuItems();
+    if (!items.length || way === 'left' || way === 'right') return null;
+    const open = items.find(each => modeOf(each) === document.body.dataset.mode);
+    return { to: open ?? items[way === 'up' ? items.length - 1 : 0], level: 'menu' };
+  }
   if (way === 'up' || way === 'down') {
-    const rows = rowsOf(controls);
-    const index = from ? rows.findIndex(row => row.includes(from)) : -1;
-    const target = from
-      ? rows[index + (way === 'down' ? 1 : -1)]
-      : (way === 'up' ? [...rows].reverse().find(row => centerOf(row[0]).y < at.y) : rows.find(row => centerOf(row[0]).y > at.y));
-    if (!target) return undefined;
-    const x = column ?? at.x;
-    return target.reduce((best, control) => (Math.abs(centerOf(control).x - x) < Math.abs(centerOf(best).x - x) ? control : best));
+    const above = (element: HTMLElement) => centerOf(element).y < at.y;
+    if (hasCards()) {
+      const list = cards();
+      const card = way === 'up' ? [...list].reverse().find(above) ?? list[list.length - 1] : list.find(each => !above(each)) ?? list[0];
+      return { to: card, level: 'card' };
+    }
+    const rows = toolRows();
+    const row = way === 'up' ? [...rows].reverse().find(each => above(each[0])) : rows.find(each => !above(each[0]));
+    return row ? { to: nearestTo(at.x, row), level: 'control' } : null;
   }
   // Sideways from the nub: the nearest control that way, off its line counting double.
   let best: HTMLElement | undefined;
   let bestScore = Infinity;
-  for (const control of controls) {
+  for (const control of toolControls()) {
     const { x, y } = centerOf(control);
     const along = way === 'right' ? x - at.x : at.x - x;
     if (along <= 4) continue;
@@ -122,32 +228,84 @@ function neighbor(way: Way, from: HTMLElement | null = current()): HTMLElement |
       best = control;
     }
   }
-  return best;
+  return best ? { to: best, level: 'control' } : null;
+}
+
+/** The step that way from the stepped thing (or from the nub); null when there is none. */
+function neighbor(way: Way): Step | null {
+  const from = current();
+  if (!from) return fromNub(way);
+  if (level === 'menu') {
+    const items = menuItems();
+    const at = items.indexOf(from);
+    if (way === 'up' || way === 'down') {
+      const to = items[at + (way === 'down' ? 1 : -1)];
+      return to ? { to, level: 'menu' } : null;
+    }
+    if (way === 'right') return intoTool(modeOf(from));
+    return { to: null, level: null, name: 'close menu', first: () => hooks?.closeMenu() };
+  }
+  if (level === 'card') {
+    const list = cards();
+    const at = list.indexOf(from);
+    if (way === 'up' || way === 'down') {
+      const to = list[at + (way === 'down' ? 1 : -1)];
+      return to ? { to, level: 'card' } : null;
+    }
+    if (way === 'right') return { to: null, level: null, name: `into ${labelOf(from)}`, first: () => enterCard(from) };
+    return outToMenu();
+  }
+  // A control.
+  const rows = toolRows();
+  if (way === 'left' || way === 'right') {
+    const order = rows.flat();
+    const at = order.indexOf(from);
+    const card = cardOf(from);
+    // ← from a card's first control steps out a level: to the card, or, in a
+    // tool of one card, to the tool menu.
+    if (way === 'left' && card && controlsIn(card).length && rowsOf(controlsIn(card)).flat()[0] === from) {
+      return hasCards() ? { to: card, level: 'card' } : outToMenu();
+    }
+    const to = order[at + (way === 'right' ? 1 : -1)];
+    return to ? { to, level: 'control' } : null;
+  }
+  const index = rows.findIndex(row => row.includes(from));
+  const row = rows[index + (way === 'down' ? 1 : -1)];
+  return row ? { to: nearestTo(column ?? centerOf(from).x, row), level: 'control' } : null;
 }
 
 /** The name of a step, for the swipe that would take it; empty when none. */
-export const stepName = (way: Way): string => labelOf(neighbor(way));
+export function stepName(way: Way): string {
+  const step = neighbor(way);
+  return step ? step.name ?? labelOf(step.to) : '';
+}
 
 /** Step that way; false when there is nothing there. */
 export function stepTool(way: Way): boolean {
-  const next = neighbor(way);
-  if (next) {
-    // A step along a row (or the first step in) sets the column; up and down keep it.
-    if (way === 'left' || way === 'right' || column === null) column = centerOf(next).x;
-    mark(next);
+  const step = neighbor(way);
+  if (!step) return false;
+  if (step.first) {
+    mark(null, null);
+    step.first();
+    return true;
   }
-  return Boolean(next);
+  if (step.to && step.level === 'control' && (way === 'left' || way === 'right' || column === null)) {
+    // A step along a row (or the first step in) sets the column; up and down keep it.
+    column = centerOf(step.to).x;
+  }
+  mark(step.to, step.level);
+  return true;
 }
 
 /** Follow a held slide up or down: one more step for each stretch of the finger. */
 export function slideTool(event: PointerEvent | null, way: 'up' | 'down'): void {
   if (!event) {
-    if (slide) mark(slide.before);
+    if (slide) mark(slide.before, slide.level);
     slide = null;
     return;
   }
   if (!slide) {
-    slide = { anchorY: event.clientY, from: 1, before: current() };
+    slide = { anchorY: event.clientY, from: 1, before: current(), level };
     stepTool(way);
     return;
   }
@@ -156,13 +314,10 @@ export function slideTool(event: PointerEvent | null, way: 'up' | 'down'): void 
   while (slide.from < steps && stepTool(way)) slide.from += 1;
 }
 
-/** Let go of a slide: the control it reached stays stepped. */
+/** Let go of a slide: what it reached stays stepped. */
 export function endSlide(): void {
   slide = null;
 }
-
-const isField = (control: HTMLElement) =>
-  control.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), textarea, select');
 
 /** How far a point is from a control's box (zero inside it). */
 function reachTo(control: HTMLElement, x: number, y: number): number {
@@ -182,34 +337,41 @@ export function enterTool(): boolean {
   const { x, y } = centerOf(nub);
   const nearest = controls.reduce((best, control) => (reachTo(control, x, y) < reachTo(best, x, y) ? control : best));
   if (isField(nearest)) {
-    mark(null);
+    mark(null, null);
     nearest.focus({ preventScroll: true });
   } else {
-    mark(nearest);
+    mark(nearest, 'control');
     column = centerOf(nearest).x;
   }
   return true;
 }
 
-/** Press the stepped control; false when none is stepped. */
+/** The stepped thing's press: a tool opens, a card is entered, a control is pressed (a field takes focus). False when none is stepped. */
 export function pressStepped(): boolean {
-  const control = current();
-  if (!control) return false;
-  if (isField(control)) {
-    control.focus({ preventScroll: true });
-  } else {
-    control.click();
-  }
+  const element = current();
+  if (!element) return false;
+  if (level !== 'control') return stepTool('right');
+  if (isField(element)) element.focus({ preventScroll: true });
+  else element.click();
   return true;
 }
 
 export const hasStepped = (): boolean => Boolean(current());
-export const steppedName = (): string => labelOf(current() ?? undefined);
+/** Whether ↑ ↓ step (something is stepped, a tool is open, or the column is out) rather than doing the lens's own moves. */
+export const canStep = (): boolean => Boolean(current()) || isToolOpen() || menuItems().length > 0;
+export const steppedName = (): string => labelOf(current());
 
-/** Step back out of the tool to the nub; false when nothing was stepped. */
+/** Step to the tool menu, at the open tool's square (a ← that lit no tool). */
+export function stepToMenu(): void {
+  const step = outToMenu();
+  mark(null, null);
+  step.first?.();
+}
+
+/** Step back out to the nub; false when nothing was stepped. */
 export function stepOut(): boolean {
   if (!current()) return false;
-  mark(null);
+  mark(null, null);
   column = null;
   return true;
 }
