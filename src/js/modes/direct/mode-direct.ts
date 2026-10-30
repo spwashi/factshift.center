@@ -1,4 +1,5 @@
 import {NODE_MANAGER}          from "../../simulation/nodes/nodes";
+import { frameParentName, saveIntoFrame } from "../spw/frame-page";
 import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
@@ -236,7 +237,8 @@ export function initializeDirectMode(): void {
         nodes.map(duplicateNode),
       );
       markSaved();
-      sayInNodePanel(`saved ${nodes.length} in this browser`);
+      // On a page entered from a node, the line is written into its parent too.
+      sayInNodePanel(saveIntoFrame() ? `saved · written into ${frameParentName()}` : `saved ${nodes.length} in this browser`);
     },
   )) {
     return;

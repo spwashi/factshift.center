@@ -130,3 +130,52 @@
     cursor: pointer;
   }
 }
+
+// A node of the held line, selected alone: what the runtime made of it, in
+// the runtime's own terms (runtime-card.ts). Built as the link card is.
+#runtime-card {
+  position: fixed;
+  z-index: 960;
+  max-width: min(24rem, calc(100vw - 1rem));
+  padding: .4rem .6rem .5rem;
+  background: #222;
+  color: var(--mainmenu-text-color);
+  border: thin solid var(--standard-outline);
+  font-family: monospace;
+  font-size: .75rem;
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .3rem;
+    padding-bottom: .25rem;
+    border-bottom: thin solid var(--standard-outline);
+    font-weight: bold;
+    small {
+      font-weight: normal;
+      opacity: .75;
+    }
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: .15rem .6rem;
+    margin: 0;
+  }
+  dt {
+    opacity: .75;
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  button {
+    margin-top: .4rem;
+    padding: .15rem .6rem;
+    background: none;
+    color: var(--accent-color-main);
+    border: thin solid var(--accent-color-main);
+    font: inherit;
+    cursor: pointer;
+  }
+}

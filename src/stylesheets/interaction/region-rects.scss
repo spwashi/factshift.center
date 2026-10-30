@@ -5,3 +5,11 @@
 .region-group text {
   pointer-events: none;
 }
+/* A slot its line has not filled shows only while potentiated: a drag that
+   could fill it is under way (circle.ts sets data-line-drag). */
+.region-group.region-empty {
+  display: none;
+}
+body[data-line-drag] .region-group.region-empty {
+  display: inline;
+}

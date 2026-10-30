@@ -6,6 +6,8 @@ import {getSpwashiSocket} from "../../../spwashi/integration";
 import {refreshSpwashiNodeInputs} from "../../../spwashi/node-input";
 import {setSpwashiItem} from "../../../spwashi/storage";
 import { markSaved } from "../../../ui/save-state";
+import { frameParentName, saveIntoFrame } from "../../../modes/spw/frame-page";
+import { sayNearHandle } from "../../../ui/handle-said";
 
 export function saveActiveNodes() {
   const nodes = getAllNodes();
@@ -14,6 +16,9 @@ export function saveActiveNodes() {
   setSpwashiItem('parameters.nodes-input-map-fn-string', 'data => data');
   markSaved();
   refreshSpwashiNodeInputs();
+  // On a page entered from a node, a save also writes this page's line into
+  // the parent line, in the node's place (frame-page.ts).
+  if (saveIntoFrame()) sayNearHandle(`saved into ${frameParentName()}`);
 
   const socket = getSpwashiSocket();
   if (!socket || socket.readyState !== WebSocket.OPEN) return;

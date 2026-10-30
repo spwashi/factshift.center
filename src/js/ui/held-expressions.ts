@@ -1,5 +1,6 @@
 import { setDocumentMode } from "../modes";
 import { getSpwashiEditor } from "../spwashi/editor-state";
+import { framedBy, upHref } from "../modes/spw/frame-address";
 
 /** Open Spw mode with a line in the prompt, to run or rework. */
 export function openInSpw(line: string): void {
@@ -17,13 +18,30 @@ export function openInSpw(line: string): void {
 /**
  * The expressions held on the canvas, listed in the corner opposite [...].
  * The box is hidden until a line is held, so the first view is factshift.com's.
- * Choosing an expression opens Spw mode with it in the editor, to rework.
+ * Choosing an expression opens Spw mode with it in the editor, to rework. On
+ * a page entered from a node (frame-page.ts), the parent line comes first,
+ * marked ↑: choosing it goes back up, to the parent as it was last saved.
  */
 export function showHeldExpressions(lines: string[]): void {
   const box = document.getElementById("held-expressions");
   const list = box?.querySelector("ol");
   if (!box || !list) return;
-  list.replaceChildren(...lines.map((line) => {
+  const up = upHref();
+  const parent = framedBy()?.parent.get("spw") ?? "";
+  const upItem = up ? (() => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    const code = document.createElement("code");
+    link.href = up;
+    link.dataset.up = "";
+    link.title = `Up to ${parent}`;
+    link.setAttribute("aria-label", `Up to ${parent}`);
+    code.textContent = `↑ ${parent}`;
+    link.append(code);
+    item.append(link);
+    return item;
+  })() : null;
+  list.replaceChildren(...(upItem ? [upItem] : []), ...lines.map((line) => {
     const item = document.createElement("li");
     const button = document.createElement("button");
     const code = document.createElement("code");
@@ -36,5 +54,5 @@ export function showHeldExpressions(lines: string[]): void {
     item.append(button);
     return item;
   }));
-  box.hidden = lines.length === 0;
+  box.hidden = lines.length === 0 && !upItem;
 }

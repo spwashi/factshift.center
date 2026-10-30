@@ -25,7 +25,8 @@ export function updateRegionRects(
     .join(
       enter => {
         const group = enter.append('g')
-          .classed('region-group', true);
+          .classed('region-group', true)
+          .classed('region-empty', d => Boolean(d.empty));
 
         group.append('rect')
           .attr('x', d => d.x)
@@ -57,6 +58,7 @@ export function updateRegionRects(
         return group;
       },
       update => {
+        update.classed('region-empty', d => Boolean(d.empty));
         update.select('rect')
           .attr('x', d => d.x)
           .attr('y', d => d.y)

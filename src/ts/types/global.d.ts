@@ -216,6 +216,8 @@ export interface FactshiftRegion {
   effects: FactshiftRegionEffects
   /** The node this region belongs to (a word's { } definition): one line ties them */
   heldBy?: string
+  /** A slot its line has not filled: drawn only while a drag could fill it */
+  empty?: boolean
 }
 
 export interface FactshiftRect {

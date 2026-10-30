@@ -17,6 +17,8 @@ import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
+import { cancelRuntimeCard, runtimeCardAfterTap } from "../../../modes/spw/runtime-card";
+import { segmentsOf } from "../../../modes/spw/line-anatomy";
 import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
 import { clearCarried, invalidateWellCache, reheatForThrow, setCarried } from "../../../../ts/simulation/forces";
@@ -263,6 +265,7 @@ export function handleCircleInteraction(
     if (!isKeyboardEvent(event) && lastTap.id === node.id && now - lastTap.time < DOUBLE_TAP_MS) {
       // A double-tap renames: undo the first tap's selection, then name it.
       lastTap = { id: null, time: 0 };
+      cancelRuntimeCard();
       toggleNodeSelection(node);
       const box = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();
       if (box) renameNode(node, { x: box.left + box.width / 2, y: box.top });
@@ -271,6 +274,9 @@ export function handleCircleInteraction(
     }
     lastTap = { id: node.id, time: now };
     toggleNodeSelection(node);
+    // Selected alone, a node of the held line says what the runtime made of it.
+    const tapped = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();
+    if (tapped && !isKeyboardEvent(event)) runtimeCardAfterTap(node, { x: tapped.left + tapped.width / 2, y: tapped.top });
     refreshKeystrokeStates();
     return;
   }
@@ -397,6 +403,11 @@ export function createCircleDragBehavior() {
           moved = true;
           clearTimeout(holdTimer);
           dragGroup?.setAttribute('data-dragging', '');
+          // A top-level part, scene or concept in hand potentiates the slots
+          // its line has not filled: they show, to be dropped into.
+          if (/^(part\d+|scene|concept)$/.test(segmentsOf(node.id).join(':')) && String(node.id).startsWith('anatomy:')) {
+            document.body.dataset.lineDrag = '';
+          }
           // In hand: it neither repels nor shoves what it is brought to.
           setCarried([node, ...groupOffsets.map(({ node: n }) => n)]);
         }
@@ -464,6 +475,7 @@ export function createCircleDragBehavior() {
         clearTimeout(holdTimer);
         hideTether();
         clearCarried();
+        delete document.body.dataset.lineDrag;
         dragGroup?.removeAttribute('data-dragging');
         dragGroup = null;
         if (ringOpen) {

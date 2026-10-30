@@ -38,6 +38,8 @@ export interface LineSlots {
   mode: string;
   body: string;
   concept: string;
+  /** Slots written before the word, in order: <person>home, (atlas)home. */
+  lead?: Array<"scene" | "concept">;
 }
 
 /** The closing index of the brace that opens at `start`, counting nested pairs of the same kind. */
@@ -65,14 +67,27 @@ export function readLineSlots(line: string): LineSlots {
     rest = rest.slice(end + 1);
     return inner.trim();
   };
-  if (rest.startsWith("(")) slots.scene = take("(", ")");
+  // A scene or a concept written before the word leads the reading
+  // (<person>home: home, read as a person's); it is kept where it was written.
+  const lead: Array<"scene" | "concept"> = [];
+  for (;;) {
+    if (rest.startsWith("(") && !slots.scene) {
+      slots.scene = take("(", ")");
+      lead.push("scene");
+    } else if (rest.startsWith("<") && !slots.concept) {
+      slots.concept = take("<", ">");
+      lead.push("concept");
+    } else break;
+    rest = rest.trimStart();
+  }
+  if (lead.length) slots.lead = lead;
   const word = /^[^[{<(\s]*/.exec(rest)?.[0] ?? "";
   slots.word = word;
   rest = rest.slice(word.length);
   if (rest.startsWith("[")) slots.mode = take("[", "]");
   if (rest.startsWith("{")) slots.body = take("{", "}");
-  if (rest.startsWith("(")) slots.scene ||= take("(", ")");
-  if (rest.startsWith("<")) slots.concept = take("<", ">");
+  if (rest.startsWith("(") && !slots.scene) slots.scene = take("(", ")");
+  if (rest.startsWith("<") && !slots.concept) slots.concept = take("<", ">");
   return slots;
 }
 
@@ -127,15 +142,19 @@ export function joinParts(parts: string[], separator: string): string {
   return parts.join(glue);
 }
 
-/** One expression's slots written back as a line, in reading order. */
+/** One expression's slots written back as a line, in reading order: what led the word still leads it. */
 export function writeLineSlots(slots: LineSlots): string {
+  const lead = slots.lead ?? [];
+  const scene = slots.scene ? `(${slots.scene})` : "";
+  const concept = slots.concept ? `<${slots.concept}>` : "";
   return [
     slots.charge ? `${slots.charge} ` : "",
+    ...lead.map(slot => (slot === "scene" ? scene : concept)),
     slots.word,
     slots.mode ? `[${slots.mode}]` : "",
     slots.body ? `{${slots.body}}` : "",
-    slots.scene ? `(${slots.scene})` : "",
-    slots.concept ? `<${slots.concept}>` : "",
+    lead.includes("scene") ? "" : scene,
+    lead.includes("concept") ? "" : concept,
   ].join("");
 }
 
@@ -161,6 +180,7 @@ export function editLine(
   const slots = readLineSlots(line);
   const separator = separatorOf(slots.body);
   const parts = partsOf(slots.body);
+  const bodyBefore = slots.body;
   const head = segments[0] ?? "";
   const nested = /^part(\d+)$/.exec(head);
   if (nested && segments.length > 1) {
@@ -169,7 +189,9 @@ export function editLine(
   } else {
     edit(head, slots, parts);
   }
-  slots.body = joinParts(parts.filter(part => part !== ""), separator);
+  // An edit that wrote the body whole keeps it; one that changed its parts
+  // has them joined back with the body's own separator.
+  if (slots.body === bodyBefore) slots.body = joinParts(parts.filter(part => part !== ""), separator);
   return writeLineSlots(slots);
 }
 
@@ -219,37 +241,81 @@ export interface Anatomy {
 }
 
 /**
- * Each slot has a place on the page and a physics to match. The scene is a slow
- * field to the left, the concept a field to the right where the line is going,
- * and the definition a band below the word where its parts settle in a ring. A
- * part that is an expression gets its own box inside its parent's definition,
- * so nesting reads as regions within regions and frames within frames.
+ * Each slot has a place on the page and a physics to match. An expression
+ * reads top to bottom, the same at every depth (creator, 2026-10-29):
+ * context flows left to right and from out to in, and the reading arrives at
+ * the concept it primes.
+ *
+ *   the word         at the center top: where the reading begins
+ *   ( ) scene        its context, a slow field at the outer left, flowing in
+ *   { } definition   what it holds, beside the scene, under the word, where
+ *                    its parts settle in a row or a ring
+ *   < > concept      the concept primed at the end of the reading, below and
+ *                    centered, larger: the way on, a node to enter
+ *                    (frame-page.ts). Written before the word, it leads the
+ *                    reading instead (<person>home, <book>home: the lens home
+ *                    is read through): above, with the rest moved down.
+ *
+ * The regions keep their roles' names. The words a line is read in belong to
+ * that line ("home with a practice of software of art, at the atlas, priming
+ * the person concept"), so they do not title a region every line shares.
+ *
+ * Joined lines read left to right (a@b: a, the context regarding b, on the
+ * left). A part that is an expression gets its own box inside its parent's
+ * definition, flowing the same way, so nesting reads as regions within
+ * regions. The outermost expression keeps the slots it lacks as empty regions
+ * in their places, shown only when potentiated: while a part, the scene or
+ * the concept is dragged, each slot it could fill appears, and a drop there
+ * fills it (anatomy-drop.ts).
  */
 const PLACES = {
-  scene: { x: 0.02, y: 0.06, w: 0.22, h: 0.5, title: "( ) scene", effects: { friction: 0.8, gravityStrength: 0.05 } },
-  concept: { x: 0.76, y: 0.06, w: 0.22, h: 0.5, title: "< > concept", effects: { gravityStrength: 0.05 } },
-  definition: { x: 0.18, y: 0.56, w: 0.64, h: 0.4, title: "{ } definition", effects: { friction: 0.92, gravityStrength: 0.04 } },
+  scene: { x: 0, y: 0.26, w: 0.24, h: 0.36, title: "( ) scene", effects: { friction: 0.8, gravityStrength: 0.05 } },
+  definition: { x: 0.27, y: 0.26, w: 0.71, h: 0.36, title: "{ } definition", effects: { friction: 0.92, gravityStrength: 0.04 } },
+  concept: { x: 0.18, y: 0.66, w: 0.64, h: 0.32, title: "< > concept", effects: { gravityStrength: 0.05 } },
 } as const;
+
+// The word's heart: at the center top, clear of the title.
+const HEART_Y = 0.15;
+const NESTED_HEART_Y = 0.14;
+// A concept that leads: above the word, the word and the rest moved down.
+const LEAD_CONCEPT = { x: 0.24, y: 0.04, w: 0.52, h: 0.18 };
+const LEAD_HEART_Y = 0.32;
+const LEAD_SHIFT = 0.18;
+type Place = { x: number; y: number; w: number; h: number };
+// The concept a reading primes is larger than its parts: the way on.
+const PRIMED_R = 30;
+const NESTED_PRIMED_R = 20;
 
 const REGION_FILL = "rgba(245, 222, 179, 0.04)";
 const REGION_STROKE = "rgba(245, 222, 179, 0.35)";
+// A slot the line has not filled: an outline only, and no physics.
+const EMPTY_FILL = "rgba(245, 222, 179, 0.005)";
+const EMPTY_STROKE = "rgba(245, 222, 179, 0.16)";
 
-function place(box: Box, key: keyof typeof PLACES, id: string, extra = ""): FactshiftRegion {
-  const at = PLACES[key];
+function place(box: Box, key: keyof typeof PLACES, id: string, extra = "", at: Place = PLACES[key]): FactshiftRegion {
+  const { title, effects } = PLACES[key];
   return {
     id,
-    title: extra ? `${at.title} ${extra}` : at.title,
+    title: extra ? `${title} ${extra}` : title,
     x: box.x + box.w * at.x,
     y: box.y + box.h * at.y,
     width: box.w * at.w,
     height: box.h * at.h,
     fill: REGION_FILL,
     stroke: REGION_STROKE,
-    effects: { ...at.effects },
+    effects: { ...effects },
   };
 }
 
 const centerOf = (region: FactshiftRegion) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 });
+
+/**
+ * A slot the line lacks, in its place: faint and with no physics. It is drawn
+ * only while it is potentiated, a drag that could fill it under way
+ * (region-rects.scss), and a drop there fills it (anatomy-drop.ts).
+ */
+const emptyPlace = (box: Box, key: keyof typeof PLACES, id: string, at?: Place): FactshiftRegion =>
+  ({ ...place(box, key, id, "", at), fill: EMPTY_FILL, stroke: EMPTY_STROKE, effects: {}, empty: true });
 
 /** One line's anatomy inside `box`; the outermost word is pinned at the box's heart. */
 export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0): Anatomy {
@@ -276,7 +342,12 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   const slots = readLineSlots(line);
   const kind = (role: string) => `${ANATOMY_KIND} + ${role}`;
   const wordId = `${path}:word`;
-  const heart = { x: box.x + box.w / 2, y: box.y + box.h * (depth ? 0.22 : 0.3) };
+  // Where each slot sits follows the line: a concept written first leads.
+  const leads = slots.lead?.includes("concept") ?? false;
+  const geometry = (key: keyof typeof PLACES): Place => !leads ? PLACES[key]
+    : key === "concept" ? LEAD_CONCEPT
+    : { ...PLACES[key], y: PLACES[key].y + LEAD_SHIFT };
+  const heart = { x: box.x + box.w / 2, y: box.y + box.h * (leads ? LEAD_HEART_Y : depth ? NESTED_HEART_Y : HEART_Y) };
   const nodes: FactshiftSimulationNode[] = [{
     id: wordId,
     identity: wordId,
@@ -302,7 +373,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     // The { } region is what is tied to its word: one line from the word to
     // the region (edges.ts), and the parts sit in the region, held by their
     // slots, not tied to the word one by one.
-    const region = { ...place(box, "definition", `${path}:definition`), heldBy: wordId };
+    const region = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId };
     regions.push(region);
     const nested = parts.filter(isExpression);
     // Parts in common (a, b) sit evenly on a ring: n parts, an n-gon. Parts in
@@ -343,20 +414,27 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   }
 
   if (slots.concept) {
-    const region = place(box, "concept", `${path}:concept-region`);
+    const region = place(box, "concept", `${path}:concept-region`, "", geometry("concept"));
     regions.push(region);
     const id = `${path}:concept`;
     const at = centerOf(region);
-    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: 20, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
+    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
     hold(id, "goes", 0.02, 8);
   }
   if (slots.scene) {
-    const region = place(box, "scene", `${path}:scene-region`);
+    const region = place(box, "scene", `${path}:scene-region`, "", geometry("scene"));
     regions.push(region);
     const id = `${path}:scene`;
     const at = centerOf(region);
     nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: 26, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
     hold(id, "stages", 0.02, 7);
+  }
+  // The outermost expression's unfilled slots, in their places (a single
+  // line's; a joined line's sides would crowd the page with outlines).
+  if (path === "anatomy") {
+    if (!parts.length) regions.push(emptyPlace(box, "definition", `${path}:definition`, geometry("definition")));
+    if (!slots.concept) regions.push(emptyPlace(box, "concept", `${path}:concept-region`, geometry("concept")));
+    if (!slots.scene) regions.push(emptyPlace(box, "scene", `${path}:scene-region`, geometry("scene")));
   }
   if (slots.charge) {
     const id = `${path}:charge`;

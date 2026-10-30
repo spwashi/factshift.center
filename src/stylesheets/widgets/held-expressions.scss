@@ -17,6 +17,28 @@
     padding: 0;
     list-style: none;
   }
+  // The way back up, on a page entered from a node: a link above the line, as
+  // tall and as quiet, the parent dimmer than the line in hand.
+  a[data-up] {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border-bottom: thin solid var(--standard-outline);
+    color: var(--mainmenu-text-color);
+    opacity: .8;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
+    code {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    &:focus-visible, &:hover {
+      outline: thin solid var(--accent-color-main);
+      outline-offset: -0.35rem;
+    }
+  }
   button {
     display: block;
     width: 100%;
