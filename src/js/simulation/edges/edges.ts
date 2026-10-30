@@ -107,8 +107,9 @@ function update(
 
 /**
  * A word's { } region is tied to it by one line, from the word to the
- * region's nearest edge (line-anatomy.ts sets heldBy). It is drawn, not a
- * force: the parts are held by their slots in the region.
+ * region's nearest edge (line-anatomy.ts sets heldBy), and a ( ) is tied the
+ * same way to an outline of the expression it applies to (tie: applies). A
+ * tie is drawn, not a force: the parts are held by their slots in the region.
  */
 function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>): void {
   const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy);
@@ -121,7 +122,7 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
     y: Math.min(Math.max(word.y ?? 0, region.y), region.y + region.height),
   });
   const asLink = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }): FactshiftSimulationLink =>
-    ({ source: word, target: { name: region.title.split(' ')[0] === '{' ? '{ }' : region.title } as FactshiftSimulationNode, kind: 'anatomy + defines' });
+    ({ source: word, target: { name: region.tieName ?? (region.title.split(' ')[0] === '{' ? '{ }' : region.title) } as FactshiftSimulationNode, kind: `anatomy + ${region.tie ?? 'defines'}` });
   for (const [selector, hit] of [['line.region-tie', false], ['line.region-tie-hit', true]] as const) {
     edges
       .selectAll<SVGLineElement, (typeof ties)[number]>(selector)
@@ -129,9 +130,12 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
       .join(enter => {
         const line = enter.append('line').classed(selector.slice(5), true);
         if (hit) line.on('click', (event: MouseEvent, tie) => openLinkCard(asLink(tie), { x: event.clientX, y: event.clientY }));
-        else line.attr('data-relation', 'defines').attr('data-colorindex', 'spwashi-stroke-6').attr('stroke-width', RELATIONS.defines.width);
+        else line.attr('data-colorindex', 'spwashi-stroke-6');
         return line;
       })
+      .attr('data-relation', tie => (hit ? null : tie.region.tie ?? 'defines'))
+      .attr('stroke-width', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].width))
+      .attr('stroke-dasharray', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].dash || null))
       .attr('x1', tie => tie.word.x ?? 0)
       .attr('y1', tie => tie.word.y ?? 0)
       .attr('x2', tie => edgeOf(tie).x)

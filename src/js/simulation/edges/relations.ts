@@ -10,6 +10,8 @@
 //   accesses   a.b: b read on a, object access    short, light, thin solid
 //   follows    a;b or a ~> b: the next in order   short, light, thin dashed
 //   stages     the word staged in its scene        long, loose, dashed
+//   applies    ( ) to the expression it follows   dashed, drawn to an outline of
+//              (edges.ts; not a force)              the word with its body
 //   goes       the word going toward its concept   long, loose, dashed
 //   charges    a charge on its word                close, firm, dotted
 //   bond       two expressions joined (~ ^ & @)    long, strong, thick
@@ -18,7 +20,7 @@
 //   other      a link from elsewhere (Spw input)   its own strength
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'goes' | 'charges' | 'bond' | 'resonance' | 'drawn' | 'other';
+export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'applies' | 'goes' | 'charges' | 'bond' | 'resonance' | 'drawn' | 'other';
 
 export interface Pull {
   distance: number;
@@ -33,6 +35,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
   accesses: { distance: 70, strength: 0.02, width: 1, dash: '' },
   follows: { distance: 70, strength: 0.02, width: 1, dash: '4 3' },
   stages: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
+  applies: { distance: 0, strength: 0, width: 1.5, dash: '6 4' },
   goes: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
   charges: { distance: 40, strength: 0.4, width: 1, dash: '2 3' },
   bond: { distance: 180, strength: 0.25, width: 3, dash: '' },
@@ -44,7 +47,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
 export function relationOf(link: FactshiftSimulationLink): Relation {
   const kind = String(link.kind ?? '');
   if (kind === 'drawn') return 'drawn';
-  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'goes', 'charges', 'bond', 'resonance'] as const) {
+  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'applies', 'goes', 'charges', 'bond', 'resonance'] as const) {
     if (kind.split(' + ').includes(relation)) return relation;
   }
   return 'other';
@@ -80,6 +83,9 @@ export function describeLink(link: FactshiftSimulationLink): string {
     case 'accesses': return `${s}.${t}: ${t} is read on ${s}, as an object's member`;
     case 'follows': return `${t} follows ${s}: the next in order`;
     case 'stages': return `${s} is staged in ${t}: a loose tie`;
+    // The part of speech is open (a scope where the word points to its body,
+    // or an argument given to it); either way it is the whole expression's.
+    case 'applies': return `${s} applies to ${t} as a whole, not to its word alone`;
     case 'goes': return `${s} goes toward ${t}: a loose tie`;
     case 'charges': return `${t} charges ${s}: held tight`;
     case 'bond': {

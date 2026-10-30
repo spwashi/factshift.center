@@ -218,6 +218,12 @@ export interface FactshiftRegion {
   heldBy?: string
   /** A slot its line has not filled: drawn only while a drag could fill it */
   empty?: boolean
+  /** Drawn only, to show what a tie reaches: not moved, resized or dropped into */
+  outline?: boolean
+  /** The relation its tie to heldBy draws (defines when unset) */
+  tie?: 'defines' | 'applies'
+  /** What the tie's card calls this region (its title when unset) */
+  tieName?: string
 }
 
 export interface FactshiftRect {

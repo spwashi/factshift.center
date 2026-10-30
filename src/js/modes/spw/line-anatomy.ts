@@ -1,6 +1,7 @@
-// A line of Spw laid out as the concept it holds: the word at the center, its
-// [ ] mode drawn as a frame around it, the parts of its { } definition held to
-// it, its < > concept pulling outward, and its ( ) scene as a field nearby. A
+// A line of Spw laid out as it reads, top to bottom: the word at the center
+// top, its [ ] mode drawn as a frame around it, its ( ) scene flowing in from
+// the left beside the parts of its { } body, and its < > concept primed at the
+// end (above the word when the line writes it first). A
 // part that is itself an expression is laid out the same way, so a body inside
 // a body reads as a frame inside a frame. Two lines joined by a mark (~ ^ & @),
 // spaced or not, sit side by side, tied by the bond the mark names: so
@@ -17,6 +18,7 @@ import {
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { NODE_MANAGER } from "../../simulation/nodes/nodes";
+import { keptRegion } from "./region-overrides";
 import type {
   FactshiftRegion,
   FactshiftSimulationLink,
@@ -242,19 +244,22 @@ export interface Anatomy {
 
 /**
  * Each slot has a place on the page and a physics to match. An expression
- * reads top to bottom, the same at every depth (creator, 2026-10-29):
- * context flows left to right and from out to in, and the reading arrives at
- * the concept it primes.
+ * reads top to bottom, its slots stacked in the order the line writes them,
+ * the same at every depth (creator, 2026-10-29/30): context flows left to
+ * right and from out to in, and the reading arrives at the concept it primes.
  *
- *   the word         at the center top: where the reading begins
- *   ( ) scene        its context, a slow field at the outer left, flowing in
- *   { } definition   what it holds, beside the scene, under the word, where
- *                    its parts settle in a row or a ring
- *   < > concept      the concept primed at the end of the reading, below and
- *                    centered, larger: the way on, a node to enter
- *                    (frame-page.ts). Written before the word, it leads the
- *                    reading instead (<person>home, <book>home: the lens home
- *                    is read through): above, with the rest moved down.
+ *   the word         where the reading begins, centered
+ *   { } body         what it holds, under the word, where its parts settle in
+ *                    a row or a ring
+ *   ( )              what applies to the word with its body, as a whole: tied
+ *                    to an outline of the two, not to the word. Its part of
+ *                    speech is open (a scope where the word points to its
+ *                    body, an argument given to it), so it carries no name.
+ *   < > concept      the concept primed at the end of the reading, larger:
+ *                    the way on, a node to enter (frame-page.ts). Written
+ *                    before the word, it leads the reading instead
+ *                    (<person>home, <book>home: the lens home is read
+ *                    through), above it.
  *
  * The regions keep their roles' names. The words a line is read in belong to
  * that line ("home with a practice of software of art, at the atlas, priming
@@ -269,19 +274,42 @@ export interface Anatomy {
  * fills it (anatomy-drop.ts).
  */
 const PLACES = {
-  scene: { x: 0, y: 0.26, w: 0.24, h: 0.36, title: "( ) scene", effects: { friction: 0.8, gravityStrength: 0.05 } },
-  definition: { x: 0.27, y: 0.26, w: 0.71, h: 0.36, title: "{ } definition", effects: { friction: 0.92, gravityStrength: 0.04 } },
-  concept: { x: 0.18, y: 0.66, w: 0.64, h: 0.32, title: "< > concept", effects: { gravityStrength: 0.05 } },
+  scene: { x: 0.25, y: 0, w: 0.5, h: 0.14, title: "( )", effects: { friction: 0.8, gravityStrength: 0.05 } },
+  definition: { x: 0.08, y: 0, w: 0.84, h: 0.32, title: "{ } body", effects: { friction: 0.92, gravityStrength: 0.04 } },
+  concept: { x: 0.2, y: 0, w: 0.6, h: 0.22, title: "< > concept", effects: { gravityStrength: 0.05 } },
 } as const;
-
-// The word's heart: at the center top, clear of the title.
-const HEART_Y = 0.15;
-const NESTED_HEART_Y = 0.14;
-// A concept that leads: above the word, the word and the rest moved down.
-const LEAD_CONCEPT = { x: 0.24, y: 0.04, w: 0.52, h: 0.18 };
-const LEAD_HEART_Y = 0.32;
-const LEAD_SHIFT = 0.18;
 type Place = { x: number; y: number; w: number; h: number };
+type Slot = keyof typeof PLACES;
+
+// The bands a line stacks into, top to bottom, in the order it writes its
+// slots: what it writes before the word, the word, the word's body, then
+// what follows the body. Each band's height is a share of the box.
+const WORD_BAND = 0.13;
+const BAND_GAP = 0.035;
+const BAND_TOP = 0.02;
+// A line with no body keeps a narrow band for one, so a drag has somewhere
+// to fill it without the line's other slots standing far from the word.
+const EMPTY_BODY_BAND = 0.1;
+
+/** Where the word's heart and each slot sit, as the line writes them. */
+function stack(slots: LineSlots): { wordY: number; places: Record<Slot, Place> } {
+  const lead = slots.lead ?? [];
+  const order: Array<Slot | "word"> = [...lead, "word", "definition", ...(["scene", "concept"] as const).filter(slot => !lead.includes(slot))];
+  const places = {} as Record<Slot, Place>;
+  let wordY = 0;
+  let y = BAND_TOP;
+  for (const band of order) {
+    const h = band === "word" ? WORD_BAND : band === "definition" && !slots.body ? EMPTY_BODY_BAND : PLACES[band].h;
+    if (band === "word") wordY = y + h / 2;
+    else places[band] = { ...PLACES[band], y, h };
+    y += h + BAND_GAP;
+  }
+  return { wordY, places };
+}
+
+// The outline of a word with its body, which a ( ) applies to.
+const OUTLINE_STROKE = "rgba(245, 222, 179, 0.22)";
+const OUTLINE_PAD = 10;
 // The concept a reading primes is larger than its parts: the way on.
 const PRIMED_R = 30;
 const NESTED_PRIMED_R = 20;
@@ -294,13 +322,15 @@ const EMPTY_STROKE = "rgba(245, 222, 179, 0.16)";
 
 function place(box: Box, key: keyof typeof PLACES, id: string, extra = "", at: Place = PLACES[key]): FactshiftRegion {
   const { title, effects } = PLACES[key];
+  // A container a hand moved or resized stays as it was left (region-overrides.ts).
+  const kept = keptRegion(id);
   return {
     id,
     title: extra ? `${title} ${extra}` : title,
-    x: box.x + box.w * at.x,
-    y: box.y + box.h * at.y,
-    width: box.w * at.w,
-    height: box.h * at.h,
+    x: kept?.x ?? box.x + box.w * at.x,
+    y: kept?.y ?? box.y + box.h * at.y,
+    width: kept?.width ?? box.w * at.w,
+    height: kept?.height ?? box.h * at.h,
     fill: REGION_FILL,
     stroke: REGION_STROKE,
     effects: { ...effects },
@@ -342,12 +372,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   const slots = readLineSlots(line);
   const kind = (role: string) => `${ANATOMY_KIND} + ${role}`;
   const wordId = `${path}:word`;
-  // Where each slot sits follows the line: a concept written first leads.
-  const leads = slots.lead?.includes("concept") ?? false;
-  const geometry = (key: keyof typeof PLACES): Place => !leads ? PLACES[key]
-    : key === "concept" ? LEAD_CONCEPT
-    : { ...PLACES[key], y: PLACES[key].y + LEAD_SHIFT };
-  const heart = { x: box.x + box.w / 2, y: box.y + box.h * (leads ? LEAD_HEART_Y : depth ? NESTED_HEART_Y : HEART_Y) };
+  // Where each slot sits follows the line: its slots stack in the order it
+  // writes them, so a concept written first leads and one written last ends.
+  const { wordY, places } = stack(slots);
+  const geometry = (key: Slot): Place => places[key];
+  const heart = { x: box.x + box.w / 2, y: box.y + box.h * wordY };
   const nodes: FactshiftSimulationNode[] = [{
     id: wordId,
     identity: wordId,
@@ -427,7 +456,30 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const id = `${path}:scene`;
     const at = centerOf(region);
     nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: 26, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
-    hold(id, "stages", 0.02, 7);
+    // A ( ) applies to the word with its body, not to the word alone
+    // (creator, 2026-10-30): it is tied to an outline of the two, and what
+    // it is (a scope, an argument) is left to the line.
+    const wordR = depth ? 24 : 34;
+    const body = regions.find(each => each.id === `${path}:definition`);
+    const left = Math.min(body?.x ?? Infinity, heart.x - wordR) - OUTLINE_PAD;
+    const right = Math.max(body ? body.x + body.width : -Infinity, heart.x + wordR) + OUTLINE_PAD;
+    const top = heart.y - wordR - OUTLINE_PAD;
+    const bottom = (body ? body.y + body.height : heart.y + wordR + 22) + OUTLINE_PAD;
+    regions.push({
+      id: `${path}:expression`,
+      title: "",
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+      fill: "none",
+      stroke: OUTLINE_STROKE,
+      effects: {},
+      outline: true,
+      heldBy: id,
+      tie: "applies",
+      tieName: slots.body ? `${slots.word}{…}` : slots.word,
+    });
   }
   // The outermost expression's unfilled slots, in their places (a single
   // line's; a joined line's sides would crowd the page with outlines).
@@ -467,12 +519,19 @@ export function resonate(nodes: FactshiftSimulationNode[]): FactshiftSimulationL
 
 const isAnatomy = (kind: unknown): boolean => String(kind ?? "").split(" + ").includes(ANATOMY_KIND);
 
+// A line takes a column of the canvas, not all of it, so more than one
+// concept fits beside it; on a phone the column is the canvas's width.
+const LINE_MAX_W = 620;
+const LINE_MAX_H = 640;
+
 /** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
 export function projectLineAnatomy(line: string): number {
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
-  const anatomy = lineAnatomy(line, { x: width * 0.04, y: height * 0.08, w: width * 0.92, h: height * 0.84 });
+  const w = Math.min(width * 0.92, LINE_MAX_W);
+  const h = Math.min(height * 0.84, LINE_MAX_H);
+  const anatomy = lineAnatomy(line, { x: (width - w) / 2, y: height * 0.08, w, h });
   const echoes = resonate(anatomy.nodes);
   // A node that is still there after an edit keeps where it was. It is
   // matched by its role and name: part ids are positions (part0, part1), and

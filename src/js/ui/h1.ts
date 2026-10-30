@@ -7,6 +7,8 @@ import {acknowledgeSpwashiLonging}   from "../spwashi/callbacks";
 import {getSpwashiEditor}            from "../spwashi/editor-state";
 import {getNextUrlSearchParams}      from "../util/next-url";
 import {parse}                       from "../vendor/spw/parser/parse.mjs";
+import {compoundOf, readLineSlots}   from "../modes/spw/line-anatomy";
+import {setHeldLine}                 from "../modes/spw/held-line";
 
 type HeaderSideEffects = {
   doFocusH1After: boolean
@@ -22,6 +24,40 @@ const getTypedIdentityPath = getIdentityPath as (
   title?: string,
   urlParams?: URLSearchParams,
 ) => string;
+
+// The title's own text. The heading also holds the title's editor (its form),
+// so the text is set beside the form, never over it.
+let titleText = '';
+
+/** Show the hash of the title's text, and link it to the title's identity page. */
+function showTitleHash(text: string): void {
+  const md5Element = document.querySelector<HTMLAnchorElement>('#title-md5');
+  if (!md5Element) return;
+  const hash = md5(text);
+  md5Element.innerText = hash.slice(0, 8);
+  md5Element.href = getTypedIdentityPath(hash, text);
+}
+
+/**
+ * Set the title's text (a held line sets it, held-line.ts) and its hash,
+ * leaving the editor in the heading as it is.
+ */
+export function setTitleText(text: string): void {
+  const header = document.querySelector<HTMLHeadingElement>('h1');
+  if (!header) return;
+  titleText = text;
+  const form = header.querySelector('#h1-form');
+  [...header.childNodes].filter(node => node !== form).forEach(node => node.remove());
+  header.insertBefore(document.createTextNode(text), form);
+  showTitleHash(text);
+}
+
+/** Whether typed text reads as a line of Spw, a slot or a join, to hold on the canvas. */
+function readsAsLine(text: string): boolean {
+  if (!text || text.length > 400) return false;
+  const slots = readLineSlots(text);
+  return Boolean(slots.body || slots.scene || slots.concept || slots.mode || compoundOf(text));
+}
 
 function getHeaderSideEffects(
   input: HTMLInputElement,
@@ -84,15 +120,12 @@ export function initH1(): void {
   }
   const header = h1;
 
-  const currentText = header.innerText;
-  const md5Element = document.querySelector<HTMLAnchorElement>('#title-md5');
-  const currentLiteralHash = md5(currentText);
-  if (!md5Element) {
+  titleText = titleText || header.innerText;
+  if (!document.querySelector('#title-md5')) {
     acknowledgeSpwashiLonging('wondering about md5 element');
     return;
   }
-  md5Element.innerText = currentLiteralHash.slice(0, 8);
-  md5Element.href = getTypedIdentityPath(currentLiteralHash, currentText);
+  showTitleHash(titleText);
 
   const changeTitleButton = initMainWonderButton(fillH1);
 
@@ -107,7 +140,7 @@ export function initH1(): void {
   header.onkeydown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey) {
       if (event.key === 'c') {
-        void navigator.clipboard.writeText(currentText);
+        void navigator.clipboard.writeText(titleText);
       }
       if (event.key === 'v') {
         const input = fillH1();
@@ -146,7 +179,7 @@ export function initH1(): void {
       event.preventDefault();
     }
   };
-  input.value = currentText;
+  input.value = titleText;
   input.id = 'h1-input';
   input.autocomplete = 'off';
   form.appendChild(input);
@@ -176,7 +209,7 @@ export function initH1(): void {
   function showForm(): void {
     if (isEditing) return;
     isEditing = true;
-    input.value = currentText;
+    input.value = titleText;
     form.classList.remove('h1-form--hidden');
     form.classList.add('h1-form--visible');
     if (lastPointer !== 'touch') {
@@ -209,6 +242,15 @@ export function initH1(): void {
 
   submit.onclick = (event: MouseEvent) => {
     event.preventDefault();
+    // A title typed as a line of Spw is held on the canvas, in place, as a
+    // run in the Spw prompt holds it: the title, the address and the anatomy
+    // follow, and what else is on the canvas stays.
+    const typed = input.value.trim();
+    if (readsAsLine(typed)) {
+      setHeldLine(typed);
+      hideForm(false);
+      return;
+    }
     getHeaderSideEffects(input, sideEffects);
     if (sideEffects.href) {
       window.location.href = sideEffects.href;

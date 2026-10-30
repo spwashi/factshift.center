@@ -33,16 +33,17 @@ const nodeG_transform = {x: 0, y: 0};
 // Works in ALL modes — Alt+mousedown starts a selection marquee.
 // When selected nodes exist, Alt+click on one starts group drag.
 
-// The canvas's ring: each brace where its container sits in a line's anatomy,
-// ( ) scene to the left, < > concept to the right, { } definition below, [ ]
-// mode above, and a loose node up and to the right.
+// The canvas's ring: each brace where its container sits as a line reads, top
+// to bottom (line-anatomy.ts): { } body below and to the right, ( ) below and
+// to the left, < > concept straight below at the end, [ ] mode above, and a
+// loose node up and to the right.
 const CANVAS_PRESS_MS = 450;
 const CANVAS_VERBS = [
   { verb: 'mode', label: '[ ]', angle: -90 },
   { verb: 'node', label: 'node', angle: -45 },
-  { verb: 'concept', label: '< >', angle: 0 },
-  { verb: 'definition', label: '{ }', angle: 90 },
-  { verb: 'scene', label: '( )', angle: 180 },
+  { verb: 'definition', label: '{ }', angle: 45 },
+  { verb: 'concept', label: '< >', angle: 90 },
+  { verb: 'scene', label: '( )', angle: 135 },
 ];
 
 /**

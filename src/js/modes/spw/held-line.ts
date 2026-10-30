@@ -6,6 +6,7 @@ import { projectLineAnatomy } from "./line-anatomy";
 import { showHeldExpressions } from "../../ui/held-expressions";
 import { setSpwashiItem } from "../../spwashi/storage";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
+import { setTitleText } from "../../ui/h1";
 
 let heldLine = '';
 
@@ -18,11 +19,9 @@ export function setHeldLine(line: string, { project = true, address = true, titl
   setSpwashiItem('parameters.spw-parse-field', line);
   if (title) {
     document.title = line;
-    const heading = document.querySelector('h1');
-    if (heading) {
-      heading.innerText = line;
-      heading.dataset.expression = '';
-    }
+    // The heading's text only: its editor stays in it (h1.ts).
+    setTitleText(line);
+    document.querySelector<HTMLElement>('h1')?.setAttribute('data-expression', '');
   }
   showHeldExpressions(line ? [line] : []);
   if (address) {

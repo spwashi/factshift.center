@@ -5,6 +5,20 @@
 .region-group text {
   pointer-events: none;
 }
+/* The corner that resizes a container (region-rects.ts): a solid square in
+   the lower right, quiet until a pointer is over it. */
+.region-group rect.region-resize {
+  fill: rgba(245, 222, 179, .12);
+  stroke: rgba(245, 222, 179, .45);
+  stroke-width: 1;
+  stroke-dasharray: none;
+  cursor: nwse-resize;
+  @media (hover: hover) {
+    &:hover {
+      fill: rgba(245, 222, 179, .3);
+    }
+  }
+}
 /* A slot its line has not filled shows only while potentiated: a drag that
    could fill it is under way (circle.ts sets data-line-drag). */
 .region-group.region-empty {
@@ -12,4 +26,16 @@
 }
 body[data-line-drag] .region-group.region-empty {
   display: inline;
+}
+/* An outline of a word with its body, which a ( ) applies to (line-anatomy.ts):
+   a hairline, drawn only; nothing to move, resize or drop into. */
+.region-group.region-outline {
+  pointer-events: none;
+  rect {
+    stroke-dasharray: none;
+    stroke-width: 1;
+  }
+  rect.region-resize {
+    display: none;
+  }
 }

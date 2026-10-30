@@ -1,5 +1,16 @@
 import { drag, type Selection, type BaseType } from "d3";
+import { forgetRegion, keepRegion } from "../../modes/spw/region-overrides";
 import type { FactshiftRegion } from "../../../ts/types/global";
+
+// The handle in a container's lower right corner that resizes it, and the
+// smallest a container may be made.
+const HANDLE = 24;
+const MIN_W = 80;
+const MIN_H = 60;
+// Two taps on the corner within this put the container back.
+const DOUBLE_TAP_MS = 320;
+// When each container's corner was last tapped, by the container.
+const lastTaps = new Map<string, number>();
 
 type GroupSelection = Selection<SVGGElement, unknown, BaseType, unknown>;
 
@@ -26,7 +37,8 @@ export function updateRegionRects(
       enter => {
         const group = enter.append('g')
           .classed('region-group', true)
-          .classed('region-empty', d => Boolean(d.empty));
+          .classed('region-empty', d => Boolean(d.empty))
+          .classed('region-outline', d => Boolean(d.outline));
 
         group.append('rect')
           .attr('x', d => d.x)
@@ -46,19 +58,66 @@ export function updateRegionRects(
           .attr('font-family', 'monospace')
           .text(d => d.title);
 
-        // body drag → move region
+        // Its lower right corner resizes it; let go, a line's container keeps
+        // its new size and its parts settle into it (region-overrides.ts).
+        // Two taps on the corner (or a double click) put it back.
+        let resized = false;
+        group.append('rect')
+          .classed('region-resize', true)
+          .attr('x', d => d.x + d.width - HANDLE)
+          .attr('y', d => d.y + d.height - HANDLE)
+          .attr('width', HANDLE)
+          .attr('height', HANDLE)
+          .call(
+            drag<SVGRectElement, FactshiftRegion>()
+              .on('start', () => {
+                resized = false;
+              })
+              .on('drag', (event, d) => {
+                resized = true;
+                d.width = Math.max(MIN_W, d.width + event.dx);
+                d.height = Math.max(MIN_H, d.height + event.dy);
+              })
+              .on('end', (_event, d) => {
+                if (resized) {
+                  lastTaps.delete(d.id);
+                  keepRegion(d);
+                  return;
+                }
+                const now = performance.now();
+                if (now - (lastTaps.get(d.id) ?? 0) < DOUBLE_TAP_MS) {
+                  lastTaps.delete(d.id);
+                  forgetRegion(d);
+                } else {
+                  lastTaps.set(d.id, now);
+                }
+              })
+          );
+
+        // body drag → move region; let go, a line's container keeps its place
+        // and its parts follow it.
+        let moved = false;
         group.call(
           drag<SVGGElement, FactshiftRegion>()
+            .on('start', () => {
+              moved = false;
+            })
             .on('drag', (event, d) => {
+              moved = true;
               d.x += event.dx;
               d.y += event.dy;
+            })
+            .on('end', (_event, d) => {
+              if (moved) keepRegion(d);
             })
         );
 
         return group;
       },
       update => {
-        update.classed('region-empty', d => Boolean(d.empty));
+        update
+          .classed('region-empty', d => Boolean(d.empty))
+          .classed('region-outline', d => Boolean(d.outline));
         update.select('rect')
           .attr('x', d => d.x)
           .attr('y', d => d.y)
@@ -71,6 +130,10 @@ export function updateRegionRects(
           .attr('x', d => d.x + 6)
           .attr('y', d => d.y + 14)
           .text(d => d.title);
+
+        update.select('.region-resize')
+          .attr('x', d => d.x + d.width - HANDLE)
+          .attr('y', d => d.y + d.height - HANDLE);
 
         return update;
       },
