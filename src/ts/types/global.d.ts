@@ -221,7 +221,7 @@ export interface FactshiftRegion {
   /** Drawn only, to show what a tie reaches: not moved, resized or dropped into */
   outline?: boolean
   /** The relation its tie to heldBy draws (defines when unset) */
-  tie?: 'defines' | 'applies'
+  tie?: 'defines' | 'applies' | 'refers'
   /** What the tie's card calls this region (its title when unset) */
   tieName?: string
 }

@@ -255,11 +255,13 @@ export interface Anatomy {
  *                    to an outline of the two, not to the word. Its part of
  *                    speech is open (a scope where the word points to its
  *                    body, an argument given to it), so it carries no name.
- *   < > concept      the concept primed at the end of the reading, larger:
- *                    the way on, a node to enter (frame-page.ts). Written
- *                    before the word, it leads the reading instead
- *                    (<person>home, <book>home: the lens home is read
- *                    through), above it.
+ *   < >              the concept primed at the end of the reading, larger:
+ *                    the way on, a node to enter (frame-page.ts). It refers
+ *                    to the whole reading of its line, so it is tied to an
+ *                    outline of everything else the line writes, not to the
+ *                    word, and its region is not labeled. Written before the
+ *                    word, it leads the reading instead (<person>home,
+ *                    <book>home: the lens home is read through), above it.
  *
  * The regions keep their roles' names. The words a line is read in belong to
  * that line ("home with a practice of software of art, at the atlas, priming
@@ -276,7 +278,7 @@ export interface Anatomy {
 const PLACES = {
   scene: { x: 0.25, y: 0, w: 0.5, h: 0.14, title: "( )", effects: { friction: 0.8, gravityStrength: 0.05 } },
   definition: { x: 0.08, y: 0, w: 0.84, h: 0.32, title: "{ } body", effects: { friction: 0.92, gravityStrength: 0.04 } },
-  concept: { x: 0.2, y: 0, w: 0.6, h: 0.22, title: "< > concept", effects: { gravityStrength: 0.05 } },
+  concept: { x: 0.2, y: 0, w: 0.6, h: 0.22, title: "", effects: { gravityStrength: 0.05 } },
 } as const;
 type Place = { x: number; y: number; w: number; h: number };
 type Slot = keyof typeof PLACES;
@@ -448,7 +450,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const id = `${path}:concept`;
     const at = centerOf(region);
     nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
-    hold(id, "goes", 0.02, 8);
+    // Tied once the rest of the reading is laid out (below).
   }
   if (slots.scene) {
     const region = place(box, "scene", `${path}:scene-region`, "", geometry("scene"));
@@ -479,6 +481,37 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       heldBy: id,
       tie: "applies",
       tieName: slots.body ? `${slots.word}{…}` : slots.word,
+    });
+  }
+  // A < > refers to the whole reading of its line (creator, 2026-10-30): it
+  // is tied to an outline of the word, its body and its ( ), not to the word.
+  if (slots.concept) {
+    const wordR = depth ? 24 : 34;
+    const read = regions.filter(each => each.id === `${path}:definition` || each.id === `${path}:scene-region`);
+    const left = Math.min(heart.x - wordR, ...read.map(each => each.x)) - OUTLINE_PAD * 2;
+    const right = Math.max(heart.x + wordR, ...read.map(each => each.x + each.width)) + OUTLINE_PAD * 2;
+    const top = Math.min(heart.y - wordR, ...read.map(each => each.y)) - OUTLINE_PAD * 2;
+    const bottom = Math.max(heart.y + wordR + 22, ...read.map(each => each.y + each.height)) + OUTLINE_PAD * 2;
+    const reading = [
+      slots.lead?.includes("scene") && slots.scene ? `(${slots.scene})` : "",
+      slots.word,
+      slots.body ? "{…}" : "",
+      !slots.lead?.includes("scene") && slots.scene ? `(${slots.scene})` : "",
+    ].join("");
+    regions.push({
+      id: `${path}:reading`,
+      title: "",
+      x: left,
+      y: top,
+      width: right - left,
+      height: bottom - top,
+      fill: "none",
+      stroke: OUTLINE_STROKE,
+      effects: {},
+      outline: true,
+      heldBy: `${path}:concept`,
+      tie: "refers",
+      tieName: reading,
     });
   }
   // The outermost expression's unfilled slots, in their places (a single

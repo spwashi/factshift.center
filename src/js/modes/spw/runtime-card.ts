@@ -222,8 +222,9 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   const head = card.appendChild(document.createElement('header'));
   head.textContent = `${node.name ?? node.id}`;
   const role = head.appendChild(document.createElement('small'));
-  // A ( )'s part of speech is open (line-anatomy.ts): it shows as its braces.
-  role.textContent = roleOf(node) === 'scene' ? '( )' : roleOf(node);
+  // A ( )'s part of speech is open and a < > is not labeled (line-anatomy.ts):
+  // each shows as its braces.
+  role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
   const list = card.appendChild(document.createElement('dl'));
   for (const [term, detail] of rowsFor(node, line)) {
     list.appendChild(document.createElement('dt')).textContent = term;
