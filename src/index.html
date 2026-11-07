@@ -120,6 +120,24 @@
                         title="Show the runtime's trace on the canvas instead of the line">trace</button>
             </div>
             <p id="spw-reading" data-role="spw-reading" aria-label="What the line meets"></p>
+            <!-- The operators as a field: slide to prime the line an operator
+                 makes in front of the word, then hold it (operator-field.ts). -->
+            <div class="spw-operator-field" data-role="spw-operator-field" data-primed="false">
+                <label for="spw-operator-slider">an operator in front</label>
+                <input id="spw-operator-slider"
+                       type="range"
+                       min="0" max="11" step="1" value="0"
+                       aria-describedby="spw-operator-primed"
+                       data-role="spw-operator-slider">
+                <ol data-role="spw-operator-ticks" aria-label="The operators"></ol>
+                <output id="spw-operator-primed"
+                        aria-live="polite"
+                        data-role="spw-operator-primed"></output>
+                <button type="button"
+                        data-action="spw-operator-actualize"
+                        title="Hold the primed line on the canvas (Enter on the slider)"
+                        disabled>hold this line</button>
+            </div>
             <div data-role="spw-actions">
                 <button id="parse-spw"
                         type="button"

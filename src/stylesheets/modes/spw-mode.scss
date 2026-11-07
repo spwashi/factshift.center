@@ -226,12 +226,14 @@
   grid-template-areas:
     "field field"
     "reading reading"
+    "operators operators"
     "hint hint"
     "prime run"
     "selection run"
     "status run";
   .spw-field { grid-area: field; }
   #spw-reading { grid-area: reading; }
+  .spw-operator-field { grid-area: operators; }
   [data-role=spw-hint] { grid-area: hint; }
   [data-role=spw-prime-context] { grid-area: prime; }
   [data-role=spw-selection-context] { grid-area: selection; }
@@ -246,8 +248,79 @@
     grid-template-areas:
       "field field"
       "reading reading"
+      "operators operators"
       "prime run"
       "selection run"
       "status run";
+  }
+}
+
+/* The operator field: a slider over the twelve sigils, the line the primed one
+   makes (dashed while primed, as the focal preview is), and the act that holds
+   it. Its rows keep their height, so priming never moves the panel. */
+#spw-container .spw-operator-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .2rem .5rem;
+  font-family: monospace;
+  label {
+    grid-column: 1 / -1;
+    justify-self: start;
+    text-align: start;
+    font-size: .75rem;
+    color: rgba(245, 222, 179, .6);
+  }
+  input[type=range] {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    accent-color: var(--accent-color-main);
+  }
+  ol {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: center;
+  }
+  ol button {
+    min-width: 24px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: rgba(245, 222, 179, .6);
+    font: 700 1rem/1 monospace;
+    &[aria-pressed=true] { color: var(--accent-color-main); }
+    &:disabled { opacity: .35; cursor: default; }
+    @media (pointer: coarse) { min-height: 44px; }
+    /* A tap marks the sigil by its color; the ring is for keys. */
+    &:focus:not(:focus-visible) { outline: none; }
+  }
+  output {
+    grid-column: 1 / -1;
+    min-height: 2.8em;
+    padding-left: .5rem;
+    border-left: 2px solid transparent;
+    font-size: .8rem;
+    color: rgba(173, 216, 230, .9);
+    overflow-wrap: anywhere;
+    code {
+      display: block;
+      color: var(--mainmenu-text-color);
+      font-size: 1rem;
+      font-variant-ligatures: none;
+    }
+  }
+  &[data-primed=true] output { border-left-style: dashed; border-left-color: var(--accent-color-main); }
+  [data-action=spw-operator-actualize] {
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin: 0;
+    &:disabled { opacity: .45; cursor: default; }
   }
 }

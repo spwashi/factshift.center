@@ -39,6 +39,7 @@ import {
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
 import { setHeldLine } from "./held-line";
+import { initSpwOperatorField } from "./operator-field";
 
 // Whether a run shows the runtime's trace on the canvas in place of the line.
 const TRACE_KEY = 'factshift.spw-trace';
@@ -293,5 +294,12 @@ export function initializeSpwParseField(): void {
 
     initFocalSquare();
     focusSpwParseField();
-  }
+  };
+  // Actualizing an operator writes its line into the prompt and runs it, so it is
+  // held on the canvas as any run is; the status keeps the * receipt in front.
+  initSpwOperatorField(spwInput, (line, receipt) => {
+    spwInput.value = line;
+    button.click();
+    setSpwPromptStatus(`${receipt} · ${getSpwPromptStatus()?.textContent || 'held'}`);
+  });
 }
