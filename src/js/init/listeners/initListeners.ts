@@ -10,6 +10,8 @@ import {
 } from "../../spwashi/callbacks";
 import { assignSpwashiNavigation } from "../../spwashi/navigation";
 import { setSpwashiItem } from "../../spwashi/storage";
+import { clearAsked } from "../../simulation/asked";
+import { tickSpwashi } from "../../spwashi/simulation-state";
 
 type ModeAction = (direct: boolean) => void;
 
@@ -70,6 +72,9 @@ const modeActions: Record<string, ModeAction> = {
   filter: (_direct) => {
     invokeSpwashiCallback('onFilterMode');
   },
+  debug: (_direct) => {
+    invokeSpwashiCallback('onDebugMode');
+  },
 };
 
 export function initListeners(): void {
@@ -88,6 +93,10 @@ export function initListeners(): void {
       resetArrows();
 
       // Execute the mode-specific action if it exists
+      if (mode !== 'map' && mode !== 'filter') {
+        clearAsked();
+        tickSpwashi();
+      }
       mode && modeActions[mode]?.(direct);
 
       // A mode is the one open practice. The menu closes behind it.

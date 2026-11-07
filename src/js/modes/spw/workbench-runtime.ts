@@ -10,6 +10,7 @@ import type {
   RuntimeValue,
 } from 'spw-workbench/runtime';
 
+import { paintDebug } from "../debug/mode-debug";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import {
   getNodeCollection,
@@ -1366,6 +1367,7 @@ export function renderWorkbenchRuntime(
   run: FactshiftWorkbenchRun,
 ): void {
   writeWorkbenchOutput(summarizeRuntimeRun(run));
+  paintDebug();
 }
 
 /** Take the runtime's trace (its stages and registers as nodes) off the canvas. */

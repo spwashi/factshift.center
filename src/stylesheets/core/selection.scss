@@ -24,6 +24,11 @@ g.node-group {
 }
 
 // ── selected node indicators ────────────────────────────────────
+g.node-group.asked > g.node-shape circle {
+  stroke: var(--accent-color-main);
+  stroke-width: 2.5px;
+}
+
 g.node-group.selected {
   > g.node-shape circle {
     filter:

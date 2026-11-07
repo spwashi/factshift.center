@@ -225,18 +225,23 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   // A ( )'s part of speech is open and a < > is not labeled (line-anatomy.ts):
   // each shows as its braces.
   role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
-  const list = card.appendChild(document.createElement('dl'));
-  for (const [term, detail] of rowsFor(node, line)) {
-    list.appendChild(document.createElement('dt')).textContent = term;
-    list.appendChild(document.createElement('dd')).textContent = detail;
-  }
-  // Go into it: a page with this node as its frame (frame-page.ts).
   if (canEnter(node)) {
     const enter = card.appendChild(document.createElement('button'));
     enter.type = 'button';
-    enter.textContent = `enter ${node.name ?? ''}`.trim();
-    enter.title = `A page with ${node.name ?? 'this node'} as its frame`;
+    enter.textContent = '>';
+    enter.setAttribute('aria-label', String(node.name ?? node.id ?? ''));
     enter.addEventListener('click', () => enterNode(node));
+  }
+  const rows = rowsFor(node, line);
+  if (rows.length) {
+    const fold = card.appendChild(document.createElement('details'));
+    const summary = fold.appendChild(document.createElement('summary'));
+    summary.textContent = '?';
+    const list = fold.appendChild(document.createElement('dl'));
+    for (const [term, detail] of rows) {
+      list.appendChild(document.createElement('dt')).textContent = term;
+      list.appendChild(document.createElement('dd')).textContent = detail;
+    }
   }
   const { width, height } = card.getBoundingClientRect();
   card.style.left = `${Math.min(Math.max(at.x - width / 2, 8), window.innerWidth - width - 8)}px`;

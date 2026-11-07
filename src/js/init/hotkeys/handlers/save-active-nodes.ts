@@ -18,7 +18,7 @@ export function saveActiveNodes() {
   refreshSpwashiNodeInputs();
   // On a page entered from a node, a save also writes this page's line into
   // the parent line, in the node's place (frame-page.ts).
-  if (saveIntoFrame()) sayNearHandle(`saved into ${frameParentName()}`);
+  if (saveIntoFrame()) sayNearHandle(`↑ ${frameParentName()}`);
 
   const socket = getSpwashiSocket();
   if (!socket || socket.readyState !== WebSocket.OPEN) return;

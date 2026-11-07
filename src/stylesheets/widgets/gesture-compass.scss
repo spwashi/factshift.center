@@ -169,8 +169,13 @@
     margin: 0;
     overflow-wrap: anywhere;
   }
+  details summary {
+    cursor: pointer;
+  }
   button {
     margin-top: .4rem;
+    min-width: 44px;
+    min-height: 44px;
     padding: .15rem .6rem;
     background: none;
     color: var(--accent-color-main);

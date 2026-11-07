@@ -34,8 +34,8 @@ export function showHeldExpressions(lines: string[]): void {
     const code = document.createElement("code");
     link.href = up;
     link.dataset.up = "";
-    link.title = `Up to ${parent}`;
-    link.setAttribute("aria-label", `Up to ${parent}`);
+    link.title = parent;
+    link.setAttribute("aria-label", parent);
     code.textContent = `↑ ${parent}`;
     link.append(code);
     item.append(link);
@@ -46,8 +46,8 @@ export function showHeldExpressions(lines: string[]): void {
     const button = document.createElement("button");
     const code = document.createElement("code");
     button.type = "button";
-    button.title = `Rework ${line}`;
-    button.setAttribute("aria-label", `Rework ${line} in Spw mode`);
+    button.title = line;
+    button.setAttribute("aria-label", line);
     code.textContent = line;
     button.append(code);
     button.addEventListener("click", () => openInSpw(line));

@@ -24,3 +24,25 @@ body:has(h1 > .h1-form--visible) {
     right: var(--page-margin-x);
   }
 }
+
+/* What a swipe on the hash did (hash-gestures.ts), just above it, for a moment. */
+#hash-said {
+  position: fixed;
+  left: var(--hash-x, 50%);
+  top: var(--hash-y, 50%);
+  z-index: 20;
+  padding: .3rem .6rem;
+  border: thin solid var(--standard-outline);
+  background: var(--mainmenu-background);
+  color: var(--mainmenu-text-color);
+  font: .75rem/1.3 monospace;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% -100%;
+  opacity: 0;
+  transition: opacity .15s ease;
+  &[data-shown] { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hash-said { transition: none; }
+}

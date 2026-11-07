@@ -20,7 +20,7 @@ import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
-import { cancelRuntimeCard, runtimeCardAfterTap } from "../../../modes/spw/runtime-card";
+import { cancelRuntimeCard, closeRuntimeCard, runtimeCardAfterTap } from "../../../modes/spw/runtime-card";
 import { segmentsOf } from "../../../modes/spw/line-anatomy";
 import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
@@ -30,7 +30,8 @@ import { nodeLabel } from "../attr/label";
 import { NODE_VERBS, closeVerbRing, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
 import { renameNode } from "../../editable-node";
 import { dropIntoLine } from "../anatomy-drop";
-import { isPinching } from "../../pinch";
+import { isPinching, pinchAteClick } from "../../pinch";
+import { canEnter, enterNode } from "../../../modes/spw/frame-page";
 import { hideTether, showTether } from "../home-tether";
 import { sayNearHandle } from "../../../ui/handle-said";
 import { openInSpw } from "../../../ui/held-expressions";
@@ -258,6 +259,12 @@ export function handleCircleInteraction(
   node.callbacks?.click?.(event, node);
 
   if (event.defaultPrevented) return;
+  // The click a pinch leaves behind is not a tap, and it does not open the card.
+  if (!isKeyboardEvent(event) && pinchAteClick()) {
+    cancelRuntimeCard();
+    closeRuntimeCard();
+    return;
+  }
 
   // Alt+click toggles node selection
   if (!isKeyboardEvent(event) && event.altKey) {
@@ -283,6 +290,13 @@ export function handleCircleInteraction(
       return;
     }
     lastTap = { id: node.id, time: now };
+    // Already the only node in hand, and it can be a page: the tap opens it.
+    if (canEnter(node) && isNodeSelected(node) && getSelectedNodes().length === 1) {
+      cancelRuntimeCard();
+      closeRuntimeCard();
+      enterNode(node);
+      return;
+    }
     toggleNodeSelection(node);
     // Selected alone, a node of the held line says what the runtime made of it.
     const tapped = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();

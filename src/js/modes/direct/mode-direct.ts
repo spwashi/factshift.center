@@ -238,7 +238,7 @@ export function initializeDirectMode(): void {
       );
       markSaved();
       // On a page entered from a node, the line is written into its parent too.
-      sayInNodePanel(saveIntoFrame() ? `saved · written into ${frameParentName()}` : `saved ${nodes.length} in this browser`);
+      sayInNodePanel(saveIntoFrame() ? `↑ ${frameParentName()}` : `* ${nodes.length}`);
     },
   )) {
     return;

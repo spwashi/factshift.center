@@ -62,7 +62,7 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
   spwInput.title = 'Spw prompt';
   spwInput.setAttribute(
     'placeholder',
-    'home{software.art.practice}(atlas)<person>',
+    'home',
   );
   initLineReading(spwInput);
   syncSpwPrimeUi();

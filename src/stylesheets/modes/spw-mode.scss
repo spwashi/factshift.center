@@ -192,17 +192,17 @@
   }
 }
 
-/* The operators: twelve keys under the line, the row itself the slider, and
-   under it the primed line (dashed, as the focal preview is), which is the
-   act itself: tapping it uses it. The primed row keeps its height, so the
-   keys never move from under the finger that pressed them. */
+/* The joints of the held line, wrapping as the line grows, and under the
+   text the primed line (dashed, as the focal preview is). Tapping it uses
+   it. The primed row keeps its height, so the keys never move from under
+   the finger that pressed them. */
 #spw-container .spw-operator-field {
   display: grid;
   gap: .15rem;
 }
 #spw-container .spw-keys {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   border: thin solid var(--spw-rule);
   border-top: none;
   touch-action: none;
@@ -210,15 +210,20 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   button {
-    min-width: 24px;
+    flex: 1 0 auto;
+    min-width: 2.4rem;
     min-height: 34px;
-    padding: 0;
+    padding: 0 .4rem;
     border: none;
     border-left: thin solid color-mix(in srgb, var(--spw-rule) 50%, transparent);
     background: none;
     color: var(--spw-muted);
     font: 700 1rem/1 monospace;
     &:first-child { border-left: none; }
+    &[data-empty=true] {
+      font-weight: 500;
+      color: color-mix(in srgb, var(--spw-muted) 65%, transparent);
+    }
     &[data-current=true] {
       color: var(--spw-ink);
       box-shadow: inset 0 -2px 0 var(--spw-muted);

@@ -6,6 +6,7 @@ import { makeImage, updateNodeImage } from "../ui/image";
 import { makeRect } from "../ui/rect";
 import { makeText, updateNodeTextSvg } from "../ui/text";
 import { nodeLabel } from "../attr/label";
+import { isAsked } from "../../asked";
 import type { SimulationElements } from "../../basic";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -58,6 +59,7 @@ function nodeTransform(d: FactshiftSimulationNode): string | null {
 function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
   outerG
     .classed('selected', d => !!d.selected)
+    .classed('asked', isAsked)
     .attr('data-placed', d => (d.placed ? '' : null))
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)

@@ -164,7 +164,6 @@ export function initH1(): void {
     if (/\d/.test(event.key)) {
       return;
     }
-    lastPointer = '';
     changeTitleButton.click();
   };
 
@@ -196,20 +195,11 @@ export function initH1(): void {
 
   let isEditing = false;
 
-  // A finger's tap opens the editor without raising a phone's keyboard: the
-  // field takes focus only when it is tapped itself. A key or a mouse opens
-  // it ready to type.
-  let lastPointer = '';
-  const notePointer = (event: PointerEvent) => {
-    lastPointer = event.pointerType;
-  };
-  header.addEventListener('pointerdown', notePointer, true);
-  changeTitleButton.addEventListener('pointerdown', notePointer, true);
-
-  // Clicking the title selects its text, ready to be typed over: a key or a
-  // mouse at once, a finger on its first tap into the field (the open itself
-  // keeps the keyboard down). A click on the title while it is open selects again.
-  let selectOnTap = false;
+  // Clicking the title opens its editor with the text selected, ready to be
+  // typed over, by any hand: a finger's tap raises the keyboard with it
+  // selected (the creator, 2026-11-07). The selection is set again on the next
+  // frame, since a touch's own release can collapse it. A click on the title
+  // while it is open selects again.
   const selectAll = () => input.setSelectionRange(0, input.value.length);
 
   function showForm(): void {
@@ -222,24 +212,17 @@ export function initH1(): void {
     input.value = titleText;
     form.classList.remove('h1-form--hidden');
     form.classList.add('h1-form--visible');
-    selectOnTap = lastPointer === 'touch';
-    if (!selectOnTap) {
-      input.focus();
-      selectAll();
-    }
+    input.focus();
+    selectAll();
+    requestAnimationFrame(() => {
+      if (isEditing && document.activeElement === input) selectAll();
+    });
     document.addEventListener('click', outsideClickHandler);
   }
-
-  input.addEventListener('click', () => {
-    if (!selectOnTap) return;
-    selectOnTap = false;
-    selectAll();
-  });
 
   function hideForm(focus = true): void {
     if (!isEditing) return;
     isEditing = false;
-    selectOnTap = false;
     form.classList.remove('h1-form--visible');
     form.classList.add('h1-form--hidden');
     sideEffects.doFocusH1After = true;

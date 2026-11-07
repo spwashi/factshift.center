@@ -1,4 +1,4 @@
-import { initStagePinch } from "./pinch";
+import { initStagePinch, pinchAteClick } from "./pinch";
 import { openVerbRing, releaseVerbRing, trackVerbRing } from "./nodes/verb-ring";
 import { addEditableNode, openNameEditor, PLACEHOLDER, writeSlot } from "./editable-node";
 import { getHeldLine, setHeldLine } from "../modes/spw/held-line";
@@ -156,7 +156,7 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
       ringFromPress = false;
       return;
     }
-    if (e.altKey) return;
+    if (e.altKey || pinchAteClick()) return;
     const target = e.target as Element;
     if (target.closest('g.node-group, g.region-group')) return;
     if (getSelectedNodes().length) clearSelection();

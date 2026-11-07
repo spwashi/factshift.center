@@ -30,4 +30,8 @@ export function initUi(mode: string | null = null): void {
     .then(({initializeMapFilterMode}) => {
       initializeMapFilterMode();
     })
+  import("../modes/debug/mode-debug")
+    .then(({initializeDebugMode}) => {
+      initializeDebugMode();
+    })
 }
