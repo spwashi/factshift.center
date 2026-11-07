@@ -240,17 +240,23 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const region = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId };
     regions.push(region);
     const nested = parts.filter(isExpression);
-    // Parts in common (a, b) sit evenly on a ring: n parts, an n-gon. Parts in
-    // order (a.b.c) sit in a row, left to right, so their order shows and a
-    // drag along the row reorders them.
-    const ordinal = isOrdinal(separatorOf(slots.body));
+    // Each join has its own figure. Parts in common (a, b) sit evenly on a
+    // ring: n parts, an n-gon. Parts in order (a; b) sit in a row, left to
+    // right, so their order shows and a drag along the row reorders them. Parts
+    // of one name (a.b) sit close in a tight chain, held as one. Parts on a
+    // path (a ~> b) rise across the body, each carried on to the next.
+    const separator = separatorOf(slots.body);
+    const ordinal = isOrdinal(separator);
     const ring = centerOf(region);
     const radius = Math.min(region.width, region.height) * 0.28;
     const plain = parts.filter(part => !isExpression(part));
     plain.forEach((part, index) => {
       const id = `${path}:part${parts.indexOf(part)}`;
       const angle = (2 * Math.PI * index) / Math.max(plain.length, 1) - Math.PI / 2;
+      const step = plain.length > 1 ? index / (plain.length - 1) : 0.5;
       const at = nested.length ? { x: region.x + region.width * 0.15, y: region.y + region.height * (0.3 + 0.4 * index / Math.max(plain.length, 1)) }
+        : separator === "." ? { x: ring.x + (index - (plain.length - 1) / 2) * 34, y: ring.y }
+        : separator.includes("~>") ? { x: region.x + region.width * (0.12 + 0.76 * step), y: region.y + region.height * (0.78 - 0.56 * step) }
         : ordinal ? { x: region.x + region.width * (index + 0.5) / plain.length, y: ring.y }
         : { x: ring.x + radius * Math.cos(angle), y: ring.y + radius * Math.sin(angle) };
       nodes.push({ id, identity: id, name: part, kind: kind("part"), r: 16, charge: -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: 0.12 } });
@@ -258,8 +264,9 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       // (a.b: b read on a); ; and ~> read as a sequence.
       const previous = plain[index - 1];
       if (ordinal && previous !== undefined) {
-        const relation = separatorOf(slots.body) === "." ? "accesses" : "follows";
-        links.push({ source: `${path}:part${parts.indexOf(previous)}`, target: id, strength: 0.02, colorindex: 6, kind: kind(relation) });
+        const relation = separator === "." ? "accesses" : "follows";
+        // One name holds close; a sequence or a path holds its order loosely.
+        links.push({ source: `${path}:part${parts.indexOf(previous)}`, target: id, strength: separator === "." ? 0.4 : 0.02, colorindex: 6, kind: kind(relation) });
       }
     });
     // Each nested expression gets a column of the definition to be its own box.

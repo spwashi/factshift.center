@@ -1,3 +1,19 @@
+/* At rest each operator wears its reading, on any node whose name it marks
+   (the name's first character): the line's word, a map's dot, a line drawn
+   whole, a free node. Stroke and fill only, so a capture reads it still. */
+g.node-group[data-node-name^="~"] circle { stroke: var(--accent-color-main); stroke-width: 2px; stroke-dasharray: 5 4; fill-opacity: .75; }   /* a path held open */
+g.node-group[data-node-name^="?"] circle { stroke: var(--accent-color-main); stroke-width: 3px; fill-opacity: .3; }                          /* open, not yet filled */
+g.node-group[data-node-name^="!"] circle { stroke: var(--accent-color-main); stroke-width: 4px; }                                            /* a move made */
+g.node-group[data-node-name^="*"] circle { stroke: var(--accent-color-main); stroke-width: 2px; filter: drop-shadow(0 0 6px var(--accent-color-main)); } /* weight */
+g.node-group[data-node-name^="."] circle { filter: brightness(.8) drop-shadow(0 5px 0 rgba(0, 0, 0, .35)); }                           /* on the ground */
+g.node-group[data-node-name^="^"] circle { filter: brightness(1.15) drop-shadow(0 -5px 4px rgba(255, 255, 255, .25)); }                /* lifted */
+g.node-group[data-node-name^="#"] circle { stroke: var(--accent-color-main); stroke-width: 6px; stroke-dasharray: 1 3; }                     /* a name that rings */
+g.node-group[data-node-name^="@"] circle { stroke: var(--accent-color-main); stroke-width: 2px; stroke-dasharray: 2 3; }                     /* looking from */
+g.node-group[data-node-name^="&"] circle { stroke: var(--accent-color-main); stroke-width: 3px; stroke-dasharray: 14 3; }                    /* held as one subject */
+g.node-group[data-node-name^="="] circle { stroke: currentColor; stroke-width: 3px; }                                                         /* kept, under a name */
+g.node-group[data-node-name^="%"] circle { stroke: var(--accent-color-main); stroke-width: 2px; stroke-dasharray: 8 3 2 3; }                 /* a ruler */
+g.node-group[data-node-name^="$"] circle { filter: saturate(.4) brightness(.85); stroke: currentColor; stroke-width: 1px; }                  /* what carries the charge */
+
 /* A held operator key plays on the word's node (modes/spw/operator-field.ts),
    each operator a motion that says what it does, for as long as the key is
    held. Reduced motion keeps the ring and drops the travel. */

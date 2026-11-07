@@ -1,3 +1,4 @@
+import { operatorForce } from './operator-physics'
 import {
   forceCollide,
   forceLink,
@@ -468,6 +469,11 @@ export function initializeForces(): void {
   simulation.force('gravity', alpha => gravityWellForce(nodes, alpha))
   simulation.force('spin', alpha => spinForce(nodes, alpha))
   simulation.force('anchor', alpha => anchorForce(nodes, alpha))
+  // Each operator moves as it reads: ground settles, ascension lifts, value is heavy (operator-physics.ts).
+  simulation.force('operators', alpha => {
+    const [x, y] = stageOrigin()
+    operatorForce(nodes, alpha, { x, y })
+  })
 
   // region physics — apply spatial zone effects
   const regions = state.regions ?? []
