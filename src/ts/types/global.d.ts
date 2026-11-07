@@ -41,9 +41,9 @@ export interface NodeImageConfig {
  *  |   0   | creation   | boon.land| boon   |
  *  |   1   | entropy    | bane.land| bane   |
  *  |   2   | structure  | bone.land| bone   |
- *  |   3   | force      | bonk.land| bonk   |
- *  |   4   | signal     | honk.land| honk   |
- *  |   5   | absorption | boof.land| boof   |
+ *  |   3   | force      | —        | bonk   |
+ *  |   4   | signal     | —        | honk   |
+ *  |   5   | absorption | —        | boof   |
  *  |   6   | narrative  | lore.land| lore   |
  */
 export interface NodeDimensions {

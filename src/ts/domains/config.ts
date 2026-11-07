@@ -4,9 +4,6 @@ export type FactshiftSiteName =
   | 'boon.land'
   | 'bane.land'
   | 'bone.land'
-  | 'bonk.land'
-  | 'honk.land'
-  | 'boof.land'
   | 'lore.land'
   | 'spwashi.com'
   | 'localhost'
@@ -83,36 +80,6 @@ const SITE_CONFIGS: Record<string, SiteConfig> = {
     dimensionIndex: 2,
     accentHue: 40,
     defaultForceProfile: { velocityDecay: 0.6, charge: -20 },
-  },
-  'bonk.land': {
-    site: 'bonk.land',
-    defaultName: '!',
-    symbol: '!',
-    action: 'bonk',
-    dimension: 'force',
-    dimensionIndex: 3,
-    accentHue: 280,
-    defaultForceProfile: { charge: -200, alphaDecay: 0.005 },
-  },
-  'honk.land': {
-    site: 'honk.land',
-    defaultName: '*',
-    symbol: '*',
-    action: 'honk',
-    dimension: 'signal',
-    dimensionIndex: 4,
-    accentHue: 60,
-    defaultForceProfile: { charge: -40, velocityDecay: 0.5 },
-  },
-  'boof.land': {
-    site: 'boof.land',
-    defaultName: '_',
-    symbol: '_',
-    action: 'boof',
-    dimension: 'absorption',
-    dimensionIndex: 5,
-    accentHue: 220,
-    defaultForceProfile: { charge: -10, velocityDecay: 0.7 },
   },
   'lore.land': {
     site: 'lore.land',
