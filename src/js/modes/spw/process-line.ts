@@ -1,8 +1,23 @@
 import {executeCommand}      from "./execute-command";
+import {runDefaultCommand}   from "./commands/default";
 import {patternsAndHandlers} from "./handlers/_";
 import type {SpwHandlerMap, SpwSideEffects} from "./types";
 
+// A word that names a command (home, link, group) runs it; asked once, the
+// next run reads its prompt as Spw instead (spw-interpret.ts offers it).
+let asLines = false;
+export function holdNextRunAsLines(): void {
+  asLines = true;
+}
+export function endRunAsLines(): void {
+  asLines = false;
+}
+
 export function processLine(line: string, sideEffects: SpwSideEffects): boolean {
+  if (asLines) {
+    runDefaultCommand(sideEffects, line);
+    return false;
+  }
   const handlers = patternsAndHandlers as SpwHandlerMap;
   for (const {regex, handler} of Object.values(handlers)) {
     const match = regex.exec(line);

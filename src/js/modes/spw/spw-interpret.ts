@@ -6,6 +6,7 @@
 // own receipt replaces it.
 import { patternsAndHandlers } from "./handlers/_";
 import { commands } from "./commands/_";
+import { endRunAsLines, holdNextRunAsLines } from "./process-line";
 import type { SpwHandlerMap } from "./types";
 
 const DELAY_MS = 150;
@@ -53,6 +54,23 @@ export function initSpwInterpret(): void {
     timer = setTimeout(() => {
       status.textContent = interpretPrompt(field.value);
       status.dataset.preview = "";
+      // A word that names a command can still be held as a line, once.
+      const reading = field.value.trim().includes("\n") ? null : interpretLine(field.value);
+      if (reading && reading.kind !== "line") {
+        const asLine = document.createElement("button");
+        asLine.type = "button";
+        asLine.className = "spw-as-line";
+        asLine.textContent = "hold it as a line";
+        asLine.addEventListener("click", () => {
+          holdNextRunAsLines();
+          try {
+            document.querySelector<HTMLButtonElement>("#parse-spw")?.click();
+          } finally {
+            endRunAsLines();
+          }
+        });
+        status.append(" · ", asLine);
+      }
     }, DELAY_MS);
   });
   // A run's receipt is no preview, and a preview still waiting gives way to it.

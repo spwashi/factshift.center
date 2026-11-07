@@ -107,3 +107,15 @@
 @media (pointer: coarse) {
   #spw-container #spw-talk button { min-height: 36px; }
 }
+
+/* A command word's preview offers to hold it as a line instead (spw-interpret.ts). */
+#spw-container .spw-as-line {
+  margin: 0;
+  padding: 0 .3rem;
+  border: none;
+  border-bottom: thin dotted currentColor;
+  background: none;
+  color: var(--accent-color-main);
+  font: inherit;
+  cursor: pointer;
+}
