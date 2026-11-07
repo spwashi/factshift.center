@@ -13,3 +13,14 @@ body:not([data-mode=null]):not([data-mode=""]):not([data-mode=nothing]) {
     right: var(--page-margin-x);
   }
 }
+/* The title's editor takes the screen's width at the top, where the hash
+   rests; while it is open the hash steps to the bottom corner, as it does
+   when a tool is open (h1.scss, editing). */
+body:has(h1 > .h1-form--visible) {
+  #title-md5 {
+    top: unset;
+    left: unset;
+    bottom: var(--page-margin-y);
+    right: var(--page-margin-x);
+  }
+}

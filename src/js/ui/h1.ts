@@ -206,22 +206,40 @@ export function initH1(): void {
   header.addEventListener('pointerdown', notePointer, true);
   changeTitleButton.addEventListener('pointerdown', notePointer, true);
 
+  // Clicking the title selects its text, ready to be typed over: a key or a
+  // mouse at once, a finger on its first tap into the field (the open itself
+  // keeps the keyboard down). A click on the title while it is open selects again.
+  let selectOnTap = false;
+  const selectAll = () => input.setSelectionRange(0, input.value.length);
+
   function showForm(): void {
-    if (isEditing) return;
+    if (isEditing) {
+      input.focus();
+      selectAll();
+      return;
+    }
     isEditing = true;
     input.value = titleText;
     form.classList.remove('h1-form--hidden');
     form.classList.add('h1-form--visible');
-    if (lastPointer !== 'touch') {
+    selectOnTap = lastPointer === 'touch';
+    if (!selectOnTap) {
       input.focus();
-      input.setSelectionRange(0, input.value.length);
+      selectAll();
     }
     document.addEventListener('click', outsideClickHandler);
   }
 
+  input.addEventListener('click', () => {
+    if (!selectOnTap) return;
+    selectOnTap = false;
+    selectAll();
+  });
+
   function hideForm(focus = true): void {
     if (!isEditing) return;
     isEditing = false;
+    selectOnTap = false;
     form.classList.remove('h1-form--visible');
     form.classList.add('h1-form--hidden');
     sideEffects.doFocusH1After = true;
