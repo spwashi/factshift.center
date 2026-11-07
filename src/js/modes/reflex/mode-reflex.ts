@@ -1,4 +1,5 @@
 import { getDragMode, toggleDragMode } from "../../simulation/nodes/drag-mode";
+import { getTapMode, toggleTapMode } from "../../simulation/nodes/tap-mode";
 import { sayNearHandle } from "../../ui/handle-said";
 import { setLastTool } from "../../ui/focal-actions";
 import { setDocumentMode } from "../index";
@@ -579,6 +580,14 @@ export function initializeReflexMode(): void {
                  toggleDragMode();
                },
                () => getDragMode(),
+             ],
+             // What a tap on a node does: selects it, or names it (tap-mode.ts).
+             [
+               'tap',
+               () => {
+                 toggleTapMode();
+               },
+               () => getTapMode(),
              ],
            ]
   };

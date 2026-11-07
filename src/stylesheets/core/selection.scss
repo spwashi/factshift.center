@@ -155,3 +155,15 @@ g.node-group .node-label * {
     transition: none;
   }
 }
+
+// A free node carried over a word of the line goes into its [mode] (free-drop.ts).
+g.node-group[data-link-target="into"] circle {
+  stroke: var(--accent-color-main);
+  stroke-width: 4px;
+  stroke-dasharray: 1 3;
+}
+// In names (tap-mode.ts) every title reads as one to type in.
+body[data-tap-mode="names"] g.node-group > g.node-label text {
+  text-decoration: underline dotted;
+  cursor: text;
+}

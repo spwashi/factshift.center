@@ -1,7 +1,10 @@
 // Names typed where they belong. ↑ from the lens adds a node named in place;
 // a double-tap renames a node; a spawned slot opens with its placeholder (·)
 // ready to fill. A node that is part of the held line is renamed in the line
-// itself (held-line.ts), so the title, the reading and the anatomy follow.
+// itself (held-line.ts), so the title, the reading and the anatomy follow,
+// and its editor holds its whole composition: a part written water{rain}
+// opens as water{rain}, from its word too. Tab and Shift+Tab settle and walk to
+// the next or the previous title; in names (tap-mode.ts) Enter walks on too.
 import { quickAddNode } from "./sketch";
 import { svgPoint } from "./selection";
 import { removeNodeFromCollection } from "./nodes/management/mutation";
@@ -15,7 +18,11 @@ export const PLACEHOLDER = "·";
 
 /** A one-line field at a point; it settles with the typed value, or null on Escape. */
 export function openNameEditor(
-  { x, y, value = '', label = 'Name', onSettle }: { x: number; y: number; value?: string; label?: string; onSettle: (value: string | null) => void },
+  { x, y, value = '', label = 'Name', onSettle, step, walk = false }: {
+    x: number; y: number; value?: string; label?: string; onSettle: (value: string | null) => void;
+    /** Walk to another title once this one settles: Tab (+1), Shift+Tab (-1), and Enter when walking. */
+    step?: (by: 1 | -1) => void; walk?: boolean;
+  },
 ): void {
   document.querySelector("#node-name-editor")?.remove();
   const input = document.body.appendChild(document.createElement("input"));
@@ -42,6 +49,11 @@ export function openNameEditor(
     if (event.key === "Enter") {
       event.preventDefault();
       settle(input.value.trim());
+      if (walk) step?.(1);
+    } else if (event.key === "Tab" && step) {
+      event.preventDefault();
+      settle(input.value.trim());
+      step(event.shiftKey ? -1 : 1);
     } else if (event.key === "Escape") {
       event.preventDefault();
       settle(null);
@@ -72,16 +84,79 @@ export function writeSlot(segments: string[], value: string): void {
   if (next !== getHeldLine()) setHeldLine(next);
 }
 
-/** Rename a node where it is; a node of the held line is renamed in the line. */
-export function renameNode(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
+/**
+ * A node of the line's whole composition, and the place to write it back: a
+ * part or a nested expression's word is its whole term (water{rain}); the
+ * line's own word, its scene, concept and charge are their slots.
+ */
+function compositionOf(node: FactshiftSimulationNode): { segments: string[]; value: string } | null {
+  const line = getHeldLine();
+  if (!line || !isLineNode(node)) return null;
+  const segments = segmentsOf(node.id);
+  const term = segments.at(-1) === "word" && segments.length > 1 && /^part\d+$/.test(segments.at(-2) ?? "")
+    ? segments.slice(0, -1)
+    : segments;
+  const last = term.at(-1) ?? "";
+  let value: string | null = null;
+  editLine(line, [...term.slice(0, -1), ""], (_target, slots, parts) => {
+    const part = /^part(\d+)$/.exec(last);
+    if (part) value = parts[Number(part[1])] ?? null;
+    else if (last === "word" || last === "scene" || last === "concept" || last === "charge") value = slots[last] ?? null;
+  });
+  return value === null ? null : { segments: term, value };
+}
+
+// Titles in reading order: the line's charge, word, parts, scene and concept
+// (each nested term in its place), then every other node as the canvas holds them.
+const RANK: Record<string, number> = { charge: 0, word: 1, scene: 3, concept: 4 };
+const keyOf = (id: unknown): number[] => segmentsOf(id).flatMap(segment => {
+  const part = /^part(\d+)$/.exec(segment);
+  return part ? [2, Number(part[1])] : [RANK[segment] ?? 5, 0];
+});
+function titlesInOrder(): FactshiftSimulationNode[] {
+  const nodes = getNodeCollection();
+  const line = nodes.filter(isLineNode).sort((a, b) => {
+    const ka = keyOf(a.id);
+    const kb = keyOf(b.id);
+    for (let i = 0; i < Math.max(ka.length, kb.length); i += 1) {
+      const gap = (ka[i] ?? -1) - (kb[i] ?? -1);
+      if (gap) return gap;
+    }
+    return 0;
+  });
+  return [...line, ...nodes.filter(each => !isLineNode(each))];
+}
+
+/** Open the title that comes before or after this node's, once the canvas has redrawn. */
+function walkFrom(node: FactshiftSimulationNode, by: 1 | -1, walk: boolean): void {
+  requestAnimationFrame(() => {
+    const titles = titlesInOrder();
+    if (!titles.length) return;
+    const at = titles.findIndex(each => String(each.id) === String(node.id));
+    const next = titles[((at < 0 ? (by > 0 ? -1 : 0) : at) + by + titles.length) % titles.length];
+    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(next.id ?? ""))}"]`)?.getBoundingClientRect();
+    if (box) renameNode(next, { x: box.left + box.width / 2, y: box.top }, { walk });
+  });
+}
+
+/** Rename a node where it is; a node of the held line is renamed in the line, its whole composition at hand. */
+export function renameNode(node: FactshiftSimulationNode, at: { x: number; y: number }, { walk = false }: { walk?: boolean } = {}): void {
   const current = String(node.name ?? "");
+  const composed = compositionOf(node);
   openNameEditor({
     x: at.x,
     y: at.y,
-    value: current === PLACEHOLDER ? "" : bare(current),
+    value: composed ? (composed.value === PLACEHOLDER ? "" : composed.value) : current === PLACEHOLDER ? "" : bare(current),
     label: `Rename ${current}`,
+    walk,
+    step: (by) => walkFrom(node, by, walk),
     onSettle: (value) => {
       if (value === null) return;
+      if (composed) {
+        if (value === composed.value) return;
+        writeSlot(composed.segments, value || (composed.segments.at(-1) === "word" ? PLACEHOLDER : value));
+        return;
+      }
       if (isLineNode(node)) {
         writeSlot(segmentsOf(node.id), value || (segmentsOf(node.id).at(-1) === "word" ? PLACEHOLDER : value));
         return;

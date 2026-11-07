@@ -1,6 +1,8 @@
 import { playOperatorOnce } from "../operator-tap";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
 import { getDragMode } from "../drag-mode";
+import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
+import { getTapMode } from "../tap-mode";
 import { drag, type D3DragEvent } from "d3";
 
 import { CLICKED_NODES } from "../../../modes/spw/commands/clicked";
@@ -278,6 +280,14 @@ export function handleCircleInteraction(
   // several builds a selection, and a tap on empty canvas clears it. A hold
   // opens the node's verbs; a tool in hand makes the tap use it.
   if (!superpower.name && (!isKeyboardEvent(event) || event.key === ' ')) {
+    // In names (tap-mode.ts), a tap opens the node's title at once.
+    if (getTapMode() === 'names') {
+      cancelRuntimeCard();
+      const box = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect()
+        ?? document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id ?? ''))}"]`)?.getBoundingClientRect();
+      if (box) renameNode(node, { x: box.left + box.width / 2, y: box.top }, { walk: true });
+      return;
+    }
     const now = performance.now();
     if (!isKeyboardEvent(event) && lastTap.id === node.id && now - lastTap.time < DOUBLE_TAP_MS) {
       // A double-tap renames: undo the first tap's selection, then name it.
@@ -429,7 +439,7 @@ export function createCircleDragBehavior() {
           dragGroup?.setAttribute('data-dragging', '');
           // A top-level part, scene or concept in hand potentiates the slots
           // its line has not filled: they show, to be dropped into.
-          if (/^(part\d+|scene|concept)$/.test(segmentsOf(node.id).join(':')) && String(node.id).startsWith('anatomy:')) {
+          if ((/^(part\d+|scene|concept)$/.test(segmentsOf(node.id).join(':')) && String(node.id).startsWith('anatomy:')) || isFreeForLine(node)) {
             document.body.dataset.lineDrag = '';
           }
           // In hand: it neither repels nor shoves what it is brought to.
@@ -476,6 +486,9 @@ export function createCircleDragBehavior() {
             const sources = isNodeSelected(node) ? getSelectedNodes() : [node];
             const unlink = targetNode && sources.filter(source => source !== targetNode).every(source => linkBetween(source, targetNode));
             linkGroup.setAttribute('data-link-target', unlink ? 'unlink' : 'link');
+            // A free node over a word of the line goes into its [mode] (free-drop.ts).
+            const into = freeTargetKind(node, linkGroup);
+            if (into) linkGroup.setAttribute('data-link-target', into);
           }
         }
 
@@ -530,6 +543,11 @@ export function createCircleDragBehavior() {
         linkGroup?.removeAttribute('data-link-target');
         linkGroup = null;
         const target = targetId ? getAllNodes().find((each) => String(each.id) === targetId) : undefined;
+        if (moved && target && dropFreeOnWord(node, target)) {
+          restoreSimulationAfterInteraction();
+          delete node.ondrag;
+          return;
+        }
         if (moved && target) {
           const sources = isNodeSelected(node) ? getSelectedNodes() : [node];
           // A link is drawn, not a move: the dragged node springs back, and
@@ -554,6 +572,12 @@ export function createCircleDragBehavior() {
         // Let go inside one of its expression's containers, a node of the held
         // line changes the line (anatomy-drop.ts).
         if (moved && getDragMode() === 'links' && dropIntoLine(node, { x: _event.x, y: _event.y })) {
+          restoreSimulationAfterInteraction();
+          delete node.ondrag;
+          return;
+        }
+        // A free node let go in a body, a scene or a concept joins the line there.
+        if (moved && getDragMode() === 'links' && dropFreeIntoLine(node, { x: _event.x, y: _event.y })) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;

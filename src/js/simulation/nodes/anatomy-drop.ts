@@ -13,7 +13,7 @@ type Role = "definition" | "scene" | "concept";
 const roleOfNode = (head: string): Role | null =>
   /^part\d+$/.test(head) ? "definition" : head === "scene" ? "scene" : head === "concept" ? "concept" : null;
 
-function regionAt(x: number, y: number): { path: string; role: Role; region: FactshiftRegion } | null {
+export function regionAt(x: number, y: number): { path: string; role: Role; region: FactshiftRegion } | null {
   const regions = (ensureSpwashiInterface().regions ?? []) as FactshiftRegion[];
   const holding = regions
     .filter(region => region.id.startsWith("anatomy") && x >= region.x && x <= region.x + region.width && y >= region.y && y <= region.y + region.height)
