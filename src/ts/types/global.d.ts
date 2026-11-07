@@ -213,6 +213,8 @@ export interface FactshiftRegion {
   height: number
   fill?: string
   stroke?: string
+  /** Laid out by the map, not by a hand: no resize corner, no drag (file-map.ts). */
+  fixed?: boolean
   effects: FactshiftRegionEffects
   /** The node this region belongs to (a word's { } definition): one line ties them */
   heldBy?: string

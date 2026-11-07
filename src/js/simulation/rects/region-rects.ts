@@ -38,7 +38,8 @@ export function updateRegionRects(
         const group = enter.append('g')
           .classed('region-group', true)
           .classed('region-empty', d => Boolean(d.empty))
-          .classed('region-outline', d => Boolean(d.outline));
+          .classed('region-outline', d => Boolean(d.outline))
+          .classed('region-fixed', d => Boolean(d.fixed));
 
         group.append('rect')
           .attr('x', d => d.x)
@@ -99,6 +100,8 @@ export function updateRegionRects(
         let moved = false;
         group.call(
           drag<SVGGElement, FactshiftRegion>()
+            // A region the map lays out stays where it is laid.
+            .filter((event, d) => !d.fixed && !event.button)
             .on('start', () => {
               moved = false;
             })
@@ -117,7 +120,8 @@ export function updateRegionRects(
       update => {
         update
           .classed('region-empty', d => Boolean(d.empty))
-          .classed('region-outline', d => Boolean(d.outline));
+          .classed('region-outline', d => Boolean(d.outline))
+          .classed('region-fixed', d => Boolean(d.fixed));
         update.select('rect')
           .attr('x', d => d.x)
           .attr('y', d => d.y)

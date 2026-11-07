@@ -80,11 +80,11 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
     const y = margin + Math.floor(index / cols) * cellH;
     const previous = entries[index - 1];
     const title = `${frame && previous?.frame !== frame ? `#>${frame} · ` : ""}${headOf(line)}`;
-    regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {} });
+    regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {}, fixed: true });
     const anatomy = lineAnatomy(line, { x: x + 12, y: y + 22, w: cellW - 24, h: cellH - 34 }, `world:L${index}`, depth);
     nodes.push(...anatomy.nodes);
     links.push(...anatomy.links);
-    regions.push(...anatomy.regions.filter(region => !(region as { empty?: boolean }).empty));
+    regions.push(...anatomy.regions.filter(region => !(region as { empty?: boolean }).empty).map(region => ({ ...region, fixed: true })));
   });
   const kept = getNodeCollection().filter(node => !isMapId(node.id) && !String(node.kind ?? "").includes("anatomy"));
   replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
@@ -147,7 +147,7 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
     const y = margin + Math.floor(at / cols) * cellH + 8;
     const w = cellW - 16;
     const h = cellH - 16;
-    regions.push({ id: `map-cluster:${at}`, title: `${key} · ${members.length}`, x, y, width: w, height: h, effects: { gravityStrength: 0.03, friction: 0.9 } });
+    regions.push({ id: `map-cluster:${at}`, title: `${key} · ${members.length}`, x, y, width: w, height: h, effects: { gravityStrength: 0.03, friction: 0.9 }, fixed: true });
     members.forEach((member, step) => {
       // A small ring in the region's middle, so the lines settle apart.
       const angle = (2 * Math.PI * step) / Math.max(members.length, 1);

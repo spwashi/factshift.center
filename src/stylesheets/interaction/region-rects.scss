@@ -39,3 +39,9 @@ body[data-line-drag] .region-group.region-empty {
     display: none;
   }
 }
+
+// A region the map lays out (file-map.ts) has no corner and does not move.
+.region-group.region-fixed {
+  rect { cursor: default; }
+  .region-resize { display: none; }
+}
