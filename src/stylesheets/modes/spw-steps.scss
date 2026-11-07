@@ -51,3 +51,59 @@
 #spw-container [data-role=spw-prompt-status][data-preview] {
   color: color-mix(in srgb, var(--mainmenu-text-color) 62%, transparent);
 }
+
+/* The thread of lines held, newest first (spw-talk.ts): folded to one row
+   until opened; a row holds its line, + adds it to the held line, ↗ opens it
+   in spw.quest. */
+#spw-container #spw-talk {
+  grid-column: 1 / -1;
+  font: .78rem/1.35 monospace;
+  color: color-mix(in srgb, var(--mainmenu-text-color) 70%, transparent);
+  summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    span::before { content: "▸ "; }
+  }
+  &[open] summary span::before { content: "▾ "; }
+  button {
+    margin: 0;
+    padding: .15rem .45rem;
+    border: thin solid color-mix(in srgb, var(--standard-outline) 45%, transparent);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  ol {
+    display: grid;
+    gap: .2rem;
+    max-height: 10rem;
+    overflow-y: auto;
+    margin: .35rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: .2rem;
+    &[aria-current="true"] button:first-child { border-color: var(--accent-color-main); color: var(--mainmenu-text-color); }
+  }
+  li button:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+    min-width: 0;
+    text-align: start;
+    code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-ligatures: none; }
+    span { opacity: .6; white-space: nowrap; }
+  }
+}
+@media (pointer: coarse) {
+  #spw-container #spw-talk button { min-height: 36px; }
+}

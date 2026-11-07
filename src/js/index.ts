@@ -4,6 +4,7 @@ import { initTitleLayout } from "./ui/title-layout";
 import { initFrameRefresh } from "./ui/frame-refresh";
 import { initHashGestures } from "./ui/hash-gestures";
 import { initSpwInterpret } from "./modes/spw/spw-interpret";
+import { initSpwTalk } from "./modes/spw/spw-talk";
 import {initUi} from "./init/ui";
 import {initRoot} from "./init/root";
 import {initSvgEvents} from "./simulation/events";
@@ -76,6 +77,8 @@ export async function app(): Promise<void> {
 
   // progressive enhancement
   initUi(getSpwashiInitialMode());
+  // The thread of lines held, files loaded and scripts linked here (spw-talk.ts).
+  initSpwTalk();
   initWebSocketContainer();
   initTimelineControls();
 
