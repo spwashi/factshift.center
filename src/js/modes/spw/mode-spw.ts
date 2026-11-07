@@ -212,14 +212,16 @@ export function initializeSpwParseField(): void {
   renderSpwSelectionContext(getSelectedNodes());
   defaultSpwPromptStatus();
   initRuntimeTraceToggle();
-  button.onclick = () => {
+  // A run sets the mode its line names (none for most, which closes the
+  // window); an operator's run keeps the window open for the next key.
+  const runPrompt = (keepOpen = false): void => {
     const spwashi = ensureSpwashiInterface();
     const {
       nextDocumentMode,
       runtimeSource,
       valueStrings,
     } = processSpwInput(spwInput.value) as SpwInputResult;
-    setDocumentMode(nextDocumentMode, false);
+    if (!(keepOpen && !nextDocumentMode)) setDocumentMode(nextDocumentMode, false);
     spwInput.value    = valueStrings.join('\n');
     const textToParse = runtimeSource;
     setSpwashiItem('parameters.spw-parse-field', textToParse);
@@ -294,11 +296,12 @@ export function initializeSpwParseField(): void {
     initFocalSquare();
     focusSpwParseField();
   };
+  button.onclick = () => runPrompt();
   // Actualizing an operator writes its line into the prompt and runs it, so it is
   // held on the canvas as any run is; the status keeps the * receipt in front.
   initSpwOperatorField(spwInput, (line, receipt) => {
     spwInput.value = line;
-    button.click();
+    runPrompt(true);
     setSpwPromptStatus(`${receipt} · ${getSpwPromptStatus()?.textContent || 'on the canvas'}`);
   });
 }

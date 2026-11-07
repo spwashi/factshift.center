@@ -1,32 +1,24 @@
-// The operators as a field with a slider across it, as on spw.quest's /pivot.
-// It opens from the line's front mark, a handle in the prompt's gutter where
-// an operator goes. Scrubbing primes the line each operator would make of the
-// prompt's line, shown before anything moves; Enter, a second tap on the same
-// sigil, or use actualizes it. The line is then held on the canvas as a run
-// holds it, the status keeps a * receipt (INTERACTION.md's primed and
-// actualized pair), and the field closes back to the line.
+// The operators as a row of keys under the line, the row itself the slider.
+// One rule for every hand: a key primes (the line it would make shows in the
+// line's box under its text, and the front mark turns to it), and the primed key
+// pressed again actualizes it. A mouse primes by hovering, so one click acts;
+// a finger taps twice, or slides along the row to prime each key it crosses;
+// keys step with the arrows and act with Enter. Holding a key plays its
+// operator on the word's node for as long as it is held. The key of the mark
+// the line already has primes letting it go. Actualizing holds the line on
+// the canvas as a run does, with a * receipt, and the window stays open for
+// the next key (INTERACTION.md's primed and actualized pair).
 import { editLine, readLineSlots } from "./line-slots";
-import { getHeldLine } from "./held-line";
+import { getHeldLine, onHeldLine } from "./held-line";
+import { OPERATORS } from "./operators";
 
-/** The twelve, in spw.quest's guide order, with the guide's words for each. */
-export const OPERATORS = [
-  { sigil: "~", name: "potential", reads: "Keep a path open without taking it." },
-  { sigil: "?", name: "wonder", reads: "Open a question you can close again." },
-  { sigil: "!", name: "action", reads: "Commit a move so its consequence can be seen." },
-  { sigil: "*", name: "value", reads: "Mark what carries weight here." },
-  { sigil: ".", name: "ground", reads: "Come back to the local default." },
-  { sigil: "^", name: "ascension", reads: "Lift parts into one relation you can inspect." },
-  { sigil: "#", name: "vibration", reads: "Name a structure so it can be found again." },
-  { sigil: "@", name: "perspective", reads: "Say who is looking, and from where." },
-  { sigil: "&", name: "subject", reads: "Name what the relation is about." },
-  { sigil: "=", name: "configuration", reads: "Keep this here, under this name." },
-  { sigil: "%", name: "measure", reads: "Compare, weigh, or level the field." },
-  { sigil: "$", name: "substrate", reads: "Name what carries the charge: time, money, memory, attention." },
-] as const;
+export { OPERATORS };
+
 
 const MARKS = /^[~?!*.^#@&=%$]+/;
+const HOLD_MS = 320;
 
-/** The line with this operator in front of its word, replacing a mark already there; null for a frame or a line with no word. */
+/** The line with this operator in front of its word ("" lets a mark go), replacing a mark already there; null for a frame or a line with no word. */
 export function withFrontMark(line: string, sigil: string): string | null {
   const source = line.trim();
   if (!source || source.startsWith("#>")) return null;
@@ -44,121 +36,209 @@ function markIndex(line: string): number {
   return OPERATORS.findIndex(op => op.sigil === mark);
 }
 
+/** The held line's word on the canvas: the outermost word node. */
+function wordNode(): SVGGElement | null {
+  const words = [...document.querySelectorAll<SVGGElement>('g.node-group[data-node-kind="anatomy + word"]')];
+  return words.sort((a, b) => (a.dataset.nodeId ?? "").length - (b.dataset.nodeId ?? "").length)[0] ?? null;
+}
+
 export function initSpwOperatorField(
   field: HTMLInputElement | HTMLTextAreaElement,
   actualize: (line: string, receipt: string) => void,
 ): void {
   const root = document.querySelector<HTMLElement>("[data-role=spw-operator-field]");
-  const slider = root?.querySelector<HTMLInputElement>("[data-role=spw-operator-slider]");
-  const ticks = root?.querySelector<HTMLOListElement>("[data-role=spw-operator-ticks]");
-  const primed = root?.querySelector<HTMLOutputElement>("[data-role=spw-operator-primed]");
-  const go = root?.querySelector<HTMLButtonElement>("[data-action=spw-operator-actualize]");
+  const row = root?.querySelector<HTMLElement>("[data-role=spw-operator-keys]");
+  const go = document.querySelector<HTMLButtonElement>("[data-action=spw-operator-actualize]");
+  const said = go?.querySelector<HTMLElement>("[data-role=spw-operator-said]");
+  const shown = go?.querySelector<HTMLElement>("[data-role=spw-operator-line]");
   const front = document.querySelector<HTMLButtonElement>("[data-action=spw-operator-open]");
-  if (!root || !slider || !ticks || !primed || !go || !front) return;
+  if (!root || !row || !go || !said || !shown || !front) return;
 
-  slider.min = "0";
-  slider.max = String(OPERATORS.length - 1);
-  const tickButtons = OPERATORS.map((op, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = op.sigil;
-    button.title = `${op.name}: ${op.reads}`;
-    button.setAttribute("aria-label", op.name);
-    button.dataset.index = String(index);
-    return button;
+  const keys = OPERATORS.map((op, index) => {
+    const key = document.createElement("button");
+    key.type = "button";
+    key.textContent = op.sigil;
+    key.title = `${op.name}: ${op.reads}`;
+    key.setAttribute("aria-label", op.name);
+    key.dataset.index = String(index);
+    key.tabIndex = index === 0 ? 0 : -1;
+    return key;
   });
-  ticks.replaceChildren(...tickButtons.map(button => {
-    const item = document.createElement("li");
-    item.append(button);
-    return item;
-  }));
+  row.replaceChildren(...keys);
 
-  // The first line of the prompt, or the line held on the canvas when the prompt is empty.
+  // The prompt follows the line on the canvas while it still says what the canvas holds.
+  if (!field.value.trim() && getHeldLine()) {
+    field.value = getHeldLine();
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  onHeldLine((line, before) => {
+    const text = field.value.trim();
+    if (document.activeElement !== field && (!text || text === before.trim())) {
+      field.value = line;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+
   const source = (): string => field.value.split("\n").map(each => each.trim()).find(Boolean) || getHeldLine();
-  let isPrimed = false;
+  let primed: number | null = null;
+  let byHover = false;
   let next: string | null = null;
-
-  const open = (on: boolean): void => {
-    root.hidden = !on;
-    front.setAttribute("aria-expanded", String(on));
-    if (!on) isPrimed = false;
-  };
 
   const render = (): void => {
     const line = source();
     const markable = withFrontMark(line, OPERATORS[0].sigil) !== null;
-    const at = markIndex(line);
-    if (!isPrimed && at >= 0) slider.value = String(at);
-    const op = OPERATORS[Number(slider.value)];
-    next = isPrimed && markable ? withFrontMark(line, op.sigil) : null;
-    // The front mark: the line's own operator, the primed one while the field is open, or a ring where one would go.
-    front.textContent = next ? op.sigil : at >= 0 ? OPERATORS[at].sigil : "\u25CC";
-    front.dataset.marked = String(at >= 0);
-    front.disabled = !markable;
-    front.setAttribute("aria-label", at >= 0 ? `Operator before the word: ${OPERATORS[at].name}` : "Operator before the word");
-    if (!markable && !root.hidden) open(false);
-    slider.setAttribute("aria-valuetext", isPrimed ? `${op.sigil} ${op.name}` : "none primed");
-    tickButtons.forEach((button, index) => {
-      button.setAttribute("aria-pressed", String(isPrimed && index === Number(slider.value)));
+    const at = markable ? markIndex(line) : -1;
+    if (!markable) primed = null;
+    const op = primed === null ? null : OPERATORS[primed];
+    const lettingGo = primed !== null && primed === at;
+    next = op ? withFrontMark(line, lettingGo ? "" : op.sigil) : null;
+
+    keys.forEach((key, index) => {
+      key.disabled = !markable;
+      key.setAttribute("aria-pressed", String(index === primed));
+      key.dataset.current = String(index === at);
     });
+    front.textContent = op && next && !lettingGo ? op.sigil : at >= 0 ? OPERATORS[at].sigil : "◌";
+    front.dataset.marked = String(at >= 0);
+    front.dataset.primed = String(Boolean(next));
+    front.disabled = !markable;
     root.dataset.primed = String(Boolean(next));
+
     go.disabled = !next;
-    if (!next) {
-      primed.replaceChildren();
-      return;
+    if (next && op) {
+      said.textContent = lettingGo ? `let go of ${op.sigil} ${op.name}` : `${op.sigil} ${op.name} · ${op.reads.toLowerCase()}`;
+      shown.textContent = next;
+      go.setAttribute("aria-label", `Use ${next}`);
+    } else {
+      // At rest the preview is gone: the key's underline and the front mark say the line's own mark.
+      said.textContent = "";
+      shown.textContent = "";
+      go.removeAttribute("aria-label");
     }
-    const head = document.createElement("span");
-    head.textContent = `${op.sigil} ${op.name} · ${op.reads.toLowerCase()}`;
-    const code = document.createElement("code");
-    code.textContent = next;
-    primed.replaceChildren(head, code);
+  };
+
+  const prime = (index: number | null, hover = false): void => {
+    primed = index;
+    byHover = hover;
+    render();
   };
 
   const fire = (): void => {
-    if (!next) return;
-    const op = OPERATORS[Number(slider.value)];
+    if (!next || primed === null) return;
+    const op = OPERATORS[primed];
+    const lettingGo = primed === markIndex(source());
     const line = next;
-    open(false);
-    actualize(line, `* ${op.sigil} ${op.name}`);
+    primed = null;
+    actualize(line, lettingGo ? `* ${op.sigil} let go` : `* ${op.sigil} ${op.name}`);
     render();
   };
 
-  slider.addEventListener("input", () => {
-    isPrimed = true;
-    render();
+  // Holding a key plays its operator on the word's node until it is let go.
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let played = false;
+  let playing = false;
+  const play = (index: number | null): void => {
+    const node = wordNode();
+    playing = index !== null;
+    if (!node) return;
+    if (index === null) delete node.dataset.operatorPlay;
+    else node.dataset.operatorPlay = OPERATORS[index].name;
+  };
+
+  let pressed: number | null = null;
+  const keyAt = (x: number, y: number): number | null => {
+    const key = document.elementFromPoint(x, y)?.closest<HTMLButtonElement>("button");
+    return key && key.parentElement === row && !key.disabled ? Number(key.dataset.index) : null;
+  };
+
+  row.addEventListener("pointerdown", event => {
+    const index = keyAt(event.clientX, event.clientY);
+    if (index === null) return;
+    pressed = index;
+    played = false;
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      played = true;
+      prime(pressed);
+      play(pressed);
+    }, HOLD_MS);
   });
-  slider.addEventListener("keydown", event => {
-    if (event.key === "Enter" && next) {
-      event.preventDefault();
-      fire();
-    }
-  });
-  tickButtons.forEach((button, index) => button.addEventListener("click", () => {
-    // A second tap on the primed sigil actualizes it; any other primes.
-    if (isPrimed && Number(slider.value) === index) {
-      fire();
+  row.addEventListener("pointermove", event => {
+    const index = keyAt(event.clientX, event.clientY);
+    if (event.pointerType === "mouse" && !event.buttons) {
+      // A mouse primes what it hovers, so one click acts.
+      if (index !== null && index !== primed) prime(index, true);
       return;
     }
-    slider.value = String(index);
-    isPrimed = true;
-    render();
-  }));
+    // A press slid along the row primes each key it crosses, and plays it while held.
+    if (pressed === null || index === null || index === pressed) return;
+    pressed = index;
+    clearTimeout(holdTimer);
+    played = true;
+    prime(index);
+    if (playing) play(index);
+  });
+  const lift = (): void => {
+    clearTimeout(holdTimer);
+    if (playing) play(null);
+    pressed = null;
+  };
+  row.addEventListener("pointerup", lift);
+  row.addEventListener("pointercancel", lift);
+  row.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse" && byHover && pressed === null) prime(null);
+  });
+
+  row.addEventListener("click", event => {
+    const key = (event.target as Element | null)?.closest<HTMLButtonElement>("button");
+    if (!key || key.parentElement !== row || key.disabled) return;
+    // A hold or a slide primed already; its release is not a press.
+    if (played) {
+      played = false;
+      return;
+    }
+    const index = Number(key.dataset.index);
+    if (primed === index) fire();
+    else prime(index);
+  });
+
+  row.addEventListener("keydown", event => {
+    const key = (event.target as Element | null)?.closest<HTMLButtonElement>("button");
+    if (!key) return;
+    const index = Number(key.dataset.index);
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    // The row keeps its keys: the canvas's own Enter and arrows (a node's
+    // superpower, a nudge) would otherwise take them from the document.
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (primed === index) fire();
+      else prime(index);
+    } else if (step || event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      event.stopPropagation();
+      const to = event.key === "Home" ? 0 : event.key === "End" ? keys.length - 1 : (index + step + keys.length) % keys.length;
+      keys.forEach((each, at) => (each.tabIndex = at === to ? 0 : -1));
+      keys[to].focus();
+      prime(to);
+    } else if (event.key === "Escape" && primed !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      prime(null);
+    }
+  });
+
   go.addEventListener("click", fire);
   front.addEventListener("click", () => {
-    open(root.hidden);
-    render();
-    if (!root.hidden) slider.focus();
+    // The front mark leads into the row at the line's own mark.
+    const at = markIndex(source());
+    const to = at >= 0 ? at : 0;
+    keys.forEach((each, index) => (each.tabIndex = index === to ? 0 : -1));
+    keys[to].focus();
   });
-  root.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    open(false);
+  field.addEventListener("input", () => {
+    primed = null;
     render();
-    front.focus();
   });
-  field.addEventListener("input", () => render());
-  // The canvas can rewrite the held line while the prompt is empty: read it again on the way in.
-  slider.addEventListener("focus", () => render());
   render();
 }

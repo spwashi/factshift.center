@@ -1,3 +1,4 @@
+import { playOperatorOnce } from "../operator-tap";
 import { drag, type D3DragEvent } from "d3";
 
 import { CLICKED_NODES } from "../../../modes/spw/commands/clicked";
@@ -245,6 +246,7 @@ export function handleCircleInteraction(
   CLICKED_NODES.push(node);
   logMainEvent('clicked: ' + node.id, JSON.stringify(node, null, 3));
   if (!isKeyboardEvent(event)) markGestureFound('node:tap');
+  playOperatorOnce(node);
   node.callbacks?.click?.(event, node);
 
   if (event.defaultPrevented) return;

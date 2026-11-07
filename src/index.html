@@ -119,11 +119,18 @@
                     <button type="button"
                             class="spw-front"
                             data-action="spw-operator-open"
-                            aria-expanded="false"
                             aria-controls="spw-operator-field"
-                            title="Operator before the word">&#9676;</button>
+                            title="The mark before the word">&#9676;</button>
                     <textarea id="spw-parse-field"
                               aria-label="Spw expression input"></textarea>
+                    <!-- The primed line, under the text it would replace: tapping it uses it. -->
+                    <button type="button"
+                            class="spw-primed"
+                            data-action="spw-operator-actualize"
+                            disabled>
+                        <code data-role="spw-operator-line"></code>
+                        <span data-role="spw-operator-said" aria-live="polite"></span>
+                    </button>
                     <button type="button"
                             data-action="clear-spw-prompt"
                             title="Empty the prompt"
@@ -131,21 +138,10 @@
                 </div>
             </div>
             <p id="spw-reading" data-role="spw-reading" aria-label="What the line meets"></p>
-            <div class="spw-operator-field" id="spw-operator-field" data-role="spw-operator-field" data-primed="false" hidden>
-                <input id="spw-operator-slider"
-                       type="range"
-                       min="0" max="11" step="1" value="0"
-                       aria-label="Operator before the word"
-                       aria-describedby="spw-operator-primed"
-                       data-role="spw-operator-slider">
-                <ol data-role="spw-operator-ticks" aria-label="Operators"></ol>
-                <output id="spw-operator-primed"
-                        aria-live="polite"
-                        data-role="spw-operator-primed"></output>
-                <button type="button"
-                        data-action="spw-operator-actualize"
-                        title="Put the line on the canvas (Enter on the slider)"
-                        disabled>use</button>
+            <!-- The operators as keys under the line, the row itself the
+                 slider: a key primes, the primed key acts (operator-field.ts). -->
+            <div class="spw-operator-field" id="spw-operator-field" data-role="spw-operator-field" data-primed="false">
+                <div class="spw-keys" role="group" aria-label="Operators" data-role="spw-operator-keys"></div>
             </div>
             <output id="spw-prime-context"
                     aria-live="polite"

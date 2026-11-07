@@ -9,12 +9,19 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setTitleText } from "../../ui/h1";
 
 let heldLine = '';
+const listeners = new Set<(line: string, before: string) => void>();
 
 export function getHeldLine(): string {
   return heldLine;
 }
 
+/** Follow the held line: called with the new line and the one it replaced. */
+export function onHeldLine(listener: (line: string, before: string) => void): void {
+  listeners.add(listener);
+}
+
 export function setHeldLine(line: string, { project = true, address = true, title = true } = {}): void {
+  const before = heldLine;
   heldLine = line;
   setSpwashiItem('parameters.spw-parse-field', line);
   if (title) {
@@ -34,4 +41,5 @@ export function setHeldLine(line: string, { project = true, address = true, titl
     projectLineAnatomy(line);
     reinitSpwashi();
   }
+  listeners.forEach(listener => listener(line, before));
 }
