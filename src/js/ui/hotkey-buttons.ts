@@ -44,6 +44,20 @@ const keyOf = (option: FactshiftKeystrokeOption, index: number): string =>
 let pressed: { row: string; at: number } | null = null;
 const PRESSED_MS = 700;
 
+/** The rows a =menu line names, in its order; every row when none is kept. */
+export const MENU_ROWS_KEY = 'factshift.menu.rows';
+function ordered<T>(families: Map<string, T>): Array<[string, T]> {
+  let names: string[] = [];
+  try {
+    const kept = JSON.parse(localStorage.getItem(MENU_ROWS_KEY) || '[]');
+    if (Array.isArray(kept)) names = kept.filter((name): name is string => typeof name === 'string');
+  } catch {
+    // Nothing kept, or unreadable: every row, as written.
+  }
+  if (!names.length) return [...families];
+  return names.filter(name => families.has(name)).map(name => [name, families.get(name)!] as [string, T]);
+}
+
 export function initHotkeyButtons(): void {
   const keystrokeOptions = document.querySelector<HTMLElement>('#keystroke-options');
   if (!keystrokeOptions) {
@@ -76,7 +90,8 @@ export function initHotkeyButtons(): void {
       families.get(family)!.push({ option, key: keyOf(option, index) });
     });
 
-  for (const [family, members] of families) {
+  // =menu{forces; interface; save} shows those rows in that order (menuHandler.ts).
+  for (const [family, members] of ordered(families)) {
     const chosen = readChoice(family);
     const at = Math.max(0, members.findIndex(member => member.key === chosen));
     const { option } = members[at];
@@ -134,6 +149,14 @@ export function initHotkeyButtons(): void {
       }
     }
     button.addEventListener('keydown', (event) => {
+      // ↑ and ↓ move between rows; the canvas's own arrows wait.
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        event.stopPropagation();
+        const row = event.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
+        row?.querySelector<HTMLButtonElement>('button[data-part="verb"]')?.focus({ preventScroll: true });
+        return;
+      }
       if (members.length < 2) return;
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
         event.preventDefault();

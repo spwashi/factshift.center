@@ -1,3 +1,4 @@
+import { menuHandler } from "./menuHandler";
 import {addHandler}             from "./addHandler";
 import {atHandler}              from "./atHandler";
 import {
@@ -30,6 +31,7 @@ import {regionHandler}              from "./regionHandler";
 import type {SpwHandlerMap}     from "../types";
 
 export const patternsAndHandlers: SpwHandlerMap = {
+  menu:              menuHandler,
   mode:              modeHandler,
   layer:             layerHandler,
   dimensionalForce:  dimensionalForceHandler,
