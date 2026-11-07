@@ -137,12 +137,18 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
 
 let goIn: ((line: string) => void) | null = null;
 
-/** A tap on a mapped line goes in: the map goes, and the line is held whole. A tap on a cluster frames it; again, back out. */
+/**
+ * A tap on a mapped line goes in: the map goes, and the line is held whole. A
+ * tap on a cluster, or on a held line's own region, frames it with the camera;
+ * a tap on it again comes back out. map → cluster → line → region.
+ */
 export function initFileMap(): void {
   document.addEventListener("click", (event) => {
     const regionGroup = (event.target as Element | null)?.closest?.("g.region-group") as (Element & { __data__?: FactshiftRegion }) | null;
     const region = regionGroup?.__data__;
-    if (region && isMapRegion(region) && feature) {
+    // A map's cluster, or a held line's own region (its body, its scene, a nested body): the next level in.
+    const frameable = region && ((isMapRegion(region) && feature) || (region.id.startsWith("anatomy") && !(region as { empty?: boolean }).empty));
+    if (region && frameable) {
       event.stopImmediatePropagation();
       if (framed === region.id) {
         framed = "";
