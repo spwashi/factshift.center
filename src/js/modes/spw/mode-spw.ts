@@ -50,7 +50,9 @@ let traceShown = (() => {
     return false;
   }
 })();
-const isRuntimeTraceShown = (): boolean => traceShown;
+// A run always holds its line on the canvas; steps show what it did beside
+// the line, in the window (workbench-steps.ts), never in its place.
+const isRuntimeTraceShown = (): boolean => false;
 
 // What run draws, as a two-way switch that names both: the line itself, or
 // the steps the runtime took to read it (its stages and registers as nodes).
@@ -68,7 +70,7 @@ function initRuntimeTraceToggle(): void {
       } catch {
         // A private window keeps nothing; the choice holds for this visit.
       }
-      setSpwPromptStatus(traceShown ? 'run draws its steps' : 'run draws the line');
+      setSpwPromptStatus(traceShown ? 'steps show beside the line' : 'the line alone');
     };
   });
 }
@@ -305,7 +307,8 @@ export function initializeSpwParseField(): void {
     initFocalSquare();
     focusSpwParseField();
   };
-  button.onclick = () => runPrompt();
+  // With steps chosen the window stays open after a run, so its steps can be read.
+  button.onclick = () => runPrompt(traceShown);
   // Actualizing an operator writes its line into the prompt and runs it, so it is
   // held on the canvas as any run is; the status keeps the * receipt in front.
   initSpwOperatorField(spwInput, (line, receipt) => {

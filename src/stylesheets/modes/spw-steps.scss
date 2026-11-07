@@ -1,0 +1,53 @@
+/* What a run did, under the line in the Spw window (workbench-steps.ts):
+   the stages as chips, the events as rows to step through, the registers
+   as a small table, the issues in words. One monospace voice, as the
+   window's. */
+#spw-container #spw-steps {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: .35rem;
+  padding: .45rem 0 .2rem;
+  border-top: thin dashed color-mix(in srgb, var(--standard-outline) 45%, transparent);
+  font: .78rem/1.35 monospace;
+  color: color-mix(in srgb, var(--mainmenu-text-color) 70%, transparent);
+  &[hidden] { display: none; }
+  button {
+    margin: 0;
+    padding: .2rem .45rem;
+    border: thin solid color-mix(in srgb, var(--standard-outline) 45%, transparent);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    &[aria-pressed="true"] {
+      color: var(--mainmenu-text-color);
+      border-color: var(--accent-color-main);
+      box-shadow: inset 2px 0 0 var(--accent-color-main);
+    }
+  }
+  .steps-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    span { color: var(--accent-color-main); }
+  }
+  ol, ul { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+  .steps-events { display: grid; max-height: 9.5rem; overflow-y: auto; }
+  .steps-events button { width: 100%; }
+  .steps-delta, .steps-none { margin: 0; }
+  .steps-registers {
+    border-collapse: collapse;
+    th, td { padding: .1rem .5rem .1rem 0; text-align: start; font-weight: normal; }
+    th { color: var(--mainmenu-text-color); }
+  }
+  .steps-issues { display: grid; color: #e8a0a0; span { color: inherit; opacity: .7; } }
+}
+@media (pointer: coarse) {
+  #spw-container #spw-steps button { min-height: 36px; }
+}
+
+/* What Run will do, said while the prompt changes (spw-interpret.ts), quieter than a receipt. */
+#spw-container [data-role=spw-prompt-status][data-preview] {
+  color: color-mix(in srgb, var(--mainmenu-text-color) 62%, transparent);
+}

@@ -3,6 +3,7 @@ import {initH1} from "./ui/h1";
 import { initTitleLayout } from "./ui/title-layout";
 import { initFrameRefresh } from "./ui/frame-refresh";
 import { initHashGestures } from "./ui/hash-gestures";
+import { initSpwInterpret } from "./modes/spw/spw-interpret";
 import {initUi} from "./init/ui";
 import {initRoot} from "./init/root";
 import {initSvgEvents} from "./simulation/events";
@@ -71,6 +72,7 @@ export async function app(): Promise<void> {
   if (title) initTitleLayout(title);
   initFrameRefresh();
   initHashGestures();
+  initSpwInterpret();
 
   // progressive enhancement
   initUi(getSpwashiInitialMode());

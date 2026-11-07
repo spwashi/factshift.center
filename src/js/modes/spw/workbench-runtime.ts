@@ -1,3 +1,4 @@
+import { showRunSteps } from "./workbench-steps";
 import {
   descriptorForKey,
   precipitateToSpw,
@@ -1368,6 +1369,8 @@ export function renderWorkbenchRuntime(
 ): void {
   writeWorkbenchOutput(summarizeRuntimeRun(run));
   paintDebug();
+  // The run's steps, beside the line in the Spw window (workbench-steps.ts).
+  showRunSteps(run);
 }
 
 /** Take the runtime's trace (its stages and registers as nodes) off the canvas. */
