@@ -1,4 +1,5 @@
 import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
+import { openSiteOnTap, sayTapToOpen } from "../site-nodes";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
 import { getDragMode } from "../drag-mode";
 import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
@@ -300,6 +301,12 @@ export function handleCircleInteraction(
       return;
     }
     lastTap = { id: node.id, time: now };
+    // Already the only node in hand and it names a site: the tap opens the site (site-nodes.ts).
+    if (openSiteOnTap(node)) {
+      cancelRuntimeCard();
+      closeRuntimeCard();
+      return;
+    }
     // Already the only node in hand, and it can be a page: the tap opens it.
     if (canEnter(node) && isNodeSelected(node) && getSelectedNodes().length === 1) {
       cancelRuntimeCard();
@@ -308,8 +315,9 @@ export function handleCircleInteraction(
       return;
     }
     toggleNodeSelection(node);
-    // A marked node does what its operator says (operator-tap.ts).
+    // A marked node does what its operator says (operator-tap.ts); a site's node says it opens.
     actOperatorOnce(node);
+    sayTapToOpen(node);
     // Selected alone, a node of the held line says what the runtime made of it.
     const tapped = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();
     if (tapped && !isKeyboardEvent(event)) runtimeCardAfterTap(node, { x: tapped.left + tapped.width / 2, y: tapped.top });

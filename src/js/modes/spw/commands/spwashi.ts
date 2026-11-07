@@ -1,10 +1,11 @@
 import type {SpwSideEffects} from "../types";
 
 // spwashi grounds the canvas instead of leaving it: it holds one line, the
-// ground mark on spwashi, its lands held in common in its body, here on
-// factshift, and the word settles as ground does once it is drawn
-// (operator-play.scss). The lands' own page is still at /_spwashi@.
-export const SPWASHI_LINE = '.spwashi[lands]{lore, boon, bane, bone, bonk, honk, boof}(factshift)';
+// ground mark on spwashi with its sites held in common in its body, and the
+// word settles as ground does once it is drawn (operator-play.scss). Each
+// site is a link: a second tap on it opens it (site-nodes.ts). honk, bonk and
+// boof .land have expired (the creator, 2026-11-07).
+export const SPWASHI_LINE = '.spwashi{spwashi.com, spw.quest, factshift.center}';
 const SETTLE_MS = 900;
 
 export function runSpwashiCommand(sideEffects: SpwSideEffects): void {
