@@ -12,6 +12,7 @@ import { OPERATORS } from "./operators";
 import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
+import { resetStageView, zoomToBox } from "../../simulation/pinch";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
 export type MapFeature = "operator" | "lens" | "frame";
@@ -23,6 +24,8 @@ const isMapRegion = (region: FactshiftRegion) => region.id.startsWith("map-clust
 const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
 
 let shown: string[] = [];
+// The cluster the camera frames, if any: a tap on its region again comes back out.
+let framed = "";
 let feature: MapFeature | null = null;
 // The line held when the map opened, held again when it is put away.
 let returnTo = "";
@@ -45,8 +48,10 @@ function headOf(line: string): string {
   return head || line;
 }
 
-/** Leave the map: its nodes and its regions go, and the canvas is the line's again. */
+/** Leave the map: its nodes and its regions go, the camera comes back, and the canvas is the line's again. */
 function clearMap(): void {
+  if (framed) resetStageView();
+  framed = "";
   const spwashi = ensureSpwashiInterface();
   replaceNodeCollection(getNodeCollection().filter(node => !isMapId(node.id)));
   spwashi.regions = (spwashi.regions ?? []).filter(region => !isMapRegion(region));
@@ -132,9 +137,22 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
 
 let goIn: ((line: string) => void) | null = null;
 
-/** A tap on a mapped line goes in: the map goes, and the line is held whole. */
+/** A tap on a mapped line goes in: the map goes, and the line is held whole. A tap on a cluster frames it; again, back out. */
 export function initFileMap(): void {
   document.addEventListener("click", (event) => {
+    const regionGroup = (event.target as Element | null)?.closest?.("g.region-group") as (Element & { __data__?: FactshiftRegion }) | null;
+    const region = regionGroup?.__data__;
+    if (region && isMapRegion(region) && feature) {
+      event.stopImmediatePropagation();
+      if (framed === region.id) {
+        framed = "";
+        resetStageView();
+      } else {
+        framed = region.id;
+        zoomToBox(region);
+      }
+      return;
+    }
     const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"]');
     if (!group || !goIn) return;
     const line = shown[Number(group.getAttribute("data-node-id")?.slice(4))];

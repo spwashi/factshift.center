@@ -99,6 +99,46 @@ export function resetStageView(): void {
   refreshKeystrokeStates();
 }
 
+const FRAME_MS = 260;
+let framing = 0;
+
+/**
+ * Frame a box of the canvas (in the canvas's own units) as a camera move: the
+ * box fills the stage with a margin, eased in a quarter second, or at once
+ * when motion is reduced. The first step of fractal zoom: a file map's
+ * cluster, a line's region (file-map.ts).
+ */
+export function zoomToBox(target: { x: number; y: number; width: number; height: number }, pad = 24): void {
+  const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
+  if (!size || !target.width || !target.height) return;
+  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(size.width / (target.width + pad * 2), size.height / (target.height + pad * 2))));
+  const to = {
+    k,
+    x: size.width / 2 - k * (target.x + target.width / 2),
+    y: size.height / 2 - k * (target.y + target.height / 2),
+  };
+  const from = { ...view };
+  cancelAnimationFrame(framing);
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    Object.assign(view, to);
+    applyView();
+    refreshKeystrokeStates();
+    return;
+  }
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / FRAME_MS);
+    const ease = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    view.k = from.k + (to.k - from.k) * ease;
+    view.x = from.x + (to.x - from.x) * ease;
+    view.y = from.y + (to.y - from.y) * ease;
+    applyView();
+    if (t < 1) framing = requestAnimationFrame(step);
+    else refreshKeystrokeStates();
+  };
+  framing = requestAnimationFrame(step);
+}
+
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const clampR = (r: number) => Math.min(MAX_R, Math.max(MIN_R, r));
