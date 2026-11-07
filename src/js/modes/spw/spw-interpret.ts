@@ -55,8 +55,10 @@ export function initSpwInterpret(): void {
       status.dataset.preview = "";
     }, DELAY_MS);
   });
-  // A run's receipt is no preview.
+  // A run's receipt is no preview, and a preview still waiting gives way to it.
   new MutationObserver(() => {
-    if (status.dataset.preview !== undefined && !status.textContent?.startsWith("run ")) delete status.dataset.preview;
+    if (status.textContent?.startsWith("run ")) return;
+    clearTimeout(timer);
+    delete status.dataset.preview;
   }).observe(status, { childList: true, characterData: true, subtree: true });
 }
