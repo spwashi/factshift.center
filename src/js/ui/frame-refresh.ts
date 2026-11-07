@@ -9,6 +9,7 @@
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
+import { canStepLines, keptFrameCount, stepKeptFrames, stepLines } from './hash-gestures';
 
 const PULL = 96;
 
@@ -41,11 +42,15 @@ function show(distance: number | null): void {
 // Along the sides the frame is a thumb's width at most (20px on a phone), and
 // the screen's own edge belongs to the browser (a swipe in from it goes back).
 // So a pull down may also start on the canvas's empty edge, a band inside
-// each side. It claims the touch only once it is plainly a pull down (past a
+// each side, or on the title's box above the canvas. It never captures the
+// pointer and claims the touch only once it is plainly a pull down (past a
 // few pixels, mostly downward), so a tap, a hold or a sideways drag there is
-// the canvas's as before, and a node or a region is never taken.
+// the canvas's or the title's as before: the title's left edge and its pinch
+// stay its own, and the click a pull leaves behind is swallowed.
 const SIDE_BAND = 28;
 const CLAIM = 12;
+const TITLE_EDGE = 24;
+const CLICK_WINDOW_MS = 350;
 
 function initSidePull(): void {
   let start: { id: number; x: number; y: number } | null = null;
@@ -55,14 +60,33 @@ function initSidePull(): void {
     start = null;
     pulling = false;
   };
+  let swallowUntil = 0;
   document.addEventListener('pointerdown', (event) => {
+    // A second finger is a pinch, never a pull.
+    if (start && event.pointerId !== start.id) {
+      stop();
+      return;
+    }
     if (event.pointerType === 'mouse') return;
     const target = event.target as Element | null;
-    if (!target?.closest('svg') || target.closest('g.node-group, g.region-group, button, input, textarea')) return;
     const stage = document.body.getBoundingClientRect();
-    if (event.clientX > stage.left + SIDE_BAND && event.clientX < stage.right - SIDE_BAND) return;
+    const title = target?.closest('h1');
+    if (title) {
+      // The title's box above the canvas, but not its left edge (title-layout.ts) nor its open editor.
+      if (event.clientY >= stage.top || target?.closest('form, input')) return;
+      if (event.clientX - title.getBoundingClientRect().left <= TITLE_EDGE) return;
+    } else {
+      if (!target?.closest('svg') || target.closest('g.node-group, g.region-group, button, input, textarea')) return;
+      if (event.clientX > stage.left + SIDE_BAND && event.clientX < stage.right - SIDE_BAND) return;
+    }
     start = { id: event.pointerId, x: event.clientX, y: event.clientY };
     pulling = false;
+  }, true);
+  window.addEventListener('click', (event) => {
+    if (performance.now() > swallowUntil) return;
+    swallowUntil = 0;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }, true);
   window.addEventListener('pointermove', (event) => {
     if (!start || event.pointerId !== start.id) return;
@@ -80,6 +104,7 @@ function initSidePull(): void {
   window.addEventListener('pointerup', (event) => {
     if (!start || event.pointerId !== start.id) return;
     const far = pulling && pulled >= PULL;
+    if (pulling) swallowUntil = performance.now() + CLICK_WINDOW_MS;
     stop();
     if (far) window.location.reload();
   }, true);
@@ -93,18 +118,18 @@ export function initFrameRefresh(): void {
   const frame = document.documentElement;
   const map: GestureMap = {
     surface: 'frame',
-    // The frame's own touches, and the title's while its editor is closed
-    // and the touch begins above the canvas (a tap there still opens it).
+    // The frame's own touches; the title's box and the canvas's side bands
+    // pull without capture (initSidePull), so the title keeps its own gestures.
     accept: (event) => {
-      const target = event.target as Element | null;
-      const y = event instanceof PointerEvent ? event.clientY : 0;
-      const aboveCanvas = y < document.body.getBoundingClientRect().top;
-      const onTitle = Boolean(target?.closest('h1')) && !target?.closest('input, textarea, .h1-form--visible');
-      if (target !== frame && !(onTitle && aboveCanvas)) return false;
-      startY = y;
+      if (event.target !== frame) return false;
+      startY = event instanceof PointerEvent ? event.clientY : 0;
       return true;
     },
     swipe: {
+      // Across the page's states: the lines it held (as on the hash), and the frames it kept.
+      right: { name: () => (canStepLines(-1) ? 'earlier line' : ''), act: () => stepLines(-1) },
+      left: { name: () => (canStepLines(1) ? 'later line' : ''), act: () => stepLines(1) },
+      up: { name: () => (keptFrameCount() ? 'kept frames' : ''), act: () => stepKeptFrames() },
       down: {
         name: () => 'refresh',
         track: (event) => show(event ? event.clientY - startY : null),

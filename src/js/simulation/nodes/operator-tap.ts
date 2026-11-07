@@ -1,8 +1,24 @@
 // A node whose word carries an operator answers a tap with that operator's
 // motion, once (stylesheets/interaction/operator-play.scss): a wonder tilts,
-// an action beats, a perspective looks outward. What each operator then does
-// to the canvas is the creator's to choose (TOOLS.md, the canvas's ground).
+// an action beats, a perspective looks outward. A tap that selects it also
+// does what the operator says, with a receipt (TOOLS.md, nodes by operator):
+//   .  ground         back to its home (let loose)
+//   =  configuration  kept where it is, or let loose
+//   @  perspective    brought to the center of the stage
+//   *  value          a step heavier
+//   #  vibration      the page kept as a frame named for it
+//   &  subject        selected with everything tied to it
+//   %  measure        its size, ties and charge, said
+//   $  substrate      what it is made of, said
+// ? ! ~ and ^ play their motion only, until the creator chooses their acts.
 import { OPERATORS } from "../../modes/spw/operators";
+import { getLinkCollection } from "../edges/management/collection";
+import { isNodeSelected, toggleNodeSelection } from "../selection";
+import { deriveMass } from "./data/normalize";
+import { reheatSimulationForInteraction } from "../forces";
+import { stageOrigin } from "../../../ts/simulation/forces";
+import { saveFrame } from "../../../ts/stage/frame";
+import { sayNearHandle } from "../../ui/handle-said";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 const BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
@@ -19,4 +35,65 @@ export function playOperatorOnce(node: FactshiftSimulationNode): void {
   timers.set(group, setTimeout(() => {
     delete group.dataset.operatorPlay;
   }, PLAY_MS));
+}
+
+const endId = (end: unknown): string => String(typeof end === "object" && end ? (end as FactshiftSimulationNode).id : end);
+
+/** Do what the node's operator says, once, and say what was done. */
+export function actOperatorOnce(node: FactshiftSimulationNode): void {
+  const sigil = String(node.name ?? "").charAt(0);
+  const name = BY_SIGIL.get(sigil);
+  if (!name) return;
+  // The receipt names the word without its mark, which the receipt leads with.
+  const word = String(node.name).replace(/^[~?!*.^#@&=%$]+/, "") || String(node.name);
+  const ties = getLinkCollection().filter(link => endId(link.source) === String(node.id) || endId(link.target) === String(node.id));
+  switch (sigil) {
+    case ".":
+      node.placed = false;
+      node.fx = undefined;
+      node.fy = undefined;
+      reheatSimulationForInteraction();
+      sayNearHandle(`. ${word} back to ground`);
+      break;
+    case "=":
+      node.placed = !node.placed;
+      node.fx = node.placed ? node.x : undefined;
+      node.fy = node.placed ? node.y : undefined;
+      sayNearHandle(`= ${word} ${node.placed ? "kept here" : "let loose"}`);
+      break;
+    case "@": {
+      const [x, y] = stageOrigin();
+      node.placed = true;
+      node.fx = x;
+      node.fy = y;
+      reheatSimulationForInteraction();
+      sayNearHandle(`@ ${word} at the center`);
+      break;
+    }
+    case "*":
+      node.r = Math.min(160, (node.r ?? 20) * 1.15);
+      node.mass = deriveMass(node.r);
+      reheatSimulationForInteraction();
+      sayNearHandle(`* ${word} heavier · r ${Math.round(node.r)}`);
+      break;
+    case "#":
+      saveFrame(word);
+      sayNearHandle(`# kept as ${word}`);
+      break;
+    case "&": {
+      const tied = ties.map(link => endId(link.source) === String(node.id) ? link.target : link.source)
+        .filter((end): end is FactshiftSimulationNode => typeof end === "object" && end !== null);
+      for (const each of [node, ...tied]) if (!isNodeSelected(each)) toggleNodeSelection(each);
+      sayNearHandle(`& ${word} with ${tied.length} tied`);
+      break;
+    }
+    case "%":
+      sayNearHandle(`% ${word} · r ${Math.round(node.r ?? 0)} · ${ties.length} tie${ties.length === 1 ? "" : "s"} · charge ${Math.round(Number(node.charge ?? 0))}`);
+      break;
+    case "$":
+      sayNearHandle(`$ ${word} · ${String(node.kind ?? "a node")} · ${String(node.id)}`);
+      break;
+    default:
+      break;
+  }
 }

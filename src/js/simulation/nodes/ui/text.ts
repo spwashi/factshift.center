@@ -11,12 +11,45 @@ type TextLineDatum = {
   text: string
 };
 
+// A title sits one gap below its circle and is sized by the node's role, not
+// its radius, so a grown node does not shout and a small one is still read:
+// the line's word 16 (a nested one 13), a part 13, a scene or a concept 12, a
+// charge 11, any other node 11 to 16 by its size. A title set on the node
+// keeps its size, between 10 and 20. A long title ends in an ellipsis unless
+// its node is selected or titles are being named (tap-mode.ts); its whole
+// text is its tooltip.
+const GAP = 4;
+const LONG = 18;
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+function titleSize(node: FactshiftSimulationNode): number {
+  if (node.text?.fontSize) return clamp(node.text.fontSize, 10, 20);
+  const kind = String(node.kind ?? '');
+  const nested = String(node.id ?? '').split(':').length > 2;
+  if (kind.endsWith('+ word')) return nested ? 13 : 16;
+  if (kind.endsWith('+ part')) return 13;
+  if (kind.endsWith('+ scene') || kind.endsWith('+ concept')) return 12;
+  if (kind.endsWith('+ charge')) return 11;
+  return clamp(Math.round((node.r ?? 14) * 0.8), 11, 16);
+}
+
+const showsWhole = (node: FactshiftSimulationNode) =>
+  Boolean(node.selected) || document.body?.dataset.tapMode === 'names';
+
 function getNodeTextLines(node: FactshiftSimulationNode): TextLineDatum[] {
   const text = getNodeText(node);
   if (!text) return [];
-
-  return text.split('\n').map((line, i) => ({ node, i, text: line }));
+  const whole = showsWhole(node);
+  return text.split('\n').map((line, i) => ({
+    node,
+    i,
+    text: whole || line.length <= LONG ? line : `${line.slice(0, LONG - 1)}…`,
+  }));
 }
+
+/** The first line's baseline: one gap below the circle, the size's ascent lower. */
+const titleY = (node: FactshiftSimulationNode) =>
+  (node.y ?? 0) + (node.text?.fy ?? 0) + (node.r ?? 0) + GAP + titleSize(node) * 0.8;
 
 function getNodeHref(node: FactshiftSimulationNode): string | null {
   return node.url ?? null;
@@ -30,15 +63,16 @@ export function makeText(g: NodeGroupSelection) {
 
     const text = a.append('text')
         .attr('x', d => d.x ?? 0)
-        .attr('font-size', d => d.text?.fontSize ?? d.r ?? 0)
+        .attr('font-size', d => titleSize(d))
         .call(createTextDragBehavior());
+    text.append('title').text(d => getNodeText(d) ?? '');
 
     text.selectAll('tspan')
         .data(d => getNodeTextLines(d))
         .join(
             enter => enter.append('tspan')
                 .attr('text-anchor', 'middle')
-                .attr('dy', d => (d.node.r ?? 0) * 2)
+                .attr('dy', d => (d.i ? '1.2em' : 0))
                 .attr('dx', 0)
                 .text(d => d.text),
             update => update
@@ -56,19 +90,16 @@ export function updateNodeTextSvg(g: NodeGroupSelection) {
 
     const text = a.select('text')
         .attr('x', d => (d.x ?? 0) + (d.text?.fx ?? 0))
-        .attr('y', d => (
-          (d.y ?? 0)
-          + (d.text?.fy ?? 0)
-          - (getNodeTextLines(d).length * (d.r ?? 0)) / 2
-        ))
-        .attr('font-size', d => d.text?.fontSize ?? d.r ?? 0);
+        .attr('y', d => titleY(d))
+        .attr('font-size', d => titleSize(d));
+    text.select('title').text(d => getNodeText(d) ?? '');
 
     text.selectAll('tspan')
         .data(d => getNodeTextLines(d))
         .join(
             enter => enter.append('tspan')
                 .attr('text-anchor', 'middle')
-                .attr('dy', d => (d.node.r ?? 0) * 2)
+                .attr('dy', d => (d.i ? '1.2em' : 0))
                 .attr('dx', 0)
                 .text(d => d.text),
             update => update.text(d => d.text),

@@ -11,7 +11,7 @@
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { getHeldLine, onHeldLine, setHeldLine } from '../modes/spw/held-line';
-import { listFrames, saveFrame } from '../../ts/stage/frame';
+import { listFrames, loadFrame, saveFrame } from '../../ts/stage/frame';
 
 const KEY = 'factshift.lines';
 const LIMIT = 16;
@@ -63,7 +63,8 @@ function say(text: string): void {
 const short = (line: string) => (line.length > 34 ? `${line.slice(0, 33)}…` : line);
 const hashText = () => document.querySelector('#title-md5')?.textContent?.trim() || 'this page';
 
-function step(by: number): void {
+/** Step through the lines this browser held: -1 the earlier, +1 the later (the hash's ← →, the frame's). */
+export function stepLines(by: number): void {
   if (!lines.length) {
     say('no lines held yet');
     return;
@@ -103,8 +104,8 @@ export function initHashGestures(): void {
     surface: 'hash',
     tap: () => 'its page',
     swipe: {
-      right: { name: () => (at > 0 ? 'earlier line' : ''), act: () => step(-1) },
-      left: { name: () => (at < lines.length - 1 ? 'later line' : ''), act: () => step(1) },
+      right: { name: () => (at > 0 ? 'earlier line' : ''), act: () => stepLines(-1) },
+      left: { name: () => (at < lines.length - 1 ? 'later line' : ''), act: () => stepLines(1) },
       up: {
         name: () => 'copy link',
         act: () => {
@@ -126,4 +127,24 @@ export function initHashGestures(): void {
   };
   attachGestures(hash, map);
   registerGestureKinds(gestureKinds(map));
+}
+
+/** Whether there is an earlier (-1) or a later (+1) line to step to. */
+export const canStepLines = (by: number): boolean => (by < 0 ? at > 0 : at < lines.length - 1);
+
+// The frames kept under this page's hash (↓ on the hash, # on a node), stepped
+// through in the order they were kept, each restored whole (stage/frame.ts).
+let frameAt = -1;
+export const keptFrameCount = (): number => listFrames().length;
+
+export function stepKeptFrames(): void {
+  const names = listFrames();
+  if (!names.length) {
+    say(`no frames kept under ${hashText()}`);
+    return;
+  }
+  frameAt = (frameAt + 1) % names.length;
+  loadFrame(names[frameAt]);
+  const name = names[frameAt].startsWith('kept ') ? 'kept' : names[frameAt];
+  say(`↑ ${short(name)} · frame ${frameAt + 1} of ${names.length}`);
 }

@@ -1,4 +1,4 @@
-import { playOperatorOnce } from "../operator-tap";
+import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
 import { getDragMode } from "../drag-mode";
 import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
@@ -308,6 +308,8 @@ export function handleCircleInteraction(
       return;
     }
     toggleNodeSelection(node);
+    // A marked node does what its operator says (operator-tap.ts).
+    actOperatorOnce(node);
     // Selected alone, a node of the held line says what the runtime made of it.
     const tapped = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();
     if (tapped && !isKeyboardEvent(event)) runtimeCardAfterTap(node, { x: tapped.left + tapped.width / 2, y: tapped.top });
