@@ -164,6 +164,12 @@ function boundingBoxForce(
     const y = node.y ?? 0
     const mass = node.mass ?? 1
 
+    // A placed node stays where a hand put it, but inside the stage: a pin
+    // past an edge (let go there, or kept from a larger window) comes back in,
+    // so no node is locked where no hand can reach it.
+    if (node.fx != null) node.fx = Math.max(margin + r, Math.min(width - margin - r, node.fx))
+    if (node.fy != null) node.fy = Math.max(margin + r, Math.min(height - margin - r, node.fy))
+
     // soft repulsion near edges — pushes nodes inward proportional to overshoot
     if (x < margin + r) {
       node.vx = (node.vx ?? 0) + (margin + r - x) * strength / mass

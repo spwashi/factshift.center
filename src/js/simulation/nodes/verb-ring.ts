@@ -6,7 +6,9 @@
 // else and it closes. A verb that takes an amount (grow, shrink) takes more
 // the farther past the ring the finger goes, and says how much.
 
-export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link' | 'link-selection';
+export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link' | 'link-selection'
+  // A node of the held line (line-verbs.ts).
+  | 'drop' | 'earlier' | 'later' | 'turn' | 'rename' | 'mark';
 
 export interface RingVerb<V extends string = string> { verb: V; label: string; angle: number }
 

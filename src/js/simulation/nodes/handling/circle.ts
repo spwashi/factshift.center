@@ -1,4 +1,5 @@
 import { playOperatorOnce } from "../operator-tap";
+import { applyLineVerb, lineVerbsFor } from "../line-verbs";
 import { drag, type D3DragEvent } from "d3";
 
 import { CLICKED_NODES } from "../../../modes/spw/commands/clicked";
@@ -108,6 +109,10 @@ export function linkInARow(nodes: FactshiftSimulationNode[]): void {
 
 /** A verb from the ring, once, on this node. */
 export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): void {
+  if (applyLineVerb(node, verb)) {
+    refreshKeystrokeStates();
+    return;
+  }
   if (verb === 'select') toggleNodeSelection(node);
   else if (verb === 'link-selection') {
     const count = getSelectedNodes().length;
@@ -149,7 +154,9 @@ function openNodeRing(node: FactshiftSimulationNode, at: { x: number; y: number 
     : selected >= 2 ? { ...entry, label: `link ${selected}` }
     : entry));
   const name = String(node.name ?? node.identity ?? 'node');
-  openVerbRing<NodeVerb>(name, at, (verb) => applyNodeVerb(node, verb), nodeLabel(node), { list, onName: () => openInSpw(name) });
+  // A node of the held line takes the line's verbs, in the same directions (line-verbs.ts).
+  const own = lineVerbsFor(node);
+  openVerbRing<string>(name, at, (verb) => applyNodeVerb(node, verb as NodeVerb), nodeLabel(node), { list: own ?? list, onName: () => openInSpw(name) });
 }
 
 // Two taps on one node within this window rename it.
