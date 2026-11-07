@@ -64,7 +64,7 @@ function initRuntimeTraceToggle(): void {
     } catch {
       // A private window keeps nothing; the toggle holds for this visit.
     }
-    setSpwPromptStatus(traceShown ? 'a run shows the runtime\'s trace' : 'a run holds the line');
+    setSpwPromptStatus(traceShown ? 'run shows the trace' : 'run draws the line');
   };
 }
 
@@ -240,16 +240,15 @@ export function initializeSpwParseField(): void {
       const lines = trimmedSource.split('\n').map(line => line.trim()).filter(Boolean);
       clearWorkbenchRuntimeProjection();
       setHeldLine(lines[0]);
-      let status = 'held on the canvas';
+      let status = 'on the canvas';
       if (workbench) {
         const registers = createSpwSessionRegisterBank(getSelectedNodes(), getSpwashiOperatorPriming());
         const run = workbench.runSession(trimmedSource, registers ? { registers } : undefined);
         renderWorkbenchRuntime(run);
-        status = run.result.success
-          ? 'held · the runtime reads it'
-          : `held · the runtime found ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
+        // A clean run says nothing more; issues are counted.
+        if (!run.result.success) status += ` · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
       }
-      if (lines.length > 1) status += ` · the first of ${lines.length} lines`;
+      if (lines.length > 1) status += ` · first of ${lines.length} lines`;
       setSpwPromptStatus(status);
       return;
     }
@@ -272,14 +271,14 @@ export function initializeSpwParseField(): void {
         reinitSpwashi();
         initFocalSquare();
         setSpwPromptStatus(
-          `runtime ok · ${Object.keys(run.result.runtime.registers.entries).length} registers · ${run.events.length} events`,
+          `trace · ${Object.keys(run.result.runtime.registers.entries).length} registers · ${run.events.length} events`,
         );
         focusSpwParseField();
         return;
       }
 
       setSpwPromptStatus(
-        `runtime issues · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'} · legacy projection fallback`,
+        `${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'} · drawn the older way`,
       );
     }
 
@@ -289,7 +288,7 @@ export function initializeSpwParseField(): void {
     pushNode(...newNodes);
     reinitSpwashi();
     setSpwPromptStatus(
-      `legacy projection · ${newNodes.length} node${newNodes.length === 1 ? '' : 's'} · Cmd/Ctrl+Enter reruns`,
+      `drawn the older way · ${newNodes.length} node${newNodes.length === 1 ? '' : 's'}`,
     );
 
     initFocalSquare();
@@ -300,6 +299,6 @@ export function initializeSpwParseField(): void {
   initSpwOperatorField(spwInput, (line, receipt) => {
     spwInput.value = line;
     button.click();
-    setSpwPromptStatus(`${receipt} · ${getSpwPromptStatus()?.textContent || 'held'}`);
+    setSpwPromptStatus(`${receipt} · ${getSpwPromptStatus()?.textContent || 'on the canvas'}`);
   });
 }

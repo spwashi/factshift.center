@@ -406,15 +406,13 @@ export function describeSpwSelectionContext(
   selectedNodes: FactshiftSimulationNode[],
 ): string {
   if (selectedNodes.length === 0) {
-    return 'subject: none'
+    return 'selected: none'
   }
 
   const labels = selectedNodes.slice(0, 3).map(summarizeNodeLabel)
   const remainder = selectedNodes.length - labels.length
   const suffix = remainder > 0 ? ` +${remainder}` : ''
-  const noun = selectedNodes.length === 1 ? 'node' : 'nodes'
-
-  return `subject: ${selectedNodes.length} ${noun} · ${labels.join(', ')}${suffix}`
+  return `selected: ${labels.join(', ')}${suffix}`
 }
 
 export function renderSpwSelectionContext(

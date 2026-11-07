@@ -49,9 +49,9 @@ function nodeGroupFor(word: string): HTMLElement | null {
 }
 
 /**
- * The prompt's form, as a mode on its heading: spw[line], spw[join] for two
- * expressions bonded, spw[lines] for more than one line, spw[unread] when no
- * slot reads it, and plain spw while it is empty.
+ * The prompt's form, said in plain words beside the window's name: nothing for
+ * one line (the ground), "two joined" for two expressions bonded, "n lines"
+ * for more than one, "not read" when no slot reads it.
  */
 function formOf(field: Field, line: string, read: boolean): string {
   const lines = field.value.split("\n").filter(text => text.trim()).length;
@@ -65,7 +65,8 @@ function renderForm(field: Field, line: string, read: boolean): void {
   const heading = document.querySelector<HTMLElement>("[data-role=spw-form]");
   if (!heading) return;
   const form = formOf(field, line, read);
-  heading.textContent = form ? `spw[${form}]` : "spw";
+  // One line is the ground and says nothing; the rest say what the prompt holds.
+  heading.textContent = form === "lines" ? `${field.value.split("\n").filter(text => text.trim()).length} lines` : form === "join" ? "two joined" : form === "unread" ? "not read" : "";
 }
 
 export function renderLineReading(field: Field): void {
@@ -101,7 +102,6 @@ export function renderLineReading(field: Field): void {
       go.onclick = () => nodeGroupFor(word)?.focus({ preventScroll: true });
     });
   }
-  if (!read) say("unread");
   renderForm(field, line, read);
 }
 

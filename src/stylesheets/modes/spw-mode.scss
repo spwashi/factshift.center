@@ -1,157 +1,39 @@
+/* The Spw window: a line, what it meets, and run. One content edge, one
+   monospace voice in three tones (ink, muted, accent), and nothing shown
+   before it has something to say: the operator field opens from the mark at
+   the front of the line, and the context rows appear only when they hold
+   something. */
 #spw-mode-container {
   display: none;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  color: var(--spw-container-text-color);
-  background: #222;
-  padding: 1rem 1.25rem;
+  align-items: stretch;
+  padding: .85rem 1rem 1rem;
   position: absolute;
+  background: #222;
+  color: var(--spw-container-text-color);
   &:focus {
     outline: thick solid var(--accent-color-main);
   }
   button {
-    padding: .6rem .8rem;
-    margin: .25rem;
-    font-family: monospace;
+    margin: 0;
+    padding: .35rem .7rem;
+    font: .85rem/1.2 monospace;
     cursor: pointer;
     border: thin solid var(--standard-outline);
     background: var(--mainmenu-background);
     color: var(--mainmenu-text-color);
-    &:is(:focus) {
+    &:focus-visible {
       outline: thick solid var(--mainmenu-text-color);
     }
-  }
-}
-#spw-container {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.5rem;
-
-  /* One content edge: the heading, the prompt, its reading and its buttons
-     all start where the prompt starts. */
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0;
-    & > span {
-      padding: 0;
-      text-align: start;
+    &:disabled {
+      opacity: .4;
+      cursor: default;
     }
-  }
-
-  /* run at one end, clear at the other. */
-  [data-role=spw-actions] {
-    display: flex;
-    justify-content: space-between;
-    gap: .5rem;
-    button {
-      margin: 0;
-    }
-  }
-
-  [data-role=spw-hint] {
-    margin: 0;
-    font-family: monospace;
-    font-size: 0.85rem;
-    opacity: 0.75;
-  }
-
-  [data-role=spw-prime-context] {
-    min-height: 1.25rem;
-    font-family: monospace;
-    font-size: 0.8rem;
-    color: rgba(173, 216, 230, 0.9);
-  }
-
-  [data-role=spw-selection-context] {
-    min-height: 1.25rem;
-    font-family: monospace;
-    font-size: 0.8rem;
-    color: rgba(245, 222, 179, 0.85);
-  }
-
-  [data-role=spw-prompt-status] {
-    min-height: 1.25rem;
-    font-family: monospace;
-    font-size: 0.85rem;
-    color: var(--accent-color-main);
-    opacity: 0.9;
-  }
-}
-#spw-parse-field {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  min-height: 13rem;
-  font-size: 2rem;
-  overflow: visible;
-  width: 35rem;
-  color: var(--mainmenu-text-color);
-  background: #222;
-  padding: 1rem;
-  resize: vertical;
-  line-height: 1.4;
-  &:focus {
-    outline: thin solid var(--accent-color-main);
-  }
-  &::placeholder {
-    color: rgba(255, 255, 255, 0.45);
   }
 }
 [data-mode=spw] {
   :is(#spw-mode-container) {
     display: flex;
-  }
-}
-
-/* Keys are for keyboards: a touch screen gets the prompt and its buttons. */
-@media (pointer: coarse) {
-  [data-role=spw-hint] {
-    display: none;
-  }
-}
-
-@media (max-width: 40rem) {
-  #spw-container #spw-parse-field {
-    width: 100%;
-    height: 6rem;
-    min-height: 4rem;
-    box-sizing: border-box;
-    padding: .5rem;
-    font-size: 1rem;
-  }
-}
-
-/* The reading: slot names in one column, what each holds in the next, on the
-   panel's content edge. */
-#spw-reading {
-  /* One quiet line, its height kept so the panel never jumps as it fills. */
-  margin: 0;
-  min-height: 1.4em;
-  font-family: monospace;
-  font-size: .8rem;
-  color: rgba(245, 222, 179, .6);
-  overflow-wrap: anywhere;
-  button {
-    margin: 0;
-    padding: 0 .15em;
-    border: none;
-    background: none;
-    color: var(--accent-color-main);
-    font: inherit;
-    text-decoration: underline dotted;
-    cursor: pointer;
-  }
-}
-
-@media (max-width: 40rem) {
-  #spw-mode-container {
-    align-items: stretch;
-    padding: .75rem 1rem;
   }
 }
 
@@ -162,120 +44,163 @@
   width: min(40rem, calc(90vw - 3.5rem));
   box-sizing: border-box;
 }
-#spw-container #spw-parse-field {
-  width: 100%;
-  box-sizing: border-box;
-}
-#spw-container [data-role=spw-form] {
-  font-family: monospace;
-}
 
-/* The trace toggle: a small chip at the right of the prompt's heading,
-   outside its label so a tap on it never focuses the prompt; barred when on. */
-#spw-container .spw-field [data-action="spw-trace"] {
-  position: absolute;
-  top: 0;
-  right: 0;
-  margin: 0;
-  padding: .05rem .4rem;
-  font-size: .65rem;
-  background: #222;
-  color: var(--mainmenu-text-color);
-  border: thin solid var(--standard-outline);
-  cursor: pointer;
-  &[aria-pressed="true"] {
-    box-shadow: inset 0 -2px 0 var(--accent-color-main);
-  }
-}
-
-/* Clear lives inside the prompt's bottom-right corner, apart from run, and
-   only while there is something to clear. It sits left of the resize grip. */
-#spw-container .spw-field {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  [data-action="clear-spw-prompt"] {
-    position: absolute;
-    right: 1.4rem;
-    bottom: .4rem;
-    margin: 0;
-    padding: .2rem .5rem;
-    font-size: .75rem;
-    background: #222;
-    color: var(--mainmenu-text-color);
-    border: thin solid var(--standard-outline);
-    opacity: .85;
-    &:hover {
-      opacity: 1;
-      border-color: var(--accent-color-main);
-    }
-    &[hidden] {
-      display: none;
-    }
-  }
-}
-
-/* The window fills with the tool: the prompt and its reading across, then
-   what the prompt meets beside run, which keeps the far end of the last row. */
-#mode-container > #spw-mode-container {
-  align-items: stretch;
-}
 #spw-container {
+  --spw-ink: var(--mainmenu-text-color);
+  --spw-muted: color-mix(in srgb, var(--mainmenu-text-color) 58%, transparent);
+  --spw-accent: var(--accent-color-main);
+  --spw-rule: color-mix(in srgb, var(--standard-outline) 45%, transparent);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "field field"
     "reading reading"
     "operators operators"
-    "hint hint"
-    "prime run"
-    "selection run"
-    "status run";
+    "prime prime"
+    "selection selection"
+    "status run"
+    "hint run";
+  gap: .45rem .75rem;
+  font-family: monospace;
+  color: var(--spw-ink);
+
   .spw-field { grid-area: field; }
   #spw-reading { grid-area: reading; }
   .spw-operator-field { grid-area: operators; }
-  [data-role=spw-hint] { grid-area: hint; }
   [data-role=spw-prime-context] { grid-area: prime; }
   [data-role=spw-selection-context] { grid-area: selection; }
   [data-role=spw-prompt-status] { grid-area: status; }
+  [data-role=spw-hint] { grid-area: hint; }
   [data-role=spw-actions] {
     grid-area: run;
     align-self: end;
   }
 }
-@media (pointer: coarse) {
-  #spw-container {
-    grid-template-areas:
-      "field field"
-      "reading reading"
-      "operators operators"
-      "prime run"
-      "selection run"
-      "status run";
+
+/* The head: the window's name and what the prompt holds, with trace at the far end. */
+#spw-container .spw-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .35rem .5rem;
+  /* A row, not the global label's centered column with its padded spans. */
+  .spw-head {
+    flex-direction: row;
+    gap: .6ch;
+    align-items: baseline;
+    margin: 0;
+    padding: 0;
+    text-align: start;
+    font-size: .8rem;
+    span { padding: 0; }
+  }
+  .spw-name {
+    font-weight: 700;
+  }
+  [data-role=spw-form] {
+    color: var(--spw-muted);
+  }
+  [data-action="spw-trace"] {
+    padding: .1rem .45rem;
+    font-size: .7rem;
+    border-color: var(--spw-rule);
+    color: var(--spw-muted);
+    &[aria-pressed="true"] {
+      border-color: var(--spw-accent);
+      color: var(--spw-ink);
+      box-shadow: inset 0 -2px 0 var(--spw-accent);
+    }
   }
 }
 
-/* The operator field: a slider over the twelve sigils, the line the primed one
-   makes (dashed while primed, as the focal preview is), and the act that holds
-   it. Its rows keep their height, so priming never moves the panel. */
+/* The line: one container, its front mark in a gutter ruled off from the
+   text, so the operator control sits where an operator goes. */
+#spw-container .spw-line {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  border: thin solid var(--spw-rule);
+  background: #1b1b1b;
+  &:focus-within {
+    border-color: var(--spw-accent);
+  }
+  .spw-front {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    align-self: stretch;
+    padding: .55rem 0 0;
+    border: none;
+    border-right: thin solid var(--spw-rule);
+    background: none;
+    color: var(--spw-muted);
+    font: 700 1.15rem/1.45 monospace;
+    vertical-align: top;
+    &[data-marked="true"] { color: var(--spw-ink); }
+    &[aria-expanded="true"] { color: var(--spw-accent); }
+  }
+  #spw-parse-field {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: calc(3 * 1.45em + 1.1rem);
+    margin: 0;
+    padding: .55rem .7rem;
+    border: none;
+    background: none;
+    color: var(--spw-ink);
+    font: 1.15rem/1.45 monospace;
+    font-variant-ligatures: none;
+    resize: vertical;
+    &:focus { outline: none; }
+    &::placeholder { color: color-mix(in srgb, var(--spw-ink) 35%, transparent); }
+  }
+  /* Clear sits in the line's bottom corner, left of the resize grip, only while there is something to clear. */
+  [data-action="clear-spw-prompt"] {
+    position: absolute;
+    right: 1.2rem;
+    bottom: .35rem;
+    padding: .1rem .45rem;
+    font-size: .7rem;
+    border-color: var(--spw-rule);
+    color: var(--spw-muted);
+    &[hidden] { display: none; }
+  }
+}
+
+/* What the line meets: one quiet line whose height is kept, so the window never jumps as it fills. */
+#spw-reading {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: .8rem;
+  color: var(--spw-muted);
+  overflow-wrap: anywhere;
+  button {
+    padding: 0 .15em;
+    border: none;
+    background: none;
+    color: var(--spw-accent);
+    font: inherit;
+    text-decoration: underline dotted;
+  }
+}
+
+/* The operator field, opened from the front mark: a slider over the twelve
+   sigils, the line the primed one makes (dashed while primed, as the focal
+   preview is), and use. */
 #spw-container .spw-operator-field {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: .2rem .5rem;
-  font-family: monospace;
-  label {
-    grid-column: 1 / -1;
-    justify-self: start;
-    text-align: start;
-    font-size: .75rem;
-    color: rgba(245, 222, 179, .6);
-  }
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .15rem .75rem;
+  padding: .1rem 0 .35rem 2.25rem;
+  &[hidden] { display: none; }
   input[type=range] {
     grid-column: 1 / -1;
     width: 100%;
-    min-height: 44px;
+    min-height: 36px;
     margin: 0;
-    accent-color: var(--accent-color-main);
+    accent-color: var(--spw-accent);
   }
   ol {
     grid-column: 1 / -1;
@@ -289,38 +214,87 @@
   ol button {
     min-width: 24px;
     min-height: 32px;
-    margin: 0;
     padding: 0;
     border: none;
     background: none;
-    color: rgba(245, 222, 179, .6);
+    color: var(--spw-muted);
     font: 700 1rem/1 monospace;
-    &[aria-pressed=true] { color: var(--accent-color-main); }
-    &:disabled { opacity: .35; cursor: default; }
-    @media (pointer: coarse) { min-height: 44px; }
-    /* A tap marks the sigil by its color; the ring is for keys. */
+    &[aria-pressed=true] { color: var(--spw-accent); }
     &:focus:not(:focus-visible) { outline: none; }
   }
   output {
-    grid-column: 1 / -1;
-    min-height: 2.8em;
-    padding-left: .5rem;
+    min-height: 2.6em;
+    padding-left: .55rem;
     border-left: 2px solid transparent;
-    font-size: .8rem;
-    color: rgba(173, 216, 230, .9);
+    font-size: .78rem;
+    color: var(--spw-muted);
     overflow-wrap: anywhere;
     code {
       display: block;
-      color: var(--mainmenu-text-color);
+      color: var(--spw-ink);
       font-size: 1rem;
       font-variant-ligatures: none;
     }
   }
-  &[data-primed=true] output { border-left-style: dashed; border-left-color: var(--accent-color-main); }
+  &[data-primed=true] output {
+    border-left-style: dashed;
+    border-left-color: var(--spw-accent);
+  }
   [data-action=spw-operator-actualize] {
-    grid-column: 1 / -1;
-    justify-self: end;
-    margin: 0;
-    &:disabled { opacity: .45; cursor: default; }
+    align-self: end;
+  }
+}
+
+[data-role=spw-prime-context],
+[data-role=spw-selection-context] {
+  font-size: .78rem;
+  color: var(--spw-muted);
+}
+[data-role=spw-prompt-status] {
+  min-height: 1.2em;
+  font-size: .8rem;
+  color: var(--spw-accent);
+}
+[data-role=spw-hint] {
+  margin: 0;
+  font-size: .72rem;
+  color: var(--spw-muted);
+}
+#spw-container [data-role=spw-actions] #parse-spw {
+  padding: .45rem 1.1rem;
+  border-color: var(--spw-accent);
+  color: var(--spw-accent);
+}
+
+/* Keys are for keyboards: a touch screen gets the line and its buttons, at
+   the ground-control size. */
+@media (pointer: coarse) {
+  [data-role=spw-hint] {
+    display: none;
+  }
+  #spw-container {
+    grid-template-areas:
+      "field field"
+      "reading reading"
+      "operators operators"
+      "prime prime"
+      "selection selection"
+      "status run";
+    button { min-height: 44px; }
+    .spw-field [data-action="spw-trace"],
+    .spw-line [data-action="clear-spw-prompt"] { min-height: 32px; }
+    .spw-line { grid-template-columns: 44px minmax(0, 1fr); }
+    .spw-operator-field { padding-left: 0; }
+    .spw-operator-field ol button { min-height: 44px; }
+  }
+}
+
+@media (max-width: 40rem) {
+  #spw-mode-container {
+    padding: .7rem .8rem .8rem;
+  }
+  #spw-container .spw-line #spw-parse-field {
+    min-height: calc(2 * 1.45em + 1.1rem);
+    font-size: 1rem;
   }
 }

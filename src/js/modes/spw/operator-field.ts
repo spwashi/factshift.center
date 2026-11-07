@@ -1,10 +1,10 @@
 // The operators as a field with a slider across it, as on spw.quest's /pivot.
-// Scrubbing primes the line each operator would make of the prompt's line,
-// shown before anything moves; Enter, a second tap on the same sigil, or
-// "hold this line" actualizes it. The line is then held on the canvas as a run
-// holds it, and the status keeps a * receipt (INTERACTION.md's primed and
-// actualized pair). The field holds its place from first paint, so the panel
-// never jumps: with no word to mark it is quiet, not gone.
+// It opens from the line's front mark, a handle in the prompt's gutter where
+// an operator goes. Scrubbing primes the line each operator would make of the
+// prompt's line, shown before anything moves; Enter, a second tap on the same
+// sigil, or use actualizes it. The line is then held on the canvas as a run
+// holds it, the status keeps a * receipt (INTERACTION.md's primed and
+// actualized pair), and the field closes back to the line.
 import { editLine, readLineSlots } from "./line-slots";
 import { getHeldLine } from "./held-line";
 
@@ -53,7 +53,8 @@ export function initSpwOperatorField(
   const ticks = root?.querySelector<HTMLOListElement>("[data-role=spw-operator-ticks]");
   const primed = root?.querySelector<HTMLOutputElement>("[data-role=spw-operator-primed]");
   const go = root?.querySelector<HTMLButtonElement>("[data-action=spw-operator-actualize]");
-  if (!root || !slider || !ticks || !primed || !go) return;
+  const front = document.querySelector<HTMLButtonElement>("[data-action=spw-operator-open]");
+  if (!root || !slider || !ticks || !primed || !go || !front) return;
 
   slider.min = "0";
   slider.max = String(OPERATORS.length - 1);
@@ -77,33 +78,37 @@ export function initSpwOperatorField(
   let isPrimed = false;
   let next: string | null = null;
 
+  const open = (on: boolean): void => {
+    root.hidden = !on;
+    front.setAttribute("aria-expanded", String(on));
+    if (!on) isPrimed = false;
+  };
+
   const render = (): void => {
     const line = source();
     const markable = withFrontMark(line, OPERATORS[0].sigil) !== null;
-    if (!isPrimed) {
-      const at = markIndex(line);
-      if (at >= 0) slider.value = String(at);
-    }
+    const at = markIndex(line);
+    if (!isPrimed && at >= 0) slider.value = String(at);
     const op = OPERATORS[Number(slider.value)];
     next = isPrimed && markable ? withFrontMark(line, op.sigil) : null;
-    slider.disabled = !markable;
+    // The front mark: the line's own operator, the primed one while the field is open, or a ring where one would go.
+    front.textContent = next ? op.sigil : at >= 0 ? OPERATORS[at].sigil : "\u25CC";
+    front.dataset.marked = String(at >= 0);
+    front.disabled = !markable;
+    front.setAttribute("aria-label", at >= 0 ? `Operator before the word: ${OPERATORS[at].name}` : "Operator before the word");
+    if (!markable && !root.hidden) open(false);
     slider.setAttribute("aria-valuetext", isPrimed ? `${op.sigil} ${op.name}` : "none primed");
     tickButtons.forEach((button, index) => {
-      button.disabled = !markable;
       button.setAttribute("aria-pressed", String(isPrimed && index === Number(slider.value)));
     });
     root.dataset.primed = String(Boolean(next));
     go.disabled = !next;
-    if (!markable) {
-      primed.textContent = "A line with a word takes an operator in front.";
-      return;
-    }
     if (!next) {
-      primed.textContent = "Slide or tap a sigil to see the line it makes.";
+      primed.replaceChildren();
       return;
     }
     const head = document.createElement("span");
-    head.textContent = `${op.sigil} ${op.name}: ${op.reads}`;
+    head.textContent = `${op.sigil} ${op.name} · ${op.reads.toLowerCase()}`;
     const code = document.createElement("code");
     code.textContent = next;
     primed.replaceChildren(head, code);
@@ -113,8 +118,8 @@ export function initSpwOperatorField(
     if (!next) return;
     const op = OPERATORS[Number(slider.value)];
     const line = next;
-    isPrimed = false;
-    actualize(line, `* ${op.sigil} ${op.name} in front`);
+    open(false);
+    actualize(line, `* ${op.sigil} ${op.name}`);
     render();
   };
 
@@ -139,6 +144,19 @@ export function initSpwOperatorField(
     render();
   }));
   go.addEventListener("click", fire);
+  front.addEventListener("click", () => {
+    open(root.hidden);
+    render();
+    if (!root.hidden) slider.focus();
+  });
+  root.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    open(false);
+    render();
+    front.focus();
+  });
   field.addEventListener("input", () => render());
   // The canvas can rewrite the held line while the prompt is empty: read it again on the way in.
   slider.addEventListener("focus", () => render());
