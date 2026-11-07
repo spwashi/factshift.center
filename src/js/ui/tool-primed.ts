@@ -3,7 +3,8 @@
 // tool, open or not.
 //
 //   Spw             fill an empty prompt (the selection as a line, else the
-//                   held line), or run the line in it
+//                   held line, else a skeleton to type into), or run the
+//                   line in it
 //   a marked submit press it (map, filter, query: data-submit)
 //   any other tool  press again the control last pressed in it (a reflex,
 //                   more, save), by any hand: a tap, the nub, a key
@@ -36,9 +37,12 @@ export function initPrimedActions(): void {
 
 export const spwPrompt = () => document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
 
-/** What an empty Spw prompt fills with: the selection as a line, else the held line; empty when there is neither. */
+/** A line's shape with nothing in it yet: the word is selected after a fill, so typing names it. */
+export const SPW_SKELETON = 'word[lens]{part}';
+
+/** What an empty Spw prompt fills with: the selection as a line, else the held line, else the skeleton. */
 export function spwFill(): string {
-  return selectionAsLine() || getHeldLine() || '';
+  return selectionAsLine() || getHeldLine() || SPW_SKELETON;
 }
 
 /** A control's face: its first words, not the value under them (a reflex's outcome). */
@@ -57,6 +61,10 @@ export function primedAction(mode: string): Primed {
         act: () => {
           prompt.value = line;
           prompt.dispatchEvent(new Event('input', { bubbles: true }));
+          if (line === SPW_SKELETON) {
+            prompt.focus({ preventScroll: true });
+            prompt.setSelectionRange(0, 'word'.length);
+          }
         },
       };
     }

@@ -7,7 +7,7 @@
   display: none;
   flex-direction: column;
   align-items: stretch;
-  padding: .85rem 1rem 1rem;
+  padding: .7rem .85rem .8rem;
   position: absolute;
   background: #222;
   color: var(--spw-container-text-color);
@@ -52,15 +52,16 @@
   --spw-rule: color-mix(in srgb, var(--standard-outline) 45%, transparent);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  /* What the line meets, the status and the keys share run's rows, so no row stands empty. */
   grid-template-areas:
     "field field"
-    "reading reading"
     "operators operators"
     "prime prime"
     "selection selection"
+    "reading run"
     "status run"
     "hint run";
-  gap: .45rem .75rem;
+  gap: .3rem .75rem;
   font-family: monospace;
   color: var(--spw-ink);
 
@@ -144,7 +145,7 @@
     box-sizing: border-box;
     width: 100%;
     height: auto;
-    min-height: calc(3 * 1.45em + 1.1rem);
+    min-height: calc(2 * 1.45em + 1.1rem);
     margin: 0;
     padding: .55rem .7rem;
     border: none;
@@ -193,7 +194,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: .15rem .75rem;
-  padding: .1rem 0 .35rem 2.25rem;
+  padding: 0 0 .2rem 2.25rem;
   &[hidden] { display: none; }
   input[type=range] {
     grid-column: 1 / -1;
@@ -223,7 +224,7 @@
     &:focus:not(:focus-visible) { outline: none; }
   }
   output {
-    min-height: 2.6em;
+    min-height: 2.4em;
     padding-left: .55rem;
     border-left: 2px solid transparent;
     font-size: .78rem;
@@ -251,7 +252,7 @@
   color: var(--spw-muted);
 }
 [data-role=spw-prompt-status] {
-  min-height: 1.2em;
+  min-height: 0;
   font-size: .8rem;
   color: var(--spw-accent);
 }
@@ -275,10 +276,10 @@
   #spw-container {
     grid-template-areas:
       "field field"
-      "reading reading"
       "operators operators"
       "prime prime"
       "selection selection"
+      "reading run"
       "status run";
     button { min-height: 44px; }
     .spw-field [data-action="spw-trace"],
@@ -294,7 +295,6 @@
     padding: .7rem .8rem .8rem;
   }
   #spw-container .spw-line #spw-parse-field {
-    min-height: calc(2 * 1.45em + 1.1rem);
     font-size: 1rem;
   }
 }
