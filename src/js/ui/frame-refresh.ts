@@ -1,5 +1,6 @@
-// With the [...] menu open, the frame (the margin around the canvas, where a
-// touch lands on the page itself) pulls to refresh. A swipe down from it shows
+// The frame (the margin around the canvas, where a touch lands on the page
+// itself) pulls to refresh, and so does the title's box along the top edge,
+// so the whole top band is a handle a thumb can find. A swipe down shows
 // a note at the top that follows the finger, says "release to refresh" once
 // it has come far enough, and reloads the page when let go there; let go
 // short of it, or brought back, and nothing happens. The note says when the
@@ -7,11 +8,12 @@
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
-import { HOTKEY_OPTION } from '../util/toggle-interface-depth';
 
 const PULL = 96;
 
 let startY = 0;
+// How far the note last said the pull had come: letting go does what it says.
+let pulled = 0;
 let note: HTMLOutputElement | null = null;
 
 /** The note, at the pull's distance; null puts it away. */
@@ -21,6 +23,7 @@ function show(distance: number | null): void {
     note.id = 'frame-refresh';
     note.setAttribute('aria-live', 'polite');
   }
+  pulled = distance ?? 0;
   if (distance === null) {
     delete note.dataset.shown;
     delete note.dataset.armed;
@@ -38,18 +41,23 @@ export function initFrameRefresh(): void {
   const frame = document.documentElement;
   const map: GestureMap = {
     surface: 'frame',
-    // The frame's own touches, and only while [...] is open.
+    // The frame's own touches, and the title's while its editor is closed
+    // and the touch begins above the canvas (a tap there still opens it).
     accept: (event) => {
-      if (event.target !== frame || document.body.dataset.interfaceDepth !== HOTKEY_OPTION) return false;
-      if (event instanceof PointerEvent) startY = event.clientY;
+      const target = event.target as Element | null;
+      const y = event instanceof PointerEvent ? event.clientY : 0;
+      const aboveCanvas = y < document.body.getBoundingClientRect().top;
+      const onTitle = Boolean(target?.closest('h1')) && !target?.closest('input, textarea, .h1-form--visible');
+      if (target !== frame && !(onTitle && aboveCanvas)) return false;
+      startY = y;
       return true;
     },
     swipe: {
       down: {
         name: () => 'refresh',
         track: (event) => show(event ? event.clientY - startY : null),
-        act: (event) => {
-          const far = Boolean(event && event.clientY - startY >= PULL);
+        act: () => {
+          const far = pulled >= PULL;
           show(null);
           if (far) window.location.reload();
         },

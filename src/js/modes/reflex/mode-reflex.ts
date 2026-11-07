@@ -1,3 +1,4 @@
+import { getDragMode, toggleDragMode } from "../../simulation/nodes/drag-mode";
 import { sayNearHandle } from "../../ui/handle-said";
 import { setLastTool } from "../../ui/focal-actions";
 import { setDocumentMode } from "../index";
@@ -569,6 +570,15 @@ export function initializeReflexMode(): void {
                  reinitSpwashi();
                },
                () => (forces.boundingBox ? 'on' : 'off'),
+             ],
+             // What a node's drag does: links (to the node it is let go on,
+             // or into the line's containers), or moves (physics only).
+             [
+               'drag',
+               () => {
+                 toggleDragMode();
+               },
+               () => getDragMode(),
              ],
            ]
   };

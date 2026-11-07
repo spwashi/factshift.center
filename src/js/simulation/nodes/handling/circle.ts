@@ -1,5 +1,6 @@
 import { playOperatorOnce } from "../operator-tap";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
+import { getDragMode } from "../drag-mode";
 import { drag, type D3DragEvent } from "d3";
 
 import { CLICKED_NODES } from "../../../modes/spw/commands/clicked";
@@ -428,7 +429,8 @@ export function createCircleDragBehavior() {
         // catch is generous (the node's radius and 16px more, nearest first),
         // since nodes drift under charge while one is dragged toward them;
         // nodes moving with this one (its selection) are not targets.
-        const point = clientPoint(event.sourceEvent);
+        // Dragging to move (drag-mode.ts) is physics only: no node is a target.
+        const point = getDragMode() === 'links' ? clientPoint(event.sourceEvent) : null;
         let under: SVGGElement | null = null;
         if (point) {
           const carried = isNodeSelected(node);
@@ -537,7 +539,7 @@ export function createCircleDragBehavior() {
         }
         // Let go inside one of its expression's containers, a node of the held
         // line changes the line (anatomy-drop.ts).
-        if (moved && dropIntoLine(node, { x: _event.x, y: _event.y })) {
+        if (moved && getDragMode() === 'links' && dropIntoLine(node, { x: _event.x, y: _event.y })) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;

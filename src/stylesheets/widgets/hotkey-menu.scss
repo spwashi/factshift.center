@@ -195,11 +195,11 @@
   }
 }
 
-/* With [...] open, the frame pulls to refresh (frame-refresh.ts): the page
-   takes the frame's touches as its own, so the browser does not pan them away
-   (the menu's own list still scrolls), and a note at the top follows the
-   pull, filled once letting go would refresh. */
-html:has(> body[data-interface-depth="hotkey-menu"]) {
+/* The frame pulls to refresh (frame-refresh.ts): the page takes the frame's
+   touches as its own, so the browser does not pan them away (windows, lists
+   and the prompt still scroll in their own boxes), and a note at the top
+   follows the pull, filled once letting go would refresh. */
+html {
   touch-action: none;
 }
 #frame-refresh {
