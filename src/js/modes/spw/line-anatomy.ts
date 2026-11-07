@@ -8,9 +8,9 @@
 // ecestudent@ece.120~?[transistors work.how] reads as a student situated in a
 // course (@), holding open (~) a wonder (?) about how transistors work.
 //
-// Workbench relation: harmony. The slots are read the way spwashi.com's slot
-// reader reads them (public/js/semantic/expression-query.js); the names are the
-// workbench's: mode, definition, concept, scene, and @ as perspective.
+// Workbench relation: harmony. The slots are read by the workbench's slot
+// reader (line-slots.ts, seed's line/); the names are the workbench's: mode,
+// definition, concept, scene, and @ as perspective.
 import {
   getNodeCollection,
   replaceNodeCollection,
@@ -19,6 +19,7 @@ import { replaceLinkCollection } from "../../simulation/edges/management";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { keptRegion } from "./region-overrides";
+import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, type LineSlots } from "./line-slots";
 import type {
   FactshiftRegion,
   FactshiftSimulationLink,
@@ -27,207 +28,21 @@ import type {
 
 export const ANATOMY_KIND = "anatomy";
 
-const VALENCE = "bone|boon|bane|bonk|honk";
-const LEADING_CHARGE = new RegExp(`^((?:${VALENCE})(?:\\.(?:${VALENCE}))*)(?:\\s+|(?=\\[))`);
-// The joins' names, as the operator table has them (.spw/language/
-// operator-namespace-alignment.spw; the workbench's names).
-const BONDS: Record<string, string> = { "~": "potential", "^": "ascension", "&": "subject", "@": "perspective" };
-
-export interface LineSlots {
-  charge: string;
-  scene: string;
-  word: string;
-  mode: string;
-  body: string;
-  concept: string;
-  /** Slots written before the word, in order: <person>home, (atlas)home. */
-  lead?: Array<"scene" | "concept">;
-}
-
-/** The closing index of the brace that opens at `start`, counting nested pairs of the same kind. */
-function closeOf(text: string, start: number, open: string, close: string): number {
-  let depth = 0;
-  for (let i = start; i < text.length; i += 1) {
-    if (text[i] === open) depth += 1;
-    else if (text[i] === close && --depth === 0) return i;
-  }
-  return text.length;
-}
-
-/** One expression's slots, in reading order; a body may hold whole expressions. */
-export function readLineSlots(line: string): LineSlots {
-  let rest = line.trim();
-  const slots: LineSlots = { charge: "", scene: "", word: "", mode: "", body: "", concept: "" };
-  const charge = LEADING_CHARGE.exec(rest);
-  if (charge) {
-    slots.charge = charge[1];
-    rest = rest.slice(charge[0].length);
-  }
-  const take = (open: string, close: string): string => {
-    const end = closeOf(rest, 0, open, close);
-    const inner = rest.slice(1, end);
-    rest = rest.slice(end + 1);
-    return inner.trim();
-  };
-  // A scene or a concept written before the word leads the reading
-  // (<person>home: home, read as a person's); it is kept where it was written.
-  const lead: Array<"scene" | "concept"> = [];
-  for (;;) {
-    if (rest.startsWith("(") && !slots.scene) {
-      slots.scene = take("(", ")");
-      lead.push("scene");
-    } else if (rest.startsWith("<") && !slots.concept) {
-      slots.concept = take("<", ">");
-      lead.push("concept");
-    } else break;
-    rest = rest.trimStart();
-  }
-  if (lead.length) slots.lead = lead;
-  const word = /^[^[{<(\s]*/.exec(rest)?.[0] ?? "";
-  slots.word = word;
-  rest = rest.slice(word.length);
-  if (rest.startsWith("[")) slots.mode = take("[", "]");
-  if (rest.startsWith("{")) slots.body = take("{", "}");
-  if (rest.startsWith("(") && !slots.scene) slots.scene = take("(", ")");
-  if (rest.startsWith("<") && !slots.concept) slots.concept = take("<", ">");
-  return slots;
-}
-
-/** Split at a separator only where no brace is open. */
-function splitTopLevel(text: string, separator: RegExp): string[] {
-  const parts: string[] = [];
-  let depth = 0;
-  let current = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
-    if ("[{(<".includes(ch)) depth += 1;
-    else if ("]})>".includes(ch) && !(ch === ">" && text[i - 1] === "~")) depth -= 1;
-    if (depth === 0) {
-      const match = separator.exec(text.slice(i));
-      if (match && match.index === 0) {
-        parts.push(current);
-        current = "";
-        i += match[0].length - 1;
-        continue;
-      }
-    }
-    current += ch;
-  }
-  parts.push(current);
-  return parts.map(part => part.trim()).filter(Boolean);
-}
-
-/** The parts of a definition: a sequence (;), a list (,), a movement (~>) or a tight body (.). */
-export function partsOf(body: string): string[] {
-  for (const separator of [/^;/, /^,/, /^~>/]) {
-    const parts = splitTopLevel(body, separator);
-    if (parts.length > 1) return parts;
-  }
-  const tight = splitTopLevel(body, /^\./);
-  return tight.length > 1 ? tight : body ? [body] : [];
-}
-
-/** The separator a body's parts were written with: ; , ~> . or none. */
-export function separatorOf(body: string): string {
-  for (const [separator, mark] of [[/^;/, ";"], [/^,/, ","], [/^~>/, "~>"]] as const) {
-    if (splitTopLevel(body, separator).length > 1) return mark;
-  }
-  return splitTopLevel(body, /^\./).length > 1 ? "." : "";
-}
-
-/** Parts in order (. ; ~>) or in common (,): the order of an ordinal body is meaning. */
-export const isOrdinal = (separator: string): boolean => separator !== ",";
-
-export function joinParts(parts: string[], separator: string): string {
-  const mark = separator || ".";
-  const glue = mark === "." ? "." : mark === "~>" ? " ~> " : `${mark} `;
-  return parts.join(glue);
-}
-
-/** One expression's slots written back as a line, in reading order: what led the word still leads it. */
-export function writeLineSlots(slots: LineSlots): string {
-  const lead = slots.lead ?? [];
-  const scene = slots.scene ? `(${slots.scene})` : "";
-  const concept = slots.concept ? `<${slots.concept}>` : "";
-  return [
-    slots.charge ? `${slots.charge} ` : "",
-    ...lead.map(slot => (slot === "scene" ? scene : concept)),
-    slots.word,
-    slots.mode ? `[${slots.mode}]` : "",
-    slots.body ? `{${slots.body}}` : "",
-    lead.includes("scene") ? "" : scene,
-    lead.includes("concept") ? "" : concept,
-  ].join("");
-}
-
-/**
- * Edit one place in a line, named by an anatomy node's id ("anatomy:part1:word"
- * is the word of the second part). The edit gets the target's role at its own
- * level (word, mode, scene, concept, charge, part<i>, or "" for the expression)
- * with that expression's slots and parts, and the line is written back.
- */
-export function editLine(
-  line: string,
-  segments: string[],
-  edit: (target: string, slots: LineSlots, parts: string[]) => void,
-): string {
-  const compound = compoundOf(line);
-  if (compound && (segments[0] === "a" || segments[0] === "b")) {
-    const [side, ...rest] = segments;
-    const left = side === "a" ? editLine(compound.left, rest, edit) : compound.left;
-    const right = side === "b" ? editLine(compound.right, rest, edit) : compound.right;
-    const space = compound.spaced ? " " : "";
-    return `${left}${space}${compound.mark}${space}${right}`;
-  }
-  const slots = readLineSlots(line);
-  const separator = separatorOf(slots.body);
-  const parts = partsOf(slots.body);
-  const bodyBefore = slots.body;
-  const head = segments[0] ?? "";
-  const nested = /^part(\d+)$/.exec(head);
-  if (nested && segments.length > 1) {
-    const index = Number(nested[1]);
-    parts[index] = editLine(parts[index], segments.slice(1), edit);
-  } else {
-    edit(head, slots, parts);
-  }
-  // An edit that wrote the body whole keeps it; one that changed its parts
-  // has them joined back with the body's own separator.
-  if (slots.body === bodyBefore) slots.body = joinParts(parts.filter(part => part !== ""), separator);
-  return writeLineSlots(slots);
-}
-
-/** An anatomy node's place: the path segments after "anatomy". */
-export const segmentsOf = (id: unknown): string[] => String(id ?? "").split(":").slice(1);
-
-/**
- * Two lines joined by a mark (~ ^ & @), or null: the last mark outside every
- * brace and quote, so a chain groups to the left (a@b~c is (a@b)~c). Spaced
- * or not; a mark with nothing before it (a handle, @name) or ~> (an ordered
- * separator) joins nothing.
- */
-export function compoundOf(line: string): { left: string; mark: string; right: string; spaced: boolean } | null {
-  const closers: Record<string, string> = { "(": ")", "[": "]", "{": "}", "<": ">" };
-  const open: string[] = [];
-  let quote = "";
-  let at = -1;
-  for (let i = 0; i < line.length; i += 1) {
-    const char = line[i];
-    if (quote) {
-      if (char === quote) quote = "";
-      continue;
-    }
-    if (char === '"' || char === "`") quote = char;
-    else if (closers[char]) open.push(closers[char]);
-    else if (open.length && char === open[open.length - 1]) open.pop();
-    else if (!open.length && "~^&@".includes(char) && !(char === "~" && line[i + 1] === ">")) {
-      if (line.slice(0, i).trim() && line.slice(i + 1).trim()) at = i;
-    }
-  }
-  if (at < 0) return null;
-  const spaced = line[at - 1] === " " || line[at + 1] === " ";
-  return { left: line.slice(0, at).trim(), mark: line[at], right: line.slice(at + 1).trim(), spaced };
-}
+// The line's slots come from the workbench's slot reader (line-slots.ts);
+// callers that reach them through this module keep their imports.
+export {
+  compoundOf,
+  editLine,
+  isOrdinal,
+  joinParts,
+  partsOf,
+  readLineSlots,
+  readsWhole,
+  segmentsOf,
+  separatorOf,
+  writeLineSlots,
+} from "./line-slots";
+export type { LineSlots } from "./line-slots";
 
 const isExpression = (text: string): boolean => /[[{<]/.test(text);
 
@@ -293,10 +108,28 @@ const BAND_TOP = 0.02;
 // to fill it without the line's other slots standing far from the word.
 const EMPTY_BODY_BAND = 0.1;
 
+/**
+ * The bands in the order the line writes its slots: beans<food>(kitchen){stew}
+ * stacks the word, then its concept, its scene and its body. The [ ] mode is
+ * drawn around the word, not as a band. A slot the line lacks keeps a band
+ * where it is most often written: a body under the word, then the rest.
+ */
+function bandsOf(slots: LineSlots): Array<Slot | "word"> {
+  const lead = slots.lead ?? [];
+  const written = (slots.order ?? [])
+    .map(key => (key === "body" ? "definition" : key))
+    .filter((key): key is Slot | "word" => key !== "mode");
+  const bands: Array<Slot | "word"> = written.includes("word")
+    ? written
+    : [...written.slice(0, lead.length), "word", ...written.slice(lead.length)];
+  if (!bands.includes("definition")) bands.splice(bands.indexOf("word") + 1, 0, "definition");
+  for (const slot of ["scene", "concept"] as const) if (!bands.includes(slot)) bands.push(slot);
+  return bands;
+}
+
 /** Where the word's heart and each slot sit, as the line writes them. */
 function stack(slots: LineSlots): { wordY: number; places: Record<Slot, Place> } {
-  const lead = slots.lead ?? [];
-  const order: Array<Slot | "word"> = [...lead, "word", "definition", ...(["scene", "concept"] as const).filter(slot => !lead.includes(slot))];
+  const order = bandsOf(slots);
   const places = {} as Record<Slot, Place>;
   let wordY = 0;
   let y = BAND_TOP;
@@ -363,7 +196,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
         ...left.links,
         ...right.links,
         // A chain ties each piece to the next: a —@— b —~— c.
-        { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: 5, kind: `${ANATOMY_KIND} + bond`, bond: BONDS[compound.mark] ?? compound.mark },
+        { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: 5, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond },
       ],
       regions: [...left.regions, ...right.regions],
       root: left.root,
@@ -520,6 +353,23 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     if (!parts.length) regions.push(emptyPlace(box, "definition", `${path}:definition`, geometry("definition")));
     if (!slots.concept) regions.push(emptyPlace(box, "concept", `${path}:concept-region`, geometry("concept")));
     if (!slots.scene) regions.push(emptyPlace(box, "scene", `${path}:scene-region`, geometry("scene")));
+  }
+  // What no slot reads stays on the page as written, under the reading: the
+  // canvas shows where its reading stops instead of dropping the rest.
+  if (slots.rest?.trim()) {
+    const filled = regions.filter(each => !each.empty);
+    const bottom = Math.max(box.y + box.h * 0.9, ...filled.map(each => each.y + each.height)) + OUTLINE_PAD;
+    regions.push({
+      id: `${path}:rest`,
+      title: `unread ${slots.rest.trim()}`,
+      x: box.x + box.w * 0.08,
+      y: bottom,
+      width: box.w * 0.84,
+      height: 28,
+      fill: EMPTY_FILL,
+      stroke: EMPTY_STROKE,
+      effects: {},
+    });
   }
   if (slots.charge) {
     const id = `${path}:charge`;

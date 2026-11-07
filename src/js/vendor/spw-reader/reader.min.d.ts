@@ -1,0 +1,77 @@
+// Types for the workbench's reader build (reader.min.js beside this file),
+// copied from spw-seed's line/ and canonical/slot-hash.ts at the revision in
+// release.json. Only what the canvas uses is typed; the bundle exports more.
+
+export type SlotKey = 'word' | 'mode' | 'body' | 'scene' | 'concept';
+export type PairKey = Exclude<SlotKey, 'word'>;
+export type JoinMark = '~' | '^' | '&' | '@';
+export type BondName = 'potential' | 'ascension' | 'subject' | 'perspective';
+export type Separator = ';' | ',' | '~>' | '.' | '';
+
+/** One slot as written. For a pair, start/end include the braces and inner is the trimmed text between them. */
+export interface SlotSpan {
+  text: string;
+  start: number;
+  end: number;
+  innerStart: number;
+  innerEnd: number;
+}
+
+export interface LinePart {
+  text: string;
+  start: number;
+  end: number;
+  reading: SlotReading;
+}
+
+export interface LineCompound {
+  mark: JoinMark;
+  bond: BondName;
+  spaced: boolean;
+  at: number;
+  left: SlotReading;
+  right: SlotReading;
+}
+
+export interface SlotReading {
+  source: string;
+  start: number;
+  end: number;
+  charge: string[];
+  chargeSpan?: { start: number; end: number };
+  lead: Array<'scene' | 'concept'>;
+  word: SlotSpan;
+  slots: Partial<Record<PairKey, SlotSpan>>;
+  order: SlotKey[];
+  parts: LinePart[];
+  separator: Separator;
+  compound?: LineCompound;
+  rest: string;
+  restStart: number;
+  whole: boolean;
+}
+
+export interface LineChange {
+  charge?: string | null;
+  slots?: Partial<Record<SlotKey, string | null>>;
+  parts?: readonly string[];
+}
+
+export interface SlotHash {
+  seed: string;
+  order: SlotKey[];
+  components: Record<SlotKey, string | null>;
+  unit: Record<SlotKey, number | null>;
+  vector: number[];
+}
+
+export function readLine(text: string): SlotReading;
+export function readAt(text: string, path: ReadonlyArray<'a' | 'b' | number>): SlotReading | null;
+export function writeLine(reading: SlotReading, change?: LineChange): string;
+export function writeAt(text: string, path: ReadonlyArray<'a' | 'b' | number>, change: LineChange): string;
+export function joinParts(parts: readonly string[], separator: Separator): string;
+export function slotHash(input: SlotReading | string, options?: { seed?: string; length?: number }): SlotHash;
+
+export const SLOT_KEYS: readonly SlotKey[];
+export const SLOT_NAMES: Readonly<Record<SlotKey, { pair: string | null; reader: string; site: string }>>;
+export const BONDS: Readonly<Record<JoinMark, BondName>>;

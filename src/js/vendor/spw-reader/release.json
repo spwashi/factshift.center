@@ -1,0 +1,13 @@
+{
+  "what": "The workbench's reader build: the editor's reading functions plus seed's slot reader (readLine, writeLine, readAt, writeAt) and slotHash, browser-safe.",
+  "why": "The canvas reads and rewrites lines with seed's slot reader instead of its own. The app's workbench submodule stays at fffab72 for the runtime until that move is its own slice.",
+  "release": "2026.11.07-pre.1",
+  "kind": "prerelease",
+  "schema": "spw.parser-release/2",
+  "workbench_revision": "3f53adf2a36f61742b7b848b57584770f7c94b42",
+  "file": "reader.min.js",
+  "bytes": 97805,
+  "sha256": "3979764df23c72efa27dbfb0a4c9042834e75061d54ee268d66481f1b851f546",
+  "cut_by": "npm run bundle:parser -- --pre --target 2026.11.07, from a clean worktree at the revision above",
+  "replace_with": "the dated release that carries the same revision, once one is published"
+}

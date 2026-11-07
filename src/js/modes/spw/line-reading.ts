@@ -7,8 +7,6 @@
 import { compoundOf, partsOf, readLineSlots } from "./line-anatomy";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 
-// The joins' names, as the operator table has them (line-anatomy.ts too).
-const BOND_NAMES: Record<string, string> = { "~": "potential", "^": "ascension", "&": "subject", "@": "perspective" };
 const READ_DELAY_MS = 150;
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -88,7 +86,7 @@ export function renderLineReading(field: Field): void {
   const read = sides.some(isRead);
   const say = (text: string) => reading.append(document.createTextNode(text));
 
-  if (compound) say(`${compound.mark} ${BOND_NAMES[compound.mark] ?? "join"}`);
+  if (compound) say(`${compound.mark} ${compound.bond}`);
   const held = canvasWords();
   const echoes = [...new Set(sides.flatMap(wordsOf))].filter(word => held.has(word));
   if (echoes.length) {
