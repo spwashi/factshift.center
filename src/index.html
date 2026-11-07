@@ -107,12 +107,12 @@
                     <span class="spw-name">spw</span>
                     <span data-role="spw-form"></span>
                 </label>
-                <!-- A run holds the line on the canvas; with trace on, the
-                     runtime's own trace (its stages and registers) is shown. -->
-                <button type="button"
-                        data-action="spw-trace"
-                        aria-pressed="false"
-                        title="Run shows the runtime's trace instead of the line">trace</button>
+                <!-- What run draws: the line itself, or the steps the runtime
+                     took to read it (its stages and registers). -->
+                <div class="spw-draws" role="group" aria-label="Run draws">
+                    <button type="button" data-action="spw-trace" data-trace="off" aria-pressed="true" title="Run draws the line">line</button>
+                    <button type="button" data-action="spw-trace" data-trace="on" aria-pressed="false" title="Run draws the steps the runtime took to read the line">steps</button>
+                </div>
                 <!-- The line in one container, its front mark in a gutter: the
                      operator field opens from where an operator goes. -->
                 <div class="spw-line">

@@ -52,20 +52,25 @@ let traceShown = (() => {
 })();
 const isRuntimeTraceShown = (): boolean => traceShown;
 
+// What run draws, as a two-way switch that names both: the line itself, or
+// the steps the runtime took to read it (its stages and registers as nodes).
 function initRuntimeTraceToggle(): void {
-  const toggle = document.querySelector<HTMLButtonElement>('[data-action="spw-trace"]');
-  if (!toggle) return;
-  toggle.setAttribute('aria-pressed', String(traceShown));
-  toggle.onclick = () => {
-    traceShown = !traceShown;
-    toggle.setAttribute('aria-pressed', String(traceShown));
-    try {
-      localStorage.setItem(TRACE_KEY, traceShown ? '1' : '0');
-    } catch {
-      // A private window keeps nothing; the toggle holds for this visit.
-    }
-    setSpwPromptStatus(traceShown ? 'run shows the trace' : 'run draws the line');
-  };
+  const choices = [...document.querySelectorAll<HTMLButtonElement>('[data-action="spw-trace"]')];
+  if (!choices.length) return;
+  const show = () => choices.forEach(choice => choice.setAttribute('aria-pressed', String((choice.dataset.trace === 'on') === traceShown)));
+  show();
+  choices.forEach(choice => {
+    choice.onclick = () => {
+      traceShown = choice.dataset.trace === 'on';
+      show();
+      try {
+        localStorage.setItem(TRACE_KEY, traceShown ? '1' : '0');
+      } catch {
+        // A private window keeps nothing; the choice holds for this visit.
+      }
+      setSpwPromptStatus(traceShown ? 'run draws its steps' : 'run draws the line');
+    };
+  });
 }
 
 type SpwToken = FactshiftSimulationNode & {
@@ -273,7 +278,11 @@ export function initializeSpwParseField(): void {
         reinitSpwashi();
         initFocalSquare();
         setSpwPromptStatus(
-          `trace · ${Object.keys(run.result.runtime.registers.entries).length} registers · ${run.events.length} events`,
+          (() => {
+            const registers = Object.keys(run.result.runtime.registers.entries).length;
+            const events = run.events.length;
+            return `steps · ${registers} register${registers === 1 ? '' : 's'} · ${events} event${events === 1 ? '' : 's'}`;
+          })(),
         );
         focusSpwParseField();
         return;
