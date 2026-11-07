@@ -16,7 +16,8 @@ interface SavedFrame {
 
 function getStorageKey(): string {
   const h1 = document.querySelector('h1')
-  const text = h1?.innerText ?? 'default'
+  // The title's payload (the whole line), not the head it shows (h1.ts).
+  const text = (h1 as HTMLElement | null)?.dataset.payload || h1?.innerText || 'default'
   return `factshift-frame-${md5(text).slice(0, 8)}`
 }
 

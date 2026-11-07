@@ -38,17 +38,39 @@ function showTitleHash(text: string): void {
   md5Element.href = getTypedIdentityPath(hash, text);
 }
 
+// The title names the line; the line itself, its payload, stays whole in the
+// corner box, the prompt, the address, the title's editor and a copy of the
+// title, and it keys the hash and the kept frames. A line short enough to
+// read at a glance is its own title. A longer one shows its head: its charge,
+// its word with its mark and its lens, then … for the rest. A title that is
+// not a line of Spw is shown as written.
+const TITLE_WHOLE = 32;
+
+function headOf(text: string): string {
+  const line = text.trim();
+  if (line.length <= TITLE_WHOLE || !readsAsLine(line)) return text;
+  const compound = compoundOf(line);
+  const slots = readLineSlots(compound ? compound.left : line);
+  const head = `${slots.charge ? `${slots.charge} ` : ''}${slots.word}${slots.mode ? `[${slots.mode}]` : ''}`;
+  if (!head.trim()) return text;
+  return compound || slots.body || slots.scene || slots.concept ? `${head} …` : head;
+}
+
 /**
- * Set the title's text (a held line sets it, held-line.ts) and its hash,
- * leaving the editor in the heading as it is.
+ * Set the title (a held line sets it, held-line.ts) and its hash, leaving
+ * the editor in the heading as it is.
  */
 export function setTitleText(text: string): void {
   const header = document.querySelector<HTMLHeadingElement>('h1');
   if (!header) return;
   titleText = text;
+  const shown = headOf(text);
+  header.dataset.payload = text;
+  if (shown !== text) header.title = text;
+  else header.removeAttribute('title');
   const form = header.querySelector('#h1-form');
   [...header.childNodes].filter(node => node !== form).forEach(node => node.remove());
-  header.insertBefore(document.createTextNode(text), form);
+  header.insertBefore(document.createTextNode(shown), form);
   showTitleHash(text);
 }
 
