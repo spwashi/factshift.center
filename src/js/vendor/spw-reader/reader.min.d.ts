@@ -65,6 +65,22 @@ export interface SlotHash {
   vector: number[];
 }
 
+/**
+ * The workbench's parse, the one spw-workbench/parser resolves to. Only the
+ * fields the canvas reads are typed; the result carries more (ast, gaps,
+ * events, dialect). The runtime's own parse result fits the same shape.
+ */
+export interface ParseResult {
+  success: boolean;
+  tokens: readonly unknown[];
+  errors: readonly unknown[];
+  warnings: readonly unknown[];
+  duration: number;
+  lexProfile?: string;
+}
+
+export function parse(source: string): ParseResult;
+
 export function readLine(text: string): SlotReading;
 export function readAt(text: string, path: ReadonlyArray<'a' | 'b' | number>): SlotReading | null;
 export function writeLine(reading: SlotReading, change?: LineChange): string;

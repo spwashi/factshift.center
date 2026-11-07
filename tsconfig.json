@@ -7,7 +7,7 @@
     "baseUrl": ".",
     "paths": {
       "spw-workbench/runtime": [".spw/_workbench/src/runtime/index.ts"],
-      "spw-workbench/parser": [".spw/_workbench/src/seed/parser/index.ts"]
+      "spw-workbench/parser": ["src/js/vendor/spw-reader/reader.min"]
     },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "allowJs": true,

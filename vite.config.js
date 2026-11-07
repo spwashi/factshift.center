@@ -9,7 +9,9 @@ export default defineConfig(
     resolve:   {
       alias: {
         'spw-workbench/runtime': path.resolve(__dirname, '.spw/_workbench/src/runtime/index.ts'),
-        'spw-workbench/parser': path.resolve(__dirname, '.spw/_workbench/src/seed/parser/index.ts'),
+        // The parser is the workbench reader build in vendor/spw-reader (release.json names its
+        // revision); the runtime still compiles the submodule's source until it can run in a browser.
+        'spw-workbench/parser': path.resolve(__dirname, 'src/js/vendor/spw-reader/reader.min.js'),
       },
     },
     build:     {
