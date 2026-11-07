@@ -13,14 +13,18 @@ import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../si
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { resetStageView, zoomToBox } from "../../simulation/pinch";
-import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
+import { lineAnatomy } from "./line-anatomy";
+import { replaceLinkCollection } from "../../simulation/edges/management";
+import type { FactshiftRegion, FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type MapFeature = "operator" | "lens" | "frame";
-export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame"];
+// "whole" draws every line whole at once, each in its own cell: the file as one world.
+export type MapFeature = "operator" | "lens" | "frame" | "whole";
+export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame", "whole"];
 
 const NAME_BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
-const isMapId = (id: unknown) => String(id ?? "").startsWith("map:");
-const isMapRegion = (region: FactshiftRegion) => region.id.startsWith("map-cluster:");
+const isMapId = (id: unknown) => /^(map|world):/.test(String(id ?? ""));
+const isMapRegion = (region: FactshiftRegion) => /^(map-cluster|world-cell|world):/.test(region.id);
+const endId = (end: unknown) => String(typeof end === "object" && end ? (end as FactshiftSimulationNode).id : end);
 const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
 
 let shown: string[] = [];
@@ -54,7 +58,40 @@ function clearMap(): void {
   framed = "";
   const spwashi = ensureSpwashiInterface();
   replaceNodeCollection(getNodeCollection().filter(node => !isMapId(node.id)));
+  replaceLinkCollection(spwashi.links.filter((link: FactshiftSimulationLink) => !isMapId(endId(link.source)) && !isMapId(endId(link.target))));
   spwashi.regions = (spwashi.regions ?? []).filter(region => !isMapRegion(region));
+}
+
+/** Every line whole at once, each laid out in its own cell, and each cell a region the camera can frame. */
+function showWhole(entries: Array<{ line: string; frame: string }>, width: number, height: number): string {
+  const spwashi = ensureSpwashiInterface();
+  const cols = Math.ceil(Math.sqrt(entries.length * (width / Math.max(height, 1))));
+  const rows = Math.ceil(entries.length / cols);
+  const margin = 40;
+  const cellW = (width - margin * 2) / cols;
+  const cellH = (height - margin * 2) / rows;
+  // Past four lines, each is drawn at the scale of a nested line, so the cells hold them.
+  const depth = entries.length > 4 ? 1 : 0;
+  const nodes: FactshiftSimulationNode[] = [];
+  const links: FactshiftSimulationLink[] = [];
+  const regions: FactshiftRegion[] = [];
+  entries.forEach(({ line, frame }, index) => {
+    const x = margin + (index % cols) * cellW;
+    const y = margin + Math.floor(index / cols) * cellH;
+    const previous = entries[index - 1];
+    const title = `${frame && previous?.frame !== frame ? `#>${frame} · ` : ""}${headOf(line)}`;
+    regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {} });
+    const anatomy = lineAnatomy(line, { x: x + 12, y: y + 22, w: cellW - 24, h: cellH - 34 }, `world:L${index}`, depth);
+    nodes.push(...anatomy.nodes);
+    links.push(...anatomy.links);
+    regions.push(...anatomy.regions.filter(region => !(region as { empty?: boolean }).empty));
+  });
+  const kept = getNodeCollection().filter(node => !isMapId(node.id) && !String(node.kind ?? "").includes("anatomy"));
+  replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
+  replaceLinkCollection([...spwashi.links.filter((link: FactshiftSimulationLink) => !String(link.kind ?? "").includes("anatomy") && !isMapId(endId(link.source)) && !isMapId(endId(link.target))), ...links]);
+  spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region) && !region.id.startsWith("anatomy")), ...regions];
+  reinitSpwashi();
+  return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole`;
 }
 
 /** Draw these lines (in file order) gathered by a feature; null takes the map away. */
@@ -88,11 +125,15 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
   // The held line leaves the canvas; the map stands in for it, and the title says so.
   setHeldLine("", { address: true, title: false });
   clearMap();
-  setTitleText(`map · by ${by}`);
+  setTitleText(by === "whole" ? "the file, whole" : `map · by ${by}`);
 
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
+  if (by === "whole") {
+    goIn = hold;
+    return showWhole(entries, width, height);
+  }
   const groups = [...group(entries.map((entry, index) => ({ ...entry, index })), entry => featureOf(entry.line, by, entry.frame))];
   const cols = Math.ceil(Math.sqrt(groups.length));
   const rows = Math.ceil(groups.length / cols);
@@ -147,7 +188,7 @@ export function initFileMap(): void {
     const regionGroup = (event.target as Element | null)?.closest?.("g.region-group") as (Element & { __data__?: FactshiftRegion }) | null;
     const region = regionGroup?.__data__;
     // A map's cluster, or a held line's own region (its body, its scene, a nested body): the next level in.
-    const frameable = region && ((isMapRegion(region) && feature) || (region.id.startsWith("anatomy") && !(region as { empty?: boolean }).empty));
+    const frameable = region && ((isMapRegion(region) && feature) || (/^(anatomy|world)/.test(region.id) && !(region as { empty?: boolean }).empty));
     if (region && frameable) {
       event.stopImmediatePropagation();
       if (framed === region.id) {
@@ -159,9 +200,12 @@ export function initFileMap(): void {
       }
       return;
     }
-    const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"]');
+    const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"], g.node-group[data-node-id^="world:"]');
     if (!group || !goIn) return;
-    const line = shown[Number(group.getAttribute("data-node-id")?.slice(4))];
+    // map:<i> is a line's dot; world:L<i>:… is any node of a line drawn whole.
+    const id = group.getAttribute("data-node-id") ?? "";
+    const index = id.startsWith("map:") ? Number(id.slice(4)) : Number(/^world:L(\d+)/.exec(id)?.[1]);
+    const line = shown[index];
     if (!line) return;
     event.stopImmediatePropagation();
     event.preventDefault();
