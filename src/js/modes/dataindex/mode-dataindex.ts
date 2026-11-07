@@ -1,10 +1,86 @@
-import {setDocumentMode}                                                   from "../index";
 import {initializeStorySequence}                                           from "../story/mode-story";
 import {getDataIndexForNumber, getDocumentDataIndex, setDocumentDataIndex} from "./util";
 import {
   acknowledgeSpwashiLonging,
   assignSpwashiCallbacks,
 } from "../../spwashi/callbacks";
+
+import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
+import { getSelectedNodes, setSelection } from "../../simulation/selection";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
+
+// The color tool as layers (the creator, 2026-11-07: reflect on its utility,
+// and on the visual meaning a color can carry). A color is a perspective: new
+// nodes take the chosen one. Each swatch says how many nodes on the canvas
+// carry it; a tap chooses it, and the panel stays open to say what that means;
+// the chosen color can be selected whole, soloed (the rest dim, a lens, not a
+// change), or painted onto the selection.
+const colorOf = (node: { colorindex?: unknown }): number => {
+  const value = node.colorindex;
+  const parsed = typeof value === "number" ? value : Number.parseInt(String(value ?? "").split("-").reverse()[0] ?? "", 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+const swatchColor = (button: HTMLElement): number => Number.parseInt(String(button.dataset.dataindex ?? "").split("-").reverse()[0] ?? "", 10);
+let solo: number | null = null;
+
+function applySolo(): void {
+  document.querySelectorAll<SVGGElement & { __data__?: { colorindex?: unknown } }>("g.node-group").forEach(group => {
+    group.classList.toggle("color-dimmed", solo !== null && colorOf(group.__data__ ?? {}) !== solo);
+  });
+}
+
+/** Counts on the swatches, the chosen one marked, and the line that says what the choice means. */
+function renderColors(): void {
+  const current = getDocumentDataIndex();
+  const nodes = getAllNodes();
+  getColorButtons().forEach(button => {
+    const color = swatchColor(button);
+    const count = nodes.filter(node => colorOf(node) === color).length;
+    button.textContent = count ? String(count) : "";
+    button.dataset.count = String(count);
+    button.setAttribute("aria-pressed", String(color === current));
+    button.setAttribute("aria-label", `Color ${color}: ${count} on the canvas`);
+  });
+  const said = document.querySelector<HTMLElement>("[data-role=color-said]");
+  const held = nodes.filter(node => colorOf(node) === current).length;
+  if (said) said.textContent = `new nodes: color ${current} · ${held} on the canvas${solo !== null ? " · solo" : ""}`;
+  const soloButton = document.querySelector<HTMLButtonElement>("[data-color-act=solo]");
+  soloButton?.setAttribute("aria-pressed", String(solo !== null));
+  const paint = document.querySelector<HTMLButtonElement>("[data-color-act=paint]");
+  if (paint) paint.disabled = getSelectedNodes().length === 0;
+}
+
+function colorActs(container: HTMLElement): void {
+  if (container.querySelector(".color-acts")) return;
+  const row = container.appendChild(document.createElement("div"));
+  row.className = "color-acts";
+  row.innerHTML = `<output data-role="color-said" aria-live="polite"></output>
+    <button type="button" data-color-act="select" title="Select every node of this color">select</button>
+    <button type="button" data-color-act="solo" aria-pressed="false" title="Dim every other color (a lens; nothing changes)">solo</button>
+    <button type="button" data-color-act="paint" title="Give the selection this color">paint</button>`;
+  row.addEventListener("click", (event) => {
+    const act = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-color-act]")?.dataset.colorAct;
+    const current = getDocumentDataIndex();
+    if (act === "select") {
+      setSelection(getAllNodes().filter(node => colorOf(node) === current));
+      // The selection shows at once, not at the next redraw.
+      reinitSpwashi();
+      requestAnimationFrame(applySolo);
+    }
+    else if (act === "solo") {
+      solo = solo === null ? current : null;
+      applySolo();
+    } else if (act === "paint") {
+      for (const node of getSelectedNodes()) {
+        node.colorindex = current;
+        node.color = undefined;
+      }
+      reinitSpwashi();
+      requestAnimationFrame(applySolo);
+    }
+    renderColors();
+  });
+}
 
 type ButtonGroupMap = Map<number, HTMLButtonElement[]>;
 
@@ -82,12 +158,20 @@ export function initializeDataindexMode(): void {
     if (!color) return;
 
     setDocumentDataIndex(color);
-    setDocumentMode(null);
+    // The panel stays open to say what the choice means; the acts are beside it.
+    if (solo !== null) {
+      solo = getDocumentDataIndex();
+      applySolo();
+    }
+    renderColors();
   }
+  const panel = document.querySelector<HTMLElement>("#color-mode-container");
+  if (panel) colorActs(panel);
 }
 
 export function onColorModeStart(): void {
   initializeStorySequence(true);
+  renderColors();
   document
     .querySelector<HTMLButtonElement>(
       `#colors button[data-dataindex=${getDataIndexForNumber(getDocumentDataIndex())}]`,
