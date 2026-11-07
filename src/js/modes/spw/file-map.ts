@@ -1,0 +1,148 @@
+// The thread drawn whole, the first step of fractal zoom over a file: each
+// line one node, gathered into labelled regions by a feature of the line (its
+// operator in front, its lens, or the #> frame it falls under in the file). A
+// tap on a line goes in: its anatomy is held, slots and parts and all. The
+// thread's map button comes back out and steps through the features, then
+// off (TOOLS.md, what d3 offers here).
+import { group } from "d3";
+import { readLineSlots } from "./line-slots";
+import { getHeldLine, setHeldLine } from "./held-line";
+import { setTitleText } from "../../ui/h1";
+import { OPERATORS } from "./operators";
+import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { reinitSpwashi } from "../../spwashi/simulation-state";
+import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
+
+export type MapFeature = "operator" | "lens" | "frame";
+export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame"];
+
+const NAME_BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
+const isMapId = (id: unknown) => String(id ?? "").startsWith("map:");
+const isMapRegion = (region: FactshiftRegion) => region.id.startsWith("map-cluster:");
+const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
+
+let shown: string[] = [];
+let feature: MapFeature | null = null;
+// The line held when the map opened, held again when it is put away.
+let returnTo = "";
+
+export const mapFeature = (): MapFeature | null => feature;
+
+/** What a line is, by one feature; the frame needs the #> header it falls under. */
+function featureOf(line: string, by: MapFeature, frame: string): string {
+  if (by === "frame") return frame || "no frame";
+  const slots = readLineSlots(line);
+  if (by === "lens") return slots.mode ? `[${slots.mode}]` : "no lens";
+  const mark = slots.word.match(/^[~?!*.^#@&=%$]/)?.[0] ?? "";
+  return mark ? `${mark} ${NAME_BY_SIGIL.get(mark) ?? ""}`.trim() : "no mark";
+}
+
+/** A line's head, as its node's title: its charge, its word with its mark, its lens. */
+function headOf(line: string): string {
+  const slots = readLineSlots(line);
+  const head = `${slots.word}${slots.mode ? `[${slots.mode}]` : ""}`;
+  return head || line;
+}
+
+/** Leave the map: its nodes and its regions go, and the canvas is the line's again. */
+function clearMap(): void {
+  const spwashi = ensureSpwashiInterface();
+  replaceNodeCollection(getNodeCollection().filter(node => !isMapId(node.id)));
+  spwashi.regions = (spwashi.regions ?? []).filter(region => !isMapRegion(region));
+}
+
+/** Draw these lines (in file order) gathered by a feature; null takes the map away. */
+export function showFileMap(lines: string[], by: MapFeature | null, hold: (line: string) => void): string {
+  if (feature === null && by) returnTo = getHeldLine();
+  feature = by;
+  if (!by) {
+    clearMap();
+    if (returnTo) hold(returnTo);
+    else {
+      setTitleText("");
+      reinitSpwashi();
+    }
+    return returnTo ? "map put away; back to the line" : "map put away";
+  }
+  const entries: Array<{ line: string; frame: string }> = [];
+  let frame = "";
+  for (const line of lines) {
+    if (line.startsWith("#>")) {
+      frame = line.slice(2).trim() || line;
+      continue;
+    }
+    if (line.startsWith("#:")) continue;
+    entries.push({ line, frame });
+  }
+  if (!entries.length) {
+    feature = null;
+    return "no lines in the thread to map";
+  }
+  shown = entries.map(entry => entry.line);
+  // The held line leaves the canvas; the map stands in for it, and the title says so.
+  setHeldLine("", { address: true, title: false });
+  clearMap();
+  setTitleText(`map · by ${by}`);
+
+  const spwashi = ensureSpwashiInterface();
+  const width = spwashi.parameters.width ?? window.innerWidth;
+  const height = spwashi.parameters.height ?? window.innerHeight;
+  const groups = [...group(entries.map((entry, index) => ({ ...entry, index })), entry => featureOf(entry.line, by, entry.frame))];
+  const cols = Math.ceil(Math.sqrt(groups.length));
+  const rows = Math.ceil(groups.length / cols);
+  const margin = 48;
+  const cellW = (width - margin * 2) / cols;
+  const cellH = (height - margin * 2) / rows;
+  const regions: FactshiftRegion[] = [];
+  const nodes: FactshiftSimulationNode[] = [];
+  groups.forEach(([key, members], at) => {
+    const x = margin + (at % cols) * cellW + 8;
+    const y = margin + Math.floor(at / cols) * cellH + 8;
+    const w = cellW - 16;
+    const h = cellH - 16;
+    regions.push({ id: `map-cluster:${at}`, title: `${key} · ${members.length}`, x, y, width: w, height: h, effects: { gravityStrength: 0.03, friction: 0.9 } });
+    members.forEach((member, step) => {
+      // A small ring in the region's middle, so the lines settle apart.
+      const angle = (2 * Math.PI * step) / Math.max(members.length, 1);
+      const spread = Math.min(w, h) * 0.22 * (members.length > 1 ? 1 : 0);
+      const cx = x + w / 2 + Math.cos(angle) * spread;
+      const cy = y + h / 2 + Math.sin(angle) * spread;
+      nodes.push({
+        id: `map:${member.index}`,
+        identity: `map:${member.index}`,
+        name: headOf(member.line),
+        kind: "map + line",
+        r: 12,
+        charge: -40,
+        colorindex: (at % 10) + 1,
+        x: cx,
+        y: cy,
+        anchor: { x: cx, y: cy, strength: 0.08 },
+      } as FactshiftSimulationNode);
+    });
+  });
+  const kept = getNodeCollection().filter(node => !isAnatomy(node) && !isMapId(node.id));
+  replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
+  spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region)), ...regions];
+  reinitSpwashi();
+  goIn = hold;
+  return `map by ${by}: ${entries.length} line${entries.length === 1 ? "" : "s"} in ${groups.length} group${groups.length === 1 ? "" : "s"}`;
+}
+
+let goIn: ((line: string) => void) | null = null;
+
+/** A tap on a mapped line goes in: the map goes, and the line is held whole. */
+export function initFileMap(): void {
+  document.addEventListener("click", (event) => {
+    const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"]');
+    if (!group || !goIn) return;
+    const line = shown[Number(group.getAttribute("data-node-id")?.slice(4))];
+    if (!line) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    feature = null;
+    clearMap();
+    goIn(line);
+  }, true);
+}

@@ -46,7 +46,9 @@ export function spwFill(): string {
 }
 
 /** A control's face: its first words, not the value under them (a reflex's outcome). */
-const faceOf = (control: HTMLElement) => (control.firstChild?.textContent || control.textContent || '').trim().slice(0, 20);
+// A control with no text (a color swatch) is named by its label.
+const faceOf = (control: HTMLElement) =>
+  (control.firstChild?.textContent || control.textContent || control.getAttribute('aria-label') || control.title || '').trim().slice(0, 20);
 
 export function primedAction(mode: string): Primed {
   const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${mode}"]`);

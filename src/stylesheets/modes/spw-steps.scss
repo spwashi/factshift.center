@@ -59,6 +59,8 @@
   grid-column: 1 / -1;
   font: .78rem/1.35 monospace;
   color: color-mix(in srgb, var(--mainmenu-text-color) 70%, transparent);
+  .spw-talk-acts { display: flex; gap: .25rem; }
+  [data-map][aria-pressed="true"] { border-color: var(--accent-color-main); color: var(--mainmenu-text-color); }
   summary {
     display: flex;
     justify-content: space-between;

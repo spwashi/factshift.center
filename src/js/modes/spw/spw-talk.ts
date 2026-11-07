@@ -9,6 +9,7 @@
 // the first is held. The thread is kept in this browser.
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { editLine } from "./line-anatomy";
+import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
 
 type Row = { line: string; from: string };
 
@@ -131,8 +132,17 @@ function thread(): HTMLDetailsElement | null {
   element.id = "spw-talk";
   container.append(element);
   element.addEventListener("click", (event) => {
-    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-quest], [data-load]");
+    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-quest], [data-load], [data-map]");
     if (!target) return;
+    if (target.dataset.map !== undefined) {
+      // The thread drawn whole, gathered by the next feature; after the last, the map goes (file-map.ts).
+      event.preventDefault();
+      const now = mapFeature();
+      const next = now === null ? MAP_FEATURES[0] : MAP_FEATURES[MAP_FEATURES.indexOf(now) + 1] ?? null;
+      say(showFileMap([...rows].reverse().map(row => row.line), next, hold));
+      render();
+      return;
+    }
     if (target.dataset.load !== undefined) {
       event.preventDefault();
       element?.querySelector<HTMLInputElement>("input[type=file]")?.click();
@@ -158,12 +168,14 @@ function render(): void {
   if (!element) return;
   const held = getHeldLine();
   const shown = rows.map((row, index) => ({ row, index })).reverse();
-  element.innerHTML = `<summary><span>lines · ${rows.length}</span><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
+  const map = mapFeature();
+  element.innerHTML = `<summary><span>lines · ${rows.length}</span><span class="spw-talk-acts"><button type="button" data-map aria-pressed="${map !== null}" title="Draw the thread whole, gathered by a feature; again for the next">${map ? `map: ${map}` : "map"}</button><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button></span><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
     <ol>${shown.map(({ row, index }) => `<li${row.line === held ? ' aria-current="true"' : ""}><button type="button" data-hold="${index}" title="Hold this line"><code>${escape(row.line)}</code>${row.from !== "typed" ? `<span>${escape(row.from)}</span>` : ""}</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button></li>`).join("")}</ol>`;
 }
 
 export function initSpwTalk(): void {
   if (document.querySelector("#spw-talk")) return;
+  initFileMap();
   onHeldLine((line) => {
     if (!holding) add(line, "typed");
     render();

@@ -162,7 +162,8 @@ export function initializeMapFilterMode(): void {
     const nodes = canvasNodes();
     const hits = nodes.filter(node => holdsLine(lineOf(node), selection, held.has(String(node.id ?? ''))));
     showCount(filterCount, `${hits.length}/${nodes.length}`);
-    filterButton.disabled = false;
+    // Keeping nothing would empty the canvas with no way back: keep waits for a match.
+    filterButton.disabled = hits.length === 0;
     light(hits);
   };
 

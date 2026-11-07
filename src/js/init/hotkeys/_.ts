@@ -27,6 +27,7 @@ import { reorientFocalPoint } from "../../ui/focal-point";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
+import { HOTKEY_OPTION } from "../../util/toggle-interface-depth";
 import { primeSpwPromptByShortcut } from "../../modes/spw/prime";
 import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
 
@@ -224,6 +225,9 @@ export function initKeystrokes() {
     if (key === 'Escape') {
       if (isTextInputTarget(document.activeElement)) {
         (document.activeElement as HTMLElement).blur();
+      } else if (document.body.dataset.interfaceDepth === HOTKEY_OPTION) {
+        // The [...] menu is the innermost context while it is open.
+        toggleHotkeyMenu();
       } else if (getSelectedNodes().length > 0) {
         clearSelection();
         clearNodeFocus();
