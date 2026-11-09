@@ -242,13 +242,16 @@
         </div>
     </section>
     <section id="node-mode-container" data-mode-panel="node">
-        <!-- The node tool: names to add, the canvas, what this browser keeps,
-             and the motion. It stays open; the line at the foot says what the
-             last press did (node-panel.ts). -->
+        <!-- The node tool: names to add, what is selected and how it is
+             arranged, what this browser keeps, and the motion. It stays open;
+             the line at the foot says what the last press did, and undo puts
+             back the last selection or arrangement (node-panel.ts,
+             node-select-arrange.ts). -->
         <div id="node-panel" data-role="node-panel">
             <div id="controls" data-role="simulation-controls">
-                <!-- By intent, top to bottom: make nodes, keep them, how the
-                     canvas feels, and its motion by the thumb. -->
+                <!-- By intent, top to bottom: make nodes, choose them, arrange
+                     them, keep them, how the canvas feels, and its motion by
+                     the thumb. -->
                 <section class="card" data-group="make">
                     <header class="card-header">make</header>
                     <div class="card-body" id="node-input-container" data-role="node-input">
@@ -260,6 +263,38 @@
                             <button class="add" data-action="add-nodes">add</button>
                             <button class="replace" data-action="replace-nodes">replace</button>
                             <button class="generate-nodes" data-action="generate-nodes">more</button>
+                        </div>
+                    </div>
+                </section>
+                <!-- What is selected, in words, and ways to grow it: region
+                     goes one region wider each press. -->
+                <section class="card" data-group="select">
+                    <header class="card-header">select <span class="node-panel-state" data-role="select-state"></span></header>
+                    <div class="card-body">
+                        <p class="node-selection" data-role="node-selection">none yet: tap a node, or all</p>
+                        <div class="action-group" role="group" aria-label="select">
+                            <button type="button" data-action="select-all" title="Select every node">all</button>
+                            <button type="button" data-action="select-none" title="Select nothing">none</button>
+                            <button type="button" data-action="select-opposite" title="Select what is not selected, and only that">opposite</button>
+                            <button type="button" data-action="select-neighbors" title="Add every node one tie away">neighbors</button>
+                            <button type="button" data-action="select-region" title="Add the region around the selection, one region wider each press">region</button>
+                        </div>
+                    </div>
+                </section>
+                <!-- On the selection, else every node: where they stand, then a
+                     figure in the order the held line names them, pinned. -->
+                <section class="card" data-group="arrange">
+                    <header class="card-header">arrange <span class="node-panel-state" data-role="arrange-state"></span></header>
+                    <div class="card-body">
+                        <div class="action-group" role="group" aria-label="where they stand">
+                            <button type="button" data-action="arrange-stay" title="Pin them where they stand">stay</button>
+                            <button type="button" data-action="arrange-let-go" title="Let them go: each drifts back to its home">let go</button>
+                        </div>
+                        <div class="action-group" role="group" aria-label="a figure">
+                            <button type="button" data-action="arrange-together" title="Draw them in close, at their middle">together</button>
+                            <button type="button" data-action="arrange-row" title="A row, in the order the line names them">row</button>
+                            <button type="button" data-action="arrange-column" title="A column, in the order the line names them">column</button>
+                            <button type="button" data-action="arrange-ring" title="A ring from the top, clockwise in the order the line names them">ring</button>
                         </div>
                     </div>
                 </section>
@@ -292,7 +327,10 @@
                     </div>
                 </section>
             </div>
-            <output data-role="node-said" aria-live="polite"></output>
+            <div class="node-foot">
+                <output data-role="node-said" aria-live="polite"></output>
+                <button type="button" data-action="node-undo" disabled title="nothing to undo">undo</button>
+            </div>
         </div>
     </section>
     <section id="color-mode-container" data-mode-panel="color">

@@ -1,0 +1,234 @@
+// The node tool's select and arrange cards, and the undo at its foot.
+//
+//   select   all · none · opposite · neighbors · region
+//            The line under the card's name says what is chosen, in words,
+//            in the order it was chosen. Neighbors adds every node one tie
+//            away; region adds the region around the selection, one region
+//            wider each press (selection-grow.ts).
+//   arrange  stay · let go                   where they stand
+//            together · row · column · ring  a figure, pinned (arrange.ts)
+//            They act on the selection, else on every node, as a pinch
+//            resizes what is under it, else the selection, else everything.
+//
+// Every press says what it did in the foot line, and undo puts back the last
+// selection or arrangement, then the one before. The tool's primed act is the
+// last press again (tool-primed.ts), so → on the lens after region keeps
+// widening, and after neighbors keeps reaching.
+import type { FactshiftSimulationNode } from "../../ts/types/global";
+import { arrange, inLineOrder, keepPlaces, putBack, type Figure } from "../simulation/arrange";
+import { getAllLinks } from "../simulation/edges/data/select";
+import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
+import { getSelectedNodes, onSelectionChange, setSelection } from "../simulation/selection";
+import { widerRegion, withNeighbors } from "../simulation/selection-grow";
+import { getSpwashiSimulation, getSpwashiSimulationState } from "../spwashi/simulation-state";
+import { refreshKeystrokeStates } from "./keystroke-states";
+import { followNodePanel, isMotionPaused, sayInNodePanel } from "./node-panel";
+
+type Undo = { name: string; undo: () => string };
+const undos: Undo[] = [];
+const KEEP_UNDOS = 24;
+
+const FIGURES: Record<Figure, string> = { together: "together", row: "a row", column: "a column", ring: "a ring" };
+const UNDO_NAMES: Record<string, string> = { "a row": "row", "a column": "column", "a ring": "ring" };
+
+const nameOf = (node: FactshiftSimulationNode) => String(node.name ?? node.identity ?? node.id ?? "·");
+
+/** Names in words: "seed, water", or "seed, water, rain and 3 more". */
+function names(nodes: FactshiftSimulationNode[], most = 4): string {
+  const all = nodes.map(nameOf);
+  return all.length <= most ? all.join(", ") : `${all.slice(0, most - 1).join(", ")} and ${all.length - most + 1} more`;
+}
+
+const render = () => getSpwashiSimulationState().internalTicker?.();
+const pinned = (node: FactshiftSimulationNode) => node.fx != null || Boolean(node.placed);
+
+/** What arrange acts on: the selection, else every node. */
+const object = () => [...(getSelectedNodes().length ? getSelectedNodes() : getAllNodes())];
+
+/** Warm the field a little, so loose nodes make room or go home; a paused field stays paused. */
+function warm(alpha: number): void {
+  if (isMotionPaused()) return;
+  const simulation = getSpwashiSimulation();
+  simulation.alpha(Math.max(simulation.alpha(), alpha)).restart();
+}
+
+const panel = () => document.querySelector<HTMLElement>("#node-panel");
+const button = (action: string) => panel()?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`) ?? null;
+
+function remember(name: string, undo: () => string): void {
+  undos.push({ name, undo });
+  if (undos.length > KEEP_UNDOS) undos.shift();
+}
+
+/** Choose these nodes; undo chooses again what was chosen before. */
+function choose(nodes: FactshiftSimulationNode[], said: string, name: string): void {
+  const before = [...getSelectedNodes()];
+  setSelection(nodes);
+  render();
+  refreshKeystrokeStates();
+  remember(name, () => {
+    const onCanvas = new Set(getAllNodes());
+    const again = before.filter(node => onCanvas.has(node));
+    setSelection(again);
+    render();
+    refreshKeystrokeStates();
+    return again.length ? `selected again: ${names(again)}` : "none selected again";
+  });
+  sayInNodePanel(said);
+}
+
+const SELECT: Record<string, () => void> = {
+  "select-all": () => {
+    const all = getAllNodes();
+    if (!all.length) return sayInNodePanel("the canvas is empty");
+    choose(all, `all: ${names(all)}`, "all");
+  },
+  "select-none": () => {
+    const before = getSelectedNodes();
+    if (!before.length) return sayInNodePanel("nothing was selected");
+    choose([], `none; was ${names(before)}`, "none");
+  },
+  "select-opposite": () => {
+    const chosen = new Set(getSelectedNodes());
+    const rest = getAllNodes().filter(node => !chosen.has(node));
+    choose(rest, rest.length ? `opposite: ${names(rest)}` : "opposite: none", "opposite");
+  },
+  "select-neighbors": () => {
+    const before = getSelectedNodes();
+    const grown = withNeighbors(before);
+    if (grown.length === before.length) return sayInNodePanel(`no ties reach past ${names(before)}`);
+    choose(grown, `with neighbors: ${names(grown.slice(before.length))}`, "neighbors");
+  },
+  "select-region": () => {
+    const wider = widerRegion(getSelectedNodes());
+    if (!wider) return sayInNodePanel("the whole canvas is selected");
+    choose(wider.nodes, `${wider.name}: ${names(wider.nodes)}`, "region");
+  },
+};
+
+function stay(): void {
+  const nodes = object();
+  const kept = keepPlaces(nodes);
+  for (const node of nodes) {
+    node.placed = true;
+    node.fx = node.x;
+    node.fy = node.y;
+  }
+  render();
+  remember("stay", () => {
+    putBack(kept);
+    return `${names(nodes)} as they were`;
+  });
+  sayInNodePanel(`${names(nodes)} stay where they stand`);
+}
+
+function letGo(): void {
+  const nodes = object().filter(pinned);
+  if (!nodes.length) return sayInNodePanel("none of them were staying");
+  const kept = keepPlaces(nodes);
+  for (const node of nodes) {
+    node.placed = false;
+    node.fx = undefined;
+    node.fy = undefined;
+  }
+  warm(0.3);
+  remember("let go", () => {
+    putBack(kept);
+    return `${names(nodes)} back where they stood`;
+  });
+  sayInNodePanel(`${names(nodes)} let go`);
+}
+
+function lay(figure: Figure): void {
+  const nodes = inLineOrder(object());
+  if (nodes.length < 2) return sayInNodePanel("a figure takes two nodes or more");
+  const kept = keepPlaces(nodes);
+  arrange(nodes, figure, () => warm(0.08));
+  remember(FIGURES[figure], () => {
+    putBack(kept, () => warm(0.08));
+    return `${FIGURES[figure]} undone: ${names(nodes)} back where they stood`;
+  });
+  sayInNodePanel(`${FIGURES[figure]}: ${names(nodes)}`);
+}
+
+const ARRANGE: Record<string, () => void> = {
+  "arrange-stay": stay,
+  "arrange-let-go": letGo,
+  "arrange-together": () => lay("together"),
+  "arrange-row": () => lay("row"),
+  "arrange-column": () => lay("column"),
+  "arrange-ring": () => lay("ring"),
+};
+
+function undo(): void {
+  const last = undos.pop();
+  sayInNodePanel(last ? last.undo() : "nothing to undo");
+}
+
+/** The cards' words and which acts can act now. */
+function syncSelectArrange(): void {
+  const all = getAllNodes();
+  const chosen = getSelectedNodes();
+  const nodes = object();
+  const root = panel();
+  if (!root) return;
+  const set = (role: string, text: string) => {
+    const element = root.querySelector<HTMLElement>(`[data-role="${role}"]`);
+    if (element && element.textContent !== text) element.textContent = text;
+  };
+  set("select-state", all.length ? `${chosen.length || "none"} of ${all.length}` : "no nodes");
+  set("node-selection", chosen.length ? names(chosen, 6) : all.length ? "none yet: tap a node, or all" : "make a node first");
+  set("arrange-state", chosen.length ? `on the ${chosen.length} selected` : all.length ? `on all ${all.length}` : "no nodes");
+  const able: Record<string, boolean> = {
+    "select-all": all.length > 0 && chosen.length < all.length,
+    "select-none": chosen.length > 0,
+    "select-opposite": all.length > 0,
+    "select-neighbors": chosen.length > 0 && getAllLinks().length > 0,
+    "select-region": chosen.length > 0 && chosen.length < all.length,
+    "arrange-stay": nodes.some(node => !(node.placed && node.fx != null)),
+    "arrange-let-go": nodes.some(pinned),
+    "arrange-together": nodes.length > 1,
+    "arrange-row": nodes.length > 1,
+    "arrange-column": nodes.length > 1,
+    "arrange-ring": nodes.length > 1,
+    "node-undo": undos.length > 0,
+  };
+  for (const [action, can] of Object.entries(able)) {
+    const control = button(action);
+    if (control && control.disabled === can) control.disabled = !can;
+  }
+  // Undo names what it puts back: the selection or arrangement before the last.
+  const back = button("node-undo");
+  const last = undos[undos.length - 1];
+  const face = last ? `undo ${UNDO_NAMES[last.name] ?? last.name}` : "undo";
+  if (back && back.textContent !== face) back.textContent = face;
+  if (back) back.title = last ? `Put back what was before ${last.name}` : "nothing to undo";
+}
+
+let queued = false;
+function syncSoon(): void {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    syncSelectArrange();
+  });
+}
+
+let started = false;
+
+export function initNodeSelectArrange(): void {
+  const root = panel();
+  if (!root || started) return;
+  started = true;
+  root.addEventListener("click", (event) => {
+    const action = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-action]")?.dataset.action ?? "";
+    const act = SELECT[action] ?? ARRANGE[action] ?? (action === "node-undo" ? undo : null);
+    if (!act) return;
+    act();
+    syncSelectArrange();
+  });
+  onSelectionChange(syncSoon);
+  followNodePanel(syncSelectArrange);
+  syncSelectArrange();
+}

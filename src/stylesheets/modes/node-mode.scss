@@ -9,9 +9,10 @@
 }
 
 /* The node tool: factshift.com's cards, as the reflexes are. Names to add,
-   the canvas, what this browser keeps, and the motion, each under a centered
-   label and a rule; the motion card carries the simulation's state, and the
-   line at the foot says what the last press did (node-panel.ts). */
+   what is selected and how it is arranged, what this browser keeps, and the
+   motion, each under a centered label and a rule; the motion card carries the
+   simulation's state, and the line at the foot says what the last press did
+   (node-panel.ts), beside its undo. */
 #node-panel {
   display: flex;
   flex-direction: column;
@@ -103,6 +104,48 @@
     &:focus-visible {
       outline: thick solid var(--mainmenu-text-color);
     }
+    /* Nothing for it to act on yet (node-select-arrange.ts). */
+    &:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+  }
+  /* What is selected, in words, in the order it was chosen. */
+  .node-selection {
+    margin: 0;
+    min-height: 1.3em;
+    font-size: .75rem;
+    line-height: 1.3;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  /* Select's five words on one line at a phone's width; each row of arrange
+     shares its width. */
+  :is([data-group=select], [data-group=arrange]) .action-group {
+    flex-wrap: nowrap;
+    button {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 .35rem;
+    }
+  }
+  /* The foot stays in view when the window scrolls: the last press's line
+     and its undo. */
+  .node-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: 0 .5rem 0 0;
+    border-top: thin solid var(--standard-outline);
+    background: var(--form-background);
+    button {
+      flex: none;
+      min-width: 0;
+      height: 2.25rem;
+      padding: 0 .6rem;
+    }
   }
   /* The feel card's toggle: a small chip in its header, barred when on. */
   .card-header .node-feel-toggle {
@@ -150,6 +193,7 @@
     }
   }
   [data-role=node-said] {
+    flex: 1;
     min-height: 1.2rem;
     padding: .25rem .5rem;
     font-family: monospace;
@@ -160,13 +204,24 @@
   }
 }
 
-/* Pocket: the panel takes the tool's width. */
+/* Pocket: the panel takes the tool's width, and half the screen's height at
+   most, so the canvas it selects and arranges stays in view above it (a
+   figure is laid clear of the window where there is room, arrange.ts). Make,
+   select and arrange show first; keep, feel and move scroll under them, and
+   the foot stays. */
 @media (max-width: 40rem) {
   #node-panel {
     width: 100%;
     min-width: 0;
   }
-  #node-mode-container {
+  #mode-container > #node-mode-container {
     padding: 0;
+    max-height: min(var(--window-max-h, 100svh), 50svh);
+  }
+}
+/* A thumb's target for the acts that stand alone. */
+@media (pointer: coarse) {
+  #node-panel :is([data-group=select], [data-group=arrange], .node-foot) button {
+    min-height: 44px;
   }
 }

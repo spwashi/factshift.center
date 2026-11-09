@@ -1,12 +1,19 @@
 // The node tool's panel answers each press: a line at its foot says what the
 // press did, the motion card says whether the simulation is warm, still or
 // paused, and this browser's card whether the canvas is saved; both are read
-// again while the panel is open.
+// again while the panel is open, and so is whatever follows the panel (the
+// select and arrange cards, node-select-arrange.ts).
 import { getSpwashiSimulation } from "../spwashi/simulation-state";
 import { saveStatus } from "./save-state";
 
 let paused = false;
 let watching: ReturnType<typeof setInterval> | undefined;
+const followers = new Set<() => void>();
+
+/** Read again with the motion state, while the node tool is open. */
+export function followNodePanel(read: () => void): void {
+  followers.add(read);
+}
 
 export function sayInNodePanel(text: string): void {
   const said = document.querySelector<HTMLOutputElement>('[data-role=node-said]');
@@ -34,6 +41,7 @@ export function syncMotionState(): void {
     play.textContent = paused ? 'play' : 'pause';
     play.setAttribute('aria-pressed', String(!paused));
   }
+  for (const read of followers) read();
 }
 
 /** While the node tool is open, its motion state follows the simulation. */

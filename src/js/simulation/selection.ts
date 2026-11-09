@@ -32,10 +32,20 @@ function selectedNodeIds(
   return ids;
 }
 
+// Who follows the selection: the node tool's select card says it in words.
+const selectionListeners = new Set<(nodes: FactshiftSimulationNode[]) => void>();
+
+/** Follow the selection: called with the nodes selected, in the order they were chosen. */
+export function onSelectionChange(listener: (nodes: FactshiftSimulationNode[]) => void): () => void {
+  selectionListeners.add(listener);
+  return () => selectionListeners.delete(listener);
+}
+
 function replaceSelection(nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
   selectionState.nodes = nodes;
   replaceSpwashiSelectedNodes([...nodes]);
   renderSpwSelectionContext(nodes);
+  for (const listener of selectionListeners) listener(nodes);
   return nodes;
 }
 
