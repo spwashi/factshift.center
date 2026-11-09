@@ -15,6 +15,7 @@
 // never the verb). The tones are the canvas's: parts as its orange part
 // nodes, the concept as its olive node, the word in the ink.
 import { readLine, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
+import { bindingOf, formOf } from "./line-forms";
 
 const MARKS = /^[~?!*.^#@&=%$]+/;
 const ROOMS = ["mode", "body", "scene", "concept"] as const;
@@ -118,13 +119,35 @@ export function readPaint(text: string): Painted {
     if (line.trim()) {
       const lead = line.length - line.trimStart().length;
       paint.regions.push({ start: offset + lead, end: offset + line.trimEnd().length, name: "the line", depth: -1, joint: "", kind: "line" });
-      const reading = readLine(line);
-      paintReading(reading, offset, 0, paint, "");
+      // A statement the canvas reads by its form (line-forms.ts) is painted
+      // as it is drawn: a binding's name quietly, as the file's name for
+      // what follows, and its value read as a line; a sentence, a set, an
+      // entry or a reference as read whole, not as an unread tail.
+      let from = offset + lead;
+      let said = line.slice(lead);
+      const binding = bindingOf(said);
+      if (binding) {
+        const name = from + binding.marks.length;
+        mark(paint, from, name, "mark");
+        mark(paint, name, name + binding.name.length, "name");
+        mark(paint, name + binding.name.length, from + binding.head.length, "seam");
+        paint.regions.push({ start: from, end: from + binding.head.trimEnd().length, name: `${binding.name} ${binding.op}`, depth: 0, joint: "", kind: "mark" });
+        from += binding.head.length;
+        said = binding.value;
+      }
+      const form = formOf(said);
+      if (form.kind !== "line" && form.kind !== "header") {
+        mark(paint, from, from + said.trimEnd().length, "said");
+        offset += line.length + 1;
+        continue;
+      }
+      const reading = readLine(said);
+      paintReading(reading, from, 0, paint, "");
       if (!reading.whole) {
-        mark(paint, offset + reading.restStart, offset + line.length, "rest", true);
+        mark(paint, from + reading.restStart, offset + line.length, "rest", true);
         for (let at = offset; at < offset + line.length; at += 1) if (!text[at].trim()) paint.tone[at] = "";
-        paint.regions.push({ start: offset + reading.restStart, end: offset + line.length, name: "not read yet", depth: 0, joint: "", kind: "rest" });
-        const closers = owed(line);
+        paint.regions.push({ start: from + reading.restStart, end: offset + line.length, name: "not read yet", depth: 0, joint: "", kind: "rest" });
+        const closers = owed(said);
         if (closers) ghosts.set(offset + line.replace(/\s+$/, "").length, closers);
       }
     }

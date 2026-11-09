@@ -17,6 +17,7 @@ import {
   type Separator,
 } from "../../vendor/spw-reader/reader.min.js";
 import { sayInNodePanel } from "../../ui/node-panel";
+import { FORM_NAMES, bindingOf, formOf, isLineForm, type Form } from "./line-forms";
 
 export interface LineSlots {
   charge: string;
@@ -113,6 +114,75 @@ export function compoundOf(line: string): { left: string; mark: string; bond: st
   };
 }
 
+/**
+ * An edit that reaches a statement the slot reader does not take (a sentence,
+ * a number, a set, a dated entry): one thing held alone is renamed whole, and
+ * any other change is made as text, in the prompt. An edit that only reads
+ * (compositionOf) changes nothing and says nothing.
+ */
+function editWhole(line: string, form: Form, segments: string[], edit: (target: string, slots: LineSlots, parts: string[]) => void): string {
+  if (form.kind === "set" || form.kind === "path") return editItems(line, form, segments, edit);
+  const text = line.trim();
+  const slots: LineSlots = { charge: "", scene: "", word: text, mode: "", body: "", concept: "" };
+  const parts: string[] = [];
+  edit(segments.at(-1) ?? "", slots, parts);
+  const others = parts.length > 0 || Boolean(slots.charge || PAIRS.some(key => slots[key]));
+  if (!others && slots.word === text) return line;
+  const whole = !["set", "path", "binding"].includes(form.kind);
+  if (whole && !others && segments.length <= 1 && slots.word.trim()) return slots.word.trim();
+  sayInNodePanel(`${FORM_NAMES[form.kind]} is edited as text, in the prompt`);
+  return line;
+}
+
+/**
+ * A set's or a path's items, edited as a body's parts are: an item is
+ * named item<i> on the canvas and handed to the edit as part<i>. One item
+ * renamed, or edited inside, is set back in its place, every other byte as
+ * written; items dropped, added or reordered are joined again with the
+ * form's own separator. The set's marks and register stay.
+ */
+function editItems(line: string, form: Extract<Form, { kind: "set" | "path" }>, segments: string[], edit: (target: string, slots: LineSlots, parts: string[]) => void): string {
+  // Where each item is written: in order, so each is found after the last.
+  const spans: Array<{ start: number; end: number }> = [];
+  let cursor = form.kind === "set" ? line.indexOf("[") + 1 : 0;
+  for (const item of form.items) {
+    const start = line.indexOf(item, cursor);
+    spans.push({ start, end: start + item.length });
+    cursor = start + item.length;
+  }
+  const item = /^item(\d+)$/.exec(segments[0] ?? "");
+  // Inside one item (a nested expression in a set): edit it by its own form, in place.
+  if (item && segments.length > 1) {
+    const index = Number(item[1]);
+    const span = spans[index];
+    if (!span || span.start < 0) return line;
+    const edited = editLine(form.items[index], segments.slice(1), edit);
+    return edited === form.items[index] ? line : line.slice(0, span.start) + edited + line.slice(span.end);
+  }
+  const items = [...form.items];
+  const slots: LineSlots = { charge: "", scene: "", word: "", mode: "", body: "", concept: "" };
+  edit((segments.at(-1) ?? "").replace(/^item(\d+)$/, "part$1"), slots, items);
+  if (slots.charge || slots.word || PAIRS.some(key => slots[key])) {
+    sayInNodePanel(`${FORM_NAMES[form.kind]} is edited as text, in the prompt`);
+    return line;
+  }
+  const kept = items.map(each => each.trim()).filter(Boolean);
+  const same = kept.length === form.items.length && kept.every((each, index) => each === form.items[index]);
+  if (same) return line;
+  if (!kept.length) {
+    sayInNodePanel(`${FORM_NAMES[form.kind]} keeps one item at least; remove it as text, in the prompt`);
+    return line;
+  }
+  // One item renamed in place keeps every other byte; any other change joins the items again.
+  const changed = kept.length === form.items.length ? kept.map((each, index) => (each === form.items[index] ? -1 : index)).filter(index => index >= 0) : [];
+  if (changed.length === 1 && spans[changed[0]].start >= 0) {
+    const span = spans[changed[0]];
+    return line.slice(0, span.start) + kept[changed[0]] + line.slice(span.end);
+  }
+  if (form.kind === "path") return kept.join(" ~> ");
+  return `${form.marks}[${kept.join(", ")}]${form.register ? `[${form.register}]` : ""}`;
+}
+
 /** An anatomy node's place: the path segments after "anatomy". */
 export const segmentsOf = (id: unknown): string[] => String(id ?? "").split(":").slice(1);
 
@@ -128,13 +198,29 @@ export function editLine(
   segments: string[],
   edit: (target: string, slots: LineSlots, parts: string[]) => void,
 ): string {
+  // A name bound to a value (steps = path{…}) is edited in its value, where
+  // the canvas lays it out; the name stays as written (line-forms.ts).
+  const binding = bindingOf(line);
+  if (binding) {
+    const value = editLine(binding.value, segments, edit);
+    return value === binding.value ? line : binding.head + value;
+  }
+  const form = formOf(line);
+  if (form.kind !== "line" && form.kind !== "header") return editWhole(line, form, segments, edit);
   let reading = readLine(line);
   let at = 0;
   for (;;) {
     const step = segments[at];
     const side = reading.compound && (step === "a" || step === "b") ? (step === "a" ? reading.compound.left : reading.compound.right) : null;
     const part = /^part(\d+)$/.exec(step ?? "");
-    const nested = part && at < segments.length - 1 ? reading.parts[Number(part[1])]?.reading : null;
+    const inside = part && at < segments.length - 1 ? reading.parts[Number(part[1])] : null;
+    // A part that is not a line as it stands (a binding, a set) is edited by
+    // its own form and set back in its place, every other byte as written.
+    if (inside && !isLineForm(inside.text)) {
+      const edited = editLine(inside.text, segments.slice(at + 1), edit);
+      return edited === inside.text ? line : line.slice(0, inside.start) + edited + line.slice(inside.end);
+    }
+    const nested = inside?.reading ?? null;
     const next = side ?? nested;
     if (!next) break;
     reading = next;

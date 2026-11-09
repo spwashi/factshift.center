@@ -280,6 +280,10 @@
   .t-scene { color: var(--spw-tone-scene); }
   .t-concept { color: var(--spw-tone-concept); }
   .t-brace { opacity: .8; }
+  /* A binding's name (steps = …) is the file's name for what follows, said
+     quietly; a sentence, a set or an entry is read whole (line-forms.ts). */
+  .t-name { color: var(--spw-muted); font-style: italic; }
+  .t-said { color: var(--spw-ink); }
   .t-rest {
     color: var(--spw-muted);
     text-decoration: underline dotted color-mix(in srgb, var(--spw-tone-mark) 70%, transparent);

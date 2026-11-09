@@ -5,6 +5,7 @@
 // only physics.
 import { editLine, isOrdinal, partsOf, readLineSlots, segmentsOf, separatorOf } from "../../modes/spw/line-anatomy";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
+import { isBlockForm } from "../../modes/spw/line-forms";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
@@ -15,8 +16,9 @@ const roleOfNode = (head: string): Role | null =>
 
 export function regionAt(x: number, y: number): { path: string; role: Role; region: FactshiftRegion } | null {
   const regions = (ensureSpwashiInterface().regions ?? []) as FactshiftRegion[];
+  // An outline (a binding's name, what a ( ) applies to) is drawn only: never a place to drop into.
   const holding = regions
-    .filter(region => region.id.startsWith("anatomy") && x >= region.x && x <= region.x + region.width && y >= region.y && y <= region.y + region.height)
+    .filter(region => region.id.startsWith("anatomy") && !region.outline && x >= region.x && x <= region.x + region.width && y >= region.y && y <= region.y + region.height)
     .sort((a, b) => a.width * a.height - b.width * b.height)[0];
   if (!holding) return null;
   const match = /^(.*):(definition|scene-region|concept-region)$/.exec(holding.id);
@@ -39,16 +41,23 @@ export function dropIntoLine(node: FactshiftSimulationNode, at: { x: number; y: 
 
   let next = line;
   if (into.role === from && from === "definition") {
-    // Along an ordered definition, the row is cut into one slot per part
-    // (line-anatomy.ts lays them out the same way), and the dragged part
-    // takes the slot its drop point falls in. The others keep their order:
-    // their places in the physics lag, so they are not read.
+    // Along an ordered definition, the dragged part takes the seat nearest
+    // its drop point: a seat is where line-anatomy.ts laid that part out, in
+    // a row, in rows that wrap, or down a column, so the order read is the
+    // order seen. The others keep their order: their places in the physics
+    // lag, so their seats are read, not where they are.
     const index = Number(/^part(\d+)$/.exec(head)?.[1]);
+    const seats = new Map<number, { x: number; y: number }>();
+    for (const each of ensureSpwashiInterface().nodes ?? []) {
+      const seat = new RegExp(`^${parentPath}:part(\\d+)$`).exec(String(each.id ?? ""));
+      if (seat && each.anchor) seats.set(Number(seat[1]), each.anchor);
+    }
     next = editLine(line, [...parent, ""], (_target, slots, parts) => {
-      if (!isOrdinal(separatorOf(slots.body)) || parts.some(part => /[[{<]/.test(part))) return;
-      const { x, width } = into.region;
-      const slot = Math.max(0, Math.min(parts.length - 1, Math.floor((at.x - x) / width * parts.length)));
-      if (slot === index || !(index in parts)) return;
+      // A body holding a nested expression reads as text flows; its order is not cut by seats.
+      if (!isOrdinal(separatorOf(slots.body)) || parts.some(isBlockForm)) return;
+      const nearest = [...seats].sort(([, a], [, b]) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+      const slot = nearest ? nearest[0] : index;
+      if (slot === index || !(index in parts) || !(slot in parts)) return;
       const [moved] = parts.splice(index, 1);
       parts.splice(slot, 0, moved);
     });

@@ -107,6 +107,14 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   name?: string
   /** A [ ] mode drawn as a frame around the node, labelled with the mode */
   frame?: string
+  /** The frame's label when not the mode in brackets ("" draws the frame unlabelled) */
+  frameTitle?: string
+  /** What the node is called on the canvas when not its name: a sentence unquoted, a field's name over its value (line-forms.ts) */
+  caption?: string
+  /** Wrap the title at spaces, this many characters a line, up to this many lines (attr/title-lines.ts) */
+  wrap?: { chars: number; lines: number }
+  /** The statement form the node draws when not a line: binding, prose, scalar, set, path, entry, reference, header, tags */
+  form?: string
   /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
   anchor?: { x: number; y: number; strength: number }
   /** Placed by a hand: it stays where it was let go (fx, fy) until thrown or loosened */

@@ -1,6 +1,7 @@
 import type { BaseType, Selection } from "d3";
 
 import { getNodeText } from "../attr/colors";
+import { titleLines } from "../attr/title-lines";
 import { createTextDragBehavior } from "../handling/text";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -17,9 +18,9 @@ type TextLineDatum = {
 // charge 11, any other node 11 to 16 by its size. A title set on the node
 // keeps its size, between 10 and 20. A long title ends in an ellipsis unless
 // its node is selected or titles are being named (tap-mode.ts); its whole
-// text is its tooltip.
+// text is its tooltip. A node that asks to wrap (a sentence, a field, a dated
+// entry: line-anatomy.ts) wraps at spaces instead (attr/title-lines.ts).
 const GAP = 4;
-const LONG = 18;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 function titleSize(node: FactshiftSimulationNode): number {
@@ -39,12 +40,7 @@ const showsWhole = (node: FactshiftSimulationNode) =>
 function getNodeTextLines(node: FactshiftSimulationNode): TextLineDatum[] {
   const text = getNodeText(node);
   if (!text) return [];
-  const whole = showsWhole(node);
-  return text.split('\n').map((line, i) => ({
-    node,
-    i,
-    text: whole || line.length <= LONG ? line : `${line.slice(0, LONG - 1)}…`,
-  }));
+  return titleLines(text, node.wrap, showsWhole(node)).map((line, i) => ({ node, i, text: line }));
 }
 
 // A node with a [ ] mode wears a frame this far past its circle (join.ts);

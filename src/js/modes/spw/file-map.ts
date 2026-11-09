@@ -6,6 +6,7 @@
 // off (TOOLS.md, what d3 offers here).
 import { group } from "d3";
 import { readLineSlots } from "./line-slots";
+import { FORM_NAMES, captionOf, formOf } from "./line-forms";
 import { getHeldLine, setHeldLine } from "./held-line";
 import { setTitleText } from "../../ui/h1";
 import { OPERATORS } from "./operators";
@@ -39,9 +40,16 @@ let returnTo = "";
 
 export const mapFeature = (): MapFeature | null => feature;
 
+/** A word without its marks, as a file's lines name each other: .verse, ^chorus and verse are one name. */
+const bareWord = (word: string): string => word.replace(/^[~?!*.^#@&=%$]+/, "").replace(/^"(.*)"$/, "$1").trim();
+
 /** What a line is, by one feature; the frame needs the #> header it falls under. */
 function featureOf(line: string, by: MapFeature, frame: string): string {
   if (by === "frame") return frame || "no frame";
+  // A binding is gathered by its value (steps = path{…} by path{…}'s mark, lens and shape).
+  const bound = formOf(line);
+  if (bound.kind === "binding") return featureOf(bound.value, by, frame);
+  if (bound.kind !== "line" && bound.kind !== "header") return by === "shape" ? FORM_NAMES[bound.kind] : `no ${by === "lens" ? "lens" : "mark"}`;
   if (by === "shape") return shapeOf(readLine(line.trim())).kind || "no shape";
   const slots = readLineSlots(line);
   if (by === "lens") return slots.mode ? `[${slots.mode}]` : "no lens";
@@ -49,8 +57,14 @@ function featureOf(line: string, by: MapFeature, frame: string): string {
   return mark ? `${mark} ${NAME_BY_SIGIL.get(mark) ?? ""}`.trim() : "no mark";
 }
 
-/** A line's head, as its node's title: its charge, its word with its mark, its lens. */
+/** A line's head, as its node's title: its word with its mark, its lens; a binding's name, a statement's form. */
 function headOf(line: string): string {
+  const form = formOf(line);
+  if (form.kind === "binding") return `${form.marks}${form.name} ${form.op}`;
+  if (form.kind !== "line" && form.kind !== "header") {
+    const caption = captionOf(line, form).split("\n")[0];
+    return caption.length > 24 ? `${caption.slice(0, 23)}…` : caption;
+  }
   const slots = readLineSlots(line);
   const head = `${slots.word}${slots.mode ? `[${slots.mode}]` : ""}`;
   return head || line;
@@ -79,6 +93,15 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   const nodes: FactshiftSimulationNode[] = [];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
+  // A part that names another line of the file by its word (a song's
+  // {verse; chorus} and its .verse and ^chorus lines) is tied to that line's
+  // word: the file's structure across its cells, drawn only.
+  const heads = new Map<string, number>();
+  const naming: FactshiftSimulationLink[] = [];
+  entries.forEach(({ line }, index) => {
+    const word = bareWord(readLineSlots(line).word);
+    if (word && !heads.has(word)) heads.set(word, index);
+  });
   entries.forEach(({ line, frame }, index) => {
     const x = margin + (index % cols) * cellW;
     const y = margin + Math.floor(index / cols) * cellH;
@@ -88,8 +111,16 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
     const anatomy = lineAnatomy(line, { x: x + 12, y: y + 22, w: cellW - 24, h: cellH - 34 }, `world:L${index}`, depth);
     nodes.push(...anatomy.nodes);
     links.push(...anatomy.links);
+    for (const node of anatomy.nodes) {
+      if (!/:part\d+$/.test(String(node.id))) continue;
+      const named = heads.get(bareWord(String(node.name ?? "")));
+      if (named !== undefined && named !== index) naming.push({ source: node.id!, target: `world:L${named}:word`, strength: 0, colorindex: 9, kind: "anatomy + names" });
+    }
     regions.push(...anatomy.regions.filter(region => !(region as { empty?: boolean }).empty).map(region => ({ ...region, fixed: true })));
   });
+  // A tie lands only on a line drawn with a word (a set has none).
+  const ids = new Set(nodes.map(node => String(node.id)));
+  links.push(...naming.filter(link => ids.has(String(link.target))));
   const kept = getNodeCollection().filter(node => !isMapId(node.id) && !String(node.kind ?? "").includes("anatomy"));
   replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
   replaceLinkCollection([...spwashi.links.filter((link: FactshiftSimulationLink) => !String(link.kind ?? "").includes("anatomy") && !isMapId(endId(link.source)) && !isMapId(endId(link.target))), ...links]);

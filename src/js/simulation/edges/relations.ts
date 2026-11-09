@@ -18,11 +18,13 @@
 //   charges    a charge on its word                close, firm, dotted
 //   bond       two expressions joined (~ ^ & @)    long, strong, thick
 //   resonance  the same word twice                 long, faint, sparse dots
+//   names      a part, and the line of its file     drawn only, sparse dashes:
+//              that says what it is (file-map.ts)   cells keep their places
 //   drawn      a link a hand drew                  middling, solid, accent
 //   other      a link from elsewhere (Spw input)   its own strength
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'drawn' | 'other';
+export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'drawn' | 'other';
 
 export interface Pull {
   distance: number;
@@ -43,6 +45,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
   charges: { distance: 40, strength: 0.4, width: 1, dash: '2 3' },
   bond: { distance: 180, strength: 0.25, width: 3, dash: '' },
   resonance: { distance: 120, strength: 0.02, width: 1, dash: '1 6' },
+  names: { distance: 0, strength: 0, width: 1, dash: '3 6' },
   drawn: { distance: 90, strength: 0.12, width: 2, dash: '' },
   other: { distance: 60, strength: 0.1, width: 1.5, dash: '' },
 });
@@ -50,7 +53,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
 export function relationOf(link: FactshiftSimulationLink): Relation {
   const kind = String(link.kind ?? '');
   if (kind === 'drawn') return 'drawn';
-  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance'] as const) {
+  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names'] as const) {
     if (kind.split(' + ').includes(relation)) return relation;
   }
   return 'other';
@@ -116,6 +119,7 @@ export function describeLink(link: FactshiftSimulationLink): string {
       return reading[bond] ?? `${s} ${bond || 'joins'} ${t}: two expressions joined`;
     }
     case 'resonance': return `${s} and ${t} are the same word: a faint pull`;
+    case 'names': return `${s} is written out as its own line, ${t}`;
     case 'drawn': {
       const layer = (end: FactshiftSimulationLink['source']): number | null => {
         const node = typeof end === 'object' && end !== null ? end as FactshiftSimulationNode : null;

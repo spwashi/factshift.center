@@ -1,0 +1,24 @@
+// ── statements drawn by their form (line-forms.ts, line-anatomy.ts) ─────
+// A line's parts that are text (a field, a sentence, a dated entry) are
+// small dots under their words; their first line says what kind of text it
+// is: a field's name in the accent, an entry's stamp quieter than what was
+// done. A reference to another file is a ring, not a body: it points away.
+// A question (?["…"]) is titled by its sentence, its frame left unlabelled.
+g.node-group[data-node-form="binding"] > g.node-label tspan:first-of-type {
+  fill: var(--accent-color-main);
+}
+g.node-group[data-node-form="entry"] > g.node-label tspan:first-of-type {
+  opacity: .7;
+  font-size: .85em;
+}
+g.node-group[data-node-form="tags"] > g.node-label text {
+  opacity: .75;
+}
+g.node-group[data-node-form="reference"] circle {
+  fill-opacity: .25;
+  stroke-dasharray: 3 2;
+  stroke-width: 2px;
+}
+g.node-group:is([data-node-form="prose"], [data-node-form="binding"], [data-node-form="entry"]) circle {
+  filter: none;
+}

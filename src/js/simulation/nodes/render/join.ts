@@ -12,6 +12,9 @@ import type { SimulationElements } from "../../basic";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 type WrapperSelection = SimulationElements["wrapper"];
+
+// A frame's label is cut past this many characters, brackets included.
+const FRAME_LABEL_CHARS = 24;
 type NodeWrapperSelection = Selection<any, FactshiftSimulationNode, any, any>;
 type JoinSelection = Selection<any, FactshiftSimulationNode, any, any>;
 
@@ -36,6 +39,7 @@ function enterNodes(enter: JoinSelection): NodeWrapperSelection {
     .attr('aria-label', nodeLabel)
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
+    .attr('data-node-form', d => d.form ?? null)
     .attr('data-node-name', d => d.name ?? null);
 
   const image = outerG.append('g').classed('node-image', true);
@@ -65,6 +69,7 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
     .attr('data-tie', d => tieOf(d.id))
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
+    .attr('data-node-form', d => d.form ?? null)
     .attr('data-node-name', d => d.name ?? null)
     .attr('data-node-layer', d => d.layer?.join(' ') ?? null)
     .attr('aria-label', nodeLabel)
@@ -80,7 +85,15 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
 
   // A node with a [ ] mode wears it as a frame: a square around the circle,
   // labelled with the mode at its top edge. Other nodes keep an empty rect.
+  // A long mode is cut like a title unless the node is selected; a node whose
+  // title already says its mode (a question, ?["…"]) sets frameTitle instead.
   const frameHalf = (d: FactshiftSimulationNode): number => (d.r ?? 0) + 12;
+  const frameLabel = (d: FactshiftSimulationNode): string => {
+    if (!d.frame) return '';
+    if (typeof d.frameTitle === 'string') return d.frameTitle;
+    const label = `[${d.frame}]`;
+    return d.selected || label.length <= FRAME_LABEL_CHARS ? label : `[${d.frame.slice(0, FRAME_LABEL_CHARS - 3)}…]`;
+  };
   update
       .select('rect')
       .attr('stroke-width', d => (d.frame ? '1.5px' : '1px'))
@@ -93,7 +106,7 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
       .attr('y', d => (d.y ?? 0) - (d.frame ? frameHalf(d) : (d.r ?? 0)));
   update
       .select('text.node-frame-label')
-      .text(d => (d.frame ? `[${d.frame}]` : ''))
+      .text(frameLabel)
       .attr('x', d => (d.x ?? 0) - frameHalf(d))
       .attr('y', d => (d.y ?? 0) - frameHalf(d) - 4)
       .style('fill', 'var(--accent-color-main)')

@@ -23,7 +23,8 @@ function getNodeColorIndex(node: FactshiftSimulationNode): number {
 export const getNodeColor = (node: FactshiftSimulationNode): string =>
   colors[getNodeColorIndex(node)];
 
-export const getNodeText = (node: FactshiftSimulationNode): string => `${node.name}`;
+/** What a node is called on the canvas: its caption when its form gives one (line-forms.ts), else its name. */
+export const getNodeText = (node: FactshiftSimulationNode): string => `${node.caption ?? node.name}`;
 
 export const getNodeStrokeColor = (node: FactshiftSimulationNode): string =>
   colors[(getNodeColorIndex(node) + 5) % colors.length];

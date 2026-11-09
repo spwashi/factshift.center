@@ -9,6 +9,7 @@
 // the first is held. The thread is kept in this browser.
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { editLine } from "./line-anatomy";
+import { formOf, isBlockForm } from "./line-forms";
 import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
 
 type Row = { line: string; from: string };
@@ -49,21 +50,40 @@ export function fromSpw64(code: string): string {
   return new TextDecoder().decode(Uint8Array.from(binary, char => char.charCodeAt(0)));
 }
 
-/** A .spw text's top-level expressions: a line at depth zero, or a block until its braces close. */
+/**
+ * A .spw text's top-level statements: a line at depth zero, or a block until
+ * its braces close. Inside a block's { }, each line is a statement, so a line
+ * break reads as "; " (a stream's entries, a record's fields, an episode's
+ * scenes stay apart as parts in order) unless the line already ends with a
+ * separator or an opener, or the next begins with a closer or a separator;
+ * inside [ ] and ( ) it is a space. Quotes are read a line at a time, so a
+ * brace in a sentence is not a brace. Comments (// and a # with a space after
+ * it) are left out at any depth.
+ */
 export function topLevelExpressions(text: string): string[] {
   const out: string[] = [];
+  const open: string[] = [];
   let current = "";
-  let depth = 0;
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    if (!current && (!line || line.startsWith("//"))) continue;
-    current = current ? `${current} ${line}` : line;
-    for (const char of line) {
-      if (char === "{" || char === "[" || char === "(") depth += 1;
-      else if (char === "}" || char === "]" || char === ")") depth = Math.max(0, depth - 1);
+    if (!line || line.startsWith("//") || /^#(\s|$)/.test(line)) continue;
+    if (!current) current = line;
+    else {
+      const opened = /[{[(]$/.test(current);
+      const closes = /^[}\])]/.test(line);
+      const joined = /([,;]|~>)$/.test(current) || /^([,;]|~>)/.test(line);
+      current += open.at(-1) === "{" && !opened && !closes && !joined ? `; ${line}` : `${opened || closes ? "" : " "}${line}`;
     }
-    if (depth === 0) {
-      out.push(current.replace(/\s+/g, " ").replace(/([{[(])\s+/g, "$1").replace(/\s+([}\])])/g, "$1"));
+    let quote = "";
+    for (const char of line) {
+      if (quote) {
+        if (char === quote) quote = "";
+      } else if (char === "`" || char === '"') quote = char;
+      else if ("{[(".includes(char)) open.push(char);
+      else if ("}])".includes(char)) open.pop();
+    }
+    if (!open.length) {
+      out.push(current.replace(/([{[(])\s+/g, "$1").replace(/\s+([}\])])/g, "$1"));
       current = "";
     }
   }
@@ -91,8 +111,18 @@ export function loadSpwText(text: string, from: string): number {
   const expressions = topLevelExpressions(text);
   if (!expressions.length) return 0;
   for (const expression of [...expressions].reverse()) add(expression, from);
-  // The file's frame header (#>name) and annotations (#:) name it; its first expression with content is held.
-  hold(expressions.find(expression => !/^#[>:]/.test(expression)) ?? expressions[0]);
+  // The file's frame header (#>name), its tags (#:) and the files it points
+  // to (@broader: ~"./control.spw", reference = ~"./plans/index.spw") say
+  // where it sits; they are rows of the thread, not what is held first.
+  // Of the rest, the first with structure of its own (a body, a set, a
+  // binding to one) is held, else the first: a file of plain bindings opens
+  // on its first name, one with a block on its block.
+  const placing = (expression: string) => {
+    const form = formOf(expression);
+    return form.kind === "header" || form.kind === "tags" || (form.kind === "binding" && formOf(form.value).kind === "reference");
+  };
+  const content = expressions.filter(expression => !placing(expression));
+  hold(content.find(isBlockForm) ?? content[0] ?? expressions[0]);
   const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
   if (thread) thread.open = true;
   say(`${expressions.length} from ${from}`);
