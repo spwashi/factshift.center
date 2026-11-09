@@ -73,8 +73,56 @@
     margin-top: .4rem;
   }
 }
+// Lines built alike (map-like.ts): the like button, then one chip per shape
+// two or more lines share; the chip of the shape in hand is pressed.
+#map-mode-container {
+  [data-role="map-like"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+    width: min(100%, 28rem);
+  }
+  [data-kind] {
+    display: inline-flex;
+    align-items: center;
+    gap: .45em;
+    .count { opacity: .65; }
+  }
+  [data-kind][aria-pressed="true"] {
+    color: var(--accent-color-main, #f5deb3);
+    box-shadow: inset 0 -2px 0 currentColor;
+  }
+  output[data-role="map-like-said"] {
+    width: min(100%, 28rem);
+    margin-top: .35rem;
+    &:empty { display: none; }
+    > span { display: block; }
+    > span + span { color: var(--mainmenu-text-color); opacity: .85; font-size: .85rem; }
+    code { font: inherit; color: var(--accent-color-main, #f5deb3); }
+  }
+}
+// The slots that answered a like: each line's body, scene and concept drawn
+// solid; a scene or concept it shares with the line in hand, filled. A lens
+// that answered is the word's frame, drawn heavier on a lit node.
+body[data-mode=map] {
+  .region-group[data-lit] rect:not(.region-resize) {
+    stroke: var(--accent-color-main, #f5deb3);
+    stroke-dasharray: none;
+    stroke-width: 2.5px;
+    fill: color-mix(in srgb, var(--accent-color-main, #f5deb3) 10%, transparent);
+  }
+  .region-group[data-lit="same"] rect:not(.region-resize) {
+    fill: color-mix(in srgb, var(--accent-color-main, #f5deb3) 26%, transparent);
+  }
+  g.node-group.asked > g.node-shape rect {
+    stroke-width: 3px;
+  }
+}
 @media (pointer: coarse) {
   :is(#map-mode-container, #filter-mode-container) :is(button, input) {
     min-height: 44px;
+  }
+  #map-mode-container [data-kind] {
+    min-width: 44px;
   }
 }

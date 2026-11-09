@@ -8,6 +8,7 @@ import {getAllNodes}            from "../../simulation/nodes/data/selectors/mult
 import {filterNodeCollection}   from "../../simulation/nodes/management/mutation";
 import {getSelectedNodes, setSelection} from "../../simulation/selection";
 import {clearAsked, isCanvasNode, setAsked} from "../../simulation/asked";
+import { getHeldLine } from "../spw/held-line";
 import {
   acknowledgeSpwashiLonging,
   assignSpwashiCallbacks,
@@ -18,6 +19,8 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import { readLineSlots } from "../spw/line-slots";
 import { holdsLine, parseSelection, touchedSlots } from "./selection-algebra";
 import { castLine, parseCast } from "./slot-cast";
+import { castHeld, lineOf, scopePlaces, writeHeld } from "./places";
+import { initMapLike } from "./map-like";
 import type { SlotKey } from "../../vendor/spw-reader/reader.min.js";
 
 type MapFilterEditor = ReturnType<typeof ace.edit>;
@@ -37,15 +40,11 @@ type UndoName = {
   frame?: string;
 };
 
-const lineOf = (node: FactshiftSimulationNode): string => String(node.name ?? node.identity ?? "");
+// A cast's undo: the names of the canvas's own nodes, and the held line as it was.
+type Undo = { names: UndoName[]; held: string | null };
 
 function canvasNodes(): FactshiftSimulationNode[] {
   return getAllNodes().filter(isCanvasNode);
-}
-
-function scopeNodes(): FactshiftSimulationNode[] {
-  const selected = getSelectedNodes().filter(isCanvasNode);
-  return selected.length ? selected : canvasNodes();
 }
 
 function hardResetNodes(nodes: FactshiftSimulationNode[]): void {
@@ -131,7 +130,11 @@ export function initializeMapFilterMode(): void {
 
   castField.value = getSpwashiItem<string>('map-cast') || '';
   filterField.value = getSpwashiItem<string>('filter-query') || '';
-  let undo: UndoName[] | null = null;
+  let undo: Undo | null = null;
+
+  const mapPanel = document.querySelector<HTMLElement>('#map-mode-container');
+  // "like this" selects the lines shaped alike; with no cast line, they stay lit.
+  const mapLike = mapPanel ? initMapLike(mapPanel, () => paintMap()) : null;
 
   const paintMap = (): void => {
     const cast = parseCast(castField.value);
@@ -139,13 +142,14 @@ export function initializeMapFilterMode(): void {
     if (!cast) {
       showCount(castCount, '');
       castButton.disabled = true;
-      light([]);
+      light(mapLike?.likedNodes() ?? []);
       return;
     }
-    const hits = scopeNodes().filter(node => castLine(lineOf(node), cast));
-    showCount(castCount, `${hits.length}/${scopeNodes().length}`);
+    const scope = scopePlaces();
+    const hits = scope.filter(place => castLine(place.line, cast));
+    showCount(castCount, `${hits.length}/${scope.length}`);
     castButton.disabled = hits.length === 0;
-    light(hits);
+    light(hits.map(place => place.node));
   };
 
   const paintFilter = (): void => {
@@ -170,15 +174,21 @@ export function initializeMapFilterMode(): void {
   const cast = (): void => {
     const parsed = parseCast(castField.value);
     if (!parsed) return;
-    const hits = scopeNodes().filter(node => castLine(lineOf(node), parsed));
+    const hits = scopePlaces().filter(place => castLine(place.line, parsed));
     if (!hits.length) return;
-    undo = hits.map(node => ({
-      id: String(node.id ?? ''),
-      name: lineOf(node),
-      identity: node.identity,
-      frame: node.frame,
-    }));
-    for (const node of hits) {
+    // A node made on the canvas is renamed; a line of the held line is rewritten in it.
+    const loose = hits.filter(place => !place.path).map(place => place.node);
+    const inHeld = hits.flatMap(place => (place.path ? [place.path] : []));
+    undo = {
+      names: loose.map(node => ({
+        id: String(node.id ?? ''),
+        name: lineOf(node),
+        identity: node.identity,
+        frame: node.frame,
+      })),
+      held: inHeld.length ? getHeldLine() : null,
+    };
+    for (const node of loose) {
       const before = lineOf(node);
       const next = castLine(before, parsed);
       if (!next) continue;
@@ -186,22 +196,24 @@ export function initializeMapFilterMode(): void {
       node.name = next;
       if (parsed.slot === 'mode') node.frame = readLineSlots(next).mode || undefined;
     }
+    const rewritten = inHeld.length ? castHeld(inHeld, parsed) : 0;
     if (undoButton) undoButton.disabled = false;
     setSpwashiItem('map-cast', castField.value);
-    showCount(castCount, `* ${hits.length}`);
+    showCount(castCount, `* ${loose.length + rewritten}`);
     tickSpwashi();
   };
 
   const undoCast = (): void => {
     if (!undo) return;
     const byId = new Map(canvasNodes().map(node => [String(node.id ?? ''), node]));
-    for (const prior of undo) {
+    for (const prior of undo.names) {
       const node = byId.get(prior.id);
       if (!node) continue;
       node.name = prior.name;
       node.identity = prior.identity;
       node.frame = prior.frame;
     }
+    if (undo.held !== null) writeHeld(undo.held);
     undo = null;
     if (undoButton) undoButton.disabled = true;
     paintMap();
@@ -245,6 +257,7 @@ export function initializeMapFilterMode(): void {
     onMapMode: () => {
       focusField('#map-cast');
       paintMap();
+      mapLike?.refresh();
     },
     onFilterMode: () => {
       focusField('#node-filter-query');
@@ -273,7 +286,10 @@ export function initializeMapFilterMode(): void {
 
   castButton.disabled = true;
   filterButton.disabled = true;
-  if (document.body.dataset.mode === 'map') paintMap();
+  if (document.body.dataset.mode === 'map') {
+    paintMap();
+    mapLike?.refresh();
+  }
   else if (document.body.dataset.mode === 'filter') paintFilter();
 }
 

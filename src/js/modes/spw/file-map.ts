@@ -15,11 +15,14 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { resetStageView, zoomToBox } from "../../simulation/pinch";
 import { lineAnatomy } from "./line-anatomy";
 import { replaceLinkCollection } from "../../simulation/edges/management";
+import { shapeOf } from "../mapfilter/shape";
+import { readLine } from "../../vendor/spw-reader/reader.min.js";
 import type { FactshiftRegion, FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
+// "shape" gathers the lines built alike (~·[]{,}<>, mapfilter/shape.ts).
 // "whole" draws every line whole at once, each in its own cell: the file as one world.
-export type MapFeature = "operator" | "lens" | "frame" | "whole";
-export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame", "whole"];
+export type MapFeature = "operator" | "lens" | "frame" | "shape" | "whole";
+export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame", "shape", "whole"];
 
 const NAME_BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
 const isMapId = (id: unknown) => /^(map|world):/.test(String(id ?? ""));
@@ -39,6 +42,7 @@ export const mapFeature = (): MapFeature | null => feature;
 /** What a line is, by one feature; the frame needs the #> header it falls under. */
 function featureOf(line: string, by: MapFeature, frame: string): string {
   if (by === "frame") return frame || "no frame";
+  if (by === "shape") return shapeOf(readLine(line.trim())).kind || "no shape";
   const slots = readLineSlots(line);
   if (by === "lens") return slots.mode ? `[${slots.mode}]` : "no lens";
   const mark = slots.word.match(/^[~?!*.^#@&=%$]/)?.[0] ?? "";

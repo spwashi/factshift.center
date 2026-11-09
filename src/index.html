@@ -164,6 +164,14 @@
         <div class="action-group"></div>
     </section>
     <section id="map-mode-container" data-mode-panel="map">
+        <!-- Lines built alike: a line's shape is what it writes with its words
+             taken out (~·[]{,}<>). "like" selects every line shaped like the one
+             in hand, so the cast below reaches them; the chips are the shapes
+             two or more lines share (map-like.ts, shape.ts). -->
+        <div role="group" aria-label="lines shaped alike" data-role="map-like">
+            <button type="button" data-action="map-like" disabled>like this</button>
+        </div>
+        <output data-role="map-like-said" aria-live="polite"></output>
         <form data-role="map-cast">
             <output data-role="map-count" aria-live="polite"></output>
             <input id="map-cast"
