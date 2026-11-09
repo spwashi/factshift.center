@@ -53,8 +53,10 @@
 }
 
 /* The thread of lines held, newest first (spw-talk.ts): folded to one row
-   until opened; a row holds its line, + adds it to the held line, ↗ opens it
-   in spw.quest. */
+   until opened; a row holds its line, ⇆ compares the held line with it, +
+   adds it to the held line, ↗ opens it in spw.quest. A row leads with its
+   head; a kept row wears its perspective's color (spw-kept.ts), and the row
+   compared with marks its ⇆. */
 #spw-container #spw-talk {
   grid-column: 1 / -1;
   font: .78rem/1.35 monospace;
@@ -92,10 +94,13 @@
   }
   li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     gap: .2rem;
     &[aria-current="true"] button:first-child { border-color: var(--accent-color-main); color: var(--mainmenu-text-color); }
+    &[data-kept] button:first-child { box-shadow: inset 3px 0 0 var(--perspective); }
   }
+  code b { color: var(--mainmenu-text-color); font-weight: 700; }
+  [data-compare][aria-pressed="true"] { border-color: var(--accent-color-main); color: var(--mainmenu-text-color); }
   li button:first-child {
     display: flex;
     justify-content: space-between;

@@ -75,6 +75,7 @@
   /* What the line meets, the status and the keys share run's rows, so no row stands empty. */
   grid-template-areas:
     "field field"
+    "compare compare"
     "operators operators"
     "prime prime"
     "selection selection"
@@ -87,6 +88,7 @@
   color: var(--spw-ink);
 
   .spw-field { grid-area: field; }
+  #spw-compare { grid-area: compare; }
   #spw-reading { grid-area: reading; }
   .spw-operator-field { grid-area: operators; }
   [data-role=spw-prime-context] { grid-area: prime; }
@@ -107,7 +109,7 @@
 /* The head: the window's name and what the prompt holds, with trace at the far end. */
 #spw-container .spw-field {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: .35rem .5rem;
   /* A row, not the global label's centered column with its padded spans. */
@@ -477,6 +479,7 @@
        line meets on the canvas gets the whole width below them. */
     grid-template-areas:
       "field field"
+      "compare compare"
       "operators operators"
       "prime prime"
       "selection selection"
@@ -499,4 +502,164 @@
   }
   /* 1rem keeps a phone from zooming the page when the field takes focus. */
   #spw-container { --spw-line-font: 1rem; }
+}
+
+/* ── walking the thread (spw-talk.ts) ─────────────────────────────────
+   ‹ n/N › beside the window's name: where the held line stands among the
+   thread's lines, and a step to the one above or below. */
+#spw-container .spw-step {
+  display: flex;
+  align-items: center;
+  border: thin solid var(--spw-rule);
+  font-size: .75rem;
+  &[hidden] { display: none; }
+  button {
+    padding: .1rem .55rem;
+    border: none;
+    background: none;
+    font-size: .95rem;
+    line-height: 1;
+  }
+  [data-role=spw-step-at] {
+    min-width: 4ch;
+    padding: 0 .2rem;
+    text-align: center;
+    color: var(--spw-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ── compare and keep (spw-compare.ts, spw-kept.ts) ───────────────────
+   The held line read against a kept one, one row a slot that differs: the
+   slot in its tone, the reference's text under its perspective's color, the
+   operation, the held line's text, and ← to take the reference's slot. Each
+   kept line wears its perspective's color, here and in the thread. */
+#spw-compare {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+  font-size: .78rem;
+  button {
+    padding: .15rem .45rem;
+    border: thin solid var(--spw-rule);
+    background: none;
+    font-size: .78rem;
+  }
+  .spw-compare-panel {
+    display: grid;
+    gap: .25rem;
+    padding: .35rem 0 .35rem .6rem;
+    border-left: 3px solid var(--perspective);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+  }
+  .spw-compare-ends {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: .6ch;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .spw-persp {
+    text-decoration: underline 2px var(--perspective);
+    text-underline-offset: .25em;
+  }
+  .spw-held { font-weight: 700; }
+  .spw-compare-say, .spw-same {
+    margin: 0;
+    color: var(--spw-muted);
+    overflow-wrap: anywhere;
+  }
+  .spw-same span { color: var(--spw-ink); }
+  .spw-ops {
+    display: grid;
+    gap: .1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .spw-ops li {
+    display: grid;
+    grid-template-columns: 3.4em minmax(0, 1fr) 1.2em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .2rem .4rem;
+    padding: .1rem .25rem;
+    border-radius: 2px;
+    outline: none;
+    > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:is(:hover, :focus-within) { background: color-mix(in srgb, var(--spw-ink) 9%, transparent); }
+    &:focus-visible { box-shadow: inset 0 0 0 1px var(--spw-accent); }
+  }
+  .spw-op-slot { color: var(--spw-muted); }
+  [data-slot=mark] .spw-op-slot { color: var(--spw-tone-mark); }
+  [data-slot=mode] .spw-op-slot { color: var(--spw-tone-mode); }
+  [data-slot=body] .spw-op-slot { color: var(--spw-tone-body); }
+  [data-slot=scene] .spw-op-slot { color: var(--spw-tone-scene); }
+  [data-slot=concept] .spw-op-slot { color: var(--spw-tone-concept); }
+  .spw-op-from {
+    color: var(--spw-muted);
+    box-shadow: inset 2px 0 0 var(--perspective);
+    padding-left: .35rem;
+  }
+  .spw-op-sign { text-align: center; color: var(--spw-muted); }
+  [data-op=added] .spw-op-sign { color: var(--spw-tone-concept); }
+  [data-op=removed] .spw-op-sign { color: var(--spw-tone-mark); }
+  .spw-op-to { color: var(--spw-ink); }
+  .spw-op-parts { grid-column: 2 / -1; color: var(--spw-muted); white-space: normal; }
+  [data-take] { padding: .1rem .5rem; color: var(--spw-accent); }
+  .spw-kept {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem;
+  }
+  .spw-kept-name { color: var(--spw-muted); }
+  .spw-kept-line {
+    display: inline-flex;
+    border: thin solid var(--spw-rule);
+    border-left: 3px solid var(--perspective);
+    button { border: none; }
+    [data-ref] { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-ref][aria-pressed=true] { background: color-mix(in srgb, var(--perspective) 40%, transparent); color: var(--spw-ink); }
+    [data-forget] { color: var(--spw-muted); }
+  }
+  [data-keep] { border-style: dashed; }
+}
+@media (pointer: coarse) {
+  #spw-container .spw-step button { min-height: 36px; min-width: 36px; }
+  #spw-compare .spw-ops [data-take] { min-width: 44px; }
+}
+
+/* ── the optical chain ─────────────────────────────────────────────────
+   A compared slot in focus lights everywhere it is: its row, its span in the
+   prompt, and the nodes and regions it reaches on the canvas, while the rest
+   of the prompt and the canvas step back. What a ← would change is lit before
+   it changes. */
+#spw-container .spw-paint[data-lit] {
+  span { opacity: .4; transition: opacity .15s; }
+  &[data-lit=word] .t-word,
+  &[data-lit=mark] .t-mark,
+  &[data-lit=name] :is(.t-name, .t-seam),
+  &[data-lit=mode] .t-mode,
+  &[data-lit=scene] .t-scene,
+  &[data-lit=concept] .t-concept,
+  &[data-lit=body] :is(.t-body, .t-part, .t-seam),
+  &[data-lit=line] span {
+    opacity: 1;
+    background: color-mix(in srgb, var(--spw-accent) 22%, transparent);
+  }
+}
+#simulation[data-lit] {
+  g.node-group, g.region-group, line { transition: opacity .15s; }
+  g.node-group:not(.lit), g.region-group:not(.lit), line { opacity: .28; }
+  g.node-group.lit circle { stroke: var(--accent-color-main); stroke-width: 3px; }
+  g.region-group.lit rect:first-child { stroke: var(--accent-color-main); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #spw-container .spw-paint[data-lit] span,
+  #simulation[data-lit] :is(g.node-group, g.region-group, line) { transition: none; }
 }

@@ -19,7 +19,9 @@ function formatBody(text: string, pad: string): string {
     const child = readLine(part);
     return child.whole ? formatReading(child, `${pad}  `) : `${pad}  ${part}`;
   });
-  return `${pad}{\n${inner.join(`\n${pad}  ${sep}\n`)}\n${pad}}`;
+  // Each part ends with its seam, as a list is written, so a long body takes a line a part, not two.
+  const seam = sep === "~>" ? " ~>" : sep;
+  return `${pad}{\n${inner.map((text, index) => (index < inner.length - 1 ? `${text}${seam}` : text)).join("\n")}\n${pad}}`;
 }
 
 function room(reading: SlotReading, key: PairKey, pad: string): string {
@@ -34,7 +36,8 @@ function formatReading(reading: SlotReading, pad: string): string {
     const left = formatReading(reading.compound.left, pad);
     const right = formatReading(reading.compound.right, pad);
     const wide = left.includes("\n") || right.includes("\n");
-    return wide ? `${left}\n${pad}${reading.compound.mark}\n${right}` : `${left} ${reading.compound.mark} ${right}`;
+    // A join broken over lines names its bond (@ perspective, ~ potential), so what relates the two is read, not only marked.
+    return wide ? `${left}\n${pad}${reading.compound.mark} ${reading.compound.bond}\n${right}` : `${left} ${reading.compound.mark} ${right}`;
   }
   const charge = reading.charge.length ? `${reading.charge.join(".")} ` : "";
   const lead = reading.lead.map(key => room(reading, key, "")).filter(Boolean).join("");

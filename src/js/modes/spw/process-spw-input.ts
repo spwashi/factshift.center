@@ -2,6 +2,8 @@ import { initLineReading } from "./line-reading";
 import { initLinePaint } from "./line-paint";
 import { initLineEdit } from "./line-edit";
 import { showSpwPrint } from "./line-format";
+import { getHeldLine } from "./held-line";
+import { stepThread } from "./spw-talk";
 import {initPageImage, setPageImage} from "../../ui/page-image";
 import {focusFocalSquare} from "../../ui/focal-point";
 import {processLine}                 from "./process-line";
@@ -144,6 +146,32 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
       event.preventDefault();
       getSpwParseButton()?.click();
       return;
+    }
+
+    // ↑ on the prompt's first row and ↓ on its last walk the thread, as a
+    // shell's history does, while the prompt says what is held; once it is
+    // edited they are the caret's again. A line wrapped over several rows
+    // steps only from its very start or end, so the caret can still move in it.
+    if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+      const up = event.key === 'ArrowUp';
+      const value = spwInput.value;
+      const start = spwInput.selectionStart ?? 0;
+      const end = spwInput.selectionEnd ?? 0;
+      const style = getComputedStyle(spwInput);
+      const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+      const rows = Math.round((spwInput.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / lineHeight);
+      const wrapped = rows > value.split('\n').length;
+      const edge = wrapped
+        ? (up ? start === 0 : end === value.length)
+        : (up ? !value.slice(0, start).includes('\n') : !value.slice(end).includes('\n'));
+      if (start === end && edge && value.trim() === getHeldLine().trim() && stepThread(up ? -1 : 1)) {
+        event.preventDefault();
+        spwInput.value = getHeldLine();
+        spwInput.dispatchEvent(new Event('input', { bubbles: true }));
+        const caret = up ? 0 : spwInput.value.length;
+        spwInput.setSelectionRange(caret, caret);
+        return;
+      }
     }
 
     if (
