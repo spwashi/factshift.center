@@ -44,12 +44,32 @@
   width: min(40rem, calc(90vw - 3.5rem));
   box-sizing: border-box;
 }
+/* On a phone the line wants every column it can get: the window takes the
+   screen less a thin gutter, and the room it opened with still caps it
+   (tool-window.ts). */
+@media (max-width: 40rem) {
+  #mode-container > #spw-mode-container {
+    width: calc(100vw - 1.5rem);
+  }
+}
 
 #spw-container {
   --spw-ink: var(--mainmenu-text-color);
   --spw-muted: color-mix(in srgb, var(--mainmenu-text-color) 58%, transparent);
   --spw-accent: var(--accent-color-main);
   --spw-rule: color-mix(in srgb, var(--standard-outline) 45%, transparent);
+  /* The slots' tones (line-paint.ts), taken from the canvas: the word in the
+     ink, parts as its orange part nodes, the concept as its olive node; the
+     mark and a join, which act, in a warm coral; the lens and the scene in
+     the two cool tones; seams and braces quieter than what they hold. */
+  --spw-tone-mark: #f29a7e;
+  --spw-tone-mode: #a9c7a2;
+  --spw-tone-body: #d8c195;
+  --spw-tone-part: #ecaa63;
+  --spw-tone-scene: #a3bdd6;
+  --spw-tone-concept: #c2d27f;
+  --spw-tone-seam: color-mix(in srgb, var(--spw-ink) 50%, transparent);
+  --spw-line-font: 1.15rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   /* What the line meets, the status and the keys share run's rows, so no row stands empty. */
@@ -60,7 +80,8 @@
     "selection selection"
     "reading run"
     "status run"
-    "hint run";
+    "hint run"
+    "talk talk";
   gap: .3rem .75rem;
   font-family: monospace;
   color: var(--spw-ink);
@@ -72,9 +93,14 @@
   [data-role=spw-selection-context] { grid-area: selection; }
   [data-role=spw-prompt-status] { grid-area: status; }
   [data-role=spw-hint] { grid-area: hint; }
+  /* The thread of lines held (spw-talk.ts) comes last, after what run will do. */
+  #spw-talk { grid-area: talk; }
   [data-role=spw-actions] {
     grid-area: run;
     align-self: end;
+    display: flex;
+    gap: .35rem;
+    justify-content: flex-end;
   }
 }
 
@@ -100,6 +126,15 @@
   }
   [data-role=spw-form] {
     color: var(--spw-muted);
+  }
+  /* Where the caret stands, by its slot: quiet, and only while typing. */
+  [data-role=spw-at] {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--spw-muted);
+    font-variant-ligatures: none;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   /* What run draws: two halves of one switch, the chosen one lit. */
   .spw-draws {
@@ -146,33 +181,111 @@
     vertical-align: top;
     &[data-marked="true"] { color: var(--spw-ink); }
   }
+  /* The painted text and the textarea share one cell and one set of
+     metrics, so they wrap alike: the paint gives the height and the color,
+     the textarea over it keeps the caret, the selection and the typing. */
+  .spw-paint,
   #spw-parse-field {
+    grid-column: 2;
+    grid-row: 1;
     box-sizing: border-box;
     width: 100%;
-    height: auto;
     min-height: calc(2 * 1.45em + 1.1rem);
     margin: 0;
-    padding: .55rem 3.6rem .55rem .7rem;
+    padding: .55rem .7rem;
     border: none;
+    font: var(--spw-line-font)/1.45 monospace;
+    font-variant-ligatures: none;
+    letter-spacing: 0;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .spw-paint {
+    color: var(--spw-ink);
+    pointer-events: none;
+    &[data-empty=true]::before {
+      content: "home";
+      color: color-mix(in srgb, var(--spw-ink) 35%, transparent);
+    }
+  }
+  #spw-parse-field {
+    align-self: stretch;
+    height: auto;
+    overflow: hidden;
+    resize: none;
+    background: none;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--spw-ink);
+    &:focus { outline: none; }
+    &::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+    &::selection { background: color-mix(in srgb, var(--spw-ink) 26%, transparent); }
+  }
+}
+
+/* The tones, one per slot; a room's braces carry its tone, quieter than what
+   it holds. The caret's slot is lit underneath, the way the canvas lights a
+   region; an unread tail is dotted; a brace left open is answered by a ghost. */
+#spw-container .spw-paint {
+  .t-word { font-weight: 700; }
+  .t-mark, .t-join { color: var(--spw-tone-mark); font-weight: 700; }
+  .t-part { color: var(--spw-tone-part); }
+  .t-seam { color: var(--spw-tone-seam); }
+  .t-mode { color: var(--spw-tone-mode); }
+  .t-body { color: var(--spw-tone-body); }
+  .t-scene { color: var(--spw-tone-scene); }
+  .t-concept { color: var(--spw-tone-concept); }
+  .t-brace { opacity: .8; }
+  .t-rest {
+    color: var(--spw-muted);
+    text-decoration: underline dotted color-mix(in srgb, var(--spw-tone-mark) 70%, transparent);
+    text-underline-offset: .2em;
+  }
+  .t-ghost { color: color-mix(in srgb, var(--spw-ink) 30%, transparent); }
+  [data-here] {
+    background: color-mix(in srgb, var(--spw-ink) 10%, transparent);
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--spw-ink) 45%, transparent);
+    border-radius: 2px;
+  }
+}
+
+/* The edit bar (line-edit.ts): under the line while it is edited, one button
+   per act that applies to the selection now. The pairs wear their slots'
+   tones, so a wrap reads as the room it makes. */
+#spw-container .spw-edit {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .5rem;
+  padding: .3rem 0 0;
+  &[hidden] { display: none; }
+  .spw-edit-acts, .spw-edit-pairs { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .spw-edit-pairs { flex-wrap: nowrap; margin-left: auto; }
+  button {
+    padding: .2rem .55rem;
+    border-color: var(--spw-rule);
     background: none;
     color: var(--spw-ink);
-    font: 1.15rem/1.45 monospace;
+    font: .8rem/1.2 monospace;
     font-variant-ligatures: none;
-    resize: vertical;
-    &:focus { outline: none; }
-    &::placeholder { color: color-mix(in srgb, var(--spw-ink) 35%, transparent); }
-  }
-  /* Clear sits at the line's top right, only while there is something to clear. */
-  [data-action="clear-spw-prompt"] {
-    position: absolute;
-    right: .35rem;
-    top: .35rem;
-    padding: .1rem .45rem;
-    font-size: .7rem;
-    border-color: var(--spw-rule);
-    color: var(--spw-muted);
+    white-space: nowrap;
     &[hidden] { display: none; }
   }
+  [data-edit=drop] { color: var(--spw-tone-mark); }
+  [data-edit=close] { border-style: dashed; }
+  [data-edit=wrap-body] { color: var(--spw-tone-body); }
+  [data-edit=wrap-mode] { color: var(--spw-tone-mode); }
+  [data-edit=wrap-scene] { color: var(--spw-tone-scene); }
+  [data-edit=wrap-concept] { color: var(--spw-tone-concept); }
+}
+
+#spw-container [data-role=spw-actions] [data-action="clear-spw-prompt"] {
+  border-color: var(--spw-rule);
+  color: var(--spw-muted);
+  &[hidden] { display: none; }
 }
 
 /* What the line meets: one quiet line whose height is kept, so the window never jumps as it fills. */
@@ -210,7 +323,7 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   button {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
     min-width: 2.4rem;
     min-height: 34px;
     padding: 0 .4rem;
@@ -220,9 +333,25 @@
     color: var(--spw-muted);
     font: 700 1rem/1 monospace;
     &:first-child { border-left: none; }
+    /* A key wears its slot's tone, as the text does (line-paint.ts). */
+    &[data-joint=mark], &[data-joint=between] { color: color-mix(in srgb, var(--spw-tone-mark) 80%, transparent); }
+    &[data-joint=word] { color: color-mix(in srgb, var(--spw-ink) 85%, transparent); }
+    &[data-joint=mode] { color: color-mix(in srgb, var(--spw-tone-mode) 85%, transparent); }
+    &[data-joint=body] { color: color-mix(in srgb, var(--spw-tone-body) 85%, transparent); }
+    &[data-joint=seam] { color: var(--spw-tone-seam); }
+    &[data-joint=scene] { color: color-mix(in srgb, var(--spw-tone-scene) 85%, transparent); }
+    &[data-joint=concept] { color: color-mix(in srgb, var(--spw-tone-concept) 85%, transparent); }
+    /* Small joints stay small: the mark, a seam, a join, and a room not yet
+       opened sit as squares at the row's end instead of taking a row. */
+    &:is([data-joint=mark], [data-joint=seam], [data-joint=between], [data-empty=true]) {
+      flex: 0 0 auto;
+      min-width: 2.75rem;
+    }
+    /* The key for the slot the caret stands in. */
+    &[data-at] { box-shadow: inset 0 2px 0 currentColor; }
     &[data-empty=true] {
       font-weight: 500;
-      color: color-mix(in srgb, var(--spw-muted) 65%, transparent);
+      opacity: .6;
     }
     &[data-current=true] {
       color: var(--spw-ink);
@@ -298,16 +427,21 @@
     display: none;
   }
   #spw-container {
+    /* What run will do sits beside run, under the line it acts on; what the
+       line meets on the canvas gets the whole width below them. */
     grid-template-areas:
       "field field"
       "operators operators"
       "prime prime"
       "selection selection"
-      "reading run"
-      "status run";
+      "status run"
+      "reading reading"
+      "talk talk";
+    align-items: center;
     button { min-height: 44px; }
-    .spw-field [data-action="spw-trace"],
-    .spw-line [data-action="clear-spw-prompt"] { min-height: 36px; }
+    .spw-field [data-action="spw-trace"] { min-height: 36px; }
+    [data-role=spw-prompt-status] { align-self: center; }
+    #spw-reading button { min-height: 0; padding: .35rem .2em; }
     .spw-line { grid-template-columns: 44px minmax(0, 1fr); }
     .spw-keys button { min-height: 44px; }
   }
@@ -317,7 +451,6 @@
   #spw-mode-container {
     padding: .7rem .8rem .8rem;
   }
-  #spw-container .spw-line #spw-parse-field {
-    font-size: 1rem;
-  }
+  /* 1rem keeps a phone from zooming the page when the field takes focus. */
+  #spw-container { --spw-line-font: 1rem; }
 }

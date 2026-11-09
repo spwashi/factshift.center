@@ -106,6 +106,8 @@
                 <label class="spw-head" for="spw-parse-field">
                     <span class="spw-name">spw</span>
                     <span data-role="spw-form"></span>
+                    <!-- Where the caret stands, by its slot (line-paint.ts). -->
+                    <span data-role="spw-at"></span>
                 </label>
                 <!-- What run draws: the line itself, or the steps the runtime
                      took to read it (its stages and registers). -->
@@ -131,10 +133,6 @@
                         <code data-role="spw-operator-line"></code>
                         <span data-role="spw-operator-said" aria-live="polite"></span>
                     </button>
-                    <button type="button"
-                            data-action="clear-spw-prompt"
-                            title="Empty the prompt"
-                            hidden>clear</button>
                 </div>
             </div>
             <p id="spw-reading" data-role="spw-reading" aria-label="What the line meets"></p>
@@ -152,7 +150,12 @@
                     aria-live="polite"
                     data-role="spw-prompt-status"></output>
             <p data-role="spw-hint">Cmd/Ctrl+Enter run · Esc canvas</p>
+            <!-- Clear stands beside run, only while there is something to clear, so the line keeps its whole width. -->
             <div data-role="spw-actions">
+                <button type="button"
+                        data-action="clear-spw-prompt"
+                        title="Empty the prompt"
+                        hidden>clear</button>
                 <button id="parse-spw"
                         type="button"
                         data-action="parse-spw"

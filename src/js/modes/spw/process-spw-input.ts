@@ -1,4 +1,6 @@
 import { initLineReading } from "./line-reading";
+import { initLinePaint } from "./line-paint";
+import { initLineEdit } from "./line-edit";
 import {initPageImage, setPageImage} from "../../ui/page-image";
 import {focusFocalSquare} from "../../ui/focal-point";
 import {processLine}                 from "./process-line";
@@ -65,6 +67,10 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
     'home',
   );
   initLineReading(spwInput);
+  if (spwInput instanceof HTMLTextAreaElement) {
+    initLinePaint(spwInput);
+    initLineEdit(spwInput);
+  }
   syncSpwPrimeUi();
   // Keep the paste handler idempotent across repeated editor initialization.
   spwInput.onpaste = (event: ClipboardEvent) => {
