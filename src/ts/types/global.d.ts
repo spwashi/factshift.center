@@ -117,6 +117,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   form?: string
   /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
   anchor?: { x: number; y: number; strength: number }
+  /** One of a pair of braces read as particles: its partner, its signed charge (+ opens, − closes), its depth (particles.ts) */
+  particle?: { pair: string; q: number; depth: number }
   /** Placed by a hand: it stays where it was let go (fx, fy) until thrown or loosened */
   placed?: boolean
   /** Semantic kind — space-delimited classifier chain
@@ -235,7 +237,7 @@ export interface FactshiftRegion {
   /** What the tie's card calls this region (its title when unset) */
   tieName?: string
   /** Its expression's own law: the mark its word leads with, felt only by these members (local-forces.ts) */
-  local?: { mark: string; members: string[] }
+  local?: { mark: string; members: string[]; depth: number }
   /** A body that can fold to its braces as written, and whether it is (brace-folds.ts) */
   fold?: { word: string; folded: boolean }
 }

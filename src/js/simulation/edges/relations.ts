@@ -20,11 +20,15 @@
 //   resonance  the same word twice                 long, faint, sparse dots
 //   names      a part, and the line of its file     drawn only, sparse dashes:
 //              that says what it is (file-map.ts)   cells keep their places
+//   pairs      an opener and its closer, read as   drawn only, fine dots: the
+//              particles (particles.ts)             charge between them pulls
+//   modes      a word and its [ ] mode as an atom  close, firm, solid: one
+//              (reading.ts, particles)              molecule
 //   drawn      a link a hand drew                  middling, solid, accent
 //   other      a link from elsewhere (Spw input)   its own strength
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'drawn' | 'other';
+export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'pairs' | 'modes' | 'drawn' | 'other';
 
 export interface Pull {
   distance: number;
@@ -46,6 +50,8 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
   bond: { distance: 180, strength: 0.25, width: 3, dash: '' },
   resonance: { distance: 120, strength: 0.02, width: 1, dash: '1 6' },
   names: { distance: 0, strength: 0, width: 1, dash: '3 6' },
+  pairs: { distance: 0, strength: 0, width: 1, dash: '1 5' },
+  modes: { distance: 54, strength: 0.5, width: 2, dash: '' },
   drawn: { distance: 90, strength: 0.12, width: 2, dash: '' },
   other: { distance: 60, strength: 0.1, width: 1.5, dash: '' },
 });
@@ -53,7 +59,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
 export function relationOf(link: FactshiftSimulationLink): Relation {
   const kind = String(link.kind ?? '');
   if (kind === 'drawn') return 'drawn';
-  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names'] as const) {
+  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names', 'pairs', 'modes'] as const) {
     if (kind.split(' + ').includes(relation)) return relation;
   }
   return 'other';
@@ -120,6 +126,8 @@ export function describeLink(link: FactshiftSimulationLink): string {
     }
     case 'resonance': return `${s} and ${t} are the same word: a faint pull`;
     case 'names': return `${s} is written out as its own line, ${t}`;
+    case 'pairs': return `${s} and ${t} are one pair: the opener holds the charge of what sits between them and the closer gives it back, so they draw together around it`;
+    case 'modes': return `${t} is the mode ${s} is read in: bonded close, one molecule`;
     case 'drawn': {
       const layer = (end: FactshiftSimulationLink['source']): number | null => {
         const node = typeof end === 'object' && end !== null ? end as FactshiftSimulationNode : null;

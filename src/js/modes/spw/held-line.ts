@@ -9,7 +9,8 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setTitleText } from "../../ui/h1";
 import { writeConceptAddress } from "../../ui/concept-history";
 import { sayNearHandle } from "../../ui/handle-said";
-import { toggleFold } from "./brace-folds";
+import { bodyPathOf, clearFolds, foldsAway, setFold, toggleFold } from "./brace-folds";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
 
 let heldLine = '';
 const listeners = new Set<(line: string, before: string) => void>();
@@ -53,6 +54,32 @@ export function setHeldLine(line: string, { project = true, address = true, titl
  * again. The line stays as it is: only the canvas's reading of it changes
  * (brace-folds.ts). A question's body says why it stays open.
  */
+/** Draw the held line again as it stands, after a change in how it is read (reading.ts). */
+export function redrawHeldLine(): void {
+  if (!heldLine) return;
+  projectLineAnatomy(heldLine);
+  reinitSpwashi();
+}
+
+/** The held line's bodies that are drawn now, each with its fold. */
+const drawnBodies = () => (ensureSpwashiInterface().regions ?? []).filter(region => region.fold && region.id.startsWith('anatomy'));
+
+/** Whether some body of the held line could fold: one drawn by its parts that is not a question. */
+export const someBodyOpen = (): boolean => drawnBodies().some(region => !region.fold?.folded && foldsAway(region.fold?.word ?? ''));
+
+/** Every body as written, or, when none is left to fold, every body by its parts again. */
+export function foldEveryBody(): void {
+  if (someBodyOpen()) {
+    for (const region of drawnBodies()) {
+      const path = bodyPathOf(region.id);
+      if (path !== null && region.fold) setFold(path, region.fold.word, true);
+    }
+  } else {
+    clearFolds();
+  }
+  redrawHeldLine();
+}
+
 export function foldHeldBody(path: string, word: string): void {
   const now = toggleFold(path, word);
   if (now === 'question') {

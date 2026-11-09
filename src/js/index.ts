@@ -7,6 +7,7 @@ import { initConceptHistory } from "./ui/concept-history";
 import { getHeldLine, setHeldLine } from "./modes/spw/held-line";
 import { initSpwInterpret } from "./modes/spw/spw-interpret";
 import { initSpwTalk } from "./modes/spw/spw-talk";
+import { initReading } from "./modes/spw/reading";
 import {initUi} from "./init/ui";
 import {initRoot} from "./init/root";
 import {initSvgEvents} from "./simulation/events";
@@ -74,6 +75,8 @@ export async function app(): Promise<void> {
   const title = document.querySelector<HTMLElement>('h1');
   if (title) initTitleLayout(title);
   initFrameRefresh();
+  // How this browser reads the line: brace labels, particles, nested forces (reading.ts).
+  initReading();
   initHashGestures();
   // Back and forward walk the concepts held this visit; a swipe in from either edge steps them.
   initConceptHistory(getHeldLine, (line) => setHeldLine(line, { address: false }));

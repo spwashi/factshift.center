@@ -22,6 +22,8 @@
 //
 // Every push is multiplied by heat, as every force here is, so a body's law
 // is a short transient that rests as an offset from the seats the line gave.
+// A nested body's heat is scaled by its depth's share (reading.ts, nested
+// forces): alike at every depth, or softer for each body inside a body.
 import type { FactshiftRegion, FactshiftSimulationNode } from '../types/global'
 
 const SETTLE = 2.4
@@ -49,11 +51,14 @@ const loose = (node: FactshiftSimulationNode) => node.fx == null && node.fy == n
 export function localForce(
   regions: FactshiftRegion[],
   byId: Map<string, FactshiftSimulationNode>,
-  alpha: number,
+  heat: number,
+  shareAt: (depth: number) => number = () => 1,
 ): void {
   for (const region of regions) {
     const law = region.local
     if (!law?.mark) continue
+    // A body inside a body keeps its share of the heat (reading.ts, nested forces).
+    const alpha = heat * shareAt(law.depth)
     const members: FactshiftSimulationNode[] = []
     for (const id of law.members) {
       const node = byId.get(id)

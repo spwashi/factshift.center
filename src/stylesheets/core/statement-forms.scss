@@ -30,3 +30,30 @@ g.node-group[data-node-form="literal"] > g.node-label text {
 g.node-group[data-node-form="literal"] circle {
   filter: none;
 }
+// Braces read as particles (reading.ts, particles.ts): the glyph is the
+// particle, in the accent, over a dot faint enough to say only where its
+// center is. A [ ] mode's atom is as wide as its word and wears the word
+// inside it, so garden bonded to [care] reads across like the line it came
+// from, and its bond meets the atom's edge rather than striking the word.
+g.node-group[data-node-form="particle"] circle {
+  fill-opacity: .1;
+  stroke-opacity: .25;
+  filter: none;
+}
+g.node-group[data-node-form="particle"] > g.node-label text {
+  fill: var(--accent-color-main);
+  font-family: monospace;
+}
+g.node-group[data-node-form="mode"] circle {
+  fill-opacity: .18;
+  filter: none;
+}
+g.node-group[data-node-form="mode"] > g.node-label text {
+  font-family: monospace;
+}
+// Folded and read as particles, the literal is a faint bubble with its words
+// on it, closed on by its braces (line-anatomy.ts).
+body[data-particles="on"] g.node-group[data-node-form="literal"] circle {
+  fill-opacity: .05;
+  stroke-opacity: .2;
+}

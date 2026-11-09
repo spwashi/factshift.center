@@ -21,6 +21,17 @@ const keyOf = (path: string, word: string): string => `${path}|${word}`;
 /** Whether a body may fold: a question's may not. */
 export const foldsAway = (word: string): boolean => !word.startsWith("?");
 
+/** Fold or open the body at `path` as told; a question's body stays open. */
+export function setFold(path: string, word: string, folded: boolean): void {
+  if (folded && foldsAway(word)) folds.add(keyOf(path, word));
+  else folds.delete(keyOf(path, word));
+}
+
+/** Open every fold. */
+export function clearFolds(): void {
+  folds.clear();
+}
+
 /** Whether the body at `path`, under `word`, is drawn as written. */
 export function isFolded(path: string, word: string): boolean {
   return folds.has(keyOf(path, word));

@@ -21,6 +21,7 @@ import { NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { keptRegion } from "./region-overrides";
 import { isFolded } from "./brace-folds";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
+import { particlesOn } from "./reading";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
@@ -97,7 +98,8 @@ export interface Anatomy {
  */
 const PLACES = {
   scene: { x: 0.25, w: 0.5, title: "( )", effects: { friction: 0.8, gravityStrength: 0.05 } },
-  definition: { x: 0.08, w: 0.84, title: "{ } body", effects: { friction: 0.92, gravityStrength: 0.04 } },
+  // Titled by its word, with no braces: the material says it holds (region-rects.ts).
+  definition: { x: 0.08, w: 0.84, title: "body", effects: { friction: 0.92, gravityStrength: 0.04 } },
   concept: { x: 0.2, w: 0.6, title: "", effects: { gravityStrength: 0.05 } },
 } as const;
 /** A slot's place: x and w are shares of the line's width; y and h are canvas pixels below its top. */
@@ -453,6 +455,51 @@ function foldPlan(literal: string, width: number): BodyPlan {
   return { h: y + below + PAD + 8, seats: [{ index: 0, x: width / 2, y }], blocks: [], looks: [look] };
 }
 
+// A pair of braces read as particles (reading.ts, particles.ts): the opener
+// and its closer, each a small dot wearing its glyph, holding the charge of
+// what sits between them, + and −. Each is seated firmly in height, level
+// with what it holds, and across only by its partner and its contents
+// (particles.ts). A thin dotted line between a body's braces says they are
+// one pair, passing behind its members' dots. Where the pair closes on words
+// set on the line (a mode's word, a folded literal), it is drawn without
+// one: no line strikes a word.
+const PARTICLE_R = 7;
+const NESTED_PARTICLE_R = 5;
+const PARTICLE_SIZE = 20;
+const NESTED_PARTICLE_SIZE = 16;
+const PARTICLE_SEAT = 0.5;
+/** A title offset that sets a glyph on its dot's center, not under it (text.ts: below the circle by a gap and the ascent). */
+const onCenter = (r: number, size: number): number => size * 0.35 - (r + 4 + size * 0.8);
+function bracePair(
+  glyphs: [string, string],
+  ids: [string, string],
+  at: [{ x: number; y: number }, { x: number; y: number }],
+  q: number,
+  depth: number,
+  kind: (role: string) => string,
+): { nodes: FactshiftSimulationNode[]; link: FactshiftSimulationLink } {
+  const r = depth ? NESTED_PARTICLE_R : PARTICLE_R;
+  const size = depth ? NESTED_PARTICLE_SIZE : PARTICLE_SIZE;
+  const nodes = ([0, 1] as const).map((side): FactshiftSimulationNode => ({
+    id: ids[side],
+    identity: ids[side],
+    name: glyphs[side],
+    form: "particle",
+    kind: kind("particle"),
+    r,
+    charge: -30,
+    colorindex: 5,
+    x: at[side].x,
+    y: at[side].y,
+    anchor: { ...at[side], strength: PARTICLE_SEAT },
+    // The glyph is wider than its dot; a brace stops where its glyph meets what it holds.
+    collisionRadius: r + size * 0.3,
+    particle: { pair: ids[1 - side], q: side ? -q : q, depth },
+    text: { fontSize: size, fy: onCenter(r, size) },
+  }));
+  return { nodes, link: { source: ids[0], target: ids[1], strength: 0, colorindex: 5, kind: kind("pairs") } };
+}
+
 /**
  * The bands in the order the line writes its slots: beans<food>(kitchen){stew}
  * stacks the word, then its concept, its scene and its body. The [ ] mode is
@@ -502,7 +549,9 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   const kept = keptRegion(`${path}:definition`);
   const across = kept?.width ?? width * PLACES.definition.w;
   const folded = parts.length > 0 && isFolded(path, slots.word);
-  const body = !parts.length ? null : folded ? foldPlan(`{${slots.body}}`, across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
+  // Read as particles, the braces stand beside the literal, so it is written without them.
+  const literal = particlesOn() && path.startsWith("anatomy") ? slots.body : `{${slots.body}}`;
+  const body = !parts.length ? null : folded ? foldPlan(literal, across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
   // No word and no body is an empty line: its "·" keeps a word's size, a target for the first drop.
   const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), Boolean(slots.mode), sentenceCaption(slots), width);
   const heights: Record<Slot, number> = {
@@ -833,6 +882,9 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   // sentence its mode writes (?["Does the ring read?"]); its frame stays,
   // unlabelled, to say a mode is written.
   const sentence = sentenceCaption(slots);
+  // Read as particles, a [ ] mode is an atom bonded to its word, not a frame around it (below).
+  const molecule = particlesOn() && path.startsWith("anatomy");
+  const modeAtom = molecule && Boolean(slots.mode) && !sentence;
   const nodes: FactshiftSimulationNode[] = [{
     id: wordId,
     identity: wordId,
@@ -842,7 +894,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     r: reach.r,
     charge: -260,
     colorindex: 4,
-    frame: slots.mode,
+    frame: modeAtom ? undefined : slots.mode,
     x: heart.x,
     y: heart.y,
     ...(depth ? { anchor: { ...heart, strength: SEAT_HOLD } } : { fx: heart.x, fy: heart.y }),
@@ -854,13 +906,31 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     links.push({ source: wordId, target: id, strength, colorindex, kind: kind(role) });
   };
 
+  // The mode as an atom: as wide as its word, with the word set inside it,
+  // bonded close to the right of the line's word and level with its upper
+  // half, inside its own [ ] pair. garden[care] reads as garden bonded to
+  // [care], a molecule of two, where the frame was a box around one. The
+  // bond meets the atom's edge, not its word, and the brackets close on
+  // the same edge.
+  if (modeAtom) {
+    const id = `${path}:mode`;
+    const size = depth ? NESTED_WORD_TITLE : PART_TITLE;
+    const r = Math.max(12, (slots.mode.length * size * CHAR) / 2 + 6);
+    const at = { x: heart.x + reach.r + r + 26, y: heart.y - reach.r * 0.45 };
+    nodes.push({ id, identity: id, name: slots.mode, form: "mode", kind: kind("mode"), r, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD }, text: { fontSize: size, fy: onCenter(r, size) } });
+    hold(id, "modes", 0.5, 7);
+    const pair = bracePair(["[", "]"], [`${path}:mode-open`, `${path}:mode-close`], [{ x: at.x - r - 12, y: at.y }, { x: at.x + r + 12, y: at.y }], 1, depth, kind);
+    nodes.push(...pair.nodes);
+  }
+
   if (plan.body) {
     // The { } region is what is tied to its word: one line from the word to
     // the region (edges.ts), and the parts sit in the region, held by their
     // slots, not tied to the word one by one.
     // A body can fold to its braces as written, and opens again; a question's stays open (brace-folds.ts).
     const fold = { word: slots.word, folded: plan.folded };
-    const region: FactshiftRegion = { ...place(box, "definition", `${path}:definition`, plan.folded ? "as written" : "", geometry("definition")), heldBy: wordId, fold };
+    const region: FactshiftRegion = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId, fold };
+    if (plan.folded) region.title = "as written";
     regions.push(region);
     // What this body's own law moves: its parts, and the words of the expressions it holds (local-forces.ts).
     const members: string[] = [];
@@ -875,14 +945,22 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const separator = separatorOf(slots.body);
     const ordinal = isOrdinal(separator);
     let previous: string | undefined;
-    // Folded, the parts give way to one node: the brace and its contents, as the line writes them.
+    // Folded, the parts give way to one node: the brace and its contents, as
+    // the line writes them. Read as particles, the words sit on a faint
+    // bubble as wide as they are, level with the braces that close on it, so
+    // the pair and the literal read across as { seed, water }.
+    let literalHalf = 0;
     if (plan.folded) {
       const seat = body.seats[0];
       const look = body.looks[0];
       const id = `${path}:literal`;
       const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
-      nodes.push({ id, identity: id, name: look.caption, caption: look.caption, form: "literal", wrap: look.wrap, kind: kind("literal"), r: look.r, charge: -50, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+      const lines = titleLines(look.caption ?? "", look.wrap);
+      const r = molecule ? Math.max(TEXT_R, (Math.max(...lines.map(line => line.length)) * PART_TITLE * CHAR) / 2 + 6) : look.r;
+      const text = molecule ? { text: { fontSize: PART_TITLE, fy: onCenter(r, PART_TITLE) - ((lines.length - 1) * PART_TITLE * LINE_H) / 2 } } : {};
+      nodes.push({ id, identity: id, name: look.caption, caption: look.caption, form: "literal", wrap: look.wrap, kind: kind("literal"), r, charge: -50, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD }, ...text });
       members.push(id);
+      literalHalf = molecule ? r : look.w / 2;
     }
     for (const seat of plan.folded ? [] : body.seats) {
       const part = parts[seat.index];
@@ -921,7 +999,30 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       members.push(inner.root);
     }
     const mark = localMarkOf(slots.word);
-    if (mark) region.local = { mark, members };
+    if (mark) region.local = { mark, members, depth };
+    // Read as particles, the body's braces are a pair charged by how many
+    // things it holds, seated just outside what it holds: past the widest
+    // title at either end, and level with the middle of its members' dots,
+    // so the line between them passes behind the dots and under no title.
+    if (molecule) {
+      const r = depth ? NESTED_PARTICLE_R : PARTICLE_R;
+      const reach = r + (depth ? NESTED_PARTICLE_SIZE : PARTICLE_SIZE) * 0.3 + 2;
+      const seats = plan.folded ? body.seats.slice(0, 1) : body.seats;
+      const spans = [
+        ...seats.map(seat => {
+          const half = plan.folded ? literalHalf : body.looks[seat.index].w / 2;
+          return { left: seat.x - half, right: seat.x + half };
+        }),
+        ...(plan.folded ? [] : body.blocks).map(block => ({ left: block.x, right: block.x + block.w })),
+      ];
+      const left = Math.max(region.x + PAD + r, region.x + Math.min(...spans.map(span => span.left)) - reach);
+      const right = Math.min(region.x + region.width - PAD - r, region.x + Math.max(...spans.map(span => span.right)) + reach);
+      const ys = nodes.filter(node => members.includes(String(node.id))).map(node => node.y ?? region.y);
+      const y = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : region.y + region.height / 2;
+      const pair = bracePair(["{", "}"], [`${path}:open`, `${path}:close`], [{ x: left, y }, { x: right, y }], Math.max(1, members.length), depth, kind);
+      nodes.push(...pair.nodes);
+      if (!plan.folded) links.push(pair.link);
+    }
   }
 
   if (slots.concept) {

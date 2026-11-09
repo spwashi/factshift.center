@@ -16,6 +16,8 @@ import { moreNodes } from "./handlers/more-nodes";
 import { resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
+import { containerLabelsShown, nextNestedWord, particlesOn, stepNested, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
+import { foldEveryBody, getHeldLine, redrawHeldLine, someBodyOpen } from "../../modes/spw/held-line";
 import { isFocalPointHome, isLensShown, teachFocalGestures, toggleLens } from "../../ui/focal-point";
 import { gestureProgress } from "../../ui/gesture-found";
 import { clearSelection, getSelectedNodes, setSelection } from "../../simulation/selection";
@@ -231,6 +233,13 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // Keyboard only: listed, it would only close the menu it is listed in.
   { family: 'interface', shortcut: '/', categories: ['this'], title: 'shortcuts', when: () => false, callback: toggleHotkeyMenu },
 
+  // ── reading: how the canvas draws the held line, never what it says (reading.ts) ──
+  // A still for an image model can leave the containers' labels off and keep their material (region-rects.scss).
+  { family: 'reading', categories: ['line'], title: () => (containerLabelsShown() ? 'container labels hidden' : 'container labels shown'), callback: toggleContainerLabels },
+  // Each pair of braces as two charged particles, and a [ ] mode as an atom bonded to its word (particles.ts).
+  { family: 'reading', categories: ['line'], title: () => (particlesOn() ? 'braces as regions' : 'braces as particles'), when: () => Boolean(getHeldLine()), callback: () => { toggleParticles(); redrawHeldLine(); } },
+  { family: 'reading', categories: ['line'], title: () => (someBodyOpen() ? 'every body as written' : 'every body by its parts'), when: () => Boolean(getHeldLine()), callback: foldEveryBody },
+
   // ── forces (bonk: kinetic dimension) ──
   { family: 'forces', shortcut: 'l', categories: ['forces'], title: forceRow('link', 'link force'),          callback: () => toggleForce('link') },
   { family: 'forces', shortcut: 'c', categories: ['forces'], title: forceRow('collide', 'collision'),         callback: () => toggleForce('collide') },
@@ -239,6 +248,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'forces', shortcut: 'b', categories: ['forces'], title: forceRow('boundingBox', 'bounding box'),  callback: () => toggleForce('boundingBox') },
   // Each body's own law, from its word's mark (local-forces.ts): ~soup{…} drifts, .bread{…} settles.
   { family: 'forces', categories: ['forces'], title: forceRow('local', 'body forces'), callback: () => toggleForce('local') },
+  // Fractal tuning: how much of its parent's strength a body inside a body keeps, alike, softer or faint (reading.ts).
+  { family: 'forces', categories: ['forces'], title: () => `nested forces ${nextNestedWord()}`, callback: stepNested },
   { family: 'forces', shortcut: ';', categories: ['forces'], title: () => `velocity decay ${nextVelocityDecay()}`, callback: bonkVelocityDecay },
 
   // ── the menu: last, a row of its own ──

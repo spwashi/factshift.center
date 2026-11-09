@@ -47,10 +47,8 @@ body[data-line-drag] .region-group.region-empty {
 }
 
 // A body's title folds it to its braces as written and opens it again
-// (brace-folds.ts): an unseen band along the top, and the title brightens
-// while a pointer is over it. A folded body's outline is drawn solid, the
-// way a closed brace reads as one thing; a question's body stays dashed,
-// since it stays open.
+// (brace-folds.ts): an unseen band around its tab, and the tab brightens
+// while a pointer is over it.
 .region-group rect.region-fold-hit {
   fill: transparent;
   stroke: none;
@@ -61,6 +59,57 @@ body[data-line-drag] .region-group.region-empty {
     fill: wheat;
   }
 }
-.region-group.region-folded > rect:first-child {
-  stroke-dasharray: none;
+
+// A body is a well (region-rects.ts): sunk a little below the ground, with a
+// solid rim and a darker lip just inside it, so it reads as something that
+// holds without a brace in its name. Its name sits on a tab across the rim,
+// in the corner boxes' material: their dark ground, their outline, their
+// monospace. Folded to its literal, the well closes into a raised card: a
+// lighter face, a firmer rim, a shadow under it, and no lip.
+.region-group.region-body {
+  > rect:first-child {
+    fill: rgba(0, 0, 0, .16);
+    stroke: color-mix(in srgb, var(--accent-color-main) 42%, transparent);
+    stroke-width: 1.25px;
+    stroke-dasharray: none;
+  }
+  > rect.region-lip {
+    fill: none;
+    stroke: rgba(0, 0, 0, .3);
+    stroke-width: 2px;
+    stroke-dasharray: none;
+    pointer-events: none;
+  }
+  > rect.region-tab {
+    fill: var(--mainmenu-background);
+    stroke: color-mix(in srgb, var(--standard-outline) 70%, transparent);
+    stroke-width: 1px;
+    stroke-dasharray: none;
+    pointer-events: none;
+  }
+  > text {
+    fill: var(--mainmenu-text-color);
+    font-weight: 600;
+    letter-spacing: .04em;
+  }
+}
+.region-group.region-body.region-folded {
+  > rect:first-child {
+    fill: color-mix(in srgb, var(--accent-color-main) 12%, transparent);
+    stroke: color-mix(in srgb, var(--accent-color-main) 65%, transparent);
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35));
+  }
+  > rect.region-lip {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  .region-group.region-body:has(> rect.region-fold-hit:hover) > rect.region-tab {
+    stroke: var(--standard-outline);
+  }
+}
+// Container labels hidden (reading.ts): the material stays and the words go,
+// for a still an image model reads.
+body[data-container-labels="hidden"] .region-group.region-label > :is(text, rect.region-tab) {
+  display: none;
 }

@@ -1,5 +1,7 @@
 import { operatorForce } from './operator-physics'
 import { localForce } from './local-forces'
+import { pairForce } from './particles'
+import { depthShare } from '../../js/modes/spw/reading'
 import {
   forceCollide,
   forceLink,
@@ -484,14 +486,21 @@ export function initializeForces(): void {
     simulation.force('regions', null)
   }
   // Each body moves its own members by its word's mark, and only its own (local-forces.ts).
+  const byId = new Map(nodes.map(node => [String(node.id), node]))
   const lawful = regions.filter(region => region.local?.mark)
   if (lawful.length > 0) {
-    const byId = new Map(nodes.map(node => [String(node.id), node]))
     simulation.force('local', alpha => {
-      if (isForceEnabled('local')) localForce(lawful, byId, alpha)
+      if (isForceEnabled('local')) localForce(lawful, byId, alpha, depthShare)
     })
   } else {
     simulation.force('local', null)
+  }
+  // Braces read as particles draw toward their partners by charge (particles.ts).
+  const charged = nodes.filter(node => node.particle)
+  if (charged.length > 0) {
+    simulation.force('pairs', alpha => pairForce(charged, byId, alpha, depthShare))
+  } else {
+    simulation.force('pairs', null)
   }
 
   simulation.restart()

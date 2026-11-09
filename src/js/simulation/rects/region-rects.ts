@@ -9,12 +9,29 @@ const MIN_W = 80;
 const MIN_H = 60;
 // Two taps on the corner within this put the container back.
 const DOUBLE_TAP_MS = 320;
-// A body's title, { } body, folds it to its braces as written and opens it
-// again (brace-folds.ts, file-map.ts): a band along its top, at least the
-// 24px a pointer target needs, as wide as the title says.
-const FOLD_H = 24;
-const FOLD_MIN_W = 56;
-const foldWidth = (d: FactshiftRegion): number => (d.fold ? Math.max(FOLD_MIN_W, d.title.length * 11 * 0.6 + 16) : 0);
+// A body is a well: a rim, a darker lip just inside it, and its name on a
+// tab that sits across the rim in the chrome's own material (the corner
+// boxes' dark ground, outline and monospace). It reads as a labelled tray,
+// with no braces in its name (an image model reads an empty pair as a
+// malformed permutation). Folded to its literal (brace-folds.ts), the well
+// closes into a raised card and its tab says "as written".
+const TAB_SIZE = 11;
+const TAB_H = 18;
+const TAB_INSET = 12;
+const LIP = 3;
+const isBody = (d: FactshiftRegion): boolean => /:definition$/.test(d.id) && !d.empty;
+const tabWidth = (d: FactshiftRegion): number => (isBody(d) ? d.title.length * TAB_SIZE * 0.6 + 14 : 0);
+// The tab is also where a tap folds the body and opens it again (file-map.ts):
+// a band around it, at least the 24px a pointer target needs.
+const FOLD_H = 26;
+const foldX = (d: FactshiftRegion): number => d.x + TAB_INSET - 4;
+const foldY = (d: FactshiftRegion): number => d.y - FOLD_H / 2;
+const foldWidth = (d: FactshiftRegion): number => (d.fold ? tabWidth(d) + 8 : 0);
+// A container's label, the body's tab, a scene's ( ), a set's [ ]: shown or
+// hidden by this browser's reading (reading.ts, container labels).
+const isContainerLabel = (d: FactshiftRegion): boolean => /:(definition|scene-region|items)$/.test(d.id);
+const titleX = (d: FactshiftRegion): number => (isBody(d) ? d.x + TAB_INSET + 7 : d.x + 6);
+const titleY = (d: FactshiftRegion): number => (isBody(d) ? d.y + TAB_SIZE * 0.35 : d.y + 14);
 // When each container's corner was last tapped, by the container.
 const lastTaps = new Map<string, number>();
 
@@ -46,7 +63,9 @@ export function updateRegionRects(
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
           .classed('region-fixed', d => Boolean(d.fixed))
-          .classed('region-folded', d => Boolean(d.fold?.folded));
+          .classed('region-folded', d => Boolean(d.fold?.folded))
+          .classed('region-body', isBody)
+          .classed('region-label', isContainerLabel);
 
         group.append('rect')
           .attr('x', d => d.x)
@@ -56,11 +75,28 @@ export function updateRegionRects(
           .attr('fill', d => d.fill || 'rgba(100,200,255,0.1)')
           .attr('stroke', d => d.stroke || '#6cf')
           .attr('stroke-width', 2)
-          .attr('stroke-dasharray', '6 3');
+          .attr('stroke-dasharray', '6 3')
+          .attr('rx', d => (isBody(d) ? 14 : 0));
+
+        // A body's lip, just inside its rim, and the tab its name sits on.
+        group.append('rect')
+          .classed('region-lip', true)
+          .attr('x', d => d.x + LIP)
+          .attr('y', d => d.y + LIP)
+          .attr('width', d => (isBody(d) ? Math.max(0, d.width - 2 * LIP) : 0))
+          .attr('height', d => (isBody(d) ? Math.max(0, d.height - 2 * LIP) : 0))
+          .attr('rx', 11);
+        group.append('rect')
+          .classed('region-tab', true)
+          .attr('x', d => d.x + TAB_INSET)
+          .attr('y', d => d.y - TAB_H / 2)
+          .attr('width', tabWidth)
+          .attr('height', d => (isBody(d) ? TAB_H : 0))
+          .attr('rx', TAB_H / 2);
 
         group.append('text')
-          .attr('x', d => d.x + 6)
-          .attr('y', d => d.y + 14)
+          .attr('x', titleX)
+          .attr('y', titleY)
           .attr('fill', '#999')
           .attr('font-size', '11px')
           .attr('font-family', 'monospace')
@@ -68,8 +104,8 @@ export function updateRegionRects(
 
         group.append('rect')
           .classed('region-fold-hit', true)
-          .attr('x', d => d.x)
-          .attr('y', d => d.y)
+          .attr('x', foldX)
+          .attr('y', foldY)
           .attr('width', foldWidth)
           .attr('height', d => (d.fold ? FOLD_H : 0));
 
@@ -136,23 +172,37 @@ export function updateRegionRects(
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
           .classed('region-fixed', d => Boolean(d.fixed))
-          .classed('region-folded', d => Boolean(d.fold?.folded));
+          .classed('region-folded', d => Boolean(d.fold?.folded))
+          .classed('region-body', isBody)
+          .classed('region-label', isContainerLabel);
         update.select('rect')
           .attr('x', d => d.x)
           .attr('y', d => d.y)
           .attr('width', d => d.width)
           .attr('height', d => d.height)
           .attr('fill', d => d.fill || 'rgba(100,200,255,0.1)')
-          .attr('stroke', d => d.stroke || '#6cf');
+          .attr('stroke', d => d.stroke || '#6cf')
+          .attr('rx', d => (isBody(d) ? 14 : 0));
+
+        update.select('.region-lip')
+          .attr('x', d => d.x + LIP)
+          .attr('y', d => d.y + LIP)
+          .attr('width', d => (isBody(d) ? Math.max(0, d.width - 2 * LIP) : 0))
+          .attr('height', d => (isBody(d) ? Math.max(0, d.height - 2 * LIP) : 0));
+        update.select('.region-tab')
+          .attr('x', d => d.x + TAB_INSET)
+          .attr('y', d => d.y - TAB_H / 2)
+          .attr('width', tabWidth)
+          .attr('height', d => (isBody(d) ? TAB_H : 0));
 
         update.select('text')
-          .attr('x', d => d.x + 6)
-          .attr('y', d => d.y + 14)
+          .attr('x', titleX)
+          .attr('y', titleY)
           .text(d => d.title);
 
         update.select('.region-fold-hit')
-          .attr('x', d => d.x)
-          .attr('y', d => d.y)
+          .attr('x', foldX)
+          .attr('y', foldY)
           .attr('width', foldWidth)
           .attr('height', d => (d.fold ? FOLD_H : 0));
 
