@@ -554,9 +554,9 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   // without them. A literal longer than its node can say is its fractal
   // summary at that width (line-summary.ts), not a cut.
   const paired = path.startsWith("anatomy") && isParticled(path, slots.word);
-  const asWritten = paired ? slots.body : `{${slots.body}}`;
-  const literal = paired ? asWritten : summarize(asWritten, LITERAL_WRAP.chars * LITERAL_WRAP.lines - 6);
-  const body = !parts.length ? null : folded ? foldPlan(literal, across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
+  // Only a folded body is said as its literal, so only then is its summary read.
+  const literalOf = (): string => (paired ? slots.body : summarize(`{${slots.body}}`, LITERAL_WRAP.chars * LITERAL_WRAP.lines - 6));
+  const body = !parts.length ? null : folded ? foldPlan(literalOf(), across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
   // No word and no body is an empty line: its "·" keeps a word's size, a target for the first drop.
   const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), Boolean(slots.mode), sentenceCaption(slots), width);
   const heights: Record<Slot, number> = {

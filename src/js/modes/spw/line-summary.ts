@@ -18,6 +18,24 @@
 import { readLine, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
 
 const FOLD = "…";
+// How many tails one summary may re-read as siblings. A tail is read again
+// only when the read moves on, and never more than this many times, so a
+// statement the reader cannot advance (word { more) or a long run of quoted
+// values costs a bounded number of reads instead of recursing until the
+// stack gives out (found by reading every statement of the workbench's and
+// this site's .spw files, 2026-11-09: 2,258 statements had overflowed).
+const MOST_TAILS = 64;
+
+/** The slot reader's reading, or null where it cannot read the text at all. */
+function readOrNull(text: string): SlotReading | null {
+  try {
+    return readLine(text);
+  } catch {
+    return null;
+  }
+}
+
+const deepestOf = (bodies: Body[]): number => bodies.reduce((most, body) => Math.max(most, body.depth), -1);
 
 interface Body {
   depth: number;
@@ -37,21 +55,27 @@ interface Body {
  * , ; . and ~> only. A person reads them as siblings, so the tail is read as
  * the statements that follow, at the same depth, and folds the same way.
  */
-function bodiesOf(reading: SlotReading, depth = 0, into: Body[] = [], at = 0): Body[] {
+function bodiesOf(reading: SlotReading, depth = 0, into: Body[] = [], at = 0, budget = { tails: MOST_TAILS }): Body[] {
   if (reading.compound) {
-    bodiesOf(reading.compound.left, depth, into, at);
-    bodiesOf(reading.compound.right, depth, into, at);
+    bodiesOf(reading.compound.left, depth, into, at, budget);
+    bodiesOf(reading.compound.right, depth, into, at, budget);
     return into;
   }
   const body = reading.slots.body;
   if (body && body.innerEnd > body.innerStart) {
     into.push({ depth, innerStart: at + body.innerStart, innerEnd: at + body.innerEnd, parts: reading.parts.map(part => ({ start: at + part.start, end: at + part.end })) });
   }
-  for (const part of reading.parts) if (part.reading) bodiesOf(part.reading, depth + 1, into, at);
+  for (const part of reading.parts) if (part.reading) bodiesOf(part.reading, depth + 1, into, at, budget);
   const tail = reading.rest ? reading.source.slice(reading.restStart, reading.restStart + reading.rest.length) : "";
-  if (tail.trim()) {
-    const lead = tail.length - tail.trimStart().length;
-    bodiesOf(readLine(tail.trim()), depth, into, at + reading.restStart + lead);
+  const trimmed = tail.trim();
+  if (trimmed && budget.tails > 0) {
+    budget.tails -= 1;
+    const next = readOrNull(trimmed);
+    // Only a read that moves on: a tail the reader cannot advance stays as written.
+    if (next && next.rest.trim().length < trimmed.length) {
+      const lead = tail.length - tail.trimStart().length;
+      bodiesOf(next, depth, into, at + reading.restStart + lead, budget);
+    }
   }
   return into;
 }
@@ -75,22 +99,26 @@ const fold = (body: Body): Cut => ({ start: body.innerStart, end: body.innerEnd,
 
 /** How many depths a line nests: 0 with no body, 1 with a body of plain parts, 2 with a body inside a body. */
 export function depthOf(line: string): number {
-  const bodies = bodiesOf(readLine(line.trim()));
-  return bodies.length ? Math.max(...bodies.map(body => body.depth)) + 1 : 0;
+  const reading = readOrNull(line.trim());
+  return reading ? deepestOf(bodiesOf(reading)) + 1 : 0;
 }
 
 /** The line with every body at `depth` and deeper folded to {…}; depth 0 folds the outermost. */
 export function summaryAt(line: string, depth: number): string {
   const text = line.trim();
-  return apply(text, bodiesOf(readLine(text)).filter(body => body.depth >= depth).map(fold));
+  const reading = readOrNull(text);
+  return reading ? apply(text, bodiesOf(reading).filter(body => body.depth >= depth).map(fold)) : text;
 }
 
 /** As much of the line as fits in `budget` characters, folded from the inside out. */
 export function summarize(line: string, budget: number): string {
   const text = line.trim();
   if (text.length <= budget) return text;
-  const bodies = bodiesOf(readLine(text));
-  const deepest = bodies.length ? Math.max(...bodies.map(body => body.depth)) : -1;
+  const cut = (said: string): string => `${said.slice(0, Math.max(0, budget - 1))}${FOLD}`;
+  const reading = readOrNull(text);
+  if (!reading) return cut(text);
+  const bodies = bodiesOf(reading);
+  const deepest = deepestOf(bodies);
   // The deepest bodies fold first.
   for (let depth = deepest; depth >= 1; depth -= 1) {
     const said = apply(text, bodies.filter(body => body.depth >= depth).map(fold));
@@ -99,7 +127,8 @@ export function summarize(line: string, budget: number): string {
   // The outermost bodies keep their first parts, each in its own separator, with what they held inside folded.
   const nested = bodies.filter(body => body.depth >= 1).map(fold);
   const outer = bodies.filter(body => body.depth === 0);
-  const widest = Math.max(0, ...outer.map(body => body.parts.length));
+  // A kept part costs at least two characters, so no more than half the budget can be kept.
+  const widest = Math.min(outer.reduce((most, body) => Math.max(most, body.parts.length), 0), Math.ceil(budget / 2) + 1);
   for (let keep = widest - 1; keep >= 1; keep -= 1) {
     const tails = outer
       .filter(body => body.parts.length > keep)
@@ -109,5 +138,5 @@ export function summarize(line: string, budget: number): string {
   }
   // Then each outermost body folds whole, and only then is the text cut.
   const folded = apply(text, outer.map(fold));
-  return folded.length <= budget ? folded : `${folded.slice(0, Math.max(0, budget - 1))}${FOLD}`;
+  return folded.length <= budget ? folded : cut(folded);
 }

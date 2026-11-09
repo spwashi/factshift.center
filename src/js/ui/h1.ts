@@ -46,13 +46,19 @@ function showTitleHash(text: string): void {
 // that width (line-summary.ts): its head always, then as much of its shape
 // as fits, the deepest bodies folded to {…} first, so a still shows which
 // slots the line fills (garden[care]{seed, …}(atlas)) where a cut said only
-// that there was more. A title that is not a line of Spw is shown as written.
+// that there was more. A title that is not a line of Spw is shown as written,
+// up to TITLE_MOST.
 const TITLE_WHOLE = 32;
+
+// A title longer than a page can hold (a whole file's manifest held as one
+// line ran to 54,233 characters) is said at that width too, line or not.
+const TITLE_MOST = 400;
 
 function headOf(text: string): string {
   const line = text.trim();
-  if (line.length <= TITLE_WHOLE || !readsAsLine(line)) return text;
-  return summarize(line, TITLE_WHOLE);
+  if (line.length <= TITLE_WHOLE) return text;
+  if (readsAsLine(line) || line.length > TITLE_MOST) return summarize(line, TITLE_WHOLE);
+  return text;
 }
 
 /**
