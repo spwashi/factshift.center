@@ -47,9 +47,20 @@ function getNodeTextLines(node: FactshiftSimulationNode): TextLineDatum[] {
   }));
 }
 
-/** The first line's baseline: one gap below the circle, the size's ascent lower. */
+// A node with a [ ] mode wears a frame this far past its circle (join.ts);
+// its title sits one gap below the frame, not across the frame's edge.
+const FRAME_PAD = 12;
+const reachBelow = (node: FactshiftSimulationNode) => (node.r ?? 0) + (node.frame ? FRAME_PAD : 0) + GAP;
+
+/** The first line's baseline: one gap below the circle (or its frame), the size's ascent lower. */
 const titleY = (node: FactshiftSimulationNode) =>
-  (node.y ?? 0) + (node.text?.fy ?? 0) + (node.r ?? 0) + GAP + titleSize(node) * 0.8;
+  (node.y ?? 0) + (node.text?.fy ?? 0) + reachBelow(node) + titleSize(node) * 0.8;
+
+/** How far below a node's center its title ends, so a line leaving it downward can start past the title (edges.ts). */
+export function titleBottom(node: FactshiftSimulationNode): number {
+  const lines = getNodeTextLines(node).length;
+  return (node.text?.fy ?? 0) + reachBelow(node) + (lines ? titleSize(node) * (1 + 1.2 * (lines - 1)) + GAP : 0);
+}
 
 function getNodeHref(node: FactshiftSimulationNode): string | null {
   return node.url ?? null;

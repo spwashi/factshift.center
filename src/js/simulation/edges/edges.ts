@@ -4,6 +4,7 @@ import { openLinkCard } from "./link-card";
 import {getLinkCollection, replaceLinkCollection} from "./management";
 import { getNodeCollection } from "../nodes/management/collection";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { titleBottom } from "../nodes/ui/text";
 import type {
   FactshiftRegion,
   FactshiftSimulationLink,
@@ -121,6 +122,12 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
     x: Math.min(Math.max(word.x ?? 0, region.x), region.x + region.width),
     y: Math.min(Math.max(word.y ?? 0, region.y), region.y + region.height),
   });
+  // A tie that leaves its word downward starts below the word's title, so
+  // the line never strikes through the name it ties (text.ts titleBottom).
+  const startOf = (tie: { region: FactshiftRegion; word: FactshiftSimulationNode }) => {
+    const below = (tie.word.y ?? 0) + titleBottom(tie.word);
+    return edgeOf(tie).y > below ? below : tie.word.y ?? 0;
+  };
   const asLink = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }): FactshiftSimulationLink =>
     ({ source: word, target: { name: region.tieName ?? (region.title.split(' ')[0] === '{' ? '{ }' : region.title) } as FactshiftSimulationNode, kind: `anatomy + ${region.tie ?? 'defines'}` });
   for (const [selector, hit] of [['line.region-tie', false], ['line.region-tie-hit', true]] as const) {
@@ -137,7 +144,7 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
       .attr('stroke-width', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].width))
       .attr('stroke-dasharray', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].dash || null))
       .attr('x1', tie => tie.word.x ?? 0)
-      .attr('y1', tie => tie.word.y ?? 0)
+      .attr('y1', tie => startOf(tie))
       .attr('x2', tie => edgeOf(tie).x)
       .attr('y2', tie => edgeOf(tie).y);
   }

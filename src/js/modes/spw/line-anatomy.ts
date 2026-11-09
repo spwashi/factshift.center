@@ -91,22 +91,236 @@ export interface Anatomy {
  * fills it (anatomy-drop.ts).
  */
 const PLACES = {
-  scene: { x: 0.25, y: 0, w: 0.5, h: 0.14, title: "( )", effects: { friction: 0.8, gravityStrength: 0.05 } },
-  definition: { x: 0.08, y: 0, w: 0.84, h: 0.32, title: "{ } body", effects: { friction: 0.92, gravityStrength: 0.04 } },
-  concept: { x: 0.2, y: 0, w: 0.6, h: 0.22, title: "", effects: { gravityStrength: 0.05 } },
+  scene: { x: 0.25, w: 0.5, title: "( )", effects: { friction: 0.8, gravityStrength: 0.05 } },
+  definition: { x: 0.08, w: 0.84, title: "{ } body", effects: { friction: 0.92, gravityStrength: 0.04 } },
+  concept: { x: 0.2, w: 0.6, title: "", effects: { gravityStrength: 0.05 } },
 } as const;
+/** A slot's place: x and w are shares of the line's width; y and h are canvas pixels below its top. */
 type Place = { x: number; y: number; w: number; h: number };
 type Slot = keyof typeof PLACES;
 
-// The bands a line stacks into, top to bottom, in the order it writes its
-// slots: what it writes before the word, the word, the word's body, then
-// what follows the body. Each band's height is a share of the box.
-const WORD_BAND = 0.13;
-const BAND_GAP = 0.035;
-const BAND_TOP = 0.02;
+// A line is measured in canvas pixels, the units of the nodes it holds and of
+// a container a hand kept (region-overrides.ts), so a band is as tall as what
+// it holds at any depth: a nested body no longer sits on its own word's title.
+// The radii are the roles' (TOOLS.md, "Node radii"); the title sizes and gap
+// are text.ts's, the frame's reach join.ts's, a title's character a
+// monospace 0.6em, and the link floor forces.ts's LINK_GAP.
+const WORD_R = 34;
+const NESTED_WORD_R = 24;
+const PART_R = 16;
+const SCENE_R = 26;
+// The concept a reading primes is larger than its parts: the way on.
+const PRIMED_R = 30;
+const NESTED_PRIMED_R = 20;
+const TITLE_GAP = 4;
+const FRAME_PAD = 12;
+const FRAME_LABEL = 16;
+const WORD_TITLE = 18;
+const NESTED_WORD_TITLE = 14;
+const PART_TITLE = 13;
+const SLOT_TITLE = 12;
+const CHAR = 0.6;
+const LONG = 18;
+const LINK_GAP = 24;
+// Room inside a region: under its title (so "{ } body" never sits on a part),
+// and at its sides and foot.
+const TITLE_ROOM = 22;
+const PAD = 10;
+// Between bands: room for a word's tie to its body (edges.ts) and for the
+// outlines a ( ) and a < > are tied to, which stand off what they wrap. A
+// nested line keeps only the tie's room, so a body of bodies fits a phone.
+const BAND_GAP = 24;
+const NESTED_BAND_GAP = 12;
+// A part's cell: its circle and the title under it.
+const CELL_H = 2 * PART_R + TITLE_GAP + PART_TITLE + 6;
 // A line with no body keeps a narrow band for one, so a drag has somewhere
 // to fill it without the line's other slots standing far from the word.
-const EMPTY_BODY_BAND = 0.1;
+const EMPTY_BODY = 56;
+// A ring reads as a ring, not a cluster, however few its parts.
+const RING_MIN_R = 52;
+// A path rises this much a step.
+const PATH_STEP = 28;
+// A nested expression's box: no narrower than this beside a neighbor (else
+// it takes its own row), and no wider than that (a box that only holds a word
+// and a part does not span a desktop column).
+const NESTED_MIN_W = 150;
+const NESTED_MAX_W = 280;
+// Where a ( ) stands when a < > is between it and its word (lineAnatomy).
+const SCENE_LEANING = { x: 0.54, w: 0.42 };
+// Two joined lines share the width, this share apart.
+const JOIN_GAP = 0.04;
+// How firmly a node is held to its seat. The pinned word's charge pushes
+// what it holds outward; at 0.1 a concept settled ~15px off its seat, onto
+// its region's edge, and at this a seat holds within a title's gap.
+const SEAT_HOLD = 0.2;
+
+const titleWidth = (name: string, size: number): number => Math.min(name.length, LONG) * size * CHAR;
+/** A part's width in a row: its circle or its title, whichever is wider, and a gap. */
+const cellWidth = (name: string): number => Math.max(2 * PART_R, titleWidth(name, PART_TITLE)) + 12;
+// A scene's or a concept's node is centered with its title, as one figure,
+// and padded enough that the charge of a full body above it does not push
+// its title onto the band's edge.
+const SLOT_PAD = 13;
+const SLOT_TITLE_DROP = (TITLE_GAP + SLOT_TITLE + 3) / 2;
+const slotBand = (r: number): number => 2 * r + 2 * SLOT_TITLE_DROP + 2 * SLOT_PAD;
+const slotSeat = (region: FactshiftRegion) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 - SLOT_TITLE_DROP });
+
+/**
+ * How far a word reaches above and below its heart: its circle, its [ ]
+ * frame with the frame's label, and its title under them (text.ts sets a
+ * framed word's title below its frame). The outermost word keeps room for a
+ * frame it lacks, so writing a [mode] never moves it or its body.
+ */
+function wordReach(depth: number, word: string, framed: boolean) {
+  const r = depth ? NESTED_WORD_R : WORD_R;
+  const title = depth ? NESTED_WORD_TITLE : WORD_TITLE;
+  const frame = framed || !depth ? FRAME_PAD : 0;
+  return {
+    r,
+    above: r + frame + (frame ? FRAME_LABEL : 0),
+    below: r + frame + TITLE_GAP + title + 2,
+    half: Math.max(r + frame, titleWidth(word || "·", title) / 2),
+  };
+}
+
+/** Where a body's parts sit, in pixels from its region's top left: a plain part's seat, a nested part's box. */
+interface BodyPlan {
+  h: number;
+  seats: Array<{ index: number; x: number; y: number }>;
+  blocks: Array<{ index: number; x: number; y: number; w: number; h: number }>;
+}
+
+/** Parts in rows across `inner`, as text wraps: each row holds as many as fit, in written order. */
+function wrap(indexes: number[], widths: number[], inner: number): number[][] {
+  const rows: number[][] = [];
+  let row: number[] = [];
+  let used = 0;
+  for (const index of indexes) {
+    if (row.length && used + widths[index] > inner) {
+      rows.push(row);
+      row = [];
+      used = 0;
+    }
+    row.push(index);
+    used += widths[index];
+  }
+  if (row.length) rows.push(row);
+  return rows;
+}
+
+/**
+ * A body's figure, by its join (TOOLS.md, "Operators and joins, told apart"),
+ * measured for a region `width` wide. Every figure seats its parts in the
+ * order they are written, starting at the upper left as a line of text does.
+ */
+function bodyPlan(parts: string[], separator: string, width: number, depth: number, path: string): BodyPlan {
+  const inner = Math.max(width - 2 * PAD, 2 * PART_R);
+  const widths = parts.map(cellWidth);
+  const widest = Math.max(...widths);
+  const n = parts.length;
+  const all = parts.map((_, index) => index);
+  const top = TITLE_ROOM + PART_R;
+  // Below the lowest seat: its title, and room for the charge of the parts
+  // and the word above to push it down a little without its title reaching
+  // the body's edge.
+  const foot = PART_R + TITLE_GAP + PART_TITLE + PAD + 8;
+  const seats: BodyPlan["seats"] = [];
+  const blocks: BodyPlan["blocks"] = [];
+  const lowest = () => Math.max(...seats.map(seat => seat.y)) + foot;
+
+  // Nested order (PLAN 7a): a body that holds an expression reads as text
+  // does, left to right and then down, in written order. A plain part is a
+  // word and a nested expression an inline box; a row wraps when the next
+  // would pass the body's edge, so a part never jumps past the box written
+  // before it. Boxes written together share a row while each keeps
+  // NESTED_MIN_W, else each takes the row's width. A plain part sits level
+  // with the nested words beside it, so a row reads as one line.
+  if (parts.some(isExpression)) {
+    const box = all.map(index => {
+      if (!isExpression(parts[index])) return 0;
+      let run = 1;
+      for (let at = index - 1; at >= 0 && isExpression(parts[at]); at--) run++;
+      for (let at = index + 1; at < n && isExpression(parts[at]); at++) run++;
+      const shared = (inner - (run - 1) * PAD) / run;
+      return Math.min(NESTED_MAX_W, shared >= NESTED_MIN_W ? shared : inner);
+    });
+    const plans = all.map(index => (box[index] ? planOf(parts[index], box[index], depth + 1, `${path}:part${index}`) : null));
+    const room = all.map(index => (box[index] ? box[index] + PAD : widths[index]));
+    let y = TITLE_ROOM;
+    for (const row of wrap(all, room, inner)) {
+      const level = Math.max(PART_R, ...row.map(index => plans[index]?.wordY ?? 0));
+      const tall = Math.max(level + CELL_H - PART_R, ...row.map(index => plans[index]?.height ?? 0));
+      let x = PAD + (inner - row.reduce((sum, index) => sum + room[index], 0) + (box[row.at(-1)!] ? PAD : 0)) / 2;
+      for (const index of row) {
+        const plan = plans[index];
+        if (plan) blocks.push({ index, x, y: y + level - plan.wordY, w: box[index], h: plan.height });
+        else seats.push({ index, x: x + widths[index] / 2, y: y + level });
+        x += room[index];
+      }
+      y += tall + PAD;
+    }
+    return { h: y + PAD / 2, seats, blocks };
+  }
+
+  if (separator === ".") {
+    // One name (a.b.c): a tight chain, each part one title's width from the
+    // next and never closer than the link floor, so the anchors and the
+    // accesses links agree and nothing drifts. A name wider than its body
+    // breaks at its dots onto the next row, as a long address wraps.
+    // A body too narrow for two (a map's cell) keeps the name on one row and
+    // lets it spill: a column of one would read as a list, not a name.
+    const cells = widths.map(each => Math.max(each, 2 * PART_R + LINK_GAP));
+    const narrowest = [...cells].sort((a, b) => a - b);
+    const rows = n > 1 && narrowest[0] + narrowest[1] > inner ? [all] : wrap(all, cells, inner);
+    rows.forEach((row, line) => {
+      let x = width / 2 - row.reduce((sum, index) => sum + cells[index], 0) / 2;
+      for (const index of row) {
+        seats.push({ index, x: x + cells[index] / 2, y: top + line * CELL_H });
+        x += cells[index];
+      }
+    });
+    return { h: lowest(), seats, blocks };
+  }
+  if (separator.includes("~>")) {
+    // A path (a ~> b) rises from the lower left, one step a part.
+    all.forEach(index => seats.push({
+      index,
+      x: PAD + widest / 2 + (inner - widest) * (n > 1 ? index / (n - 1) : 0.5),
+      y: top + (n - 1 - index) * PATH_STEP,
+    }));
+    return { h: lowest(), seats, blocks };
+  }
+  if (isOrdinal(separator)) {
+    // In order (a; b): one row cut into equal slots, the cut anatomy-drop.ts
+    // reorders by, while each slot holds its title and the link floor (a
+    // tighter row splays: its parts' charges push its ends past the body).
+    // Past that, rows on the same grid, as text wraps, unless the body is
+    // too narrow for two (a map's cell), where the row stays and spills.
+    const slot = Math.max(widest, 2 * PART_R + LINK_GAP);
+    const perRow = Math.max(1, Math.floor(inner / slot));
+    const oneRow = width / n >= slot || perRow < 2;
+    all.forEach(index => seats.push(oneRow
+      ? { index, x: (width * (index + 0.5)) / n, y: top }
+      : { index, x: PAD + (inner * ((index % perRow) + 0.5)) / perRow, y: top + Math.floor(index / perRow) * CELL_H }));
+    return { h: lowest(), seats, blocks };
+  }
+  // In common (a, b): an n-gon with a flat top, read clockwise from its upper
+  // left, so two parts are a row and the first written is first read. Its
+  // sides are a title wide; a body too narrow for it stands the ring upright.
+  if (n === 1) {
+    seats.push({ index: 0, x: width / 2, y: top });
+    return { h: lowest(), seats, blocks };
+  }
+  const side = Math.max(widest, CELL_H);
+  const radius = Math.max(RING_MIN_R, n === 2 ? side / 2 : side / (2 * Math.sin(Math.PI / n)));
+  const rx = Math.min(radius, Math.max(side / 2, (inner - widest) / 2));
+  const ry = Math.max(radius, 2 * radius - rx);
+  const start = -Math.PI / 2 - Math.PI / n;
+  const ring = all.map(index => start + (2 * Math.PI * index) / n).map(angle => ({ x: rx * Math.cos(angle), y: ry * Math.sin(angle) }));
+  const lift = top - Math.min(...ring.map(seat => seat.y));
+  ring.forEach((seat, index) => seats.push({ index, x: width / 2 + seat.x, y: seat.y + lift }));
+  return { h: lowest(), seats, blocks };
+}
 
 /**
  * The bands in the order the line writes its slots: beans<food>(kitchen){stew}
@@ -127,27 +341,74 @@ function bandsOf(slots: LineSlots): Array<Slot | "word"> {
   return bands;
 }
 
-/** Where the word's heart and each slot sit, as the line writes them. */
-function stack(slots: LineSlots): { wordY: number; places: Record<Slot, Place> } {
-  const order = bandsOf(slots);
-  const places = {} as Record<Slot, Place>;
+interface LinePlan {
+  /** The word's heart, in pixels below the line's top. */
+  wordY: number;
+  height: number;
+  /** Down to the last slot the line writes: the empty places after it may hang past a short box. */
+  written: number;
+}
+
+interface SlotsPlan extends LinePlan {
+  parts: string[];
+  body: BodyPlan | null;
+  reach: ReturnType<typeof wordReach>;
+  spans: Partial<Record<Slot, { y: number; h: number }>>;
+}
+
+/**
+ * Where the word's heart and each slot sit, as the line writes them, each
+ * band as tall as what it holds. Only the outermost line keeps room for the
+ * slots it lacks (its empty places, below); a nested or joined one is as tall
+ * as what it writes. A body a hand resized keeps that height, so what follows
+ * it makes room instead of lying under it (PLAN 7b).
+ */
+function planSlots(slots: LineSlots, width: number, depth: number, path: string): SlotsPlan {
+  const parts = partsOf(slots.body);
+  const outer = path === "anatomy";
+  const kept = keptRegion(`${path}:definition`);
+  const body = parts.length ? bodyPlan(parts, separatorOf(slots.body), kept?.width ?? width * PLACES.definition.w, depth, path) : null;
+  const reach = wordReach(depth, slots.word, Boolean(slots.mode));
+  const heights: Record<Slot, number> = {
+    definition: kept?.height ?? body?.h ?? EMPTY_BODY,
+    scene: slotBand(SCENE_R),
+    concept: slotBand(depth ? NESTED_PRIMED_R : PRIMED_R),
+  };
+  const has: Record<Slot, boolean> = { definition: parts.length > 0, scene: Boolean(slots.scene), concept: Boolean(slots.concept) };
+  const spans: SlotsPlan["spans"] = {};
   let wordY = 0;
-  let y = BAND_TOP;
-  for (const band of order) {
-    const h = band === "word" ? WORD_BAND : band === "definition" && !slots.body ? EMPTY_BODY_BAND : PLACES[band].h;
-    if (band === "word") wordY = y + h / 2;
-    else places[band] = { ...PLACES[band], y, h };
-    y += h + BAND_GAP;
+  let y = 0;
+  let written = 0;
+  for (const band of bandsOf(slots)) {
+    if (band !== "word" && !has[band] && !outer) continue;
+    if (y) y += depth ? NESTED_BAND_GAP : BAND_GAP;
+    if (band === "word") {
+      wordY = y + reach.above;
+      y += reach.above + reach.below;
+    } else {
+      spans[band] = { y, h: heights[band] };
+      y += heights[band];
+    }
+    if (band === "word" || has[band]) written = y;
   }
-  return { wordY, places };
+  return { parts, body, reach, spans, wordY, height: y, written };
+}
+
+/** A line's height and its word's heart for a box `width` wide; joined lines sit with their words level. */
+function planOf(line: string, width: number, depth: number, path: string): LinePlan {
+  const compound = compoundOf(line);
+  if (!compound) return planSlots(readLineSlots(line), width, depth, path);
+  const half = (width * (1 - JOIN_GAP)) / 2;
+  const left = planOf(compound.left, half, depth, `${path}:a`);
+  const right = planOf(compound.right, half, depth, `${path}:b`);
+  const wordY = Math.max(left.wordY, right.wordY);
+  const below = (key: "height" | "written") => wordY + Math.max(left[key] - left.wordY, right[key] - right.wordY);
+  return { wordY, height: below("height"), written: below("written") };
 }
 
 // The outline of a word with its body, which a ( ) applies to.
 const OUTLINE_STROKE = "rgba(245, 222, 179, 0.22)";
 const OUTLINE_PAD = 10;
-// The concept a reading primes is larger than its parts: the way on.
-const PRIMED_R = 30;
-const NESTED_PRIMED_R = 20;
 
 const REGION_FILL = "rgba(245, 222, 179, 0.04)";
 const REGION_STROKE = "rgba(245, 222, 179, 0.35)";
@@ -155,7 +416,7 @@ const REGION_STROKE = "rgba(245, 222, 179, 0.35)";
 const EMPTY_FILL = "rgba(245, 222, 179, 0.005)";
 const EMPTY_STROKE = "rgba(245, 222, 179, 0.16)";
 
-function place(box: Box, key: keyof typeof PLACES, id: string, extra = "", at: Place = PLACES[key]): FactshiftRegion {
+function place(box: Box, key: keyof typeof PLACES, id: string, extra = "", at: Place): FactshiftRegion {
   const { title, effects } = PLACES[key];
   // A container a hand moved or resized stays as it was left (region-overrides.ts).
   const kept = keptRegion(id);
@@ -163,33 +424,36 @@ function place(box: Box, key: keyof typeof PLACES, id: string, extra = "", at: P
     id,
     title: extra ? `${title} ${extra}` : title,
     x: kept?.x ?? box.x + box.w * at.x,
-    y: kept?.y ?? box.y + box.h * at.y,
+    y: kept?.y ?? box.y + at.y,
     width: kept?.width ?? box.w * at.w,
-    height: kept?.height ?? box.h * at.h,
+    height: kept?.height ?? at.h,
     fill: REGION_FILL,
     stroke: REGION_STROKE,
     effects: { ...effects },
   };
 }
 
-const centerOf = (region: FactshiftRegion) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 });
-
 /**
  * A slot the line lacks, in its place: faint and with no physics. It is drawn
  * only while it is potentiated, a drag that could fill it under way
  * (region-rects.scss), and a drop there fills it (anatomy-drop.ts).
  */
-const emptyPlace = (box: Box, key: keyof typeof PLACES, id: string, at?: Place): FactshiftRegion =>
+const emptyPlace = (box: Box, key: keyof typeof PLACES, id: string, at: Place): FactshiftRegion =>
   ({ ...place(box, key, id, "", at), fill: EMPTY_FILL, stroke: EMPTY_STROKE, effects: {}, empty: true });
 
-/** One line's anatomy inside `box`; the outermost word is pinned at the box's heart. */
+/** One line's anatomy inside `box`, from its top; the outermost word is pinned at its heart. */
 export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0): Anatomy {
   const compound = compoundOf(line);
   if (compound) {
-    const gap = box.w * 0.04;
+    const gap = box.w * JOIN_GAP;
     const half = (box.w - gap) / 2;
-    const left = lineAnatomy(compound.left, { ...box, w: half }, `${path}:a`, depth);
-    const right = lineAnatomy(compound.right, { ...box, x: box.x + half + gap, w: half }, `${path}:b`, depth);
+    // Joined words sit level, so the bond between them reads straight across
+    // even when one side has a frame or writes a slot before its word.
+    const plans = [planOf(compound.left, half, depth, `${path}:a`), planOf(compound.right, half, depth, `${path}:b`)];
+    const level = Math.max(...plans.map(plan => plan.wordY));
+    const lowered = (index: number) => ({ y: box.y + level - plans[index].wordY, h: box.h - (level - plans[index].wordY) });
+    const left = lineAnatomy(compound.left, { ...box, ...lowered(0), w: half }, `${path}:a`, depth);
+    const right = lineAnatomy(compound.right, { ...box, ...lowered(1), x: box.x + half + gap, w: half }, `${path}:b`, depth);
     return {
       nodes: [...left.nodes, ...right.nodes],
       links: [
@@ -209,22 +473,36 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   const wordId = `${path}:word`;
   // Where each slot sits follows the line: its slots stack in the order it
   // writes them, so a concept written first leads and one written last ends.
-  const { wordY, places } = stack(slots);
-  const geometry = (key: Slot): Place => places[key];
-  const heart = { x: box.x + box.w / 2, y: box.y + box.h * wordY };
+  const plan = planSlots(slots, box.w, depth, path);
+  const { parts, reach } = plan;
+  // A box shorter than the line (a map's cell, a short stage) draws it
+  // shorter: its bands shrink together, and the nodes keep their sizes.
+  const fit = Math.min(1, box.h / plan.written);
+  // A ( ) with the < > between it and its word leans aside, so its tie to
+  // the expression passes beside the concept rather than through it; to the
+  // right, clear of the focal square in the stage's lower left.
+  const bands = bandsOf(slots);
+  const between = (bands.indexOf("concept") - bands.indexOf("scene")) * (bands.indexOf("concept") - bands.indexOf("word")) < 0;
+  const leans = Boolean(slots.concept) && between;
+  const geometry = (key: Slot): Place => {
+    const span = plan.spans[key] ?? { y: 0, h: 0 };
+    const across = key === "scene" && leans ? SCENE_LEANING : PLACES[key];
+    return { x: across.x, w: across.w, y: span.y * fit, h: span.h * fit };
+  };
+  const heart = { x: box.x + box.w / 2, y: box.y + plan.wordY * fit };
   const nodes: FactshiftSimulationNode[] = [{
     id: wordId,
     identity: wordId,
     name: slots.word || "·",
     kind: kind("word"),
-    r: depth ? 24 : 34,
+    r: reach.r,
     charge: -260,
     colorindex: 4,
     frame: slots.mode,
     x: heart.x,
     y: heart.y,
-    ...(depth ? { anchor: { ...heart, strength: 0.15 } } : { fx: heart.x, fy: heart.y }),
-    text: { fontSize: depth ? 14 : 18 },
+    ...(depth ? { anchor: { ...heart, strength: SEAT_HOLD } } : { fx: heart.x, fy: heart.y }),
+    text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE },
   }];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
@@ -232,81 +510,76 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     links.push({ source: wordId, target: id, strength, colorindex, kind: kind(role) });
   };
 
-  const parts = partsOf(slots.body);
-  if (parts.length) {
+  if (plan.body) {
     // The { } region is what is tied to its word: one line from the word to
     // the region (edges.ts), and the parts sit in the region, held by their
     // slots, not tied to the word one by one.
     const region = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId };
     regions.push(region);
-    const nested = parts.filter(isExpression);
-    // Each join has its own figure. Parts in common (a, b) sit evenly on a
-    // ring: n parts, an n-gon. Parts in order (a; b) sit in a row, left to
-    // right, so their order shows and a drag along the row reorders them. Parts
-    // of one name (a.b) sit close in a tight chain, held as one. Parts on a
-    // path (a ~> b) rise across the body, each carried on to the next.
+    // Each join has its own figure (bodyPlan): parts in common on a ring,
+    // in order in a row, of one name in a tight chain, on a path rising, and
+    // a body holding an expression in written order, as text reads. The plan
+    // was measured for this region's width; a region a hand made taller
+    // centers it, and one shorter than it (a fit) draws it shorter.
+    const body = plan.body;
+    const squeeze = Math.min(1, region.height / body.h);
+    const lower = Math.max(0, (region.height - body.h) / 2);
     const separator = separatorOf(slots.body);
     const ordinal = isOrdinal(separator);
-    const ring = centerOf(region);
-    const radius = Math.min(region.width, region.height) * 0.28;
-    const plain = parts.filter(part => !isExpression(part));
-    plain.forEach((part, index) => {
-      const id = `${path}:part${parts.indexOf(part)}`;
-      const angle = (2 * Math.PI * index) / Math.max(plain.length, 1) - Math.PI / 2;
-      const step = plain.length > 1 ? index / (plain.length - 1) : 0.5;
-      const at = nested.length ? { x: region.x + region.width * 0.15, y: region.y + region.height * (0.3 + 0.4 * index / Math.max(plain.length, 1)) }
-        : separator === "." ? { x: ring.x + (index - (plain.length - 1) / 2) * 34, y: ring.y }
-        : separator.includes("~>") ? { x: region.x + region.width * (0.12 + 0.76 * step), y: region.y + region.height * (0.78 - 0.56 * step) }
-        : ordinal ? { x: region.x + region.width * (index + 0.5) / plain.length, y: ring.y }
-        : { x: ring.x + radius * Math.cos(angle), y: ring.y + radius * Math.sin(angle) };
-      nodes.push({ id, identity: id, name: part, kind: kind("part"), r: 16, charge: -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: 0.12 } });
+    let previous: string | undefined;
+    for (const seat of body.seats) {
+      const part = parts[seat.index];
+      const id = `${path}:part${seat.index}`;
+      const at = { x: region.x + seat.x, y: region.y + lower + seat.y * squeeze };
+      nodes.push({ id, identity: id, name: part, kind: kind("part"), r: PART_R, charge: -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
       // In order, each part is linked to the next. Dots read as object access
       // (a.b: b read on a); ; and ~> read as a sequence.
-      const previous = plain[index - 1];
       if (ordinal && previous !== undefined) {
         const relation = separator === "." ? "accesses" : "follows";
         // One name holds close; a sequence or a path holds its order loosely.
-        links.push({ source: `${path}:part${parts.indexOf(previous)}`, target: id, strength: separator === "." ? 0.4 : 0.02, colorindex: 6, kind: kind(relation) });
+        links.push({ source: previous, target: id, strength: separator === "." ? 0.4 : 0.02, colorindex: 6, kind: kind(relation) });
       }
-    });
-    // Each nested expression gets a column of the definition to be its own box.
-    nested.forEach((part, index) => {
-      const column = region.width * (plain.length ? 0.7 : 1) / nested.length;
-      const inner = lineAnatomy(part, {
-        x: region.x + region.width * (plain.length ? 0.3 : 0) + column * index,
-        y: region.y + 18,
-        w: column,
-        h: region.height - 18,
-      }, `${path}:part${parts.indexOf(part)}`, depth + 1);
+      previous = id;
+    }
+    // Each nested expression is laid out in its own box, the same way.
+    for (const block of body.blocks) {
+      const inner = lineAnatomy(parts[block.index], {
+        x: region.x + block.x,
+        y: region.y + lower + block.y * squeeze,
+        w: block.w,
+        h: block.h * squeeze,
+      }, `${path}:part${block.index}`, depth + 1);
       nodes.push(...inner.nodes);
       links.push(...inner.links);
       regions.push(...inner.regions);
-    });
+    }
   }
 
   if (slots.concept) {
     const region = place(box, "concept", `${path}:concept-region`, "", geometry("concept"));
     regions.push(region);
     const id = `${path}:concept`;
-    const at = centerOf(region);
-    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
+    const at = slotSeat(region);
+    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
     // Tied once the rest of the reading is laid out (below).
   }
+  // The word as drawn: its circle, its frame and the frame's label, and its
+  // title, so an outline wraps the label rather than striking through it.
+  const word = { left: heart.x - reach.half, right: heart.x + reach.half, top: heart.y - reach.above, bottom: heart.y + reach.below };
   if (slots.scene) {
     const region = place(box, "scene", `${path}:scene-region`, "", geometry("scene"));
     regions.push(region);
     const id = `${path}:scene`;
-    const at = centerOf(region);
-    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: 26, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: 0.1 } });
+    const at = slotSeat(region);
+    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: SCENE_R, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
     // A ( ) applies to the word with its body, not to the word alone
     // (creator, 2026-10-30): it is tied to an outline of the two, and what
     // it is (a scope, an argument) is left to the line.
-    const wordR = depth ? 24 : 34;
     const body = regions.find(each => each.id === `${path}:definition`);
-    const left = Math.min(body?.x ?? Infinity, heart.x - wordR) - OUTLINE_PAD;
-    const right = Math.max(body ? body.x + body.width : -Infinity, heart.x + wordR) + OUTLINE_PAD;
-    const top = heart.y - wordR - OUTLINE_PAD;
-    const bottom = (body ? body.y + body.height : heart.y + wordR + 22) + OUTLINE_PAD;
+    const left = Math.min(body?.x ?? Infinity, word.left) - OUTLINE_PAD;
+    const right = Math.max(body ? body.x + body.width : -Infinity, word.right) + OUTLINE_PAD;
+    const top = word.top - OUTLINE_PAD;
+    const bottom = Math.max(body ? body.y + body.height : -Infinity, word.bottom) + OUTLINE_PAD;
     regions.push({
       id: `${path}:expression`,
       title: "",
@@ -326,12 +599,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   // A < > refers to the whole reading of its line (creator, 2026-10-30): it
   // is tied to an outline of the word, its body and its ( ), not to the word.
   if (slots.concept) {
-    const wordR = depth ? 24 : 34;
     const read = regions.filter(each => each.id === `${path}:definition` || each.id === `${path}:scene-region`);
-    const left = Math.min(heart.x - wordR, ...read.map(each => each.x)) - OUTLINE_PAD * 2;
-    const right = Math.max(heart.x + wordR, ...read.map(each => each.x + each.width)) + OUTLINE_PAD * 2;
-    const top = Math.min(heart.y - wordR, ...read.map(each => each.y)) - OUTLINE_PAD * 2;
-    const bottom = Math.max(heart.y + wordR + 22, ...read.map(each => each.y + each.height)) + OUTLINE_PAD * 2;
+    const left = Math.min(word.left, ...read.map(each => each.x)) - OUTLINE_PAD * 2;
+    const right = Math.max(word.right, ...read.map(each => each.x + each.width)) + OUTLINE_PAD * 2;
+    const top = Math.min(word.top, ...read.map(each => each.y)) - OUTLINE_PAD * 2;
+    const bottom = Math.max(word.bottom, ...read.map(each => each.y + each.height)) + OUTLINE_PAD * 2;
     const reading = [
       slots.lead?.includes("scene") && slots.scene ? `(${slots.scene})` : "",
       slots.word,
@@ -365,7 +637,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   // canvas shows where its reading stops instead of dropping the rest.
   if (slots.rest?.trim()) {
     const filled = regions.filter(each => !each.empty);
-    const bottom = Math.max(box.y + box.h * 0.9, ...filled.map(each => each.y + each.height)) + OUTLINE_PAD;
+    const bottom = Math.max(word.bottom, ...filled.map(each => each.y + each.height)) + OUTLINE_PAD;
     regions.push({
       id: `${path}:rest`,
       title: `unread ${slots.rest.trim()}`,
@@ -410,9 +682,11 @@ export function resonate(nodes: FactshiftSimulationNode[]): FactshiftSimulationL
 const isAnatomy = (kind: unknown): boolean => String(kind ?? "").split(" + ").includes(ANATOMY_KIND);
 
 // A line takes a column of the canvas, not all of it, so more than one
-// concept fits beside it; on a phone the column is the canvas's width.
+// concept fits beside it; on a phone the column is the canvas's width. It is
+// as tall as it reads, from near the top, so its word stays put while the
+// line is edited; only a line taller than the stage is drawn shorter.
 const LINE_MAX_W = 620;
-const LINE_MAX_H = 640;
+const LINE_FOOT = 24;
 
 /** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
 export function projectLineAnatomy(line: string): number {
@@ -420,8 +694,8 @@ export function projectLineAnatomy(line: string): number {
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
   const w = Math.min(width * 0.92, LINE_MAX_W);
-  const h = Math.min(height * 0.84, LINE_MAX_H);
-  const anatomy = lineAnatomy(line, { x: (width - w) / 2, y: height * 0.08, w, h });
+  const top = height * 0.08;
+  const anatomy = lineAnatomy(line, { x: (width - w) / 2, y: top, w, h: height - top - LINE_FOOT });
   const echoes = resonate(anatomy.nodes);
   // A node that is still there after an edit keeps where it was. It is
   // matched by its role and name: part ids are positions (part0, part1), and
