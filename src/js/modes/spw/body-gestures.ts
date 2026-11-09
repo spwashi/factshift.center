@@ -1,0 +1,209 @@
+// What a hand does on a body. Slow changes an amount; quick changes a state.
+// A slow drag moves the body (or, from its side edge, moves that side), and
+// a slow pinch resizes it, both kept like any container a hand changed
+// (region-overrides.ts). A quick flick or a quick pinch is an act: the
+// transient move or resize is taken back and the act is done instead, the
+// way a node let go slowly stays and a thrown one goes home.
+//
+// The acts follow the axes the canvas reads by (factshift-theory-of-mind):
+//   pinch       depth   a quick close folds the body to its braces as
+//                       written; a quick spread draws its parts again
+//   ↑ ↓         strata  the body one stratum up (as written → by its parts
+//                       → as particles) or down (brace-folds.ts)
+//   from an     breadth a flick in from the left edge, the opener's side,
+//   edge                frames the sibling body before it; in from the
+//                       right edge, the closer's side, the one after: the
+//                       screen's own edges step back and forward the same way
+//   ← →         breadth inside the body, the parts: the content moves with
+//                       the finger, so → brings the part before
+//   ↖ ↘         the ring's corners (verb-ring.ts): ↖ selects its parts,
+//                       ↘ opens it as written to edit
+//   ↗ ↙         depth   the camera one level out (its parent body, else the
+//                       whole stage) or in (its first nested body)
+// Every act says what it did beside the handle (handle-said.ts) and never
+// rewrites the line; ↘'s editor writes it only when the reader settles it.
+import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { sayNearHandle } from "../../ui/handle-said";
+import { resetStageView, zoomToBox } from "../../simulation/pinch";
+import { setSelection } from "../../simulation/selection";
+import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
+import { renameNode } from "../../simulation/editable-node";
+import { bodyPathOf, depthOfPath, stepStratum } from "./brace-folds";
+import { foldHeldBody, redrawHeldLine } from "./held-line";
+import { keepRegion } from "./region-overrides";
+
+/** Quick is under this long from touch to lift. */
+export const QUICK_MS = 280;
+/** A flick travels at least this far; a quick pinch scales at least this much either way. */
+export const FLICK_PX = 36;
+const QUICK_CLOSE = 0.8;
+const QUICK_SPREAD = 1.25;
+/** A touch this close to a body's side edge starts from that edge. */
+export const EDGE_PX = 24;
+const MIN_W = 80;
+const MIN_H = 60;
+
+export type Zone = "left" | "right" | "inside";
+
+const bodies = (): FactshiftRegion[] =>
+  (ensureSpwashiInterface().regions ?? []).filter(region => region.fold && region.id.startsWith("anatomy") && !region.empty);
+
+/** A held line's body, foldable: the only regions these acts take. */
+export const isHeldBody = (region: FactshiftRegion | undefined): region is FactshiftRegion =>
+  Boolean(region?.fold && region.id.startsWith("anatomy") && !region.empty);
+
+/** The innermost body under a point on screen, if any. */
+export function bodyAt(clientX: number, clientY: number): FactshiftRegion | null {
+  for (const element of document.elementsFromPoint(clientX, clientY)) {
+    const group = element.closest?.("g.region-group.region-body") as (Element & { __data__?: FactshiftRegion }) | null;
+    if (isHeldBody(group?.__data__)) return group!.__data__!;
+  }
+  return null;
+}
+
+/** Bodies in reading order: by the numbers in their paths, part by part. */
+const order = (path: string): number[] => path.split(":").slice(1).map(step => (step === "a" ? 0 : step === "b" ? 1 : Number(step.replace("part", "")) + 2));
+const before = (a: string, b: string): number => {
+  const [x, y] = [order(a), order(b)];
+  for (let i = 0; i < Math.max(x.length, y.length); i += 1) if ((x[i] ?? -1) !== (y[i] ?? -1)) return (x[i] ?? -1) - (y[i] ?? -1);
+  return 0;
+};
+const pathOf = (region: FactshiftRegion): string => bodyPathOf(region.id) ?? "";
+const nameOf = (region: FactshiftRegion): string => `${region.fold?.word || "·"}{…}`;
+
+function frame(region: FactshiftRegion | undefined, said: string): void {
+  if (!region) {
+    sayNearHandle(said);
+    return;
+  }
+  zoomToBox(region);
+  sayNearHandle(`${nameOf(region)} · ${said}`);
+}
+
+/** The sibling body before (−1) or after (+1) this one, at its depth. */
+function sibling(region: FactshiftRegion, by: 1 | -1): FactshiftRegion | undefined {
+  const depth = depthOfPath(pathOf(region));
+  const row = bodies().filter(each => depthOfPath(pathOf(each)) === depth).sort((a, b) => before(pathOf(a), pathOf(b)));
+  return row[row.indexOf(region) + by];
+}
+
+const parent = (region: FactshiftRegion): FactshiftRegion | undefined => {
+  const path = pathOf(region).replace(/:part\d+$/, "");
+  return path === pathOf(region) ? undefined : bodies().find(each => pathOf(each) === path);
+};
+
+const firstChild = (region: FactshiftRegion): FactshiftRegion | undefined =>
+  bodies()
+    .filter(each => pathOf(each).startsWith(`${pathOf(region)}:part`) && depthOfPath(pathOf(each)) === depthOfPath(pathOf(region)) + 1)
+    .sort((a, b) => before(pathOf(a), pathOf(b)))[0];
+
+const membersOf = (region: FactshiftRegion): FactshiftSimulationNode[] => {
+  const ids = new Set(region.fold?.members ?? []);
+  return getAllNodes().filter(node => ids.has(String(node.id)));
+};
+
+/** Which part ← → last reached in each body, by its path. */
+const stepped = new Map<string, number>();
+
+function stepPart(region: FactshiftRegion, by: 1 | -1): void {
+  const members = membersOf(region);
+  if (!members.length) return sayNearHandle(`${nameOf(region)} holds nothing to step through`);
+  const at = stepped.get(region.id);
+  const next = at === undefined ? (by > 0 ? 0 : members.length - 1) : Math.max(0, Math.min(members.length - 1, at + by));
+  stepped.set(region.id, next);
+  setSelection([members[next]]);
+  sayNearHandle(`${nameOf(region)} · ${members[next].name ?? "·"} (${next + 1} of ${members.length})`);
+}
+
+function stepStrata(region: FactshiftRegion, by: 1 | -1): void {
+  const word = region.fold?.word ?? "";
+  const now = stepStratum(pathOf(region), word, by);
+  if (now === "question") return sayNearHandle(`${word}{…} stays open: a question closes when the line answers it`);
+  redrawHeldLine();
+  sayNearHandle(`${nameOf(region)} · ${["as written", "by its parts", "as particles"][now]}`);
+}
+
+/** A quick flick on a body, from where it started and which way it went. */
+export function flickBody(region: FactshiftRegion, zone: Zone, dx: number, dy: number, at: { x: number; y: number }): void {
+  // The edges: in from the opener's side is back, in from the closer's side is forward.
+  if (zone === "left" && dx > 0 && Math.abs(dx) > Math.abs(dy)) return frame(sibling(region, -1), "the body before");
+  if (zone === "right" && dx < 0 && Math.abs(dx) > Math.abs(dy)) return frame(sibling(region, 1), "the body after");
+  const angle = (Math.atan2(-dy, dx) * 180) / Math.PI;
+  const sector = Math.round(angle / 45);
+  switch (sector) {
+    case 0: return stepPart(region, -1);
+    case 4:
+    case -4: return stepPart(region, 1);
+    case 2: return stepStrata(region, 1);
+    case -2: return stepStrata(region, -1);
+    case 3: {
+      const members = membersOf(region);
+      setSelection(members);
+      return sayNearHandle(`${nameOf(region)} · ${members.length} selected`);
+    }
+    case -1: {
+      // Once the release is done with focus, so the editor keeps it.
+      const path = pathOf(region);
+      setTimeout(() => renameNode({ id: `${path}:literal`, name: `${region.fold?.word ?? ""}{…}` } as FactshiftSimulationNode, at), 0);
+      return undefined;
+    }
+    case 1: {
+      const up = parent(region);
+      if (up) return frame(up, "out one level");
+      resetStageView();
+      return sayNearHandle("the whole stage");
+    }
+    case -3: return frame(firstChild(region), firstChild(region) ? "in one level" : `${nameOf(region)} holds no body`);
+    default: return undefined;
+  }
+}
+
+/** A pinch on a body: its geometry when it began, and when. */
+export interface BodyPinch {
+  region: FactshiftRegion;
+  box: { x: number; y: number; width: number; height: number };
+  started: number;
+}
+
+export function beginBodyPinch(region: FactshiftRegion): BodyPinch {
+  return { region, box: { x: region.x, y: region.y, width: region.width, height: region.height }, started: performance.now() };
+}
+
+/** Slow: the body grows or shrinks around its middle with the fingers. */
+export function moveBodyPinch(pinch: BodyPinch, scale: number): void {
+  const { box, region } = pinch;
+  const width = Math.max(MIN_W, box.width * scale);
+  const height = Math.max(MIN_H, box.height * scale);
+  region.x = box.x + (box.width - width) / 2;
+  region.y = box.y + (box.height - height) / 2;
+  region.width = width;
+  region.height = height;
+}
+
+/** At the lift: a quick close folds, a quick spread opens, and a slow pinch keeps the size it reached. */
+export function endBodyPinch(pinch: BodyPinch, scale: number, endedAt = performance.now()): void {
+  const { box, region } = pinch;
+  const quick = endedAt - pinch.started < QUICK_MS;
+  if (quick && (scale <= QUICK_CLOSE || scale >= QUICK_SPREAD)) {
+    Object.assign(region, box);
+    const path = pathOf(region);
+    const word = region.fold?.word ?? "";
+    const folded = Boolean(region.fold?.folded);
+    if (scale <= QUICK_CLOSE ? !folded : folded) return foldHeldBody(path, word);
+    return sayNearHandle(`${nameOf(region)} is ${folded ? "as written" : "drawn by its parts"} already`);
+  }
+  if (Math.abs(scale - 1) > 0.02) keepRegion(region);
+  else Object.assign(region, box);
+}
+
+/**
+ * Where a touch starts on a body: within reach of a side edge, or inside.
+ * `x` is in canvas units and `scale` is the camera's zoom, since the reach is
+ * the hand's, in screen pixels, however near the camera is.
+ */
+export function zoneOf(region: FactshiftRegion, x: number, scale = 1): Zone {
+  if ((x - region.x) * scale <= EDGE_PX) return "left";
+  if ((region.x + region.width - x) * scale <= EDGE_PX) return "right";
+  return "inside";
+}

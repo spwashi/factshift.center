@@ -19,7 +19,8 @@ import { replaceLinkCollection } from "../../simulation/edges/management";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { keptRegion } from "./region-overrides";
-import { isFolded } from "./brace-folds";
+import { isFolded, isParticled } from "./brace-folds";
+import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
 import { particlesOn } from "./reading";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, type LineSlots } from "./line-slots";
@@ -549,8 +550,12 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   const kept = keptRegion(`${path}:definition`);
   const across = kept?.width ?? width * PLACES.definition.w;
   const folded = parts.length > 0 && isFolded(path, slots.word);
-  // Read as particles, the braces stand beside the literal, so it is written without them.
-  const literal = particlesOn() && path.startsWith("anatomy") ? slots.body : `{${slots.body}}`;
+  // Read as particles, the braces stand beside the literal, so it is written
+  // without them. A literal longer than its node can say is its fractal
+  // summary at that width (line-summary.ts), not a cut.
+  const paired = path.startsWith("anatomy") && isParticled(path, slots.word);
+  const asWritten = paired ? slots.body : `{${slots.body}}`;
+  const literal = paired ? asWritten : summarize(asWritten, LITERAL_WRAP.chars * LITERAL_WRAP.lines - 6);
   const body = !parts.length ? null : folded ? foldPlan(literal, across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
   // No word and no body is an empty line: its "·" keeps a word's size, a target for the first drop.
   const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), Boolean(slots.mode), sentenceCaption(slots), width);
@@ -928,7 +933,9 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     // the region (edges.ts), and the parts sit in the region, held by their
     // slots, not tied to the word one by one.
     // A body can fold to its braces as written, and opens again; a question's stays open (brace-folds.ts).
-    const fold = { word: slots.word, folded: plan.folded };
+    const fold: NonNullable<FactshiftRegion["fold"]> = { word: slots.word, folded: plan.folded };
+    // Its braces read as particles when the menu reads every line so, or when a hand stepped this body there.
+    const paired = path.startsWith("anatomy") && isParticled(path, slots.word);
     const region: FactshiftRegion = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId, fold };
     if (plan.folded) region.title = "as written";
     regions.push(region);
@@ -956,11 +963,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       const id = `${path}:literal`;
       const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
       const lines = titleLines(look.caption ?? "", look.wrap);
-      const r = molecule ? Math.max(TEXT_R, (Math.max(...lines.map(line => line.length)) * PART_TITLE * CHAR) / 2 + 6) : look.r;
-      const text = molecule ? { text: { fontSize: PART_TITLE, fy: onCenter(r, PART_TITLE) - ((lines.length - 1) * PART_TITLE * LINE_H) / 2 } } : {};
+      const r = paired ? Math.max(TEXT_R, (Math.max(...lines.map(line => line.length)) * PART_TITLE * CHAR) / 2 + 6) : look.r;
+      const text = paired ? { text: { fontSize: PART_TITLE, fy: onCenter(r, PART_TITLE) - ((lines.length - 1) * PART_TITLE * LINE_H) / 2 } } : {};
       nodes.push({ id, identity: id, name: look.caption, caption: look.caption, form: "literal", wrap: look.wrap, kind: kind("literal"), r, charge: -50, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD }, ...text });
       members.push(id);
-      literalHalf = molecule ? r : look.w / 2;
+      literalHalf = paired ? r : look.w / 2;
     }
     for (const seat of plan.folded ? [] : body.seats) {
       const part = parts[seat.index];
@@ -998,13 +1005,14 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       regions.push(...inner.regions);
       members.push(inner.root);
     }
+    fold.members = members;
     const mark = localMarkOf(slots.word);
     if (mark) region.local = { mark, members, depth };
     // Read as particles, the body's braces are a pair charged by how many
     // things it holds, seated just outside what it holds: past the widest
     // title at either end, and level with the middle of its members' dots,
     // so the line between them passes behind the dots and under no title.
-    if (molecule) {
+    if (paired) {
       const r = depth ? NESTED_PARTICLE_R : PARTICLE_R;
       const reach = r + (depth ? NESTED_PARTICLE_SIZE : PARTICLE_SIZE) * 0.3 + 2;
       const seats = plan.folded ? body.seats.slice(0, 1) : body.seats;

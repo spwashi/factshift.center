@@ -1,5 +1,7 @@
 import { drag, type Selection, type BaseType } from "d3";
 import { forgetRegion, keepRegion } from "../../modes/spw/region-overrides";
+import { FLICK_PX, QUICK_MS, flickBody, isHeldBody, zoneOf, type Zone } from "../../modes/spw/body-gestures";
+import { isPinching, pinchedRecently, stageScale } from "../pinch";
 import type { FactshiftRegion } from "../../../ts/types/global";
 
 // The handle in a container's lower right corner that resizes it, and the
@@ -146,22 +148,57 @@ export function updateRegionRects(
           );
 
         // body drag → move region; let go, a line's container keeps its place
-        // and its parts follow it.
+        // and its parts follow it. On a held line's body, slow and quick part
+        // ways (body-gestures.ts): a slow drag from a side edge moves that
+        // side, and a quick flick is an act, its transient move taken back.
         let moved = false;
+        let began: { at: number; x: number; y: number; box: Pick<FactshiftRegion, 'x' | 'y' | 'width' | 'height'>; zone: Zone } | null = null;
         group.call(
           drag<SVGGElement, FactshiftRegion>()
             // A region the map lays out stays where it is laid.
             .filter((event, d) => !d.fixed && !event.button)
-            .on('start', () => {
+            // The pointer itself, not the region's corner, so a touch knows which edge it began at.
+            .subject((event) => ({ x: event.x, y: event.y }))
+            .on('start', (event, d) => {
               moved = false;
+              began = { at: performance.now(), x: event.x, y: event.y, box: { x: d.x, y: d.y, width: d.width, height: d.height }, zone: isHeldBody(d) ? zoneOf(d, event.x, stageScale()) : 'inside' };
             })
             .on('drag', (event, d) => {
               moved = true;
+              if (began?.zone === 'left') {
+                const width = Math.max(MIN_W, d.width - event.dx);
+                d.x += d.width - width;
+                d.width = width;
+                return;
+              }
+              if (began?.zone === 'right') {
+                d.width = Math.max(MIN_W, d.width + event.dx);
+                return;
+              }
               d.x += event.dx;
               d.y += event.dy;
             })
-            .on('end', (_event, d) => {
-              if (moved) keepRegion(d);
+            .on('end', function (event, d) {
+              const start = began;
+              began = null;
+              if (!moved) return;
+              // A finger that was one of a pinch's two leaves the body to the pinch (body-gestures.ts).
+              if (start && (isPinching() || pinchedRecently())) {
+                Object.assign(d, start.box);
+                return;
+              }
+              if (start && isHeldBody(d)) {
+                const dx = event.x - start.x;
+                const dy = event.y - start.y;
+                // How far the hand went on screen, whatever the camera's zoom.
+                if (performance.now() - start.at < QUICK_MS && Math.hypot(dx, dy) * stageScale() >= FLICK_PX) {
+                  Object.assign(d, start.box);
+                  const tab = (this as SVGGElement).getBoundingClientRect();
+                  flickBody(d, start.zone, dx, dy, { x: tab.left + 24, y: tab.top });
+                  return;
+                }
+              }
+              keepRegion(d);
             })
         );
 

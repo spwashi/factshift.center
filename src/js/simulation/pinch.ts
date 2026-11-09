@@ -24,6 +24,7 @@ import { refreshKeystrokeStates } from "../ui/keystroke-states";
 import { canEnter, enterNode } from "../modes/spw/frame-page";
 import { framedBy, upHref } from "../modes/spw/frame-address";
 import { closeRuntimeCard } from "../modes/spw/runtime-card";
+import { beginBodyPinch, bodyAt, endBodyPinch, moveBodyPinch, type BodyPinch } from "../modes/spw/body-gestures";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 const MIN_ZOOM = 0.35;
@@ -59,12 +60,20 @@ let pinch: {
   scope: Scope;
   onNode: boolean;
   gone: boolean;
+  /** A pinch whose middle is on a body, not a node: it resizes or folds the body (body-gestures.ts). */
+  body?: BodyPinch;
+  scale?: number;
 } | null = null;
 
 export const isPinching = (): boolean => Boolean(pinch);
+/** The camera's zoom: canvas units times this are screen pixels. */
+export const stageScale = (): number => view.k;
 export const isStageMoved = (): boolean => view.k !== 1 || view.x !== 0 || view.y !== 0;
 
 let swallowUntil = 0;
+
+/** A two-finger gesture ended a moment ago; unlike pinchAteClick, asking does not use the moment up. */
+export const pinchedRecently = (): boolean => performance.now() <= swallowUntil;
 
 /** A two-finger gesture just ended, so the click it leaves behind is not a tap. */
 export function pinchAteClick(): boolean {
@@ -236,8 +245,15 @@ export function initStagePinch(svg: SVGSVGElement): void {
     const span = distance(first, second);
     const mid = midpoint(first, second);
     const node = nodeById(first.nodeId ?? second.nodeId) ?? (span <= AROUND_SPAN ? nodeAround(mid) : undefined);
-    const { nodes, scope } = pinchTargets(node);
     closeRuntimeCard();
+    // Off any node, a pinch on a body is the body's: slow resizes it, quick folds or opens it.
+    const body = node ? null : bodyAt(mid.x, mid.y);
+    if (body) {
+      pinch = { startDistance: Math.max(span, 1), startMid: mid, startView: { ...view }, nodes: [], scope: 'node', onNode: false, gone: false, body: beginBodyPinch(body), scale: 1 };
+      sayPinch(mid, [], 'all', 1);
+      return;
+    }
+    const { nodes, scope } = pinchTargets(node);
     pinch = {
       startDistance: Math.max(span, 1),
       startMid: mid,
@@ -259,6 +275,12 @@ export function initStagePinch(svg: SVGSVGElement): void {
     if (!pinch || pointers.size < 2) return;
     const [first, second] = [...pointers.values()];
     const scale = distance(first, second) / pinch.startDistance;
+    if (pinch.body) {
+      pinch.scale = scale;
+      moveBodyPinch(pinch.body, scale);
+      sayPinch(midpoint(first, second), [], 'all', scale);
+      return;
+    }
     if (takeFrameGesture(scale)) return;
     if (pinch.nodes.length) {
       for (const { node, r } of pinch.nodes) node.r = clampR(r * scale);
@@ -276,6 +298,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
     if (!pointers.delete(event.pointerId)) return;
     if (pinch && pointers.size < 2) {
       swallowUntil = performance.now() + 400;
+      if (pinch.body) endBodyPinch(pinch.body, pinch.scale ?? 1);
       const resized = pinch.nodes.length > 0 && !pinch.gone;
       pinch = null;
       markPinched([]);
@@ -301,10 +324,36 @@ export function initStagePinch(svg: SVGSVGElement): void {
     scale: number;
     base: Array<{ node: FactshiftSimulationNode; r: number }>;
     gone: boolean;
+    body?: BodyPinch;
+    last?: number;
   } | null = null;
   svg.addEventListener('wheel', (event) => {
     event.preventDefault();
     if (event.ctrlKey) {
+      if (!wheeled) {
+        const under = (event.target as Element | null)?.closest('g.node-group')?.getAttribute('data-node-id') ?? null;
+        // Off any node, a trackpad pinch over a body is the body's (body-gestures.ts).
+        const body = under ? null : bodyAt(event.clientX, event.clientY);
+        if (body) {
+          wheeled = { nodes: [], scope: 'node', scale: 1, base: [], gone: false, body: beginBodyPinch(body) };
+          closeRuntimeCard();
+        }
+      }
+      if (wheeled?.body) {
+        const held = wheeled;
+        const pinchedBody = held.body!;
+        held.scale *= Math.exp(-event.deltaY / 200);
+        held.last = performance.now();
+        moveBodyPinch(pinchedBody, held.scale);
+        sayPinch({ x: event.clientX, y: event.clientY }, [], 'all', held.scale);
+        clearTimeout(settle);
+        settle = setTimeout(() => {
+          wheeled = null;
+          sayPinch(null);
+          endBodyPinch(pinchedBody, held.scale, held.last);
+        }, 250);
+        return;
+      }
       if (!wheeled) {
         const under = (event.target as Element | null)?.closest('g.node-group')?.getAttribute('data-node-id') ?? null;
         const targets = pinchTargets(nodeById(under));

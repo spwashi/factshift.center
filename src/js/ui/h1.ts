@@ -8,6 +8,7 @@ import {getSpwashiEditor}            from "../spwashi/editor-state";
 import {getNextUrlSearchParams}      from "../util/next-url";
 import {parse}                       from "../vendor/spw/parser/parse.mjs";
 import {compoundOf, readLineSlots}   from "../modes/spw/line-anatomy";
+import {summarize}                   from "../modes/spw/line-summary";
 import {setHeldLine}                 from "../modes/spw/held-line";
 
 type HeaderSideEffects = {
@@ -41,19 +42,17 @@ function showTitleHash(text: string): void {
 // The title names the line; the line itself, its payload, stays whole in the
 // corner box, the prompt, the address, the title's editor and a copy of the
 // title, and it keys the hash and the kept frames. A line short enough to
-// read at a glance is its own title. A longer one shows its head: its charge,
-// its word with its mark and its lens, then … for the rest. A title that is
-// not a line of Spw is shown as written.
+// read at a glance is its own title. A longer one is its fractal summary at
+// that width (line-summary.ts): its head always, then as much of its shape
+// as fits, the deepest bodies folded to {…} first, so a still shows which
+// slots the line fills (garden[care]{seed, …}(atlas)) where a cut said only
+// that there was more. A title that is not a line of Spw is shown as written.
 const TITLE_WHOLE = 32;
 
 function headOf(text: string): string {
   const line = text.trim();
   if (line.length <= TITLE_WHOLE || !readsAsLine(line)) return text;
-  const compound = compoundOf(line);
-  const slots = readLineSlots(compound ? compound.left : line);
-  const head = `${slots.charge ? `${slots.charge} ` : ''}${slots.word}${slots.mode ? `[${slots.mode}]` : ''}`;
-  if (!head.trim()) return text;
-  return compound || slots.body || slots.scene || slots.concept ? `${head} …` : head;
+  return summarize(line, TITLE_WHOLE);
 }
 
 /**

@@ -239,7 +239,7 @@ export interface FactshiftRegion {
   /** Its expression's own law: the mark its word leads with, felt only by these members (local-forces.ts) */
   local?: { mark: string; members: string[]; depth: number }
   /** A body that can fold to its braces as written, and whether it is (brace-folds.ts) */
-  fold?: { word: string; folded: boolean }
+  fold?: { word: string; folded: boolean; members?: string[] }
 }
 
 export interface FactshiftRect {
