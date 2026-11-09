@@ -3,6 +3,8 @@ import {initH1} from "./ui/h1";
 import { initTitleLayout } from "./ui/title-layout";
 import { initFrameRefresh } from "./ui/frame-refresh";
 import { initHashGestures } from "./ui/hash-gestures";
+import { initConceptHistory } from "./ui/concept-history";
+import { getHeldLine, setHeldLine } from "./modes/spw/held-line";
 import { initSpwInterpret } from "./modes/spw/spw-interpret";
 import { initSpwTalk } from "./modes/spw/spw-talk";
 import {initUi} from "./init/ui";
@@ -73,6 +75,8 @@ export async function app(): Promise<void> {
   if (title) initTitleLayout(title);
   initFrameRefresh();
   initHashGestures();
+  // Back and forward walk the concepts held this visit; a swipe in from either edge steps them.
+  initConceptHistory(getHeldLine, (line) => setHeldLine(line, { address: false }));
   initSpwInterpret();
 
   // progressive enhancement

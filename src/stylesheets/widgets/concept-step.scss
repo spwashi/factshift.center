@@ -1,0 +1,51 @@
+/* A swipe in from either edge steps back or forward through the concepts held
+   this visit (concept-history.ts). A tab at that edge follows the finger, in
+   the refresh note's voice: outlined while it is only a pull, filled once
+   letting go would step. Where the step goes nowhere it says so and stays
+   faint. */
+#concept-step {
+  position: fixed;
+  top: 50%;
+  z-index: 20;
+  display: grid;
+  gap: .15rem;
+  max-width: min(16rem, 70vw);
+  padding: .45rem .7rem;
+  border: thin solid var(--standard-outline);
+  background: var(--mainmenu-background);
+  color: var(--mainmenu-text-color);
+  font-family: monospace;
+  font-size: .75rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .12s ease;
+  .concept-step-way { font-weight: 700; letter-spacing: .02em; }
+  code {
+    font-size: .8rem;
+    font-variant-ligatures: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  &[data-side=left] {
+    left: 0;
+    border-left: none;
+    translate: calc((var(--progress, 0) - 1) * 100%) -50%;
+  }
+  &[data-side=right] {
+    right: 0;
+    border-right: none;
+    text-align: end;
+    translate: calc((1 - var(--progress, 0)) * 100%) -50%;
+  }
+  &[data-shown] { opacity: 1; }
+  &[data-nowhere] { opacity: .55; }
+  &[data-armed] {
+    background: var(--mainmenu-text-color);
+    color: var(--mainmenu-background);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #concept-step[data-side=left] { translate: 0 -50%; }
+  #concept-step[data-side=right] { translate: 0 -50%; }
+}

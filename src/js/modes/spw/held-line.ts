@@ -7,6 +7,7 @@ import { showHeldExpressions } from "../../ui/held-expressions";
 import { setSpwashiItem } from "../../spwashi/storage";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setTitleText } from "../../ui/h1";
+import { writeConceptAddress } from "../../ui/concept-history";
 
 let heldLine = '';
 const listeners = new Set<(line: string, before: string) => void>();
@@ -35,7 +36,8 @@ export function setHeldLine(line: string, { project = true, address = true, titl
     const url = new URL(window.location.href);
     if (line) url.searchParams.set('spw', line);
     else url.searchParams.delete('spw');
-    history.replaceState(history.state, '', url);
+    // Another concept takes a new entry, so back and forward walk between them (concept-history.ts).
+    writeConceptAddress(url, before, line);
   }
   if (project) {
     projectLineAnatomy(line);

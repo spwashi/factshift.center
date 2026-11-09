@@ -9,7 +9,8 @@
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
-import { canStepLines, keptFrameCount, stepKeptFrames, stepLines } from './hash-gestures';
+import { keptFrameCount, stepKeptFrames } from './hash-gestures';
+import { conceptStepName, stepConcept, trackStep } from './concept-history';
 
 const PULL = 96;
 
@@ -126,9 +127,11 @@ export function initFrameRefresh(): void {
       return true;
     },
     swipe: {
-      // Across the page's states: the lines it held (as on the hash), and the frames it kept.
-      right: { name: () => (canStepLines(-1) ? 'earlier line' : ''), act: () => stepLines(-1) },
-      left: { name: () => (canStepLines(1) ? 'later line' : ''), act: () => stepLines(1) },
+      // Across this visit's concepts, back and forward as the browser's own
+      // (concept-history.ts), and the frames it kept. The lines this browser
+      // keeps across visits are the hash's ← →.
+      right: { name: () => conceptStepName(-1), act: () => stepConcept(-1), track: trackStep(-1) },
+      left: { name: () => conceptStepName(1), act: () => stepConcept(1), track: trackStep(1) },
       up: { name: () => (keptFrameCount() ? 'kept frames' : ''), act: () => stepKeptFrames() },
       down: {
         name: () => 'refresh',
