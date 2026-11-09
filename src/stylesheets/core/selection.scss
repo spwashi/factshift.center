@@ -58,6 +58,14 @@ g.node-group[data-link-target="link"] circle {
   stroke-width: 4px;
   stroke-dasharray: 5 4;
 }
+g.node-group[data-tie] circle {
+  stroke: var(--accent-color-main);
+  stroke-width: 3px;
+  stroke-dasharray: 5 4;
+}
+g.node-group[data-tie="gather"] circle {
+  stroke-dasharray: 2 3;
+}
 
 // ── a node a pinch is resizing (pinch.ts) ───────────────────────
 // A solid accent ring, as a dragged node's, while the fingers are down.

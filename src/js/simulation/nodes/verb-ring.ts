@@ -1,3 +1,7 @@
+import { OPERATORS } from "../../modes/spw/operators";
+
+const OPERATOR_NAME = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
+
 // A node's verbs, around the node. Hold a node and its verbs open in a ring,
 // each always in the same direction, so a hand learns them: up grows, down
 // shrinks, left links, right steps the color, up-right raises, down-right
@@ -7,8 +11,9 @@
 // the farther past the ring the finger goes, and says how much.
 
 export type NodeVerb = 'grow' | 'z' | 'colorindex' | 'spin' | 'shrink' | 'prune' | 'hyperlink' | 'select' | 'link' | 'link-selection'
-  // A node of the held line (line-verbs.ts).
-  | 'drop' | 'earlier' | 'later' | 'turn' | 'rename' | 'mark';
+  // A node of the held line (line-verbs.ts). charge scales by reach; operator
+  // and lift are the name's or the concept's own act.
+  | 'drop' | 'earlier' | 'later' | 'turn' | 'rename' | 'mark' | 'charge' | 'operator' | 'lift';
 
 export interface RingVerb<V extends string = string> { verb: V; label: string; angle: number }
 
@@ -88,13 +93,14 @@ export function openVerbRing<V extends string>(
   ring.setAttribute('aria-label', `Verbs for ${described}`);
   ring.style.left = `${center.x}px`;
   ring.style.top = `${center.y}px`;
-  // The name at the center; tapped, it primes the Spw tool with itself.
+  // The name at the center. Tapped, it renames the node.
   const label = ring.appendChild(document.createElement(onName ? 'button' : 'span'));
   label.className = 'verb-ring-name';
   label.textContent = name;
   if (onName && label instanceof HTMLButtonElement) {
     label.type = 'button';
-    label.title = `${name} in the Spw prompt`;
+    label.title = name;
+    label.setAttribute('aria-label', 'rename');
     label.addEventListener('click', () => {
       if (!armed) return;
       closeVerbRing();
@@ -106,6 +112,7 @@ export function openVerbRing<V extends string>(
     button.type = 'button';
     button.dataset.verb = verb;
     button.textContent = word;
+    button.setAttribute('aria-label', OPERATOR_NAME.get(word) ?? word);
     const radians = (angle * Math.PI) / 180;
     button.style.left = `${Math.cos(radians) * RADIUS}px`;
     button.style.top = `${Math.sin(radians) * RADIUS}px`;

@@ -1,6 +1,24 @@
 import { setDocumentMode } from "../modes";
 import { getSpwashiEditor } from "../spwashi/editor-state";
 import { framedBy, upHref } from "../modes/spw/frame-address";
+import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
+import { registerGestureKinds } from "./gesture-found";
+import { canStepLines, stepLines } from "./hash-gestures";
+
+/** ← → on the corner list step through held lines, as they do on the frame. */
+function initExpressionSwipe(box: HTMLElement): void {
+  if (box.dataset.gestures) return;
+  box.dataset.gestures = "";
+  const map: GestureMap = {
+    surface: "expressions",
+    swipe: {
+      right: { name: () => (canStepLines(-1) ? "earlier line" : ""), act: () => stepLines(-1) },
+      left: { name: () => (canStepLines(1) ? "later line" : ""), act: () => stepLines(1) },
+    },
+  };
+  attachGestures(box, map);
+  registerGestureKinds(gestureKinds(map));
+}
 
 /** Open Spw mode with a line in the prompt, to run or rework. */
 export function openInSpw(line: string): void {
@@ -10,8 +28,8 @@ export function openInSpw(line: string): void {
     if (editor) {
       editor.value = line;
       editor.dispatchEvent(new Event("input"));
-      editor.focus();
     }
+    document.querySelector<HTMLElement>("#spw-print")?.focus({ preventScroll: true });
   }, 50);
 }
 
@@ -26,6 +44,7 @@ export function showHeldExpressions(lines: string[]): void {
   const box = document.getElementById("held-expressions");
   const list = box?.querySelector("ol");
   if (!box || !list) return;
+  initExpressionSwipe(box);
   const up = upHref();
   const parent = framedBy()?.parent.get("spw") ?? "";
   const upItem = up ? (() => {

@@ -4,10 +4,10 @@ import {NODE_MANAGER}    from "../../simulation/nodes/nodes";
 import {initFocalSquare}                    from "../../ui/focal-point";
 import {setDocumentMode}                    from "../index";
 import {
-  focusSpwParseField,
   initSpwParseField,
   processSpwInput,
 } from "./process-spw-input";
+import { showSpwPrint } from "./line-format";
 import {
   clearWorkbenchRuntimeProjection,
   renderWorkbenchRuntime,
@@ -186,7 +186,7 @@ function initSpwPrimeControls(): void {
       setSpwashiItem('parameters.spw-parse-field', '');
       clearSpwPrime();
       field.dispatchEvent(new Event('input'));
-      focusSpwParseField();
+      showSpwPrint();
     };
   }
 }
@@ -237,7 +237,7 @@ export function initializeSpwParseField(): void {
     const workbench = spwashi.workbench;
     if (!trimmedSource) {
       defaultSpwPromptStatus();
-      focusSpwParseField();
+      showSpwPrint();
       return;
     }
 
@@ -286,7 +286,7 @@ export function initializeSpwParseField(): void {
             return `steps · ${registers} register${registers === 1 ? '' : 's'} · ${events} event${events === 1 ? '' : 's'}`;
           })(),
         );
-        focusSpwParseField();
+        showSpwPrint();
         return;
       }
 
@@ -305,7 +305,7 @@ export function initializeSpwParseField(): void {
     );
 
     initFocalSquare();
-    focusSpwParseField();
+    showSpwPrint();
   };
   // With steps chosen the window stays open after a run, so its steps can be read.
   button.onclick = () => runPrompt(traceShown);

@@ -3,7 +3,7 @@ import { initFocalSquare, restFocalPoint } from "../../ui/focal-point";
 import { syncFocalActions } from "../../ui/focal-actions";
 import { onReflexModeStart } from "../../modes/reflex/mode-reflex";
 import { onColorModeStart } from "../../modes/dataindex/mode-dataindex";
-import { focusSpwParseField } from "../../modes/spw/process-spw-input";
+import { showSpwPrint } from "../../modes/spw/line-format";
 import {
   invokeSpwashiCallback,
   resetSpwashiArrowCallbacks,
@@ -45,10 +45,10 @@ const modeActions: Record<string, ModeAction> = {
   spw: (direct) => {
     const container = document.querySelector<HTMLElement>('#spw-mode-container');
     setFocus(container, false);
-    // The prompt takes focus (and a phone's keyboard opens) only when asked
-    // for directly: a key, → into the tool, or "rework". Opening Spw from the
-    // mode column, a lens tap or a slide leaves the keyboard down.
-    if (direct) focusSpwParseField();
+    // The formatted line is the face. The textarea, and a phone's keyboard,
+    // open when that line is chosen.
+    showSpwPrint();
+    if (direct) document.querySelector<HTMLElement>("#spw-print")?.focus({ preventScroll: true });
   },
   reflex: (_direct) => {
     onReflexModeStart();

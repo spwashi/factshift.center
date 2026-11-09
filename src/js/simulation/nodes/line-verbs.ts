@@ -9,9 +9,12 @@
 // Every act rewrites the line byte for byte through editLine, and the canvas,
 // title and address follow (held-line.ts).
 import { editLine, segmentsOf } from "../../modes/spw/line-anatomy";
+import { OPERATORS } from "../../modes/spw/operators";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
 import { renameNode } from "../editable-node";
 import { sayNearHandle } from "../../ui/handle-said";
+import { actOperatorOnce } from "./operator-tap";
+import { liftPending } from "./link-confirm";
 import { NODE_VERBS, type RingVerb } from "./verb-ring";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
@@ -69,9 +72,15 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
   const keep = (verb: string) => NODE_VERBS.find(each => each.verb === verb)!;
   const list: RingVerb[] = [keep("grow"), keep("shrink"), keep("select")];
   list.push({ verb: "rename", label: "rename", angle: angleOf("spin") });
+  const sigil = OPERATORS.some(op => op.sigil === String(node.name ?? "").charAt(0)) ? String(node.name).charAt(0) : "";
+  // The name's operator takes the up-right. Otherwise the role does: a word
+  // chooses a mark, a concept lifts, a charge scales. A part or a scene turns.
+  if (sigil) list.push({ verb: "operator", label: sigil, angle: angleOf("z") });
+  else if (place.role === "word") list.push({ verb: "mark", label: "mark", angle: angleOf("z") });
+  else if (place.role === "concept") list.push({ verb: "lift", label: "^", angle: angleOf("z") });
+  else if (place.role === "charge") list.push({ verb: "charge", label: "charge", angle: angleOf("colorindex") });
   if (place.role === "word") {
     list.push(keep("link"), keep("colorindex"));
-    list.push({ verb: "mark", label: "mark", angle: angleOf("z") });
     return list;
   }
   list.push({ verb: "drop", label: "drop", angle: angleOf("prune") });
@@ -79,9 +88,10 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
     if (place.index > 0) list.push({ verb: "earlier", label: "earlier", angle: angleOf("link") });
     if (place.index < read.parts.length - 1) list.push({ verb: "later", label: "later", angle: angleOf("colorindex") });
   }
-  if (place.role !== "charge") {
+  if (place.role === "part" || place.role === "scene") {
     const to = turnTarget(place);
-    if (to) list.push({ verb: "turn", label: `turn ${WALLS[to]}`, angle: angleOf("z") });
+    if (to && !sigil) list.push({ verb: "turn", label: WALLS[to], angle: angleOf("z") });
+    else if (to && sigil) list.push({ verb: "turn", label: WALLS[to], angle: angleOf("colorindex") });
   }
   return list;
 }
@@ -89,6 +99,14 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
 /** Act a line verb on its node; false when the verb is not a line verb or the node is not the line's. */
 export function applyLineVerb(node: FactshiftSimulationNode, verb: string): boolean {
   const place = placeOf(node);
+  if (verb === "operator") {
+    actOperatorOnce(node);
+    return true;
+  }
+  if (verb === "lift") {
+    liftPending(node);
+    return true;
+  }
   if (!place || !["drop", "earlier", "later", "turn", "rename", "mark"].includes(verb)) return false;
   if (verb === "rename") {
     const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();

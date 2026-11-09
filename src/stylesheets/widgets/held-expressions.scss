@@ -5,6 +5,7 @@
   right: 0;
   left: auto;
   max-width: min(36rem, 60vw);
+  touch-action: pan-y;
   background: #222;
   color: var(--accent-color-main);
   border: thin solid var(--standard-outline);

@@ -2,6 +2,7 @@ import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
 import { openSiteOnTap, sayTapToOpen } from "../site-nodes";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
 import { getDragMode } from "../drag-mode";
+import { offerTie } from "../link-confirm";
 import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
 import { getTapMode } from "../tap-mode";
 import { drag, type D3DragEvent } from "d3";
@@ -37,7 +38,7 @@ import { isPinching, pinchAteClick } from "../../pinch";
 import { canEnter, enterNode } from "../../../modes/spw/frame-page";
 import { hideTether, showTether } from "../home-tether";
 import { sayNearHandle } from "../../../ui/handle-said";
-import { openInSpw } from "../../../ui/held-expressions";
+
 import { refreshKeystrokeStates } from "../../../ui/keystroke-states";
 import { appendLinks, getLinkCollection, setLinkCollection } from "../../edges/management/index";
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../../ts/types/global";
@@ -118,6 +119,12 @@ export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): vo
     refreshKeystrokeStates();
     return;
   }
+  if (verb === 'rename') {
+    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();
+    renameNode(node, box ? { x: box.left + box.width / 2, y: box.top } : { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    refreshKeystrokeStates();
+    return;
+  }
   if (verb === 'select') toggleNodeSelection(node);
   else if (verb === 'link-selection') {
     const count = getSelectedNodes().length;
@@ -154,14 +161,20 @@ function linkFromRing(node: FactshiftSimulationNode): void {
 function openNodeRing(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
   const selected = getSelectedNodes().length;
   const toThis = selected > 0 && !isNodeSelected(node);
-  const list = NODE_VERBS.map(entry => (entry.verb !== 'link' ? entry
-    : toThis ? { ...entry, verb: 'link-selection' as NodeVerb, label: `link ${selected} here` }
-    : selected >= 2 ? { ...entry, label: `link ${selected}` }
-    : entry));
+  const list = NODE_VERBS.map(entry => {
+    if (entry.verb === 'spin') return { ...entry, verb: 'rename' as NodeVerb, label: 'rename' };
+    if (entry.verb !== 'link') return entry;
+    return toThis ? { ...entry, verb: 'link-selection' as NodeVerb, label: `link ${selected} here` }
+      : selected >= 2 ? { ...entry, label: `link ${selected}` }
+      : entry;
+  });
   const name = String(node.name ?? node.identity ?? 'node');
   // A node of the held line takes the line's verbs, in the same directions (line-verbs.ts).
   const own = lineVerbsFor(node);
-  openVerbRing<string>(name, at, (verb) => applyNodeVerb(node, verb as NodeVerb), nodeLabel(node), { list: own ?? list, onName: () => openInSpw(name) });
+  openVerbRing<string>(name, at, (verb) => applyNodeVerb(node, verb as NodeVerb), nodeLabel(node), {
+    list: own ?? list,
+    onName: () => renameNode(node, at),
+  });
 }
 
 // Two taps on one node within this window rename it.
@@ -576,7 +589,7 @@ export function createCircleDragBehavior() {
           }
           restoreSimulationAfterInteraction();
           delete node.ondrag;
-          linkByDrop(sources, target);
+          if (!offerTie(sources, target)) linkByDrop(sources, target);
           return;
         }
         // Let go inside one of its expression's containers, a node of the held

@@ -359,10 +359,11 @@ export function initStagePinch(svg: SVGSVGElement): void {
 }
 
 /**
- * The camera's zoom, from the lens: a pinch whose first finger is on the lens
- * (the second may land anywhere), or a trackpad's pinch over it, zooms the
- * stage around the screen's middle. The lens's own swipe is taken back once a
- * second finger comes, and the click its lift brings is not a tap.
+ * The camera's zoom, from the mark: a pinch whose first finger is on the
+ * focal square or the lens, or within a thumb of either (the second may land
+ * anywhere), or a trackpad's pinch over that same region, zooms the stage
+ * around the screen's middle. A drag the first finger started is taken back
+ * once a second finger comes, and the click its lift brings is not a tap.
  */
 export function initLensPinch(lens: HTMLElement): void {
   if (lens.dataset.lensPinch) return;
@@ -372,22 +373,60 @@ export function initLensPinch(lens: HTMLElement): void {
   let lensFinger = -1;
   let start: { distance: number; view: typeof view } | null = null;
   let swallowUntil = 0;
+  // The square and the lens are small. A thumb may miss either by this much
+  // and still be scaling, and the second finger may land anywhere.
+  const REACH = 48;
 
-  lens.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'touch' || fingers.size) return;
-    lensFinger = event.pointerId;
-    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  }, true);
+  const regionOf = (id: string): DOMRect | null => {
+    const el = document.getElementById(id);
+    if (!el || (el as HTMLElement).hidden) return null;
+    const box = el.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 ? box : null;
+  };
+  const inScaleRegion = (x: number, y: number): boolean => [regionOf('focal-square'), regionOf('tool-lens')]
+    .some(box => box !== null && x >= box.left - REACH && x <= box.right + REACH && y >= box.top - REACH && y <= box.bottom + REACH);
+  const onMark = (event: PointerEvent): boolean => {
+    const target = event.target as Element | null;
+    if (target?.closest('g.node-group, a, input, textarea, select')) return false;
+    if (target?.closest('button') && !target.closest('#focal-square')) return false;
+    return inScaleRegion(event.clientX, event.clientY);
+  };
+  let zoomNote: HTMLOutputElement | null = null;
+  let zoomTimer = 0;
+  const sayZoom = () => {
+    if (!zoomNote?.isConnected) {
+      zoomNote = document.body.appendChild(document.createElement('output'));
+      zoomNote.id = 'lens-zoom';
+      zoomNote.setAttribute('aria-live', 'off');
+    }
+    const mark = regionOf('focal-square');
+    if (mark) {
+      zoomNote.style.left = `${mark.left + mark.width / 2}px`;
+      zoomNote.style.top = `${Math.max(8, mark.top - 10)}px`;
+    }
+    zoomNote.textContent = `×${view.k.toFixed(2)}`;
+    zoomNote.dataset.shown = '';
+    window.clearTimeout(zoomTimer);
+    zoomTimer = window.setTimeout(() => { if (zoomNote) delete zoomNote.dataset.shown; }, 700);
+  };
 
   window.addEventListener('pointerdown', (event) => {
-    if (event.pointerType !== 'touch' || lensFinger < 0 || event.pointerId === lensFinger || fingers.size !== 1) return;
-    // The second finger is the lens's, wherever it lands: not a node's drag
-    // or the stage's pinch.
-    event.stopPropagation();
+    if (event.pointerType !== 'touch') return;
+    if (lensFinger >= 0 && event.pointerId !== lensFinger && fingers.size === 1) {
+      // The second finger is the mark's, wherever it lands: not a node's drag
+      // or the stage's pinch. The first finger may have started a drag.
+      event.stopPropagation();
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const [a, b] = [...fingers.values()];
+      start = { distance: Math.max(distance(a, b), 1), view: { ...view } };
+      for (const id of ['tool-lens', 'focal-square']) {
+        document.getElementById(id)?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: lensFinger, pointerType: 'touch', bubbles: true }));
+      }
+      return;
+    }
+    if (fingers.size || lensFinger >= 0 || !onMark(event)) return;
+    lensFinger = event.pointerId;
     fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    lens.dispatchEvent(new PointerEvent('pointercancel', { pointerId: lensFinger, pointerType: 'touch' }));
-    const [a, b] = [...fingers.values()];
-    start = { distance: Math.max(distance(a, b), 1), view: { ...view } };
   }, true);
 
   window.addEventListener('pointermove', (event) => {
@@ -398,6 +437,7 @@ export function initLensPinch(lens: HTMLElement): void {
     if (!start || fingers.size < 2) return;
     const [a, b] = [...fingers.values()];
     zoomAround(distance(a, b) / start.distance, middle(), start.view);
+    sayZoom();
   }, true);
 
   const lift = (event: PointerEvent) => {
@@ -412,22 +452,27 @@ export function initLensPinch(lens: HTMLElement): void {
   };
   window.addEventListener('pointerup', lift, true);
   window.addEventListener('pointercancel', (event) => {
-    // The cancel this module sends the lens's swipe is not a lift.
-    if (event.target === lens && fingers.size === 2) return;
+    // The cancel this module sends the mark's drag is not a lift.
+    const target = event.target as Element | null;
+    if (fingers.size === 2 && (target === lens || target?.id === 'focal-square')) return;
     lift(event);
   }, true);
-  lens.addEventListener('click', (event) => {
+  const swallowClick = (event: Event) => {
     if (performance.now() > swallowUntil) return;
     swallowUntil = 0;
     event.preventDefault();
     event.stopImmediatePropagation();
-  }, true);
+  };
+  lens.addEventListener('click', swallowClick, true);
+  document.getElementById('focal-square')?.addEventListener('click', swallowClick, true);
 
-  // A trackpad's pinch over the lens zooms the camera.
-  lens.addEventListener('wheel', (event) => {
-    if (!event.ctrlKey) return;
+  // A trackpad pinch over the mark or the lens zooms the camera. The cursor
+  // may sit in the pad around either; it does not have to be on the nub.
+  window.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey || !inScaleRegion(event.clientX, event.clientY)) return;
     event.preventDefault();
     zoomAround(Math.exp(-event.deltaY / 200), middle());
+    sayZoom();
     refreshKeystrokeStates();
-  }, { passive: false });
+  }, { passive: false, capture: true });
 }

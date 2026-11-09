@@ -67,6 +67,18 @@ export function pullOf(link: FactshiftSimulationLink): Pull {
     const bond = String((link as { bond?: string }).bond ?? '');
     return { ...RELATIONS.bond, dash: BOND_DASH[bond] ?? RELATIONS.bond.dash };
   }
+  // A drawn tie pulls when both ends wear one color, and pushes when they don't.
+  // The color is the layer; recoloring a node changes the pull on the next tick.
+  if (relation === 'drawn') {
+    const layer = (end: FactshiftSimulationLink['source']): number | null => {
+      const node = typeof end === 'object' && end !== null ? end as FactshiftSimulationNode : null;
+      return node ? (node.colorindex ?? 0) % 13 : null;
+    };
+    const a = layer(link.source);
+    const b = layer(link.target);
+    const same = a !== null && a === b;
+    return { ...RELATIONS.drawn, strength: same ? RELATIONS.drawn.strength : -RELATIONS.drawn.strength, dash: same ? '' : '4 3' };
+  }
   if (relation !== 'other') return RELATIONS[relation];
   return { ...RELATIONS.other, strength: link.strength ?? RELATIONS.other.strength };
 }
@@ -104,7 +116,14 @@ export function describeLink(link: FactshiftSimulationLink): string {
       return reading[bond] ?? `${s} ${bond || 'joins'} ${t}: two expressions joined`;
     }
     case 'resonance': return `${s} and ${t} are the same word: a faint pull`;
-    case 'drawn': return `${s} and ${t}, linked by hand`;
+    case 'drawn': {
+      const layer = (end: FactshiftSimulationLink['source']): number | null => {
+        const node = typeof end === 'object' && end !== null ? end as FactshiftSimulationNode : null;
+        return node ? (node.colorindex ?? 0) % 13 : null;
+      };
+      const same = layer(link.source) !== null && layer(link.source) === layer(link.target);
+      return same ? `${s} and ${t}, one color: they pull` : `${s} and ${t}, two colors: they push`;
+    }
     default: return `${s} and ${t}, linked`;
   }
 }

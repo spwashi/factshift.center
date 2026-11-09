@@ -132,6 +132,12 @@ export function initHashGestures(): void {
 /** Whether there is an earlier (-1) or a later (+1) line to step to. */
 export const canStepLines = (by: number): boolean => (by < 0 ? at > 0 : at < lines.length - 1);
 
+/** The line a step would land on, unshortened; empty when the step has nowhere to go. */
+export function peekLine(by: number): string {
+  const to = at + by;
+  return to >= 0 && to < lines.length ? lines[to] : "";
+}
+
 // The frames kept under this page's hash (↓ on the hash, # on a node), stepped
 // through in the order they were kept, each restored whole (stage/frame.ts).
 let frameAt = -1;

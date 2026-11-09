@@ -5,6 +5,7 @@
 // form; repeating them here was noise. It uses the slot reader the canvas
 // lays out (line-anatomy.ts), so the prompt and the canvas agree.
 import { compoundOf, partsOf, readLineSlots } from "./line-anatomy";
+import { showSpwPrint } from "./line-format";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 
 const READ_DELAY_MS = 150;
@@ -112,7 +113,10 @@ export function initLineReading(field: Field): void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => renderLineReading(field), READ_DELAY_MS);
+    timer = setTimeout(() => {
+      renderLineReading(field);
+      if (!field.closest(".spw-line")?.hasAttribute("data-editing")) showSpwPrint();
+    }, READ_DELAY_MS);
   };
   for (const type of ["input", "keyup", "click", "focus"]) field.addEventListener(type, schedule);
   renderLineReading(field);

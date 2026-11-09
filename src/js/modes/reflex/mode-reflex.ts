@@ -1,4 +1,5 @@
 import { getDragMode, toggleDragMode } from "../../simulation/nodes/drag-mode";
+import { cycleTieMode, getTieMode } from "../../simulation/nodes/link-confirm";
 import { getTapMode, toggleTapMode } from "../../simulation/nodes/tap-mode";
 import { sayNearHandle } from "../../ui/handle-said";
 import { setLastTool } from "../../ui/focal-actions";
@@ -580,6 +581,15 @@ export function initializeReflexMode(): void {
                  toggleDragMode();
                },
                () => getDragMode(),
+             ],
+             // How a drop becomes a tie: now writes it, prime holds it (~),
+             // gather collects on the node until ! or ^.
+             [
+               'tie',
+               () => {
+                 cycleTieMode();
+               },
+               () => getTieMode(),
              ],
              // What a tap on a node does: selects it, or names it (tap-mode.ts).
              [

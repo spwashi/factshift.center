@@ -10,8 +10,11 @@
 //   &  subject        selected with everything tied to it
 //   %  measure        its size, ties and charge, said
 //   $  substrate      what it is made of, said
-// ? ! ~ and ^ play their motion only, until the creator chooses their acts.
+// ? opens the card and stays on the page. ! writes a held tie, or keeps the
+// node where it is. ~ lets it loose. ^ writes a gather into the held line.
 import { OPERATORS } from "../../modes/spw/operators";
+import { actPending, liftPending } from "./link-confirm";
+import { openRuntimeCard } from "../../modes/spw/runtime-card";
 import { getLinkCollection } from "../edges/management/collection";
 import { isNodeSelected, toggleNodeSelection } from "../selection";
 import { deriveMass } from "./data/normalize";
@@ -92,6 +95,30 @@ export function actOperatorOnce(node: FactshiftSimulationNode): void {
       break;
     case "$":
       sayNearHandle(`$ ${word} · ${String(node.kind ?? "a node")} · ${String(node.id)}`);
+      break;
+    case "~":
+      node.placed = false;
+      node.fx = undefined;
+      node.fy = undefined;
+      reheatSimulationForInteraction();
+      sayNearHandle(`~ ${word}`);
+      break;
+    case "?": {
+      const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();
+      if (box) openRuntimeCard(node, { x: box.left + box.width / 2, y: box.top });
+      sayNearHandle(`? ${word}`);
+      break;
+    }
+    case "!":
+      if (!actPending()) {
+        node.placed = true;
+        node.fx = node.x;
+        node.fy = node.y;
+        sayNearHandle(`! ${word}`);
+      }
+      break;
+    case "^":
+      if (!liftPending(node)) sayNearHandle(`^ ${word}`);
       break;
     default:
       break;

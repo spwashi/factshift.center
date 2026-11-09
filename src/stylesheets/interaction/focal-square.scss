@@ -77,6 +77,21 @@
 #focal-square[data-gesture-landing=up] { box-shadow: 0 -3px 0 0 var(--accent-color-main); }
 #focal-square[data-gesture-landing=down] { box-shadow: 0 3px 0 0 var(--accent-color-main); }
 
+/* The scale, a figure beside the mark while a pinch changes it. */
+#lens-zoom {
+  position: fixed;
+  z-index: 1001;
+  translate: -50% -100%;
+  margin: 0;
+  padding: 0 .3rem;
+  background: #222;
+  color: var(--accent-color-main);
+  font: 700 .8rem/1.4 monospace;
+  pointer-events: none;
+  opacity: 0;
+  &[data-shown] { opacity: 1; }
+}
+
 /* In hand: the handle rings while it is held or carried. */
 body[data-handle] #focal-square {
   box-shadow: 0 0 0 3px var(--accent-color-main);

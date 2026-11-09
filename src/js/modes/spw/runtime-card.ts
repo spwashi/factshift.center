@@ -19,6 +19,7 @@
 // with the node as its frame (frame-page.ts).
 import { ensureSpwashiInterface } from '../../spwashi/interface';
 import { getSelectedNodes } from '../../simulation/selection';
+import { renameNode } from '../../simulation/editable-node';
 import { getHeldLine } from './held-line';
 import { ANATOMY_KIND } from './line-anatomy';
 import { canEnter, enterNode } from './frame-page';
@@ -220,7 +221,13 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   card.id = 'runtime-card';
   card.setAttribute('role', 'status');
   const head = card.appendChild(document.createElement('header'));
-  head.textContent = `${node.name ?? node.id}`;
+  const rename = head.appendChild(document.createElement('button'));
+  rename.type = 'button';
+  rename.className = 'rename';
+  rename.textContent = `${node.name ?? node.id}`;
+  rename.title = String(node.name ?? node.id ?? '');
+  rename.setAttribute('aria-label', 'rename');
+  rename.addEventListener('click', () => renameNode(node, at));
   const role = head.appendChild(document.createElement('small'));
   // A ( )'s part of speech is open and a < > is not labeled (line-anatomy.ts):
   // each shows as its braces.
