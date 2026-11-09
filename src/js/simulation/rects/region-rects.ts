@@ -9,6 +9,12 @@ const MIN_W = 80;
 const MIN_H = 60;
 // Two taps on the corner within this put the container back.
 const DOUBLE_TAP_MS = 320;
+// A body's title, { } body, folds it to its braces as written and opens it
+// again (brace-folds.ts, file-map.ts): a band along its top, at least the
+// 24px a pointer target needs, as wide as the title says.
+const FOLD_H = 24;
+const FOLD_MIN_W = 56;
+const foldWidth = (d: FactshiftRegion): number => (d.fold ? Math.max(FOLD_MIN_W, d.title.length * 11 * 0.6 + 16) : 0);
 // When each container's corner was last tapped, by the container.
 const lastTaps = new Map<string, number>();
 
@@ -39,7 +45,8 @@ export function updateRegionRects(
           .classed('region-group', true)
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
-          .classed('region-fixed', d => Boolean(d.fixed));
+          .classed('region-fixed', d => Boolean(d.fixed))
+          .classed('region-folded', d => Boolean(d.fold?.folded));
 
         group.append('rect')
           .attr('x', d => d.x)
@@ -58,6 +65,13 @@ export function updateRegionRects(
           .attr('font-size', '11px')
           .attr('font-family', 'monospace')
           .text(d => d.title);
+
+        group.append('rect')
+          .classed('region-fold-hit', true)
+          .attr('x', d => d.x)
+          .attr('y', d => d.y)
+          .attr('width', foldWidth)
+          .attr('height', d => (d.fold ? FOLD_H : 0));
 
         // Its lower right corner resizes it; let go, a line's container keeps
         // its new size and its parts settle into it (region-overrides.ts).
@@ -121,7 +135,8 @@ export function updateRegionRects(
         update
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
-          .classed('region-fixed', d => Boolean(d.fixed));
+          .classed('region-fixed', d => Boolean(d.fixed))
+          .classed('region-folded', d => Boolean(d.fold?.folded));
         update.select('rect')
           .attr('x', d => d.x)
           .attr('y', d => d.y)
@@ -134,6 +149,12 @@ export function updateRegionRects(
           .attr('x', d => d.x + 6)
           .attr('y', d => d.y + 14)
           .text(d => d.title);
+
+        update.select('.region-fold-hit')
+          .attr('x', d => d.x)
+          .attr('y', d => d.y)
+          .attr('width', foldWidth)
+          .attr('height', d => (d.fold ? FOLD_H : 0));
 
         update.select('.region-resize')
           .attr('x', d => d.x + d.width - HANDLE)

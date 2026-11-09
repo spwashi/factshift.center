@@ -1,4 +1,5 @@
 import { operatorForce } from './operator-physics'
+import { localForce } from './local-forces'
 import {
   forceCollide,
   forceLink,
@@ -481,6 +482,16 @@ export function initializeForces(): void {
     simulation.force('regions', alpha => regionForce(nodes, regions, alpha))
   } else {
     simulation.force('regions', null)
+  }
+  // Each body moves its own members by its word's mark, and only its own (local-forces.ts).
+  const lawful = regions.filter(region => region.local?.mark)
+  if (lawful.length > 0) {
+    const byId = new Map(nodes.map(node => [String(node.id), node]))
+    simulation.force('local', alpha => {
+      if (isForceEnabled('local')) localForce(lawful, byId, alpha)
+    })
+  } else {
+    simulation.force('local', null)
   }
 
   simulation.restart()

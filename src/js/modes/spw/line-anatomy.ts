@@ -19,6 +19,8 @@ import { replaceLinkCollection } from "../../simulation/edges/management";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { keptRegion } from "./region-overrides";
+import { isFolded } from "./brace-folds";
+import { localMarkOf } from "../../../ts/simulation/local-forces";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
@@ -436,6 +438,21 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
   return { h: lowest(), seats, blocks, looks };
 }
 
+// A body folded to its braces as written (brace-folds.ts): one small dot
+// under the literal, wrapped as a sentence is, where the body's first row sits.
+const LITERAL_WRAP: Wrap = { chars: 28, lines: 4 };
+function foldPlan(literal: string, width: number): BodyPlan {
+  const inner = Math.max(width - 2 * PAD, 2 * PART_R);
+  const chars = Math.max(8, Math.min(LITERAL_WRAP.chars, Math.floor((inner - 12) / (PART_TITLE * CHAR))));
+  const wrap = wrapOf({ ...LITERAL_WRAP, chars });
+  const lines = titleLines(literal, wrap);
+  const below = TEXT_R + TITLE_GAP + PART_TITLE + (lines.length - 1) * PART_TITLE * LINE_H + 6;
+  const widest = Math.max(...lines.map(line => line.length));
+  const look: Look = { r: TEXT_R, wrap, caption: literal, text: true, w: Math.max(2 * TEXT_R, widest * PART_TITLE * CHAR) + 12, below };
+  const y = TITLE_ROOM + PART_R;
+  return { h: y + below + PAD + 8, seats: [{ index: 0, x: width / 2, y }], blocks: [], looks: [look] };
+}
+
 /**
  * The bands in the order the line writes its slots: beans<food>(kitchen){stew}
  * stacks the word, then its concept, its scene and its body. The [ ] mode is
@@ -466,6 +483,8 @@ interface LinePlan {
 interface SlotsPlan extends LinePlan {
   parts: string[];
   body: BodyPlan | null;
+  /** The body is drawn as written, one literal in place of its parts (brace-folds.ts). */
+  folded: boolean;
   reach: ReturnType<typeof wordReach>;
   spans: Partial<Record<Slot, { y: number; h: number }>>;
 }
@@ -481,7 +500,9 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   const parts = partsOf(slots.body);
   const outer = path === "anatomy";
   const kept = keptRegion(`${path}:definition`);
-  const body = parts.length ? bodyPlan(parts, separatorOf(slots.body), kept?.width ?? width * PLACES.definition.w, depth, path) : null;
+  const across = kept?.width ?? width * PLACES.definition.w;
+  const folded = parts.length > 0 && isFolded(path, slots.word);
+  const body = !parts.length ? null : folded ? foldPlan(`{${slots.body}}`, across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
   // No word and no body is an empty line: its "·" keeps a word's size, a target for the first drop.
   const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), Boolean(slots.mode), sentenceCaption(slots), width);
   const heights: Record<Slot, number> = {
@@ -506,7 +527,7 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
     }
     if (band === "word" || has[band]) written = y;
   }
-  return { parts, body, reach, spans, wordY, height: y, written };
+  return { parts, body, reach, spans, wordY, height: y, written, folded };
 }
 
 type Binding = Extract<Form, { kind: "binding" }>;
@@ -837,8 +858,12 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     // The { } region is what is tied to its word: one line from the word to
     // the region (edges.ts), and the parts sit in the region, held by their
     // slots, not tied to the word one by one.
-    const region = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId };
+    // A body can fold to its braces as written, and opens again; a question's stays open (brace-folds.ts).
+    const fold = { word: slots.word, folded: plan.folded };
+    const region: FactshiftRegion = { ...place(box, "definition", `${path}:definition`, plan.folded ? "as written" : "", geometry("definition")), heldBy: wordId, fold };
     regions.push(region);
+    // What this body's own law moves: its parts, and the words of the expressions it holds (local-forces.ts).
+    const members: string[] = [];
     // Each join has its own figure (bodyPlan): parts in common on a ring,
     // in order in a row, of one name in a tight chain, on a path rising, and
     // a body holding an expression in written order, as text reads. The plan
@@ -850,7 +875,16 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const separator = separatorOf(slots.body);
     const ordinal = isOrdinal(separator);
     let previous: string | undefined;
-    for (const seat of body.seats) {
+    // Folded, the parts give way to one node: the brace and its contents, as the line writes them.
+    if (plan.folded) {
+      const seat = body.seats[0];
+      const look = body.looks[0];
+      const id = `${path}:literal`;
+      const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
+      nodes.push({ id, identity: id, name: look.caption, caption: look.caption, form: "literal", wrap: look.wrap, kind: kind("literal"), r: look.r, charge: -50, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+      members.push(id);
+    }
+    for (const seat of plan.folded ? [] : body.seats) {
       const part = parts[seat.index];
       const look = body.looks[seat.index];
       const id = `${path}:part${seat.index}`;
@@ -858,6 +892,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       // A part that is text (a field, a sentence, an entry) is a lighter dot under its words.
       const said = look.form ? { form: look.form, caption: look.caption } : {};
       nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+      members.push(id);
       // In order, each part is linked to the next. Dots read as object access
       // (a.b: b read on a); ; and ~> read as a sequence. A tie is drawn along
       // a row only: where a row wraps, or a page of statements reads down,
@@ -883,7 +918,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       nodes.push(...inner.nodes);
       links.push(...inner.links);
       regions.push(...inner.regions);
+      members.push(inner.root);
     }
+    const mark = localMarkOf(slots.word);
+    if (mark) region.local = { mark, members };
   }
 
   if (slots.concept) {

@@ -87,12 +87,21 @@ export function writeSlot(segments: string[], value: string): void {
 /**
  * A node of the line's whole composition, and the place to write it back: a
  * part or a nested expression's word is its whole term (water{rain}); the
- * line's own word, its scene, concept and charge are their slots.
+ * line's own word, its scene, concept and charge are their slots; a body
+ * folded to its braces is its body as written, braces and all
+ * (brace-folds.ts), and is written back inside them.
  */
 function compositionOf(node: FactshiftSimulationNode): { segments: string[]; value: string } | null {
   const line = getHeldLine();
   if (!line || !isLineNode(node)) return null;
   const segments = segmentsOf(node.id);
+  if (segments.at(-1) === "literal") {
+    let body: string | null = null;
+    editLine(line, [...segments.slice(0, -1), ""], (_target, slots) => {
+      body = slots.body;
+    });
+    return body === null ? null : { segments: [...segments.slice(0, -1), "body"], value: `{${body}}` };
+  }
   const term = segments.at(-1) === "word" && segments.length > 1 && /^part\d+$/.test(segments.at(-2) ?? "")
     ? segments.slice(0, -1)
     : segments;
@@ -154,7 +163,9 @@ export function renameNode(node: FactshiftSimulationNode, at: { x: number; y: nu
       if (value === null) return;
       if (composed) {
         if (value === composed.value) return;
-        writeSlot(composed.segments, value || (composed.segments.at(-1) === "word" ? PLACEHOLDER : value));
+        // A body as written is written back inside its braces: {seed, water, sun} → seed, water, sun.
+        const written = composed.segments.at(-1) === "body" ? value.trim().replace(/^\{([\s\S]*)\}$/, "$1") : value;
+        writeSlot(composed.segments, written || (composed.segments.at(-1) === "word" ? PLACEHOLDER : written));
         return;
       }
       if (isLineNode(node)) {

@@ -8,6 +8,8 @@ import { setSpwashiItem } from "../../spwashi/storage";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setTitleText } from "../../ui/h1";
 import { writeConceptAddress } from "../../ui/concept-history";
+import { sayNearHandle } from "../../ui/handle-said";
+import { toggleFold } from "./brace-folds";
 
 let heldLine = '';
 const listeners = new Set<(line: string, before: string) => void>();
@@ -44,4 +46,20 @@ export function setHeldLine(line: string, { project = true, address = true, titl
     reinitSpwashi();
   }
   listeners.forEach(listener => listener(line, before));
+}
+
+/**
+ * Fold a body of the held line to its braces as written, or draw its parts
+ * again. The line stays as it is: only the canvas's reading of it changes
+ * (brace-folds.ts). A question's body says why it stays open.
+ */
+export function foldHeldBody(path: string, word: string): void {
+  const now = toggleFold(path, word);
+  if (now === 'question') {
+    sayNearHandle(`${word}{…} stays open: a question closes when the line answers it`);
+    return;
+  }
+  projectLineAnatomy(heldLine);
+  reinitSpwashi();
+  sayNearHandle(now === 'folded' ? `${word || '·'}{…} as written` : `${word || '·'}{…} drawn by its parts`);
 }

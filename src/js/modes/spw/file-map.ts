@@ -7,7 +7,8 @@
 import { group } from "d3";
 import { readLineSlots } from "./line-slots";
 import { FORM_NAMES, captionOf, formOf } from "./line-forms";
-import { getHeldLine, setHeldLine } from "./held-line";
+import { foldHeldBody, getHeldLine, setHeldLine } from "./held-line";
+import { bodyPathOf } from "./brace-folds";
 import { setTitleText } from "../../ui/h1";
 import { OPERATORS } from "./operators";
 import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
@@ -216,12 +217,20 @@ let goIn: ((line: string) => void) | null = null;
 /**
  * A tap on a mapped line goes in: the map goes, and the line is held whole. A
  * tap on a cluster, or on a held line's own region, frames it with the camera;
- * a tap on it again comes back out. map → cluster → line → region.
+ * a tap on it again comes back out. map → cluster → line → region. A tap on a
+ * body's title, { } body, folds it to its braces as written, or opens it
+ * (brace-folds.ts).
  */
 export function initFileMap(): void {
   document.addEventListener("click", (event) => {
     const regionGroup = (event.target as Element | null)?.closest?.("g.region-group") as (Element & { __data__?: FactshiftRegion }) | null;
     const region = regionGroup?.__data__;
+    const foldPath = region?.fold && (event.target as Element).closest?.(".region-fold-hit") ? bodyPathOf(region.id) : null;
+    if (region?.fold && foldPath !== null) {
+      event.stopImmediatePropagation();
+      foldHeldBody(foldPath, region.fold.word);
+      return;
+    }
     // A map's cluster, or a held line's own region (its body, its scene, a nested body): the next level in.
     const frameable = region && ((isMapRegion(region) && feature) || (/^(anatomy|world)/.test(region.id) && !(region as { empty?: boolean }).empty));
     if (region && frameable) {

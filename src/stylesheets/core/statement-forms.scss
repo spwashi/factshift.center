@@ -22,3 +22,11 @@ g.node-group[data-node-form="reference"] circle {
 g.node-group:is([data-node-form="prose"], [data-node-form="binding"], [data-node-form="entry"]) circle {
   filter: none;
 }
+// A body folded to its braces (brace-folds.ts) reads as source: its words in
+// the monospace the prompt is typed in, under a small dot like any text.
+g.node-group[data-node-form="literal"] > g.node-label text {
+  font-family: monospace;
+}
+g.node-group[data-node-form="literal"] circle {
+  filter: none;
+}

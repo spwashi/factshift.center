@@ -1,6 +1,9 @@
 import { getAllNodes } from "./nodes/data/selectors/multiple";
 import { toggleNodeSelection } from "./selection";
 import { handleCircleInteraction } from "./nodes/handling/circle";
+import { bodyPathOf } from "../modes/spw/brace-folds";
+import { foldHeldBody } from "../modes/spw/held-line";
+import { ensureSpwashiInterface } from "../spwashi/interface";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 // ── node keyboard focus ─────────────────────────────────────────
@@ -84,6 +87,26 @@ export function activateFocusedNode(): boolean {
   // Synthesize a keyboard event for the interaction handler
   const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true });
   handleCircleInteraction(event, node);
+  return true;
+}
+
+/**
+ * { on a focused word, or on a body folded to its braces, folds that body to
+ * its braces as written or opens it (brace-folds.ts): the keyboard's way to
+ * the tap on a body's title. Returns true if the node holds a body.
+ */
+export function foldFocusedNode(): boolean {
+  const node = getFocusedNode();
+  const path = node ? bodyPathOf(String(node.id ?? '')) : null;
+  if (path === null) return false;
+  const body = (ensureSpwashiInterface().regions ?? []).find(region => region.id === `${path}:definition` && region.fold);
+  if (!body?.fold) return false;
+  foldHeldBody(path, body.fold.word);
+  requestAnimationFrame(() => {
+    // The literal and the word trade places as the body folds and opens; focus follows to the word.
+    const word = getAllNodes().find(each => String(each.id) === `${path}:word`);
+    if (word) applyFocusRing(word);
+  });
   return true;
 }
 

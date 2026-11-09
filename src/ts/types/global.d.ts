@@ -234,6 +234,10 @@ export interface FactshiftRegion {
   tie?: 'defines' | 'applies' | 'refers'
   /** What the tie's card calls this region (its title when unset) */
   tieName?: string
+  /** Its expression's own law: the mark its word leads with, felt only by these members (local-forces.ts) */
+  local?: { mark: string; members: string[] }
+  /** A body that can fold to its braces as written, and whether it is (brace-folds.ts) */
+  fold?: { word: string; folded: boolean }
 }
 
 export interface FactshiftRect {

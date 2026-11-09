@@ -3,7 +3,9 @@ export type ActiveForceName =
   | 'collide'
   | 'charge'
   | 'center'
-  | 'boundingBox';
+  | 'boundingBox'
+  // Each body's own law, from its word's mark (local-forces.ts).
+  | 'local';
 
 export const activeForces: Record<ActiveForceName, boolean> = {
   link: true,
@@ -11,6 +13,7 @@ export const activeForces: Record<ActiveForceName, boolean> = {
   charge: true,
   center: true,
   boundingBox: true,
+  local: true,
 };
 
 export function toggleForce(forceName: ActiveForceName): boolean {

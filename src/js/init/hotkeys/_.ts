@@ -21,7 +21,7 @@ import { getSpwashiSuperpower, getSpwashiForces } from "../../spwashi/parameters
 import { assignSpwashiState } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { getDocumentMode } from "../../modes";
-import { focusNextNode, focusPrevNode, nudgeFocusedNode, activateFocusedNode, clearNodeFocus } from "../../simulation/node-focus";
+import { focusNextNode, focusPrevNode, nudgeFocusedNode, activateFocusedNode, clearNodeFocus, foldFocusedNode } from "../../simulation/node-focus";
 import { initToolPalette, updateToolPalette } from "../../ui/tool-palette";
 import { reorientFocalPoint } from "../../ui/focal-point";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
@@ -248,6 +248,11 @@ export function initKeystrokes() {
           setDocumentMode('spw', false, true);
           return;
         }
+      }
+      // { on a focused word folds its body to its braces as written, or opens it (node-focus.ts).
+      if (key === '{' && foldFocusedNode()) {
+        event.preventDefault();
+        return;
       }
       // Shift+T: reverse cycle superpower
       if (key === 'T' && !isTextInputTarget(document.activeElement)) {

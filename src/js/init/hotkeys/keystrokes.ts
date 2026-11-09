@@ -237,6 +237,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'forces', shortcut: 'h', categories: ['forces'], title: forceRow('charge', 'charge'),             callback: () => toggleForce('charge') },
   { family: 'forces', shortcut: 'n', categories: ['forces'], title: forceRow('center', 'centering'),          callback: () => toggleForce('center') },
   { family: 'forces', shortcut: 'b', categories: ['forces'], title: forceRow('boundingBox', 'bounding box'),  callback: () => toggleForce('boundingBox') },
+  // Each body's own law, from its word's mark (local-forces.ts): ~soup{…} drifts, .bread{…} settles.
+  { family: 'forces', categories: ['forces'], title: forceRow('local', 'body forces'), callback: () => toggleForce('local') },
   { family: 'forces', shortcut: ';', categories: ['forces'], title: () => `velocity decay ${nextVelocityDecay()}`, callback: bonkVelocityDecay },
 
   // ── the menu: last, a row of its own ──

@@ -45,3 +45,22 @@ body[data-line-drag] .region-group.region-empty {
   rect { cursor: default; }
   .region-resize { display: none; }
 }
+
+// A body's title folds it to its braces as written and opens it again
+// (brace-folds.ts): an unseen band along the top, and the title brightens
+// while a pointer is over it. A folded body's outline is drawn solid, the
+// way a closed brace reads as one thing; a question's body stays dashed,
+// since it stays open.
+.region-group rect.region-fold-hit {
+  fill: transparent;
+  stroke: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .region-group:has(> rect.region-fold-hit:hover) > text {
+    fill: wheat;
+  }
+}
+.region-group.region-folded > rect:first-child {
+  stroke-dasharray: none;
+}
