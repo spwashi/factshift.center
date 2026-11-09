@@ -10,7 +10,7 @@ import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
 import { keptFrameCount, stepKeptFrames } from './hash-gestures';
-import { conceptStepName, stepConcept, trackStep } from './concept-history';
+import { canStepConcept, conceptStepName, showStepCue, stepConcept, trackStep } from './concept-history';
 
 const PULL = 96;
 
@@ -48,20 +48,47 @@ function show(distance: number | null): void {
 // few pixels, mostly downward), so a tap, a hold or a sideways drag there is
 // the canvas's or the title's as before: the title's left edge and its pinch
 // stay its own, and the click a pull leaves behind is swallowed.
+//
+// A sideways step may start further in than a pull down (another session's
+// 72px band, 2026-11-06): on a phone the bare page edge is a few pixels and
+// the system or the browser takes it (Android's back from either edge, a tab's
+// own swipe on iOS), so a thumb needs a band inside. Across it, rightward is
+// back and leftward forward, through this visit's concepts (concept-history.ts),
+// with the tab at that edge naming where it lands. The lines this browser
+// keeps across visits are the hash's. A mouse never starts one: a fine pointer
+// has the keyboard's Alt+← → and a trackpad's own swipe for the same steps.
 const SIDE_BAND = 28;
+const STEP_BAND = 72;
+const STEP_LAND = 56;
 const CLAIM = 12;
 const TITLE_EDGE = 24;
 const CLICK_WINDOW_MS = 350;
 
 function initSidePull(): void {
-  let start: { id: number; x: number; y: number } | null = null;
+  let start: { id: number; x: number; y: number; pull: boolean; title: boolean } | null = null;
   let pulling = false;
+  // -1 back, +1 forward, 0 not a sideways step.
+  let across: -1 | 1 | 0 = 0;
   const stop = () => {
     if (pulling) show(null);
+    if (across) showStepCue(across, null);
     start = null;
     pulling = false;
+    across = 0;
   };
   let swallowUntil = 0;
+  // A region's move rides the same touch (d3's drag listens for touchstart), so a single touch that
+  // begins in the band on a region is the band's: the region still takes its tap (a click), pinch
+  // reads pointer events and is untouched, and a mouse drags regions as before.
+  window.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1) return;
+    const target = event.target as Element | null;
+    if (!target?.closest('g.region-group') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
+    const stage = document.body.getBoundingClientRect();
+    const x = event.touches[0].clientX;
+    if (x > stage.left + STEP_BAND && x < stage.right - STEP_BAND) return;
+    event.stopPropagation();
+  }, { capture: true, passive: true });
   document.addEventListener('pointerdown', (event) => {
     // A second finger is a pinch, never a pull.
     if (start && event.pointerId !== start.id) {
@@ -72,16 +99,23 @@ function initSidePull(): void {
     const target = event.target as Element | null;
     const stage = document.body.getBoundingClientRect();
     const title = target?.closest('h1');
+    let pull = false;
     if (title) {
       // The title's box above the canvas, but not its left edge (title-layout.ts) nor its open editor.
       if (event.clientY >= stage.top || target?.closest('form, input')) return;
       if (event.clientX - title.getBoundingClientRect().left <= TITLE_EDGE) return;
+      pull = true;
     } else {
-      if (!target?.closest('svg') || target.closest('g.node-group, g.region-group, button, input, textarea')) return;
-      if (event.clientX > stage.left + SIDE_BAND && event.clientX < stage.right - SIDE_BAND) return;
+      // The line's regions cover most of the stage, so the band starts on them too; a node, a region's
+      // resize corner and the controls keep their own touches.
+      if (!target?.closest('svg') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
+      if (event.clientX > stage.left + STEP_BAND && event.clientX < stage.right - STEP_BAND) return;
+      // A pull down keeps its narrow band; a sideways step takes the wide one.
+      pull = event.clientX <= stage.left + SIDE_BAND || event.clientX >= stage.right - SIDE_BAND;
     }
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title) };
     pulling = false;
+    across = 0;
   }, true);
   window.addEventListener('click', (event) => {
     if (performance.now() > swallowUntil) return;
@@ -93,21 +127,30 @@ function initSidePull(): void {
     if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (!pulling) {
-      if (dy > CLAIM && dy > Math.abs(dx) * 2) pulling = true;
-      else if (Math.abs(dx) > CLAIM || dy < -CLAIM) {
+    if (!pulling && !across) {
+      if (start.pull && dy > CLAIM && dy > Math.abs(dx) * 2) pulling = true;
+      else if (!start.title && Math.abs(dx) > CLAIM && Math.abs(dx) > Math.abs(dy) * 2) across = dx > 0 ? -1 : 1;
+      else if (Math.abs(dx) > CLAIM || Math.abs(dy) > CLAIM) {
         start = null;
         return;
       } else return;
+    }
+    if (across) {
+      // Coming back past the start turns the step around, as a swipe taken back.
+      across = dx > CLAIM ? -1 : dx < -CLAIM ? 1 : across;
+      showStepCue(across, Math.abs(dx));
+      return;
     }
     show(dy);
   }, true);
   window.addEventListener('pointerup', (event) => {
     if (!start || event.pointerId !== start.id) return;
     const far = pulling && pulled >= PULL;
-    if (pulling) swallowUntil = performance.now() + CLICK_WINDOW_MS;
+    const step = across && Math.abs(event.clientX - start.x) >= STEP_LAND && canStepConcept(across) ? across : 0;
+    if (pulling || across) swallowUntil = performance.now() + CLICK_WINDOW_MS;
     stop();
-    if (far) window.location.reload();
+    if (step) stepConcept(step);
+    else if (far) window.location.reload();
   }, true);
   window.addEventListener('pointercancel', (event) => {
     if (start && event.pointerId === start.id) stop();

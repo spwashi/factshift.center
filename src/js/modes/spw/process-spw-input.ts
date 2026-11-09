@@ -1,6 +1,7 @@
 import { initLineReading } from "./line-reading";
 import { initLinePaint } from "./line-paint";
 import { initLineEdit } from "./line-edit";
+import { showSpwPrint } from "./line-format";
 import {initPageImage, setPageImage} from "../../ui/page-image";
 import {focusFocalSquare} from "../../ui/focal-point";
 import {processLine}                 from "./process-line";
@@ -34,6 +35,7 @@ export function focusSpwParseField(selectAll = false): void {
     return;
   }
 
+  spwInput.closest<HTMLElement>(".spw-line")?.setAttribute("data-editing", "");
   spwInput.focus({ preventScroll: true });
 
   if (selectAll) {
@@ -53,6 +55,34 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
     return;
   }
   spwInput.value = typeof value === 'string' ? value : '';
+  // The line at rest is its print, laid out by its slots (line-format.ts), on
+  // a coarse pointer, where focusing the field would raise a keyboard; a tap
+  // on the print opens the painted editor. A fine pointer always shows the
+  // editor (spw-mode.scss). Focus by any way (Tab, a label) opens it too.
+  const print = document.querySelector<HTMLElement>("#spw-print");
+  if (print && !print.dataset.wired) {
+    print.dataset.wired = "";
+    const edit = () => focusSpwParseField();
+    print.addEventListener("click", edit);
+    print.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        edit();
+      }
+    });
+    spwInput.addEventListener("focus", () => {
+      spwInput.closest<HTMLElement>(".spw-line")?.setAttribute("data-editing", "");
+    });
+    spwInput.addEventListener("blur", () => {
+      requestAnimationFrame(() => {
+        const line = spwInput.closest(".spw-line");
+        // The edit bar keeps the line open while one of its buttons is pressed.
+        if (line?.contains(document.activeElement) || line?.parentElement?.querySelector(".spw-edit")?.contains(document.activeElement)) return;
+        showSpwPrint();
+      });
+    });
+  }
+  showSpwPrint();
   spwInput.spellcheck = false;
   spwInput.autocomplete = 'off';
   spwInput.setAttribute('autocapitalize', 'off');

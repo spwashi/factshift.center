@@ -8,17 +8,14 @@
 //   from the left edge, rightward    back: the concept before this one
 //   from the right edge, leftward    forward: the one you came back from
 //
-// The edges are the frame (its ← →, frame-refresh.ts) and a band inside each
-// side of the canvas's empty ground (here, beside frame-refresh's pull, which
-// takes only a pull down). While a swipe would land, a tab at that edge
-// follows the finger and names where it goes; let go short of it and
-// nothing happens. The lines this browser keeps across visits stay on the
+// The edges are the frame (its ← →) and a 72px band inside each side of the
+// canvas's empty ground, both in frame-refresh.ts, which also owns the pull
+// down there. While a swipe would land, a tab at that edge follows the finger
+// and names where it goes; let go short of it and nothing happens. The lines this browser keeps across visits stay on the
 // hash's ← → (hash-gestures.ts); this is the path through this visit.
 import { readLineSlots } from "../modes/spw/line-slots";
 
 const MARKS = /^[~?!*.^#@&=%$]+/;
-const SIDE_BAND = 28;
-const CLAIM = 12;
 const LAND = 56;
 
 type Entry = { factshiftAt: number; factshiftBack?: string; factshiftAhead?: string };
@@ -137,62 +134,10 @@ export function showStepCue(by: number, distance: number | null): void {
 export const trackStep = (by: number) => (event: PointerEvent | null) =>
   showStepCue(by, event ? Math.abs(event.clientX - downX) : null);
 
-/** A band inside each side of the canvas's empty ground: a swipe inward steps. */
-function initSideSteps(): void {
-  let start: { id: number; x: number; y: number; by: number } | null = null;
-  let stepping = false;
-  let swallowUntil = 0;
-  const stop = () => {
-    if (stepping) showStepCue(start?.by ?? -1, null);
-    start = null;
-    stepping = false;
-  };
+/** Where each touch began, for the frame's swipe to measure its pull (trackStep). */
+function initDownX(): void {
   document.addEventListener("pointerdown", (event) => {
     downX = event.clientX;
-    if (start && event.pointerId !== start.id) {
-      // A second finger is a pinch.
-      stop();
-      return;
-    }
-    if (event.pointerType === "mouse") return;
-    const target = event.target as Element | null;
-    if (!target?.closest("svg") || target.closest("g.node-group, g.region-group, button, input, textarea")) return;
-    const stage = document.body.getBoundingClientRect();
-    const by = event.clientX <= stage.left + SIDE_BAND ? -1 : event.clientX >= stage.right - SIDE_BAND ? 1 : 0;
-    if (!by) return;
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY, by };
-    stepping = false;
-  }, true);
-  window.addEventListener("pointermove", (event) => {
-    if (!start || event.pointerId !== start.id) return;
-    // Inward: rightward from the left band, leftward from the right.
-    const inward = (event.clientX - start.x) * -start.by;
-    const dy = event.clientY - start.y;
-    if (!stepping) {
-      if (inward > CLAIM && inward > Math.abs(dy) * 2) stepping = true;
-      else if (Math.abs(dy) > CLAIM || inward < -CLAIM) {
-        start = null;
-        return;
-      } else return;
-    }
-    showStepCue(start.by, inward);
-  }, true);
-  window.addEventListener("pointerup", (event) => {
-    if (!start || event.pointerId !== start.id) return;
-    const by = start.by;
-    const far = stepping && (event.clientX - start.x) * -by >= LAND;
-    if (stepping) swallowUntil = performance.now() + 350;
-    stop();
-    if (far) stepConcept(by);
-  }, true);
-  window.addEventListener("pointercancel", (event) => {
-    if (start && event.pointerId === start.id) stop();
-  }, true);
-  window.addEventListener("click", (event) => {
-    if (performance.now() > swallowUntil) return;
-    swallowUntil = 0;
-    event.preventDefault();
-    event.stopImmediatePropagation();
   }, true);
 }
 
@@ -216,5 +161,5 @@ export function initConceptHistory(line: () => string, restore: (line: string) =
     if (arrived !== left) restore(arrived);
     showStepCue(-1, null);
   });
-  initSideSteps();
+  initDownX();
 }
