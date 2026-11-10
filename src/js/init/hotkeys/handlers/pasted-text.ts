@@ -3,6 +3,8 @@ import {NODE_MANAGER}          from "../../../simulation/nodes/nodes";
 import {pushNode}              from "../../../simulation/nodes/data/operate";
 import {appendLinks}           from "../../../simulation/edges/management/index";
 import {reinitSpwashi}         from "../../../spwashi/simulation-state";
+import {loadSpwText}           from "../../../modes/spw/spw-talk";
+import {setDocumentMode}       from "../../../modes/index";
 import type {
   FactshiftSimulationLink,
   FactshiftSimulationNode,
@@ -42,17 +44,27 @@ function rebindLinks(
 
 export function processPastedText(clipboardText: string): boolean | undefined {
   const data = processRawInputAsJson(clipboardText);
-  if (!data) {
-    return;
+  if (data) {
+    if (data.nodes.length === 0) {
+      return false;
+    }
+    const nodes = data.nodes.filter(NODE_MANAGER.filterNode);
+    nodes.forEach(NODE_MANAGER.processNode);
+    pushNode(...nodes);
+    const edges = rebindLinks(data.links, nodes);
+    appendLinks(...edges);
+    reinitSpwashi();
+    return true;
   }
-  if (data.nodes.length === 0) {
-    return false;
+
+  // Not JSON: parse as Spw document or statements into the thread
+  const text = String(clipboardText ?? "").trim();
+  if (text) {
+    const count = loadSpwText(text, "pasted");
+    if (count > 0) {
+      setDocumentMode("spw", false, true);
+      return true;
+    }
   }
-  const nodes = data.nodes.filter(NODE_MANAGER.filterNode);
-  nodes.forEach(NODE_MANAGER.processNode);
-  pushNode(...nodes);
-  const edges = rebindLinks(data.links, nodes);
-  appendLinks(...edges);
-  reinitSpwashi();
-  return true;
+  return;
 }

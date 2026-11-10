@@ -36,6 +36,7 @@ import {
   primeSpwPrompt,
   syncSpwPrimeUi,
 } from "./prime";
+import { loadSpwText } from "./spw-talk";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
 import { setHeldLine } from "./held-line";
@@ -248,7 +249,11 @@ export function initializeSpwParseField(): void {
     if (!isRuntimeTraceShown()) {
       const lines = trimmedSource.split('\n').map(line => line.trim()).filter(Boolean);
       clearWorkbenchRuntimeProjection();
-      setHeldLine(lines[0]);
+      if (lines.length > 1) {
+        loadSpwText(trimmedSource, 'input');
+      } else {
+        setHeldLine(lines[0]);
+      }
       let status = 'on the canvas';
       if (workbench) {
         const registers = createSpwSessionRegisterBank(getSelectedNodes(), getSpwashiOperatorPriming());
@@ -257,7 +262,7 @@ export function initializeSpwParseField(): void {
         // A clean run says nothing more; issues are counted.
         if (!run.result.success) status += ` · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
       }
-      if (lines.length > 1) status += ` · first of ${lines.length} lines`;
+      if (lines.length > 1) status += ` · ${lines.length} lines in thread`;
       setSpwPromptStatus(status);
       return;
     }

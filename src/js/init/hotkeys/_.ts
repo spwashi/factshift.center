@@ -29,6 +29,8 @@ import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
 import { HOTKEY_OPTION } from "../../util/toggle-interface-depth";
 import { primeSpwPromptByShortcut } from "../../modes/spw/prime";
+import { stepThread, stepThreadToEdge } from "../../modes/spw/spw-talk";
+import { canStepConcept, stepConcept } from "../../ui/concept-history";
 import type { FactshiftKeystrokeOption } from "../../../ts/types/global";
 
 // ── superpower cycle mirrors the 7D action surface ──
@@ -192,19 +194,37 @@ export function initKeystrokes() {
       // ── arrow keys → nudge focused node or context navigation ──
       case 'ArrowRight':
         if (nudgeFocusedNode(1, 0, event.shiftKey)) { event.preventDefault(); return; }
+        if (canStepConcept(1)) { event.preventDefault(); stepConcept(1); return; }
+        if (stepThread(1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowRight();
         break;
       case 'ArrowLeft':
         if (nudgeFocusedNode(-1, 0, event.shiftKey)) { event.preventDefault(); return; }
+        if (canStepConcept(-1)) { event.preventDefault(); stepConcept(-1); return; }
+        if (stepThread(-1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowLeft();
         break;
       case 'ArrowUp':
         if (nudgeFocusedNode(0, -1, event.shiftKey)) { event.preventDefault(); return; }
+        if (stepThread(-1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowUp();
         break;
       case 'ArrowDown':
         if (nudgeFocusedNode(0, 1, event.shiftKey)) { event.preventDefault(); return; }
+        if (stepThread(1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowDown();
+        break;
+      case 'PageUp':
+        if (stepThread(-1)) { event.preventDefault(); return; }
+        break;
+      case 'PageDown':
+        if (stepThread(1)) { event.preventDefault(); return; }
+        break;
+      case 'Home':
+        if (stepThreadToEdge(-1)) { event.preventDefault(); return; }
+        break;
+      case 'End':
+        if (stepThreadToEdge(1)) { event.preventDefault(); return; }
         break;
     }
   }

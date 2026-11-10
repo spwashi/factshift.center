@@ -182,6 +182,19 @@ export function stepThread(by: -1 | 1): boolean {
   const row = order[next];
   if (!row) return false;
   hold(row.line);
+  say(`line ${next + 1} of ${order.length} · ${row.line.length > 34 ? `${row.line.slice(0, 33)}…` : row.line}`);
+  return true;
+}
+
+/** Step directly to the first (direction: -1) or last (direction: 1) line in the document thread. */
+export function stepThreadToEdge(direction: -1 | 1): boolean {
+  const order = shownRows();
+  if (order.length < 2) return false;
+  const next = direction < 0 ? 0 : order.length - 1;
+  const row = order[next];
+  if (!row || row.line === getHeldLine()) return false;
+  hold(row.line);
+  say(`line ${next + 1} of ${order.length} · ${row.line.length > 34 ? `${row.line.slice(0, 33)}…` : row.line}`);
   return true;
 }
 
@@ -305,7 +318,7 @@ function render(): void {
       const from = row.from !== "typed" && shown[at - 1]?.row.from !== row.from ? `<span>${escape(row.from)}</span>` : "";
       const kept = keptOf(row.line);
       const compared = row.line === reference;
-      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold this line"><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button></li>`;
+      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${at + 1}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button></li>`;
     }).join("")}</ol>`;
   const list = element.querySelector("ol");
   const current = list?.querySelector<HTMLElement>("li[aria-current]");
