@@ -1,16 +1,39 @@
-#main-wonder-button:active, #main-wonder-button:focus {
-  outline: thick solid var(--accent-color-main);
+#main-wonder-button:active, #main-wonder-button:focus-visible {
+  outline: 2px solid var(--accent-color-main);
+  outline-offset: 1px;
 }
 #main-wonder-button {
   position: absolute;
   top: 0;
   right: 0;
-  background: #222;
+  background: rgba(34, 34, 34, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--accent-color-main);
   border: thin solid var(--standard-outline);
+  border-top: none;
+  border-right: none;
+  border-bottom-left-radius: 8px;
   padding: 0rem;
   width: 6rem;
   height: 4rem;
   line-height: 1.5rem;
   font-family: monospace;
+  font-size: 1.25rem;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+
+  @media (hover: hover) {
+    &:hover {
+      background: rgba(245, 222, 179, 0.16);
+      box-shadow: 0 0 16px rgba(245, 222, 179, 0.35), 0 4px 18px rgba(0, 0, 0, 0.4);
+    }
+  }
+
+  &:active {
+    transform: scale(0.97);
+    background: rgba(245, 222, 179, 0.28);
+  }
 }

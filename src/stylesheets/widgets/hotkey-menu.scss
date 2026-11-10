@@ -14,16 +14,40 @@
   position: absolute;
   bottom: 0;
   left: 0;
-  background: #222;
+  background: rgba(34, 34, 34, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--accent-color-main);
   border: thin solid var(--standard-outline);
+  border-bottom: none;
+  border-left: none;
+  border-top-right-radius: 8px;
   padding: 0rem;
   width: 6rem;
   height: 4rem;
   line-height: 1.5rem;
   font-family: monospace;
-  &:focus {
-    border: thick solid var(--accent-color-main);
+  font-size: 1.15rem;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.35);
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
+
+  @media (hover: hover) {
+    &:hover {
+      background: rgba(245, 222, 179, 0.16);
+      box-shadow: 0 0 14px rgba(245, 222, 179, 0.35);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent-color-main);
+    outline-offset: 1px;
+    background: rgba(245, 222, 179, 0.16);
+  }
+
+  &:active {
+    background: rgba(245, 222, 179, 0.26);
   }
 }
 /* The [...] menu (hotkey-buttons.ts). One grid for the whole list, so every

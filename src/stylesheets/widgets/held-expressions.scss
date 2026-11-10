@@ -6,9 +6,15 @@
   left: auto;
   max-width: min(36rem, 60vw);
   touch-action: pan-y;
-  background: #222;
+  background: rgba(34, 34, 34, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--accent-color-main);
   border: thin solid var(--standard-outline);
+  border-bottom: none;
+  border-right: none;
+  border-top-left-radius: 8px;
+  box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.35);
   font-family: monospace;
   &[hidden] {
     display: none;
