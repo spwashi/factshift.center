@@ -2,6 +2,7 @@ import {toggleHotkeyMenu} from "../init/hotkeys/handlers/toggle-hotkey-menu";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
 import { getSpwashiKeystrokeOptions } from "../spwashi/ui";
 import { clearKeystrokeStates, refreshKeystrokeStates, registerKeystrokeState, setKeystrokeRerender } from "./keystroke-states";
+import { HOTKEY_OPTION } from "../util/toggle-interface-depth";
 import type { FactshiftKeystrokeOption } from "../../ts/types/global";
 
 const titleOf = (title: FactshiftKeystrokeOption['title']): string =>
@@ -33,16 +34,31 @@ const keyOf = (option: FactshiftKeystrokeOption, index: number): string =>
   option.shortcut || (typeof option.title === 'string' ? option.title : `verb-${index}`);
 
 /**
- * The [...] menu: one row per family of verbs. The row shows one verb (the
- * one last chosen, while it can act), a tap does it, and a swipe across the
- * button, its › at the row's right edge, or ← → on the keyboard turns the row
- * to another. Rows are listed only while a verb in them can act. The list is
- * rebuilt after a press, and focus stays on its row.
+ * The [...] menu: one row per family of verbs, the rows gathered under the
+ * category they share. A row shows one verb (the one last chosen, while it
+ * can act) and a tap does it. A swipe across the button, or ← → on the
+ * keyboard, turns the row to another verb. The › at the row's right edge
+ * says how many verbs the row holds and opens them all under it, each with
+ * its own shortcut, so a family is read at once instead of turned through;
+ * a verb pressed there is done, and becomes the one the row shows. One row
+ * is open at a time, and closing the menu closes it. A line at the menu's
+ * foot says what the last press did. Rows are listed only while a verb in
+ * them can act. The list is rebuilt after a press, and focus stays where it
+ * was.
  */
-// The row last pressed, lit for a moment after the list rebuilds, so a tap
+type Member = { option: FactshiftKeystrokeOption; key: string };
+type Stop = { row: string; part: string; key?: string };
+
+// The press last made, lit for a moment after the list rebuilds, so a tap
 // on a phone is seen to land.
-let pressed: { row: string; at: number } | null = null;
+let pressed: { row: string; key: string; at: number } | null = null;
 const PRESSED_MS = 700;
+// The row whose verbs are all shown, and where focus goes once it is drawn.
+let openRow = '';
+let focusNext: Stop | null = null;
+// What the last press did, said at the menu's foot until the menu closes.
+let said = '';
+let saidOutput: HTMLOutputElement | null = null;
 
 /** The rows a =menu line names, in its order; every row when none is kept. */
 export const MENU_ROWS_KEY = 'factshift.menu.rows';
@@ -58,15 +74,42 @@ function ordered<T>(families: Map<string, T>): Array<[string, T]> {
   return names.filter(name => families.has(name)).map(name => [name, families.get(name)!] as [string, T]);
 }
 
+const stopOf = (element: HTMLElement | null): Stop | null => {
+  const row = element?.closest<HTMLElement>('li[data-row]')?.dataset.row;
+  return row && element?.dataset.part ? { row, part: element.dataset.part, key: element.dataset.key } : null;
+};
+
+function focusStop(list: HTMLElement, stop: Stop): void {
+  const row = list.querySelector<HTMLElement>(`li[data-row="${CSS.escape(stop.row)}"]`);
+  const exact = stop.key
+    ? row?.querySelector<HTMLElement>(`button[data-part="${CSS.escape(stop.part)}"][data-key="${CSS.escape(stop.key)}"]`)
+    : null;
+  (exact
+    ?? row?.querySelector<HTMLElement>(`button[data-part="${CSS.escape(stop.part)}"]`)
+    ?? row?.querySelector<HTMLElement>('button[data-part="verb"]'))
+    ?.focus({ preventScroll: true });
+}
+
+/** ↑ ↓ walk the verbs in reading order: a row, an open row's verbs, the next row. */
+function step(list: HTMLElement, from: HTMLElement, by: number): void {
+  const stops = [...list.querySelectorAll<HTMLElement>('button[data-part="verb"], button[data-part="body"]')];
+  const here = from.dataset.part === 'turn'
+    ? from.closest('li')?.querySelector<HTMLElement>('button[data-part="verb"]') ?? from
+    : from;
+  const next = stops[stops.indexOf(here) + by];
+  next?.focus({ preventScroll: true });
+  next?.scrollIntoView({ block: 'nearest' });
+}
+
 export function initHotkeyButtons(): void {
   const keystrokeOptions = document.querySelector<HTMLElement>('#keystroke-options');
   if (!keystrokeOptions) {
     acknowledgeSpwashiLonging('wondering about keystroke options');
     return;
   }
-  const focusedRow = keystrokeOptions.contains(document.activeElement)
-    ? `${document.activeElement?.closest<HTMLElement>('li')?.dataset.row ?? ''}|${(document.activeElement as HTMLElement | null)?.dataset.part ?? ''}`
-    : '';
+  const focused = focusNext
+    ?? (keystrokeOptions.contains(document.activeElement) ? stopOf(document.activeElement as HTMLElement) : null);
+  focusNext = null;
   keystrokeOptions.innerHTML = '';
   const hotkeyMenuToggle = document.querySelector<HTMLButtonElement>('#hotkey-menu-toggle');
   if (!hotkeyMenuToggle) {
@@ -78,8 +121,13 @@ export function initHotkeyButtons(): void {
   };
   clearKeystrokeStates();
   setKeystrokeRerender(initHotkeyButtons);
+  // A closed menu is at rest: no row open, nothing said.
+  if (document.body.dataset.interfaceDepth !== HOTKEY_OPTION) {
+    openRow = '';
+    said = '';
+  }
 
-  const families = new Map<string, Array<{ option: FactshiftKeystrokeOption; key: string }>>();
+  const families = new Map<string, Member[]>();
   getSpwashiKeystrokeOptions()
     .map(option => option as FactshiftKeystrokeOption)
     .forEach((option, index) => {
@@ -89,33 +137,88 @@ export function initHotkeyButtons(): void {
       if (!families.has(family)) families.set(family, []);
       families.get(family)!.push({ option, key: keyOf(option, index) });
     });
+  if (!families.has(openRow)) openRow = '';
+
+  const redraw = (stop: Stop | null) => {
+    focusNext = stop;
+    initHotkeyButtons();
+  };
+  /** Do a verb: light it, say it at the foot, and rebuild the list around what it changed. */
+  const act = (family: string, member: Member, button: HTMLButtonElement) => {
+    pressed = { row: family, key: member.key, at: performance.now() };
+    button.setAttribute('data-pressed', '');
+    // The title read before the press is what the press leads to.
+    const leadsTo = titleOf(member.option.title);
+    said = member.option.callback?.() === 'declined' ? '' : leadsTo;
+    refreshKeystrokeStates();
+  };
+  const light = (button: HTMLButtonElement, family: string, key: string) => {
+    if (pressed?.row !== family || pressed.key !== key) return;
+    const left = PRESSED_MS - (performance.now() - pressed.at);
+    if (left <= 0) return;
+    button.setAttribute('data-pressed', '');
+    setTimeout(() => button.removeAttribute('data-pressed'), left);
+  };
+  const addState = (button: HTMLButtonElement, option: FactshiftKeystrokeOption) => {
+    if (!option.state) return;
+    button.appendChild(document.createElement('span')).className = 'keystroke-state';
+    registerKeystrokeState(button, option.state);
+  };
+  const addShortcut = (row: HTMLElement, option: FactshiftKeystrokeOption) => {
+    if (!option.shortcut) return;
+    const kbd = row.appendChild(document.createElement('kbd'));
+    kbd.append('ctrl + ');
+    kbd.appendChild(document.createElement('strong')).textContent = option.shortcutName || option.shortcut;
+  };
 
   // =menu{forces; interface; save} shows those rows in that order (menuHandler.ts).
+  let lastLabel: string | null = null;
   for (const [family, members] of ordered(families)) {
     const chosen = readChoice(family);
     const at = Math.max(0, members.findIndex(member => member.key === chosen));
-    const { option } = members[at];
-    const { shortcut, callback, shortcutName, state } = option;
-    const title = titleOf(option.title);
+    const shown = members[at];
+    const { option } = shown;
+    const open = openRow === family && members.length > 1;
+    const bodyId = `keystroke-body-${family.replace(/[^\w-]+/g, '-')}`;
 
-    const turn = (step: number) => {
-      const next = members[(at + step + members.length) % members.length];
+    const turn = (by: number) => {
+      const next = members[(at + by + members.length) % members.length];
       writeChoice(family, next.key);
       initHotkeyButtons();
     };
+    const setOpen = (value: boolean, stop: Stop) => {
+      openRow = value ? family : '';
+      redraw(stop);
+    };
 
     const li = keystrokeOptions.appendChild(document.createElement('li'));
-    li.dataset.shortcut = shortcutName || shortcut || '';
+    li.dataset.shortcut = option.shortcutName || option.shortcut || '';
     li.dataset.row = family;
-    // Every row names its category, on the list's left edge.
+    if (open) li.dataset.open = '';
+
+    // The category is said once, on the first row of the run that shares it,
+    // on the list's left edge; the rows under it are its cluster.
+    const names = categoriesOf(option.categories);
+    const label = names.map(name => `[${name}]`).join(' ');
     const ctg = li.appendChild(document.createElement('span'));
     ctg.className = 'keystroke-category';
-    ctg.innerHTML = categoriesOf(option.categories).map(name => `<span data-category="${name}">[${name}]</span>`).join('');
+    if (label !== lastLabel) {
+      if (lastLabel !== null) li.dataset.cluster = '';
+      for (const name of names) {
+        const word = ctg.appendChild(document.createElement('span'));
+        word.dataset.category = name;
+        word.textContent = `[${name}]`;
+      }
+    } else {
+      ctg.setAttribute('aria-hidden', 'true');
+    }
+    lastLabel = label;
 
     const button = li.appendChild(document.createElement('button'));
     button.type = 'button';
     button.dataset.part = 'verb';
-    button.textContent = title;
+    button.dataset.key = shown.key;
+    button.textContent = titleOf(option.title);
     let swiped = false;
     let downX = 0;
     let downY = 0;
@@ -136,64 +239,108 @@ export function initHotkeyButtons(): void {
         swiped = false;
         return;
       }
-      pressed = { row: family, at: performance.now() };
-      button.setAttribute('data-pressed', '');
-      callback?.();
-      refreshKeystrokeStates();
+      act(family, shown, button);
     };
-    if (pressed?.row === family) {
-      const left = PRESSED_MS - (performance.now() - pressed.at);
-      if (left > 0) {
-        button.setAttribute('data-pressed', '');
-        setTimeout(() => button.removeAttribute('data-pressed'), left);
-      }
+    light(button, family, shown.key);
+    // The row's label is part of the press: a tap on it does the row's verb.
+    ctg.addEventListener('click', () => button.click());
+    addState(button, option);
+
+    let more: HTMLButtonElement | null = null;
+    if (members.length < 2) {
+      // A row with one verb keeps the same right edge as a row that opens.
+      li.appendChild(document.createElement('span')).className = 'keystroke-turn keystroke-turn--none';
+    } else {
+      // The row's right edge counts its verbs and opens them.
+      more = li.appendChild(document.createElement('button'));
+      more.type = 'button';
+      more.className = 'keystroke-turn';
+      more.dataset.part = 'turn';
+      more.setAttribute('aria-expanded', String(open));
+      more.setAttribute('aria-controls', bodyId);
+      more.setAttribute('aria-label', `${family}: ${members.length} verbs`);
+      more.title = open ? `close ${family}` : `${family}: ${members.map(member => titleOf(member.option.title)).join(', ')}`;
+      more.appendChild(document.createElement('span')).className = 'keystroke-count';
+      more.firstElementChild!.textContent = String(members.length);
+      const mark = more.appendChild(document.createElement('span'));
+      mark.className = 'keystroke-turn-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = '›';
+      more.onclick = () => setOpen(!open, { row: family, part: 'turn' });
     }
-    button.addEventListener('keydown', (event) => {
-      // ↑ and ↓ move between rows; the canvas's own arrows wait.
+    addShortcut(li, option);
+
+    li.addEventListener('keydown', (event) => {
+      const from = event.target as HTMLElement;
+      const part = from.dataset?.part;
+      if (!part) return;
+      // ↑ and ↓ move between verbs; the canvas's own arrows wait.
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
         event.stopPropagation();
-        const row = event.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
-        row?.querySelector<HTMLButtonElement>('button[data-part="verb"]')?.focus({ preventScroll: true });
+        step(keystrokeOptions, from, event.key === 'ArrowDown' ? 1 : -1);
         return;
       }
       if (members.length < 2) return;
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      // Escape closes an open row before it closes the menu.
+      if (event.key === 'Escape' && open) {
         event.preventDefault();
         event.stopPropagation();
-        turn(event.key === 'ArrowRight' ? 1 : -1);
+        setOpen(false, { row: family, part: 'turn' });
+        return;
       }
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const forward = event.key === 'ArrowRight';
+      // On the verb, ← → turn the row. On ›, → opens onto the verb showing and ← closes. Among the verbs, ← closes.
+      if (part === 'verb') turn(forward ? 1 : -1);
+      else if (part === 'turn' && forward && !open) setOpen(true, { row: family, part: 'body', key: shown.key });
+      else if (!forward && open) setOpen(false, { row: family, part: 'turn' });
     });
-    // The row's label is part of the press: a tap on it does the row's verb.
-    ctg.addEventListener('click', () => button.click());
-    if (state) {
-      const mark = button.appendChild(document.createElement('span'));
-      mark.className = 'keystroke-state';
-      registerKeystrokeState(button, state);
-    }
-    if (members.length < 2) {
-      // A row with one verb keeps the same right edge as a row that turns.
-      li.appendChild(document.createElement('span')).className = 'keystroke-turn keystroke-turn--none';
-    } else {
-      // The row's right edge turns it to its next verb.
-      const next = li.appendChild(document.createElement('button'));
-      next.type = 'button';
-      next.className = 'keystroke-turn';
-      next.dataset.part = 'turn';
-      next.textContent = '›';
-      next.title = `next: ${titleOf(members[(at + 1) % members.length].option.title)}`;
-      next.setAttribute('aria-label', `Next verb in this row: ${titleOf(members[(at + 1) % members.length].option.title)}`);
-      next.onclick = () => turn(1);
-    }
-    if (shortcut) {
-      const kbd = li.appendChild(document.createElement('kbd'));
-      kbd.innerHTML = `ctrl + <strong>${shortcutName || shortcut}</strong>`;
-    }
+
+    if (!open) continue;
+    // The row's verbs, in their order, under it. The first line names the row,
+    // the word a =menu line takes; the verb showing in the row is marked.
+    const body = li.appendChild(document.createElement('ul'));
+    body.className = 'keystroke-body';
+    body.id = bodyId;
+    body.setAttribute('role', 'list');
+    body.setAttribute('aria-label', `${family}: ${members.length} verbs`);
+    members.forEach((member, index) => {
+      const item = body.appendChild(document.createElement('li'));
+      const name = item.appendChild(document.createElement('span'));
+      name.className = 'keystroke-row-name';
+      name.setAttribute('aria-hidden', 'true');
+      if (index === 0) name.textContent = family;
+      const verb = item.appendChild(document.createElement('button'));
+      verb.type = 'button';
+      verb.dataset.part = 'body';
+      verb.dataset.key = member.key;
+      verb.textContent = titleOf(member.option.title);
+      if (index === at) verb.setAttribute('aria-current', 'true');
+      verb.onclick = () => {
+        writeChoice(family, member.key);
+        act(family, member, verb);
+      };
+      light(verb, family, member.key);
+      addState(verb, member.option);
+      item.appendChild(document.createElement('span')).className = 'keystroke-turn keystroke-turn--none';
+      addShortcut(item, member.option);
+    });
   }
-  if (focusedRow) {
-    const [row, part] = focusedRow.split('|');
-    keystrokeOptions
-      .querySelector<HTMLButtonElement>(`li[data-row="${CSS.escape(row)}"] button[data-part="${CSS.escape(part || 'verb')}"]`)
-      ?.focus({ preventScroll: true });
+
+  // The foot: what the last press did, kept one line tall so the rows never move for it.
+  const foot = keystrokeOptions.appendChild(document.createElement('li'));
+  foot.className = 'keystroke-said';
+  if (!saidOutput) {
+    saidOutput = document.createElement('output');
+    saidOutput.setAttribute('aria-live', 'polite');
   }
+  foot.appendChild(saidOutput);
+  if (saidOutput.textContent !== said) saidOutput.textContent = said;
+  foot.toggleAttribute('data-said', Boolean(said));
+
+  if (focused) focusStop(keystrokeOptions, focused);
+  keystrokeOptions.querySelector<HTMLElement>('li[data-open]')?.scrollIntoView({ block: 'nearest' });
 }

@@ -104,18 +104,20 @@ function handleYoink(): void {
 // noun or an adjective. A toggle's state() is its indicator: true or false is
 // on or off (aria-pressed), and a word or number is shown beside the title.
 
-/** A shortcut that empties what this browser kept asks first. */
-function askFirst(question: string, act: () => void): () => void {
+/** A shortcut that empties what this browser kept asks first; declined, it says so, and the menu reports nothing done. */
+function askFirst(question: string, act: () => void): () => 'declined' | void {
   return () => {
-    if (window.confirm(question)) act();
+    if (!window.confirm(question)) return 'declined';
+    act();
   };
 }
 
 // The [...] menu is a few rows, each a family of verbs: the row shows one,
-// a tap does it, and a swipe across the button (or its › at the row's right
-// edge, or ← → on the keyboard) changes which verb the row shows. A verb is
-// named for where it leads, and listed only while it has something to act on.
-// Every verb keeps its keyboard shortcut.
+// a tap does it, and a swipe across the button (or ← → on the keyboard)
+// changes which verb the row shows; the › at the row's right edge opens all
+// of them under the row (hotkey-buttons.ts). Rows that share a category sit
+// together under it. A verb is named for where it leads, and listed only
+// while it has something to act on. Every verb keeps its keyboard shortcut.
 const hasNodes = () => getAllNodes().length > 0;
 const selection = () => getSelectedNodes();
 const hasSelection = () => selection().length > 0;

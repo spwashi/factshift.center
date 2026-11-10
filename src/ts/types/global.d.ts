@@ -378,7 +378,8 @@ export interface FactshiftKeystrokeOption {
   when?: () => boolean
   /** The indicator: true/false is on/off; a word or number is shown beside the title. */
   state?: () => boolean | string
-  callback?: () => void
+  /** Returning 'declined' says a question the press asked was answered no, so nothing is reported as done. */
+  callback?: () => unknown
   shortcutName?: string
   [key: string]: unknown
 }

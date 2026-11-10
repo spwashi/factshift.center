@@ -26,22 +26,100 @@
     border: thick solid var(--accent-color-main);
   }
 }
+/* The [...] menu (hotkey-buttons.ts). One grid for the whole list, so every
+   row keeps factshift.com's alignment whatever it holds: the category on one
+   left edge, outlined buttons on one right edge, then the row's › and its
+   shortcut, each in a column of its own. */
 #keystroke-options {
-  padding: 0 2rem 1rem;
+  /* Wheat at 62% on the menu's ground reads at 5.6:1; the rule is ornament. */
+  --menu-quiet: rgba(245, 222, 179, .62);
+  --menu-rule: rgba(245, 222, 179, .18);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 7rem - .5rem);
+  /* The menu grows up from the corner; taller than the screen (a long row
+     open on a phone), it scrolls in its own box. */
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* An open row scrolled into view clears the foot. */
+  scroll-padding-bottom: 2.75rem;
+  touch-action: pan-y;
+  margin: 0 0 1em;
+  padding: .5rem 2rem 0;
+  list-style: none;
   background: var(--show-keystroke-options-background);
   position: absolute;
   bottom: 0;
   left: 100%;
-  color: rgba(245, 222, 179, 0.3);
+  color: var(--menu-quiet);
+
+  /* A row, and a verb under an open row, take the list's columns. */
+  > li,
+  .keystroke-body,
+  .keystroke-body > li {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+  }
+  > li {
+    padding: .3rem 0;
+    cursor: pointer;
+  }
+  /* Rows that share a category are a cluster: the category is said once, and
+     a rule and a breath part it from the cluster above. */
+  > li[data-cluster] {
+    margin-top: .3rem;
+    padding-top: .6rem;
+    border-top: thin solid var(--menu-rule);
+  }
+  > li:focus-within {
+    background: var(--keystroke-options-hover-background);
+  }
+  /* An open row stands a shade off the ground, its verbs with it. */
+  > li[data-open] {
+    background: #2b2b2b;
+  }
+
+  /* The row's label is part of its press (hotkey-buttons.ts). */
+  .keystroke-category,
+  .keystroke-row-name {
+    grid-column: 1;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: .35em;
+    min-width: 3.5rem;
+    margin-right: 1.5rem;
+    font-family: monospace;
+    font-size: .7rem;
+    white-space: nowrap;
+  }
+  /* An open row is named, without brackets, beside its first verb: the word
+     a =menu line takes. */
+  .keystroke-row-name {
+    color: var(--mainmenu-text-color);
+  }
+
   button {
+    grid-column: 2;
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    max-width: 100%;
     padding: .5rem;
     margin: 0;
-    border: none;
     background: none;
     color: var(--mainmenu-text-color);
-    outline: thin solid var(--standard-outline);
-    cursor: pointer;
+    border: thin solid var(--standard-outline);
     font-weight: bold;
+    text-align: right;
+    cursor: pointer;
     transition: background-color .1s;
     /* Hover is a hint; focus and a toggle's state carry the weight. Only
        where a pointer hovers: a phone keeps it after a tap. */
@@ -60,13 +138,18 @@
     /* Focus is a ring, for the keyboard only: a tapped toggle keeps focus, and
        a filled button would hide its state and fight the hover. */
     &:focus {
-      outline-color: var(--standard-outline);
+      outline: none;
     }
     &:focus-visible {
       outline: 2px solid var(--accent-color-main);
       outline-offset: 1px;
     }
   }
+  /* A row turns: swipe across its verb. The page keeps vertical pans for the list. */
+  button[data-part="verb"] {
+    touch-action: pan-y;
+  }
+
   /* A toggle's state is a small box beside its name: lightly filled when on,
      outlined when off; the name keeps full contrast either way. */
   .keystroke-state {
@@ -82,77 +165,114 @@
     border-color: var(--accent-color-main);
     color: var(--accent-color-main);
   }
-  ul {
-    list-style: none;
-    padding: 0;
-  }
-  li {
-    overflow: hidden;
-    white-space: pre;
-    display: flex;
-    flex-direction: row;
-    cursor: pointer;
-    padding: .5rem;
-    kbd {
-      flex: 0 1;
-    }
-    span {
-      flex: 1 0;
-    }
-    /* The row's label is part of its press (hotkey-buttons.ts). */
-    .keystroke-category {
-      cursor: pointer;
-      font-size: .7rem;
-      display: flex;
-      flex-direction: column;
-      margin-right: 3rem;
+
+  /* The row's right edge: how many verbs it holds, and a › that opens them
+     under the row. Open, the › points down at them. A row with one verb
+     keeps the column, empty. */
+  .keystroke-turn {
+    grid-column: 3;
+    justify-self: stretch;
+    align-self: stretch;
+    justify-content: flex-end;
+    gap: .2rem;
+    min-width: 2.25rem;
+    margin-left: .25rem;
+    padding: 0 .15rem 0 .35rem;
+    border: none;
+    color: var(--menu-quiet);
+    font-weight: normal;
+    &:hover,
+    &[aria-expanded="true"] {
+      color: var(--accent-color-main);
     }
   }
+  .keystroke-count {
+    font-family: monospace;
+    font-size: .7rem;
+  }
+  .keystroke-turn-mark {
+    font-size: 1.1rem;
+    line-height: 1;
+    transition: rotate .12s;
+  }
+  .keystroke-turn[aria-expanded="true"] .keystroke-turn-mark {
+    rotate: 90deg;
+  }
+  .keystroke-turn--none {
+    display: block;
+    cursor: default;
+  }
+
   kbd {
+    grid-column: 4;
     padding-left: 1rem;
-    margin-left: 1rem;
-    color: #777;
-    border-left: thin solid var(--standard-outline);
-    &:before {
-      content: '';
-    }
+    margin-left: .75rem;
+    /* #999 on the menu's ground reads at 5.6:1. */
+    color: #999;
+    border-left: thin solid var(--menu-rule);
+    white-space: nowrap;
     strong {
       color: white;
     }
-    &:after {
-      content: '';
+  }
+
+  /* An open row's verbs, in their order, on the same right edge. They are
+     lighter than the row's own verb; the one the row shows keeps its weight
+     and a full outline. */
+  .keystroke-body {
+    margin: .35rem 0 .15rem;
+    padding: 0;
+    list-style: none;
+    cursor: default;
+    > li {
+      padding: .15rem 0;
+    }
+    button {
+      font-weight: normal;
+      border-color: var(--menu-rule);
+    }
+    button[aria-current="true"] {
+      font-weight: bold;
+      border-color: var(--standard-outline);
+    }
+  }
+
+  /* The foot: what the last press did, marked as a receipt. It keeps its
+     line whether or not anything is said, so the rows never move for it,
+     and stays in view while a long list scrolls. */
+  > .keystroke-said {
+    display: block;
+    grid-column: 1 / -1;
+    position: sticky;
+    bottom: 0;
+    min-height: 1.5rem;
+    margin-top: .2rem;
+    padding: .2rem 0 .4rem;
+    background: var(--show-keystroke-options-background);
+    font-family: monospace;
+    font-size: .75rem;
+    line-height: 1.5rem;
+    color: var(--mainmenu-text-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: default;
+    &[data-said] output::before {
+      content: '* ';
+      content: '* ' / '';
+      color: var(--menu-quiet);
     }
   }
 }
-#keystroke-options li :is(span, kbd) {
-}
-#keystroke-options li:focus-within {
-  background: var(--keystroke-options-hover-background);
-}
 
-/* Pocket: factshift.com's alignment, held inside the screen: each row's
-   category on one left edge, outlined buttons on one right edge. */
+/* Pocket: the same grid, held inside the screen. A long verb wraps in its
+   button before the list would widen past the screen. */
 @media (max-width: 40rem) {
   #keystroke-options {
-    max-width: calc(100vw - 7rem - .5rem);
-    box-sizing: border-box;
-    padding: .5rem 1.5rem 1rem;
-    /* The list's containing block is the [...] box, so without a width it
-       would shrink to its narrowest word. */
-    width: max-content;
-    li {
-      padding: .4rem 0;
-      .keystroke-category {
-        margin-right: 1.5rem;
-      }
-      button {
-        display: flex;
-        align-items: center;
-        white-space: nowrap;
-        /* A border, not an outline: the row would clip an outline. */
-        outline: none;
-        border: thin solid var(--standard-outline);
-      }
+    padding: .5rem 1rem 0;
+    .keystroke-category,
+    .keystroke-row-name {
+      margin-right: 1rem;
     }
   }
 }
@@ -165,33 +285,15 @@
   #keystroke-options button {
     min-height: 2.5rem;
   }
+  #keystroke-options .keystroke-turn {
+    min-width: 2.5rem;
+  }
 }
 
-/* A row of verbs turns: swipe across its button, or its › at the right edge. */
-#keystroke-options {
-  li button[data-part="verb"] {
-    touch-action: pan-y;
-  }
-  .keystroke-turn {
-    flex: 0 0 1.75rem;
-    align-self: stretch;
-    margin-left: .25rem;
-    padding: 0;
-    border: none;
-    outline: none;
-    background: none;
-    color: rgba(245, 222, 179, .55);
-    font-size: 1.1rem;
-    cursor: pointer;
-    &:hover {
-      color: var(--accent-color-main);
-    }
-    &:focus-visible {
-      outline: 2px solid var(--accent-color-main);
-    }
-  }
-  .keystroke-turn--none {
-    display: block;
+@media (prefers-reduced-motion: reduce) {
+  #keystroke-options .keystroke-turn-mark,
+  #keystroke-options button {
+    transition: none;
   }
 }
 

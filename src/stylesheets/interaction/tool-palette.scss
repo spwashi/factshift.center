@@ -2,8 +2,11 @@
   position: absolute;
   top: calc(var(--focal-y) + 2rem);
   left: var(--focal-x);
-  /* Centered under the mark, and held inside the screen. */
-  translate: clamp(calc(.5rem - var(--focal-x)), -50%, calc(100vw - var(--focal-x) - 100% - .5rem));
+  /* Centered under the mark, and held inside the screen. With the mark in
+     the lower half (--lens-sy is -1 there, tool-window.ts), where [...] holds
+     the corner, the left hold steps past [...]'s 6rem, so no verb sits
+     behind it while the mark is at home. */
+  translate: clamp(calc(.5rem + (1 - var(--lens-sy, 1)) * 3rem - var(--focal-x)), -50%, calc(100vw - var(--focal-x) - 100% - .5rem));
   max-width: calc(100vw - 1rem);
   display: flex;
   flex-wrap: wrap;
