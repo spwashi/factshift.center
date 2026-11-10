@@ -201,7 +201,8 @@ body[data-handle] #tool-lens {
 }
 
 /* A note beside the handle for a press whose tool closed behind it
-   (handle-said.ts): past the lens, on the side the lens opens toward. */
+   (handle-said.ts): past the lens, on the side the lens opens toward.
+   The note leaves after --ephemeral-hold (ephemeral.ts). */
 #handle-said {
   position: fixed;
   z-index: 950;

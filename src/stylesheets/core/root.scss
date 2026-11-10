@@ -31,6 +31,8 @@
 
   --page-margin-x: 1rem;
   --page-margin-y: 1rem;
+  /* A lean that expires unless a keep wrote it. ephemeral.ts reads this hold. */
+  --ephemeral-hold: 2.4s;
 
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;

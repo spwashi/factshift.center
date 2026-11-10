@@ -7,34 +7,18 @@
 //   ↑            copy a link to this page
 //   ↓            keep this page as a frame (stage/frame.ts)
 //
-// The lines held are kept in this browser, the most recent last.
+// The lines held are one cursor in this browser (document-place.ts), the most recent last.
+// ← → step that cursor. They do not rewrite a line. The note leaves on --ephemeral-hold.
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { getHeldLine, onHeldLine, setHeldLine } from '../modes/spw/held-line';
 import { listFrames, loadFrame, saveFrame } from '../../ts/stage/frame';
+import { canStepDocument, documentPlace, peekDocument, rememberLine, stepDocument } from './document-place';
+import { expire } from './ephemeral';
 
-const KEY = 'factshift.lines';
-const LIMIT = 16;
-const SHOW_MS = 2400;
-
-let lines: string[] = (() => {
-  try {
-    const kept = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(kept) ? kept.filter((each): each is string => typeof each === 'string').slice(-LIMIT) : [];
-  } catch {
-    return [];
-  }
-})();
-let at = lines.length - 1;
+// Stepping restores a held line. That restoration must not move the line to
+// the end of the document cursor (document-place.ts).
 let stepping = false;
-
-function keep(): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(lines));
-  } catch {
-    // A private window keeps nothing; the lines hold for this visit.
-  }
-}
 
 let toast: HTMLOutputElement | null = null;
 let hide: ReturnType<typeof setTimeout> | undefined;
@@ -55,30 +39,29 @@ function say(text: string): void {
   toast.textContent = text;
   toast.dataset.shown = '';
   clearTimeout(hide);
-  hide = setTimeout(() => {
+  hide = expire(() => {
     if (toast) delete toast.dataset.shown;
-  }, SHOW_MS);
+  });
 }
 
 const short = (line: string) => (line.length > 34 ? `${line.slice(0, 33)}…` : line);
 const hashText = () => document.querySelector('#title-md5')?.textContent?.trim() || 'this page';
 
-/** Step through the lines this browser held: -1 the earlier, +1 the later (the hash's ← →, the frame's). */
+/** Step through the lines this browser held: -1 the earlier, +1 the later (the hash's ← →, the frame's). A step asks the document cursor and does not rewrite a line. */
 export function stepLines(by: number): void {
-  if (!lines.length) {
+  const step = stepDocument(by);
+  if (!step.place.count) {
     say('no lines held yet');
     return;
   }
-  const to = at + by;
-  if (to < 0 || to >= lines.length) {
-    say(to < 0 ? 'the earliest line kept' : 'the latest line kept');
+  if (!step.landed) {
+    say(step.edge === 'earliest' ? 'the earliest line kept' : 'the latest line kept');
     return;
   }
-  at = to;
   stepping = true;
-  setHeldLine(lines[at]);
+  setHeldLine(step.place.line);
   stepping = false;
-  say(`${by < 0 ? '←' : '→'} ${short(lines[at])} · ${at + 1} of ${lines.length}`);
+  say(`${by < 0 ? '←' : '→'} ${short(step.place.line)} · ${step.place.at + 1} of ${step.place.count}`);
 }
 
 export function initHashGestures(): void {
@@ -86,26 +69,20 @@ export function initHashGestures(): void {
   if (!hash || hash.dataset.gestures) return;
   hash.dataset.gestures = '';
 
-  // Every line held is kept, once, the most recent last; stepping does not reorder them.
+  // Every line held is kept, once, the most recent last. Stepping does not reorder them.
   const held = getHeldLine();
-  if (held && lines[lines.length - 1] !== held) {
-    lines = [...lines.filter(each => each !== held), held].slice(-LIMIT);
-    at = lines.length - 1;
-    keep();
-  }
+  if (held && documentPlace().line !== held) rememberLine(held);
   onHeldLine(line => {
     if (stepping || !line) return;
-    lines = [...lines.filter(each => each !== line), line].slice(-LIMIT);
-    at = lines.length - 1;
-    keep();
+    rememberLine(line);
   });
 
   const map: GestureMap = {
     surface: 'hash',
     tap: () => 'its page',
     swipe: {
-      right: { name: () => (at > 0 ? 'earlier line' : ''), act: () => stepLines(-1) },
-      left: { name: () => (at < lines.length - 1 ? 'later line' : ''), act: () => stepLines(1) },
+      right: { name: () => (canStepDocument(-1) ? 'earlier line' : ''), act: () => stepLines(-1) },
+      left: { name: () => (canStepDocument(1) ? 'later line' : ''), act: () => stepLines(1) },
       up: {
         name: () => 'copy link',
         act: () => {
@@ -130,12 +107,11 @@ export function initHashGestures(): void {
 }
 
 /** Whether there is an earlier (-1) or a later (+1) line to step to. */
-export const canStepLines = (by: number): boolean => (by < 0 ? at > 0 : at < lines.length - 1);
+export const canStepLines = (by: number): boolean => canStepDocument(by);
 
 /** The line a step would land on, unshortened; empty when the step has nowhere to go. */
 export function peekLine(by: number): string {
-  const to = at + by;
-  return to >= 0 && to < lines.length ? lines[to] : "";
+  return peekDocument(by);
 }
 
 // The frames kept under this page's hash (↓ on the hash, # on a node), stepped

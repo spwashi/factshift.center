@@ -164,6 +164,14 @@ g.node-group .node-label * {
   }
 }
 
+// A part slid along an ordered body leans toward the seat a release would
+// take (anatomy-drop.ts). The ring leaves when the hand leaves. The line
+// changes only on that release. A physics collision does not wear this.
+g.node-group[data-line-lean="slot"] circle {
+  stroke: var(--accent-color-main);
+  stroke-width: 4px;
+  stroke-dasharray: 2 2;
+}
 // A free node carried over a word of the line goes into its [mode] (free-drop.ts).
 g.node-group[data-link-target="into"] circle {
   stroke: var(--accent-color-main);

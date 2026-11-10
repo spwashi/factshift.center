@@ -1,9 +1,10 @@
 // A node of the held line, let go inside one of its expression's containers,
 // changes the line: into the definition { } it becomes a part; into the scene
 // ( ) or the concept < > it joins that slot; along an ordered definition
-// (a.b.c) it takes the slot its drop point falls in. A drop elsewhere is
+// (a.b.c) it takes the slot its drop point falls in. While the hand is still
+// down, leanSeat names that slot and the line stays. A drop elsewhere is
 // only physics.
-import { editLine, isOrdinal, partsOf, readLineSlots, segmentsOf, separatorOf } from "../../modes/spw/line-anatomy";
+import { editLine, isOrdinal, partsOf, readLineSlots, readsWhole, segmentsOf, separatorOf } from "../../modes/spw/line-anatomy";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
 import { isBlockForm } from "../../modes/spw/line-forms";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
@@ -24,6 +25,45 @@ export function regionAt(x: number, y: number): { path: string; role: Role; regi
   const match = /^(.*):(definition|scene-region|concept-region)$/.exec(holding.id);
   if (!match) return null;
   return { path: match[1], role: match[2].replace("-region", "") as Role, region: holding };
+}
+
+/** The part index a drop along this body would take, or null when it would stay. Seats are where the line was laid out, not where the physics has drifted. */
+function nearestSlot(parentPath: string, index: number, at: { x: number; y: number }): number | null {
+  const seats = new Map<number, { x: number; y: number }>();
+  const pattern = new RegExp(`^${parentPath}:part(\\d+)$`);
+  for (const each of ensureSpwashiInterface().nodes ?? []) {
+    const seat = pattern.exec(String(each.id ?? ""));
+    if (seat && each.anchor) seats.set(Number(seat[1]), each.anchor);
+  }
+  const nearest = [...seats].sort(([, a], [, b]) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
+  if (!nearest || nearest[0] === index) return null;
+  return nearest[0];
+}
+
+/**
+ * The node a release would reorder this part onto, while the hand is inside
+ * that ordered body. Null when a release would leave the line as it is. A
+ * line that reads only in part stays quiet here; the release still writes.
+ */
+export function leanSeat(node: FactshiftSimulationNode, at: { x: number; y: number }): string | null {
+  const line = getHeldLine();
+  const segments = segmentsOf(node.id);
+  if (!line || !readsWhole(line) || !String(node.id ?? "").startsWith("anatomy:") || !segments.length) return null;
+  const head = segments.at(-1)!;
+  if (!/^part\d+$/.test(head)) return null;
+  const parent = segments.slice(0, -1);
+  const parentPath = ["anatomy", ...parent].join(":");
+  const into = regionAt(at.x, at.y);
+  if (!into || into.path !== parentPath || into.role !== "definition") return null;
+  const index = Number(/^part(\d+)$/.exec(head)?.[1]);
+  let seat: string | null = null;
+  editLine(line, [...parent, ""], (_target, slots, parts) => {
+    if (!isOrdinal(separatorOf(slots.body)) || parts.some(isBlockForm)) return;
+    const slot = nearestSlot(parentPath, index, at);
+    if (slot === null || !(index in parts) || !(slot in parts)) return;
+    seat = `${parentPath}:part${slot}`;
+  });
+  return seat;
 }
 
 /** The line, rewritten by this drop; false when the drop was only physics. */
@@ -47,17 +87,11 @@ export function dropIntoLine(node: FactshiftSimulationNode, at: { x: number; y: 
     // order seen. The others keep their order: their places in the physics
     // lag, so their seats are read, not where they are.
     const index = Number(/^part(\d+)$/.exec(head)?.[1]);
-    const seats = new Map<number, { x: number; y: number }>();
-    for (const each of ensureSpwashiInterface().nodes ?? []) {
-      const seat = new RegExp(`^${parentPath}:part(\\d+)$`).exec(String(each.id ?? ""));
-      if (seat && each.anchor) seats.set(Number(seat[1]), each.anchor);
-    }
     next = editLine(line, [...parent, ""], (_target, slots, parts) => {
       // A body holding a nested expression reads as text flows; its order is not cut by seats.
       if (!isOrdinal(separatorOf(slots.body)) || parts.some(isBlockForm)) return;
-      const nearest = [...seats].sort(([, a], [, b]) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0];
-      const slot = nearest ? nearest[0] : index;
-      if (slot === index || !(index in parts) || !(slot in parts)) return;
+      const slot = nearestSlot(parentPath, index, at);
+      if (slot === null || !(index in parts) || !(slot in parts)) return;
       const [moved] = parts.splice(index, 1);
       parts.splice(slot, 0, moved);
     });

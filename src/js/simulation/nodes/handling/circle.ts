@@ -33,7 +33,7 @@ import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-foun
 import { nodeLabel } from "../attr/label";
 import { NODE_VERBS, closeVerbRing, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
 import { renameNode } from "../../editable-node";
-import { dropIntoLine } from "../anatomy-drop";
+import { dropIntoLine, leanSeat } from "../anatomy-drop";
 import { isPinching, pinchAteClick } from "../../pinch";
 import { canEnter, enterNode } from "../../../modes/spw/frame-page";
 import { hideTether, showTether } from "../home-tether";
@@ -366,6 +366,16 @@ export function createCircleDragBehavior() {
   let dragGroup: Element | null = null;
   let ringOpen = false;
   let linkGroup: SVGGElement | null = null;
+  // The seat a release would take along an ordered body. It leaves when the
+  // hand leaves, and the line changes only on that release (anatomy-drop.ts).
+  let leaned: SVGGElement | null = null;
+  const leanToward = (id: string | null): void => {
+    const next = id ? document.querySelector<SVGGElement>(`g.node-group[data-node-id="${CSS.escape(id)}"]`) : null;
+    if (leaned === next) return;
+    leaned?.removeAttribute('data-line-lean');
+    leaned = next;
+    next?.setAttribute('data-line-lean', 'slot');
+  };
   let startedAt = { x: 0, y: 0 };
   let lastDragAt = 0;
   let ringBaseR = 0;
@@ -481,7 +491,8 @@ export function createCircleDragBehavior() {
         let under: SVGGElement | null = null;
         if (point) {
           const carried = isNodeSelected(node);
-          // Parts of one container are reordered by dragging past each other.
+          // Parts of one container are not link targets. The seat a release
+          // would take along an ordered body is marked below.
           const container = /^(.*):part\d+$/.exec(String(node.id ?? ''))?.[1];
           let nearest = Infinity;
           for (const g of document.querySelectorAll<SVGGElement>('g.node-group')) {
@@ -500,6 +511,10 @@ export function createCircleDragBehavior() {
             }
           }
         }
+        // Inside an ordered body, the nearest seat wears the lean. A collision
+        // with a sibling does not write; the release does, through dropIntoLine.
+        leanToward(moved && point ? leanSeat(node, { x: event.x, y: event.y }) : null);
+
         if (under !== linkGroup) {
           linkGroup?.removeAttribute('data-link-target');
           linkGroup = under;
@@ -534,6 +549,7 @@ export function createCircleDragBehavior() {
       })
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
         clearTimeout(holdTimer);
+        leanToward(null);
         hideTether();
         clearCarried();
         delete document.body.dataset.lineDrag;

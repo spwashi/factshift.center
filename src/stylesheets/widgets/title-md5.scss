@@ -25,7 +25,8 @@ body:has(h1 > .h1-form--visible) {
   }
 }
 
-/* What a swipe on the hash did (hash-gestures.ts), just above it, for a moment. */
+/* What a swipe on the hash did (hash-gestures.ts), just above it.
+   The note leaves after --ephemeral-hold (ephemeral.ts). */
 #hash-said {
   position: fixed;
   left: var(--hash-x, 50%);
