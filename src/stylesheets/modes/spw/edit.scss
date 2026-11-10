@@ -1,0 +1,37 @@
+/* A snippet, once the hand has taken a region (line-edit.ts). */
+/* The edit bar (line-edit.ts): under the line while it is edited, one button
+   per act that applies to the selection now. The pairs wear their slots'
+   tones, so a wrap reads as the room it makes. */
+#spw-container .spw-edit {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .5rem;
+  padding: .3rem 0 0;
+  &[hidden] { display: none; }
+  .spw-edit-acts, .spw-edit-pairs { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .spw-edit-pairs { flex-wrap: nowrap; margin-left: auto; }
+  button {
+    padding: .2rem .55rem;
+    border-color: var(--spw-rule);
+    background: none;
+    color: var(--spw-ink);
+    font: .8rem/1.2 monospace;
+    font-variant-ligatures: none;
+    white-space: nowrap;
+    &[hidden] { display: none; }
+  }
+  [data-edit=drop] { color: var(--spw-tone-mark); }
+  [data-edit=close] { border-style: dashed; }
+  [data-edit=wrap-body] { color: var(--spw-tone-body); }
+  [data-edit=wrap-mode] { color: var(--spw-tone-mode); }
+  [data-edit=wrap-scene] { color: var(--spw-tone-scene); }
+  [data-edit=wrap-concept] { color: var(--spw-tone-concept); }
+}
+
+#spw-container [data-role=spw-actions] [data-action="clear-spw-prompt"] {
+  border-color: var(--spw-rule);
+  color: var(--spw-muted);
+  &[hidden] { display: none; }
+}

@@ -1,0 +1,28 @@
+/* The line's box and the mark gutter. The two faces sit in the second column. */
+/* The line: one container, its front mark in a gutter ruled off from the
+   text, so the operator control sits where an operator goes. */
+#spw-container .spw-line {
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  border: thin solid var(--spw-rule);
+  background: #1b1b1b;
+  &:focus-within {
+    border-color: var(--spw-accent);
+  }
+  .spw-front {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    align-self: stretch;
+    padding: .55rem 0 0;
+    border: none;
+    border-right: thin solid var(--spw-rule);
+    background: none;
+    color: var(--spw-muted);
+    font: 700 1.15rem/1.45 monospace;
+    vertical-align: top;
+    &[data-marked="true"] { color: var(--spw-ink); }
+  }
+}

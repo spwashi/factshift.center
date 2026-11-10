@@ -1,0 +1,19 @@
+/* Which face is at rest. A coarse pointer sees the slot face until the line is chosen. A fine pointer stays with the source. */
+/* On a coarse pointer the print is the face until the line is chosen: the
+   painted editor (and the keyboard it raises) waits for a tap. */
+@media (pointer: coarse) {
+  #spw-container .spw-line:not([data-editing]) {
+    #spw-print { display: block; }
+    .spw-paint { display: none; }
+    #spw-parse-field {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      padding: 0;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+}

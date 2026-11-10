@@ -1,0 +1,30 @@
+/* Color for the written face, one tone a slot. The slot face does not wear these yet. */
+/* The tones, one per slot; a room's braces carry its tone, quieter than what
+   it holds. The caret's slot is lit underneath, the way the canvas lights a
+   region; an unread tail is dotted; a brace left open is answered by a ghost. */
+#spw-container .spw-paint {
+  .t-word { font-weight: 700; }
+  .t-mark, .t-join { color: var(--spw-tone-mark); font-weight: 700; }
+  .t-part { color: var(--spw-tone-part); }
+  .t-seam { color: var(--spw-tone-seam); }
+  .t-mode { color: var(--spw-tone-mode); }
+  .t-body { color: var(--spw-tone-body); }
+  .t-scene { color: var(--spw-tone-scene); }
+  .t-concept { color: var(--spw-tone-concept); }
+  .t-brace { opacity: .8; }
+  /* A binding's name (steps = …) is the file's name for what follows, said
+     quietly; a sentence, a set or an entry is read whole (line-forms.ts). */
+  .t-name { color: var(--spw-muted); font-style: italic; }
+  .t-said { color: var(--spw-ink); }
+  .t-rest {
+    color: var(--spw-muted);
+    text-decoration: underline dotted color-mix(in srgb, var(--spw-tone-mark) 70%, transparent);
+    text-underline-offset: .2em;
+  }
+  .t-ghost { color: color-mix(in srgb, var(--spw-ink) 30%, transparent); }
+  [data-here] {
+    background: color-mix(in srgb, var(--spw-ink) 10%, transparent);
+    box-shadow: 0 2px 0 color-mix(in srgb, var(--spw-ink) 45%, transparent);
+    border-radius: 2px;
+  }
+}

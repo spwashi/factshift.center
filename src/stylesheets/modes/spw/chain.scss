@@ -1,0 +1,29 @@
+/* ── the optical chain ─────────────────────────────────────────────────
+   A compared slot in focus lights everywhere it is: its row, its span in the
+   prompt, and the nodes and regions it reaches on the canvas, while the rest
+   of the prompt and the canvas step back. What a ← would change is lit before
+   it changes. */
+#spw-container .spw-paint[data-lit] {
+  span { opacity: .4; transition: opacity .15s; }
+  &[data-lit=word] .t-word,
+  &[data-lit=mark] .t-mark,
+  &[data-lit=name] :is(.t-name, .t-seam),
+  &[data-lit=mode] .t-mode,
+  &[data-lit=scene] .t-scene,
+  &[data-lit=concept] .t-concept,
+  &[data-lit=body] :is(.t-body, .t-part, .t-seam),
+  &[data-lit=line] span {
+    opacity: 1;
+    background: color-mix(in srgb, var(--spw-accent) 22%, transparent);
+  }
+}
+#simulation[data-lit] {
+  g.node-group, g.region-group, line { transition: opacity .15s; }
+  g.node-group:not(.lit), g.region-group:not(.lit), line { opacity: .28; }
+  g.node-group.lit circle { stroke: var(--accent-color-main); stroke-width: 3px; }
+  g.region-group.lit rect:first-child { stroke: var(--accent-color-main); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #spw-container .spw-paint[data-lit] span,
+  #simulation[data-lit] :is(g.node-group, g.region-group, line) { transition: none; }
+}

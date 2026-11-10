@@ -1,0 +1,104 @@
+/* ── compare and keep (spw-compare.ts, spw-kept.ts) ───────────────────
+   The held line read against a kept one, one row a slot that differs: the
+   slot in its tone, the reference's text under its perspective's color, the
+   operation, the held line's text, and ← to take the reference's slot. Each
+   kept line wears its perspective's color, here and in the thread. */
+#spw-compare {
+  display: grid;
+  gap: .4rem;
+  min-width: 0;
+  font-size: .78rem;
+  button {
+    padding: .15rem .45rem;
+    border: thin solid var(--spw-rule);
+    background: none;
+    font-size: .78rem;
+  }
+  .spw-compare-panel {
+    display: grid;
+    gap: .25rem;
+    padding: .35rem 0 .35rem .6rem;
+    border-left: 3px solid var(--perspective);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+  }
+  .spw-compare-ends {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: .6ch;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .spw-persp {
+    text-decoration: underline 2px var(--perspective);
+    text-underline-offset: .25em;
+  }
+  .spw-held { font-weight: 700; }
+  .spw-compare-say, .spw-same {
+    margin: 0;
+    color: var(--spw-muted);
+    overflow-wrap: anywhere;
+  }
+  .spw-same span { color: var(--spw-ink); }
+  .spw-ops {
+    display: grid;
+    gap: .1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .spw-ops li {
+    display: grid;
+    grid-template-columns: 3.4em minmax(0, 1fr) 1.2em minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .2rem .4rem;
+    padding: .1rem .25rem;
+    border-radius: 2px;
+    outline: none;
+    > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:is(:hover, :focus-within) { background: color-mix(in srgb, var(--spw-ink) 9%, transparent); }
+    &:focus-visible { box-shadow: inset 0 0 0 1px var(--spw-accent); }
+  }
+  .spw-op-slot { color: var(--spw-muted); }
+  [data-slot=mark] .spw-op-slot { color: var(--spw-tone-mark); }
+  [data-slot=mode] .spw-op-slot { color: var(--spw-tone-mode); }
+  [data-slot=body] .spw-op-slot { color: var(--spw-tone-body); }
+  [data-slot=scene] .spw-op-slot { color: var(--spw-tone-scene); }
+  [data-slot=concept] .spw-op-slot { color: var(--spw-tone-concept); }
+  .spw-op-from {
+    color: var(--spw-muted);
+    box-shadow: inset 2px 0 0 var(--perspective);
+    padding-left: .35rem;
+  }
+  .spw-op-sign { text-align: center; color: var(--spw-muted); }
+  [data-op=added] .spw-op-sign { color: var(--spw-tone-concept); }
+  [data-op=removed] .spw-op-sign { color: var(--spw-tone-mark); }
+  .spw-op-to { color: var(--spw-ink); }
+  .spw-op-parts { grid-column: 2 / -1; color: var(--spw-muted); white-space: normal; }
+  [data-take] { padding: .1rem .5rem; color: var(--spw-accent); }
+  .spw-kept {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .3rem;
+  }
+  .spw-kept-name { color: var(--spw-muted); }
+  .spw-kept-line {
+    display: inline-flex;
+    border: thin solid var(--spw-rule);
+    border-left: 3px solid var(--perspective);
+    button { border: none; }
+    [data-ref] { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-ref][aria-pressed=true] { background: color-mix(in srgb, var(--perspective) 40%, transparent); color: var(--spw-ink); }
+    [data-forget] { color: var(--spw-muted); }
+  }
+  [data-keep] { border-style: dashed; }
+}
+@media (pointer: coarse) {
+  #spw-container .spw-step button { min-height: 36px; min-width: 36px; }
+  #spw-compare .spw-ops [data-take] { min-width: 44px; }
+}

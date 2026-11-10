@@ -1,0 +1,35 @@
+/* Keys are for keyboards: a touch screen gets the line and its buttons, at
+   the ground-control size. */
+@media (pointer: coarse) {
+  [data-role=spw-hint] {
+    display: none;
+  }
+  #spw-container {
+    /* What run will do sits beside run, under the line it acts on; what the
+       line meets on the canvas gets the whole width below them. */
+    grid-template-areas:
+      "field field"
+      "compare compare"
+      "operators operators"
+      "prime prime"
+      "selection selection"
+      "status run"
+      "reading reading"
+      "talk talk";
+    align-items: center;
+    button { min-height: 44px; }
+    .spw-field [data-action="spw-trace"] { min-height: 36px; }
+    [data-role=spw-prompt-status] { align-self: center; }
+    #spw-reading button { min-height: 0; padding: .35rem .2em; }
+    .spw-line { grid-template-columns: 44px minmax(0, 1fr); }
+    .spw-keys button { min-height: 44px; }
+  }
+}
+
+@media (max-width: 40rem) {
+  #spw-mode-container {
+    padding: .7rem .8rem .8rem;
+  }
+  /* 1rem keeps a phone from zooming the page when the field takes focus. */
+  #spw-container { --spw-line-font: 1rem; }
+}

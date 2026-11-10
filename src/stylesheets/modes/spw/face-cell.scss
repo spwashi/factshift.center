@@ -1,0 +1,32 @@
+/* The line as written. One cell, one set of metrics, shared with the textarea. A column here is a character seat. */
+#spw-container .spw-line {
+  /* The painted text and the textarea share one cell and one set of
+     metrics, so they wrap alike: the paint gives the height and the color,
+     the textarea over it keeps the caret, the selection and the typing. */
+  .spw-paint,
+  #spw-parse-field {
+    grid-column: 2;
+    grid-row: 1;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(2 * 1.45em + 1.1rem);
+    margin: 0;
+    padding: .55rem .7rem;
+    border: none;
+    font: var(--spw-line-font)/1.45 monospace;
+    font-variant-ligatures: none;
+    letter-spacing: 0;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: normal;
+  }
+  .spw-paint {
+    color: var(--spw-ink);
+    pointer-events: none;
+    &[data-empty=true]::before {
+      content: "home";
+      color: color-mix(in srgb, var(--spw-ink) 35%, transparent);
+    }
+  }
+}

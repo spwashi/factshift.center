@@ -1,0 +1,26 @@
+/* The line by its slots. A view. The source stays in the textarea. Color and shared columns for this face land here. */
+#spw-container .spw-line {
+  /* The line at rest, laid out by its slots (line-format.ts): the face on a
+     coarse pointer until the line is chosen to edit; never on a fine one. */
+  #spw-print {
+    display: none;
+    grid-column: 2;
+    grid-row: 1;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    min-height: calc(2 * 1.45em + 1.1rem);
+    padding: .55rem .7rem;
+    color: var(--spw-ink);
+    font: var(--spw-line-font)/1.45 monospace;
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+    &[data-empty=true]::before {
+      content: "home";
+      color: color-mix(in srgb, var(--spw-ink) 35%, transparent);
+    }
+    &:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--spw-ink); }
+  }
+}

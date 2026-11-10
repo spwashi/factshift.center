@@ -1,0 +1,16 @@
+/* What the line meets: one quiet line whose height is kept, so the window never jumps as it fills. */
+#spw-reading {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: .8rem;
+  color: var(--spw-muted);
+  overflow-wrap: anywhere;
+  button {
+    padding: 0 .15em;
+    border: none;
+    background: none;
+    color: var(--spw-accent);
+    font: inherit;
+    text-decoration: underline dotted;
+  }
+}

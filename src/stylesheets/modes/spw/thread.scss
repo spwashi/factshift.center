@@ -1,0 +1,24 @@
+/* ── walking the thread (spw-talk.ts) ─────────────────────────────────
+   ‹ n/N › beside the window's name: where the held line stands among the
+   thread's lines, and a step to the one above or below. */
+#spw-container .spw-step {
+  display: flex;
+  align-items: center;
+  border: thin solid var(--spw-rule);
+  font-size: .75rem;
+  &[hidden] { display: none; }
+  button {
+    padding: .1rem .55rem;
+    border: none;
+    background: none;
+    font-size: .95rem;
+    line-height: 1;
+  }
+  [data-role=spw-step-at] {
+    min-width: 4ch;
+    padding: 0 .2rem;
+    text-align: center;
+    color: var(--spw-muted);
+    font-variant-numeric: tabular-nums;
+  }
+}

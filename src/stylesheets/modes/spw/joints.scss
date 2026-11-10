@@ -1,0 +1,114 @@
+/* The joints of the held line, wrapping as the line grows, and under the
+   text the primed line (dashed, as the focal preview is). Tapping it uses
+   it. The primed row keeps its height, so the keys never move from under
+   the finger that pressed them. */
+#spw-container .spw-operator-field {
+  display: grid;
+  gap: .15rem;
+}
+#spw-container .spw-keys {
+  display: flex;
+  flex-wrap: wrap;
+  border: thin solid var(--spw-rule);
+  border-top: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  button {
+    flex: 1 1 auto;
+    min-width: 2.4rem;
+    min-height: 34px;
+    padding: 0 .4rem;
+    border: none;
+    border-left: thin solid color-mix(in srgb, var(--spw-rule) 50%, transparent);
+    background: none;
+    color: var(--spw-muted);
+    font: 700 1rem/1 monospace;
+    &:first-child { border-left: none; }
+    /* A key wears its slot's tone, as the text does (line-paint.ts). */
+    &[data-joint=mark], &[data-joint=between] { color: color-mix(in srgb, var(--spw-tone-mark) 80%, transparent); }
+    &[data-joint=word] { color: color-mix(in srgb, var(--spw-ink) 85%, transparent); }
+    &[data-joint=mode] { color: color-mix(in srgb, var(--spw-tone-mode) 85%, transparent); }
+    &[data-joint=body] { color: color-mix(in srgb, var(--spw-tone-body) 85%, transparent); }
+    &[data-joint=seam] { color: var(--spw-tone-seam); }
+    &[data-joint=scene] { color: color-mix(in srgb, var(--spw-tone-scene) 85%, transparent); }
+    &[data-joint=concept] { color: color-mix(in srgb, var(--spw-tone-concept) 85%, transparent); }
+    /* Small joints stay small: the mark, a seam, a join, and a room not yet
+       opened sit as squares at the row's end instead of taking a row. */
+    &:is([data-joint=mark], [data-joint=seam], [data-joint=between], [data-empty=true]) {
+      flex: 0 0 auto;
+      min-width: 2.75rem;
+    }
+    /* The key for the slot the caret stands in. */
+    &[data-at] { box-shadow: inset 0 2px 0 currentColor; }
+    &[data-empty=true] {
+      font-weight: 500;
+      opacity: .6;
+    }
+    &[data-current=true] {
+      color: var(--spw-ink);
+      box-shadow: inset 0 -2px 0 var(--spw-muted);
+    }
+    &[aria-pressed=true] {
+      color: var(--spw-accent);
+      background: color-mix(in srgb, var(--spw-accent) 14%, transparent);
+      box-shadow: inset 0 -2px 0 var(--spw-accent);
+    }
+    &:focus:not(:focus-visible) { outline: none; }
+    &:focus-visible { outline-offset: -3px; }
+  }
+}
+/* The primed line sits in the line's box under the text it would replace,
+   dashed as the focal preview is; tapping it uses it. The box grows upward
+   from the window's anchored bottom, so the keys stay under the finger. */
+#spw-container .spw-line .spw-primed {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: start;
+  gap: .1rem;
+  padding: .3rem .7rem .35rem 2.95rem;
+  border: none;
+  border-top: thin dashed var(--spw-accent);
+  background: color-mix(in srgb, var(--spw-accent) 7%, transparent);
+  color: var(--spw-muted);
+  font: .75rem/1.3 monospace;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  code {
+    color: var(--spw-ink);
+    font-size: .95rem;
+    font-variant-ligatures: none;
+  }
+  &:disabled { display: none; }
+}
+#spw-container .spw-line .spw-front[data-primed=true] {
+  color: var(--spw-accent);
+  outline: thin dashed var(--spw-accent);
+  outline-offset: -4px;
+}
+/* The line's box and the keys under it read as one instrument. */
+#spw-container .spw-line { border-bottom-style: dashed; }
+
+[data-role=spw-prime-context],
+[data-role=spw-selection-context] {
+  font-size: .78rem;
+  color: var(--spw-muted);
+}
+[data-role=spw-prompt-status] {
+  /* One line kept, so a receipt arriving never lifts the keys. */
+  min-height: 1.3em;
+  font-size: .8rem;
+  color: var(--spw-accent);
+}
+[data-role=spw-hint] {
+  margin: 0;
+  font-size: .72rem;
+  color: var(--spw-muted);
+}
+#spw-container [data-role=spw-actions] #parse-spw {
+  padding: .45rem 1.1rem;
+  border-color: var(--spw-accent);
+  color: var(--spw-accent);
+}

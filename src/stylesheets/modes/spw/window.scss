@@ -1,0 +1,108 @@
+/* Shell, substrate tokens, and the grid. --spw-tone-* is the palette both faces share. */
+/* The Spw window: a line, what it meets, and run. One content edge, one
+   monospace voice in three tones (ink, muted, accent), and nothing shown
+   before it has something to say: the operator field opens from the mark at
+   the front of the line, and the context rows appear only when they hold
+   something. */
+#spw-mode-container {
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  padding: .7rem .85rem .8rem;
+  position: absolute;
+  background: #222;
+  color: var(--spw-container-text-color);
+  &:focus {
+    outline: thick solid var(--accent-color-main);
+  }
+  button {
+    margin: 0;
+    padding: .35rem .7rem;
+    font: .85rem/1.2 monospace;
+    cursor: pointer;
+    border: thin solid var(--standard-outline);
+    background: var(--mainmenu-background);
+    color: var(--mainmenu-text-color);
+    &:focus-visible {
+      outline: thick solid var(--mainmenu-text-color);
+    }
+    &:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+  }
+}
+[data-mode=spw] {
+  :is(#spw-mode-container) {
+    display: flex;
+  }
+}
+
+/* Spw opens from its handle, at the window's bottom-left corner, at a fixed
+   size that fits the stage with a margin each side (the frame is inset 5%,
+   the handle's home 1.75rem more). */
+#mode-container > #spw-mode-container {
+  width: min(40rem, calc(90vw - 3.5rem));
+  box-sizing: border-box;
+}
+/* On a phone the line wants every column it can get: the window takes the
+   screen less a thin gutter, and the room it opened with still caps it
+   (tool-window.ts). */
+@media (max-width: 40rem) {
+  #mode-container > #spw-mode-container {
+    width: calc(100vw - 1.5rem);
+  }
+}
+
+#spw-container {
+  --spw-ink: var(--mainmenu-text-color);
+  --spw-muted: color-mix(in srgb, var(--mainmenu-text-color) 58%, transparent);
+  --spw-accent: var(--accent-color-main);
+  --spw-rule: color-mix(in srgb, var(--standard-outline) 45%, transparent);
+  /* The slots' tones (line-paint.ts), taken from the canvas: the word in the
+     ink, parts as its orange part nodes, the concept as its olive node; the
+     mark and a join, which act, in a warm coral; the lens and the scene in
+     the two cool tones; seams and braces quieter than what they hold. */
+  --spw-tone-mark: #f29a7e;
+  --spw-tone-mode: #a9c7a2;
+  --spw-tone-body: #d8c195;
+  --spw-tone-part: #ecaa63;
+  --spw-tone-scene: #a3bdd6;
+  --spw-tone-concept: #c2d27f;
+  --spw-tone-seam: color-mix(in srgb, var(--spw-ink) 50%, transparent);
+  --spw-line-font: 1.15rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  /* What the line meets, the status and the keys share run's rows, so no row stands empty. */
+  grid-template-areas:
+    "field field"
+    "compare compare"
+    "operators operators"
+    "prime prime"
+    "selection selection"
+    "reading run"
+    "status run"
+    "hint run"
+    "talk talk";
+  gap: .3rem .75rem;
+  font-family: monospace;
+  color: var(--spw-ink);
+
+  .spw-field { grid-area: field; }
+  #spw-compare { grid-area: compare; }
+  #spw-reading { grid-area: reading; }
+  .spw-operator-field { grid-area: operators; }
+  [data-role=spw-prime-context] { grid-area: prime; }
+  [data-role=spw-selection-context] { grid-area: selection; }
+  [data-role=spw-prompt-status] { grid-area: status; }
+  [data-role=spw-hint] { grid-area: hint; }
+  /* The thread of lines held (spw-talk.ts) comes last, after what run will do. */
+  #spw-talk { grid-area: talk; }
+  [data-role=spw-actions] {
+    grid-area: run;
+    align-self: end;
+    display: flex;
+    gap: .35rem;
+    justify-content: flex-end;
+  }
+}

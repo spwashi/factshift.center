@@ -7,6 +7,7 @@
 // and what is not read yet. A brace left open is answered by a ghost of its
 // closer after the text, offered, never typed.
 //
+// Styles: stylesheets/modes/spw/face-cell.scss, face-caret.scss, face-tones.scss.
 // The caret chooses the object, as the canvas's focal square does: the
 // innermost slot it stands in is lit in the text, named in the window's head
 // ("{ } body › water"), and the joint key for that slot is marked, so the

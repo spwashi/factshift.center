@@ -1,0 +1,16 @@
+/* The textual hand: the caret, the selection, and the typing. The paint underneath gives the color. */
+#spw-container .spw-line {
+  #spw-parse-field {
+    align-self: stretch;
+    height: auto;
+    overflow: hidden;
+    resize: none;
+    background: none;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    caret-color: var(--spw-ink);
+    &:focus { outline: none; }
+    &::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
+    &::selection { background: color-mix(in srgb, var(--spw-ink) 26%, transparent); }
+  }
+}
