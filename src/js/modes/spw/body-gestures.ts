@@ -32,6 +32,7 @@ import { renameNode } from "../../simulation/editable-node";
 import { bodyPathOf, depthOfPath, stepStratum } from "./brace-folds";
 import { foldHeldBody, redrawHeldLine } from "./held-line";
 import { keepRegion } from "./region-overrides";
+import { framedRegionId } from "./tree-place";
 
 /** Quick is under this long from touch to lift. */
 export const QUICK_MS = 280;
@@ -72,13 +73,30 @@ const before = (a: string, b: string): number => {
 const pathOf = (region: FactshiftRegion): string => bodyPathOf(region.id) ?? "";
 const nameOf = (region: FactshiftRegion): string => `${region.fold?.word || "·"}{…}`;
 
+/** What each law does to a body's parts, for saying why they move as they do (local-forces.ts). */
+const LAW_SAYS: Record<string, string> = {
+  ".": "its parts settle: ground",
+  "^": "its parts lift: ascension",
+  "*": "its parts are heavy: value",
+  "~": "its parts drift: potential",
+  "=": "its parts hold still: configuration",
+  "@": "its parts lean in: perspective",
+  "?": "its parts open out: wonder",
+  "!": "its parts make room: action",
+  "%": "its parts level: measure",
+};
+
+/** Why this body moves as it does, or nothing when it keeps the field's physics. */
+export const lawOf = (region: FactshiftRegion): string => LAW_SAYS[region.local?.mark ?? ""] ?? "";
+
 function frame(region: FactshiftRegion | undefined, said: string): void {
   if (!region) {
     sayNearHandle(said);
     return;
   }
   zoomToBox(region);
-  sayNearHandle(`${nameOf(region)} · ${said}`);
+  const law = lawOf(region);
+  sayNearHandle(`${nameOf(region)} · ${said}${law ? ` · ${law}` : ""}`);
 }
 
 /** The sibling body before (−1) or after (+1) this one, at its depth. */
@@ -122,6 +140,28 @@ function stepStrata(region: FactshiftRegion, by: 1 | -1): void {
   if (now === "question") return sayNearHandle(`${word}{…} stays open: a question closes when the line answers it`);
   redrawHeldLine();
   sayNearHandle(`${nameOf(region)} · ${["as written", "by its parts", "as particles"][now]}`);
+}
+
+/** Walk the tree from the framed body, or from the outermost: the keys' way to what a flick does. Returns whether it applies. */
+export function walkBodies(direction: "out" | "in" | "before" | "after"): boolean {
+  const all = bodies();
+  if (!all.length) return false;
+  const here = all.find(region => region.id === framedRegionId());
+  if (!here) {
+    if (direction === "out") return false;
+    frame(all.sort((a, b) => before(pathOf(a), pathOf(b)))[0], "in");
+    return true;
+  }
+  if (direction === "out") {
+    const up = parent(here);
+    if (up) frame(up, "out one level");
+    else {
+      resetStageView();
+      sayNearHandle("the whole stage");
+    }
+  } else if (direction === "in") frame(firstChild(here), firstChild(here) ? "in one level" : `${nameOf(here)} holds no body`);
+  else frame(sibling(here, direction === "before" ? -1 : 1), direction === "before" ? "the body before" : "the body after");
+  return true;
 }
 
 /** A quick flick on a body, from where it started and which way it went. */

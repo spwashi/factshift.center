@@ -1,3 +1,4 @@
+import { walkBodies } from "../../modes/spw/body-gestures";
 import {setDocumentMode}    from "../../modes";
 import {initMainMenuToggle} from "../../ui/main-menu-toggle";
 import {initHotkeyButtons}  from "../../ui/hotkey-buttons";
@@ -194,23 +195,27 @@ export function initKeystrokes() {
       // ── arrow keys → nudge focused node or context navigation ──
       case 'ArrowRight':
         if (nudgeFocusedNode(1, 0, event.shiftKey)) { event.preventDefault(); return; }
+        if (event.shiftKey && walkBodies('after')) { event.preventDefault(); return; }
         if (canStepConcept(1)) { event.preventDefault(); stepConcept(1); return; }
         if (stepThread(1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowRight();
         break;
       case 'ArrowLeft':
         if (nudgeFocusedNode(-1, 0, event.shiftKey)) { event.preventDefault(); return; }
+        if (event.shiftKey && walkBodies('before')) { event.preventDefault(); return; }
         if (canStepConcept(-1)) { event.preventDefault(); stepConcept(-1); return; }
         if (stepThread(-1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowLeft();
         break;
       case 'ArrowUp':
         if (nudgeFocusedNode(0, -1, event.shiftKey)) { event.preventDefault(); return; }
+        if (event.shiftKey && walkBodies('out')) { event.preventDefault(); return; }
         if (stepThread(-1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowUp();
         break;
       case 'ArrowDown':
         if (nudgeFocusedNode(0, 1, event.shiftKey)) { event.preventDefault(); return; }
+        if (event.shiftKey && walkBodies('in')) { event.preventDefault(); return; }
         if (stepThread(1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowDown();
         break;

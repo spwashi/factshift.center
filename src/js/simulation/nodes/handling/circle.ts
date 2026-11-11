@@ -1,3 +1,5 @@
+import { identityOf, pinWord } from "../../../modes/spw/identity-pins";
+import { ensureSpwashiInterface } from "../../../spwashi/interface";
 import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
 import { openSiteOnTap, sayTapToOpen } from "../site-nodes";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
@@ -647,6 +649,11 @@ export function createCircleDragBehavior() {
             each.placed = true;
             each.fx = each.x = each.fx ?? each.x;
             each.fy = each.y = each.fy ?? each.y;
+            // A pinned word goes where its node was put, in every line that says it.
+            if (each.wordPin) {
+              const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
+              pinWord(identityOf(each.name), each.fx ?? 0, each.fy ?? 0, width, height);
+            }
           }
           document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(each.id ?? ''))}"]`)?.toggleAttribute('data-placed', Boolean(each.placed));
         }

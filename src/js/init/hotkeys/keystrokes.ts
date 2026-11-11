@@ -19,6 +19,10 @@ import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
 import { containerLabelsShown, nextNestedWord, particlesOn, stepNested, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
 import { foldEveryBody, getHeldLine, redrawHeldLine, someBodyOpen } from "../../modes/spw/held-line";
 import { isFocalPointHome, isLensShown, teachFocalGestures, toggleLens } from "../../ui/focal-point";
+import { clearPins, identityOf, pinWord, pinnedWords, unpinWord } from "../../modes/spw/identity-pins";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { sayNearHandle } from "../../ui/handle-said";
+import { showGestureMap } from "../../ui/hand-on";
 import { gestureProgress } from "../../ui/gesture-found";
 import { clearSelection, getSelectedNodes, setSelection } from "../../simulation/selection";
 import { openInSpw } from "../../ui/held-expressions";
@@ -171,6 +175,26 @@ const pinSelection = (pin: boolean) => {
   }
   reinitSpwashi();
 };
+const pinWords = (pin: boolean) => {
+  const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
+  const words = new Set<string>();
+  for (const node of selection()) {
+    const word = identityOf(node.name);
+    if (!word) continue;
+    words.add(word);
+    if (pin) {
+      pinWord(word, node.x ?? 0, node.y ?? 0, width, height);
+    } else {
+      unpinWord(word);
+      node.placed = false;
+      node.wordPin = false;
+      node.fx = undefined;
+      node.fy = undefined;
+    }
+  }
+  redrawHeldLine();
+  sayNearHandle(`${[...words].join(', ')} ${pin ? 'held here in every line that says it' : 'let go'}`);
+};
 /** The names row: a word for new nodes, typed in place; kept in this browser. */
 function editNameWord(): void {
   openNameEditor({
@@ -196,6 +220,9 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'selection', categories: selectedCount, title: 'the run between', when: () => runBetween(selection()).length > selection().length, callback: () => setSelection(runBetween(selection())) },
   { family: 'selection', categories: selectedCount, title: 'pinned',          when: hasSelection, callback: () => pinSelection(true) },
   { family: 'selection', categories: selectedCount, title: 'loose',           when: hasSelection, callback: () => pinSelection(false) },
+  // A pin on the word itself: it holds across every line that says it (identity-pins.ts).
+  { family: 'selection', categories: selectedCount, title: 'pinned by word',  when: hasSelection, callback: () => pinWords(true) },
+  { family: 'selection', categories: selectedCount, title: 'word let go',     when: () => selection().some(node => node.wordPin), callback: () => pinWords(false) },
   { family: 'selection', categories: selectedCount, title: 'larger',          when: hasSelection, callback: onSelection('grow') },
   { family: 'selection', categories: selectedCount, title: 'smaller',         when: hasSelection, callback: onSelection('shrink') },
   { family: 'selection', categories: selectedCount, title: 'next color',      when: hasSelection, callback: onSelection('colorindex') },
@@ -216,6 +243,7 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // canvas is empty (an emptied canvas can be saved). It says whether the
   // canvas matches what this browser keeps.
   { family: 'save', shortcut: 's',  categories: ['nodes'], title: 'save', state: saveStatus, callback: saveActiveNodes },
+  { family: 'store', categories: ['nodes'], title: 'pinned words let go', when: () => pinnedWords().length > 0, callback: () => { clearPins(); redrawHeldLine(); sayNearHandle('every pinned word let go'); } },
   { family: 'store', shortcut: 'k',  categories: ['nodes'], title: 'empty canvas',     when: hasNodes, callback: clearActiveNodes },
   { family: 'store', shortcut: '-',  categories: ['nodes'], title: 'empty node cache', callback: askFirst('Clear the nodes this browser saved?', clearCachedNodes) },
   { family: 'store', shortcut: '\\', categories: ['nodes'], title: 'fresh interface',  callback: askFirst('Reset the interface and clear what this browser stored?', resetInterface) },
@@ -231,7 +259,7 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // The lens, the tool's gesture surface: named for what a press leaves.
   { family: 'interface', categories: ['this'], title: () => (isLensShown() ? 'lens hidden' : 'lens shown'), callback: () => toggleLens() },
   // Found by playing: tap, hold and swipe the handle, the lens and the nodes; the count is this browser's.
-  { family: 'interface', categories: ['this'], title: 'gestures', state: () => { const { found, total } = gestureProgress(); return `${found}/${total} found`; }, callback: teachFocalGestures },
+  { family: 'interface', categories: ['this'], title: 'gestures', state: () => { const { found, total } = gestureProgress(); return `${found}/${total} found`; }, callback: () => { teachFocalGestures(); showGestureMap(); } },
   // Keyboard only: listed, it would only close the menu it is listed in.
   { family: 'interface', shortcut: '/', categories: ['this'], title: 'shortcuts', when: () => false, callback: toggleHotkeyMenu },
 

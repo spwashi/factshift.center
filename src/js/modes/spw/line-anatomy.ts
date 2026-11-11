@@ -11,6 +11,8 @@
 // Workbench relation: harmony. The slots are read by the workbench's slot
 // reader (line-slots.ts, seed's line/); the names are the workbench's: mode,
 // definition, concept, scene, and @ as perspective.
+import { applyPins } from "./identity-pins";
+import { treeRedrawn } from "./tree-place";
 import {
   getNodeCollection,
   replaceNodeCollection,
@@ -1200,9 +1202,12 @@ export function projectLineAnatomy(line: string): number {
       node.mass = undefined;
     }
   }
+  // A pinned word holds its place in any line that says it; a line that does not gets a faint mark there (identity-pins.ts).
+  anatomy.nodes.push(...applyPins(anatomy.nodes, width, height, ANATOMY_KIND, line));
   const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
   replaceNodeCollection([...retainedNodes, ...projected]);
   replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind)), ...anatomy.links, ...echoes]);
   spwashi.regions = [...(spwashi.regions ?? []).filter(region => !region.id.startsWith("anatomy")), ...anatomy.regions];
+  treeRedrawn();
   return projected.length;
 }

@@ -1,6 +1,7 @@
 import { drag, type Selection, type BaseType } from "d3";
 import { forgetRegion, keepRegion } from "../../modes/spw/region-overrides";
 import { FLICK_PX, QUICK_MS, flickBody, isHeldBody, zoneOf, type Zone } from "../../modes/spw/body-gestures";
+import { handOn } from "../../ui/hand-on";
 import { isPinching, pinchedRecently, stageScale } from "../pinch";
 import type { FactshiftRegion } from "../../../ts/types/global";
 
@@ -161,6 +162,10 @@ export function updateRegionRects(
             .subject((event) => ({ x: event.x, y: event.y }))
             .on('start', (event, d) => {
               moved = false;
+              if (isHeldBody(d)) {
+                const touch = event.sourceEvent?.touches?.[0] ?? event.sourceEvent;
+                handOn('body', { x: touch?.clientX ?? 0, y: touch?.clientY ?? 0 }, `${d.fold?.word || '·'}{…}`, (event.sourceEvent?.target as Element | null)?.closest('g.region-group') ?? null);
+              }
               began = { at: performance.now(), x: event.x, y: event.y, box: { x: d.x, y: d.y, width: d.width, height: d.height }, zone: isHeldBody(d) ? zoneOf(d, event.x, stageScale()) : 'inside' };
             })
             .on('drag', (event, d) => {

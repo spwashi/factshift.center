@@ -22,12 +22,16 @@ import { compareWith, keptOf, onKept, perspectiveOf, referenceLine } from "./spw
 import { initSpwCompare } from "./spw-compare";
 import { isConceptMove } from "../../ui/concept-history";
 import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
+import { arrivalOf, frameOf } from "./file-subject";
+import { sayNearHandle } from "../../ui/handle-said";
+import { initTreeTrail, setTrailFile, trailLineEdited } from "../../ui/tree-trail";
 
 type Row = { line: string; from: string };
 
 const KEY = "factshift.talk";
 const LIMIT = 40;
 const QUEST = "https://spw.quest/build";
+const SITE_PARSER = "https://spwashi.com/tools/spw-parser/";
 
 let rows: Row[] = (() => {
   try {
@@ -122,18 +126,12 @@ export function loadSpwText(text: string, from: string): number {
   const expressions = topLevelExpressions(text);
   if (!expressions.length) return 0;
   for (const expression of [...expressions].reverse()) add(expression, from);
-  // The file's frame header (#>name), its tags (#:) and the files it points
-  // to (@broader: ~"./control.spw", reference = ~"./plans/index.spw") say
-  // where it sits; they are rows of the thread, not what is held first.
-  // Of the rest, the first with structure of its own (a body, a set, a
-  // binding to one) is held, else the first: a file of plain bindings opens
-  // on its first name, one with a block on its block.
-  const placing = (expression: string) => {
-    const form = formOf(expression);
-    return form.kind === "header" || form.kind === "tags" || (form.kind === "binding" && formOf(form.value).kind === "reference");
-  };
-  const content = expressions.filter(expression => !placing(expression));
-  hold(content.find(isBlockForm) ?? content[0] ?? expressions[0]);
+  // A file's rows are not equal: the canvas arrives on what the file is
+  // about, and says why (file-subject.ts).
+  const arrival = arrivalOf(expressions);
+  hold(arrival.line);
+  setTrailFile(frameOf(expressions), expressions);
+  sayNearHandle(`held · ${arrival.why}`);
   const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
   if (thread) thread.open = true;
   say(`${expressions.length} from ${from}`);
@@ -254,7 +252,7 @@ function thread(): HTMLDetailsElement | null {
   element.id = "spw-talk";
   container.append(element);
   element.addEventListener("click", (event) => {
-    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-quest], [data-load], [data-map], [data-compare], [data-clear-thread]");
+    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-quest], [data-site], [data-load], [data-map], [data-compare], [data-clear-thread]");
     if (!target) return;
     if (target.dataset.clearThread !== undefined) {
       // Clear lets the thread go but the held line, which is what the canvas shows.
@@ -281,7 +279,7 @@ function thread(): HTMLDetailsElement | null {
       element?.querySelector<HTMLInputElement>("input[type=file]")?.click();
       return;
     }
-    const row = rows[Number(target.dataset.hold ?? target.dataset.add ?? target.dataset.quest ?? target.dataset.compare)];
+    const row = rows[Number(target.dataset.hold ?? target.dataset.add ?? target.dataset.quest ?? target.dataset.site ?? target.dataset.compare)];
     if (!row) return;
     if (target.dataset.compare !== undefined) {
       // ⇆ compares the held line with this row's (it is kept to compare with); again stops.
@@ -292,6 +290,7 @@ function thread(): HTMLDetailsElement | null {
     }
     if (target.dataset.hold !== undefined) hold(row.line);
     else if (target.dataset.add !== undefined) addToHeld(row.line);
+    else if (target.dataset.site !== undefined) window.open(`${SITE_PARSER}?spw_source=${encodeURIComponent(row.line)}#literal-parser`, "_blank", "noopener");
     else window.open(`${QUEST}#spw64=${toSpw64(row.line)}`, "_blank", "noopener");
   });
   element.addEventListener("change", (event) => {
@@ -318,7 +317,7 @@ function render(): void {
       const from = row.from !== "typed" && shown[at - 1]?.row.from !== row.from ? `<span>${escape(row.from)}</span>` : "";
       const kept = keptOf(row.line);
       const compared = row.line === reference;
-      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${at + 1}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button></li>`;
+      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${at + 1}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button><button type="button" data-site="${index}" title="Read it in spwashi.com's parser" aria-label="Read on spwashi.com">⌂</button></li>`;
     }).join("")}</ol>`;
   const list = element.querySelector("ol");
   const current = list?.querySelector<HTMLElement>("li[aria-current]");
@@ -336,6 +335,7 @@ function render(): void {
 export function initSpwTalk(): void {
   if (document.querySelector("#spw-talk")) return;
   initFileMap();
+  initTreeTrail();
   initSpwCompare();
   onKept(() => render());
   onHeldLine((line, before) => {
@@ -345,6 +345,7 @@ export function initSpwTalk(): void {
     const row = rows.findIndex(each => each.line === before);
     if (!holding && line && row >= 0 && !isConceptMove(before, line) && !rows.some(each => each.line === line)) {
       rows = rows.map((each, index) => (index === row ? { ...each, line } : each));
+      trailLineEdited(before, line);
       keep();
     } else if (!holding && !rows.some(each => each.line === line)) {
       // A line the thread holds already keeps its place: the order is the one walked.

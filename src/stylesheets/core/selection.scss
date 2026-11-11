@@ -183,3 +183,16 @@ body[data-tap-mode="names"] g.node-group > g.node-label text {
   text-decoration: underline dotted;
   cursor: text;
 }
+
+// ── a word pinned across lines (identity-pins.ts) ───────────────
+// A hand's pin is a ring; a word's is a double ring, and where the held line
+// does not say the word, the mark that stands in for it is faint.
+g.node-group[data-word-pin] > g.node-shape circle {
+  stroke: rgba(245, 222, 179, 0.9);
+  stroke-width: 3px;
+  paint-order: stroke;
+  outline: 1px solid rgba(245, 222, 179, 0.35);
+  outline-offset: 2px;
+}
+g.node-group[data-absent] { opacity: .4; }
+g.node-group[data-absent] > g.node-shape circle { fill: none; stroke-dasharray: 2 3; }

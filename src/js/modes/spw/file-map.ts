@@ -4,6 +4,7 @@
 // tap on a line goes in: its anatomy is held, slots and parts and all. The
 // thread's map button comes back out and steps through the features, then
 // off (TOOLS.md, what d3 offers here).
+import { framedRegionId } from "./tree-place";
 import { group } from "d3";
 import { readLineSlots } from "./line-slots";
 import { FORM_NAMES, captionOf, formOf } from "./line-forms";
@@ -33,8 +34,6 @@ const endId = (end: unknown) => String(typeof end === "object" && end ? (end as 
 const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
 
 let shown: string[] = [];
-// The cluster the camera frames, if any: a tap on its region again comes back out.
-let framed = "";
 let feature: MapFeature | null = null;
 // The line held when the map opened, held again when it is put away.
 let returnTo = "";
@@ -73,8 +72,7 @@ function headOf(line: string): string {
 
 /** Leave the map: its nodes and its regions go, the camera comes back, and the canvas is the line's again. */
 function clearMap(): void {
-  if (framed) resetStageView();
-  framed = "";
+  if (framedRegionId()) resetStageView();
   const spwashi = ensureSpwashiInterface();
   replaceNodeCollection(getNodeCollection().filter(node => !isMapId(node.id)));
   replaceLinkCollection(spwashi.links.filter((link: FactshiftSimulationLink) => !isMapId(endId(link.source)) && !isMapId(endId(link.target))));
@@ -235,13 +233,9 @@ export function initFileMap(): void {
     const frameable = region && ((isMapRegion(region) && feature) || (/^(anatomy|world)/.test(region.id) && !(region as { empty?: boolean }).empty));
     if (region && frameable) {
       event.stopImmediatePropagation();
-      if (framed === region.id) {
-        framed = "";
-        resetStageView();
-      } else {
-        framed = region.id;
-        zoomToBox(region);
-      }
+      // A tap on the framed region again comes back out, however it came to be framed.
+      if (framedRegionId() === region.id) resetStageView();
+      else zoomToBox(region);
       return;
     }
     const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"], g.node-group[data-node-id^="world:"]');

@@ -7,6 +7,7 @@
 // short of it, or brought back, and nothing happens. The note says when the
 // canvas holds changes a refresh would lose.
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
+import { handOn } from './hand-on';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
 import { keptFrameCount, stepKeptFrames } from './hash-gestures';
@@ -114,6 +115,7 @@ function initSidePull(): void {
       pull = event.clientX <= stage.left + SIDE_BAND || event.clientX >= stage.right - SIDE_BAND;
     }
     start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title) };
+    if (!title) handOn('frame', { x: event.clientX, y: event.clientY });
     pulling = false;
     across = 0;
   }, true);

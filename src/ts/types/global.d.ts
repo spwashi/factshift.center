@@ -121,6 +121,10 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   particle?: { pair: string; q: number; depth: number }
   /** Placed by a hand: it stays where it was let go (fx, fy) until thrown or loosened */
   placed?: boolean
+  /** Held by a pin on its word (identity-pins.ts), not by a hand on this node. */
+  wordPin?: boolean
+  /** A pinned word this line does not say: a faint mark in its place. */
+  absent?: boolean
   /** Semantic kind — space-delimited classifier chain
    *  (e.g. "operator + delimiter + conceptual.open", "nominal", "phrasal") */
   kind?: string

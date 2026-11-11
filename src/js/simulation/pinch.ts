@@ -25,6 +25,7 @@ import { canEnter, enterNode } from "../modes/spw/frame-page";
 import { framedBy, upHref } from "../modes/spw/frame-address";
 import { closeRuntimeCard } from "../modes/spw/runtime-card";
 import { beginBodyPinch, bodyAt, endBodyPinch, moveBodyPinch, type BodyPinch } from "../modes/spw/body-gestures";
+import { setFramedRegion } from "../modes/spw/tree-place";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 const MIN_ZOOM = 0.35;
@@ -101,6 +102,7 @@ function zoomAround(factor: number, at: { x: number; y: number }, from = view): 
 }
 
 export function resetStageView(): void {
+  setFramedRegion("");
   view.k = 1;
   view.x = 0;
   view.y = 0;
@@ -117,7 +119,8 @@ let framing = 0;
  * when motion is reduced. The first step of fractal zoom: a file map's
  * cluster, a line's region (file-map.ts).
  */
-export function zoomToBox(target: { x: number; y: number; width: number; height: number }, pad = 24): void {
+export function zoomToBox(target: { id?: string; x: number; y: number; width: number; height: number }, pad = 24): void {
+  setFramedRegion(target.id ?? "");
   const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
   if (!size || !target.width || !target.height) return;
   const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(size.width / (target.width + pad * 2), size.height / (target.height + pad * 2))));
