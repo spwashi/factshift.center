@@ -64,7 +64,7 @@ export function showGestureMap(): void {
     card = document.body.appendChild(document.createElement("aside"));
     card.id = "gesture-map";
     card.setAttribute("aria-label", "What a hand does on a container and on the frame");
-    card.innerHTML = `<table><thead><tr><th></th><th scope="col">on a container<small>within this line</small></th><th scope="col">on the frame<small>between lines</small></th></tr></thead><tbody>${ROWS.map(([hand, body, frame]) => `<tr><th scope="row">${hand}</th><td>${body}</td><td>${frame}</td></tr>`).join("")}</tbody></table>`;
+    card.innerHTML = `<table><thead><tr><th></th><th scope="col">on a container<small>within this line</small></th><th scope="col">on the frame<small>between lines</small></th></tr></thead><tbody>${ROWS.map(([hand, body, frame]) => `<tr><th scope="row">${hand}</th><td>${body}</td><td>${frame}</td></tr>`).join("")}</tbody></table><p class="gesture-map-keys"><kbd>↑</kbd> <kbd>↓</kbd> lines · <kbd>←</kbd> <kbd>→</kbd> back and forward · <kbd>Shift</kbd> + arrows: in, out and across what a line holds</p>`;
     card.addEventListener("click", () => { card!.hidden = true; });
   }
   card.hidden = false;

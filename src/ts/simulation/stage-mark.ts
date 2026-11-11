@@ -1,0 +1,136 @@
+// Where a node with no other home rests, and where new nodes are sown. The
+// stage is a stage: it has nine marked areas, named as a stage manager names
+// them, from the actor's side, so stage right is on the reader's left and up
+// is away from the house. With a line held, the line has center stage and
+// whatever is not in it waits in the wings, in the widest free band beside or
+// below the line. A hand can move the mark; it stays where it was put.
+//
+// Places are shares of the stage, so a mark survives a phone turning.
+import type { FactshiftRegion } from '../types/global'
+
+export interface StageMark {
+  x: number
+  y: number
+  /** The mark's name, as a stage manager would say it. */
+  name: string
+}
+
+const COLUMNS = [0.2, 0.5, 0.8]
+const ROWS = [0.2, 0.5, 0.8]
+const NAMES = [
+  ['up right', 'up center', 'up left'],
+  ['right', 'center', 'left'],
+  ['down right', 'down center', 'down left'],
+]
+const KEY = 'factshift.stage-mark'
+/** The least room a band needs to count as wings. */
+const WINGS_MIN = 130
+/** The least room below the line worth waiting in. */
+const BAND_MIN = 40
+
+/** The nine marks, for a stage of this size. */
+export function stageMarks(width: number, height: number): StageMark[] {
+  return ROWS.flatMap((row, r) => COLUMNS.map((column, c) => ({ x: column * width, y: row * height, name: NAMES[r][c] })))
+}
+
+/** The nearest of the nine within `reach`, if any. */
+export function markNear(x: number, y: number, width: number, height: number, reach: number): StageMark | undefined {
+  let best: StageMark | undefined
+  let nearest = reach
+  for (const mark of stageMarks(width, height)) {
+    const away = Math.hypot(mark.x - x, mark.y - y)
+    if (away <= nearest) {
+      nearest = away
+      best = mark
+    }
+  }
+  return best
+}
+
+let moved: { x: number; y: number; name: string } | null = (() => {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY) || 'null')
+    return kept && typeof kept.x === 'number' && typeof kept.y === 'number' ? { x: kept.x, y: kept.y, name: String(kept.name ?? 'the mark') } : null
+  } catch {
+    return null
+  }
+})()
+
+const listeners = new Set<() => void>()
+export const onStageChanged = (listener: () => void): void => { listeners.add(listener) }
+export const stageChanged = (): void => listeners.forEach(listener => listener())
+
+function keep(): void {
+  try {
+    if (moved) localStorage.setItem(KEY, JSON.stringify(moved))
+    else localStorage.removeItem(KEY)
+  } catch {
+    // A private window keeps nothing. The mark holds for this visit.
+  }
+}
+
+export const markWasMoved = (): boolean => moved !== null
+
+/** Put the mark here, by a hand. */
+export function moveMark(x: number, y: number, width: number, height: number, name: string): void {
+  moved = { x: x / width, y: y / height, name }
+  keep()
+  stageChanged()
+}
+
+/** Give the mark back to the stage. */
+export function releaseMark(): void {
+  moved = null
+  keep()
+  stageChanged()
+}
+
+/** The line's own footprint: what its regions cover. */
+export function lineBox(regions: FactshiftRegion[]) {
+  const line = regions.filter(region => region.id.startsWith('anatomy') && !region.empty)
+  if (!line.length) return null
+  const left = Math.min(...line.map(region => region.x))
+  const top = Math.min(...line.map(region => region.y))
+  const right = Math.max(...line.map(region => region.x + region.width))
+  const bottom = Math.max(...line.map(region => region.y + region.height))
+  return { left, top, right, bottom }
+}
+
+/** Where the stage's loose nodes rest now. `center` is the stage's own middle, or an address's ?center=. */
+export function currentMark(regions: FactshiftRegion[], width: number, height: number, center: [number, number]): StageMark {
+  if (moved) return { x: moved.x * width, y: moved.y * height, name: moved.name }
+  const box = lineBox(regions)
+  if (!box) return { x: center[0], y: center[1], name: 'center' }
+  const right = width - box.right
+  const below = height - box.bottom
+  // Stage right is the reader's left.
+  if (Math.max(box.left, right) >= WINGS_MIN) {
+    return box.left >= right
+      ? { x: box.left / 2, y: height / 2, name: 'the wings, stage right' }
+      : { x: box.right + right / 2, y: height / 2, name: 'the wings, stage left' }
+  }
+  // A phone's line fills the stage, so what is loose waits in whatever is left below it.
+  if (below >= BAND_MIN) return { x: width / 2, y: box.bottom + below / 2, name: 'down center' }
+  return { x: center[0], y: center[1], name: 'center' }
+}
+
+/** The next of the nine after the mark, for a hand with no pointer. */
+export function nextMark(current: StageMark, width: number, height: number): StageMark {
+  const all = stageMarks(width, height)
+  const at = all.findIndex(mark => mark.name === current.name)
+  return all[(at + 1) % all.length]
+}
+
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+
+/**
+ * The nth seat of a sunflower around a point (Vogel's model of phyllotaxis):
+ * each seed turns a golden angle from the last and steps out by a square root,
+ * so a batch of any size packs evenly, no two on one point, and the next batch
+ * continues the same head.
+ */
+export function sunflowerSeat(n: number, center: { x: number; y: number }, spacing: number): { x: number; y: number } {
+  const radius = spacing * Math.sqrt(n + 0.5)
+  const turn = n * GOLDEN_ANGLE
+  return { x: center.x + radius * Math.cos(turn), y: center.y + radius * Math.sin(turn) }
+}

@@ -103,3 +103,11 @@ h1[data-expression] {
   }
   @media (pointer: coarse) { button { min-height: 44px; } }
 }
+
+#tree-trail .tree-trail-lines {
+  display: inline-flex;
+  align-items: center;
+  margin-right: .3rem;
+  padding-right: .4rem;
+  border-right: thin solid var(--standard-outline);
+}

@@ -4,6 +4,9 @@ import { framedBy, upHref } from "../modes/spw/frame-address";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { registerGestureKinds } from "./gesture-found";
 import { canStepLines, stepLines } from "./hash-gestures";
+import { stepThread, threadPlace } from "../modes/spw/spw-talk";
+
+const inThread = (): boolean => threadPlace().of >= 2;
 
 /** ← → on the corner list step through held lines, as they do on the frame. */
 function initExpressionSwipe(box: HTMLElement): void {
@@ -12,8 +15,9 @@ function initExpressionSwipe(box: HTMLElement): void {
   const map: GestureMap = {
     surface: "expressions",
     swipe: {
-      right: { name: () => (canStepLines(-1) ? "earlier line" : ""), act: () => stepLines(-1) },
-      left: { name: () => (canStepLines(1) ? "later line" : ""), act: () => stepLines(1) },
+      // One list: the thread's lines when there are any, as ↑ ↓ walk them; else the lines this browser kept.
+      right: { name: () => (inThread() ? "line above" : canStepLines(-1) ? "earlier line" : ""), act: () => (inThread() ? void stepThread(-1) : stepLines(-1)) },
+      left: { name: () => (inThread() ? "line below" : canStepLines(1) ? "later line" : ""), act: () => (inThread() ? void stepThread(1) : stepLines(1)) },
     },
   };
   attachGestures(box, map);

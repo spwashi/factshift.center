@@ -14,6 +14,8 @@ export const FORCE_INTERACTION_DEFAULTS = {
   boundingAlphaFloor: 0.12,
   gravityStrength: 0.22,
   settleAlpha: 0.02,
+  // A selection's breath: enough heat to draw in a little, and rest.
+  breathAlpha: 0.14,
   throwAlpha: 0.5,
   // While a thrown node travels home: the heat held, how near is home, and
   // how long before it stops trying.
@@ -29,4 +31,10 @@ export const FORCE_INTERACTION_DEFAULTS = {
   // Still: slower than this (px a tick), once a moment has passed.
   stillSpeed: 0.15,
   stillAfterMs: 400,
+  // After a hand has pushed the line's parts: a low, steady warmth until they
+  // stop, so they come back to the rest the line gave them and not short of it
+  // (2026-11-11: a part 6.6px off came back to 0.22px at 0.1, to 0.63px at 0.06).
+  restAlphaTarget: 0.1,
+  restStillSpeed: 0.02,
+  restMs: 3000,
 } as const

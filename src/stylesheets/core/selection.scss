@@ -196,3 +196,57 @@ g.node-group[data-word-pin] > g.node-shape circle {
 }
 g.node-group[data-absent] { opacity: .4; }
 g.node-group[data-absent] > g.node-shape circle { fill: none; stroke-dasharray: 2 3; }
+
+// ── the stage's marks (stage-marks.ts) ──────────────────────────
+// A cross of spike tape where loose nodes rest; the nine areas only while
+// something is carried; a ring where a node was set down.
+#stage-mark {
+  cursor: grab;
+  .stage-mark-hit { fill: transparent; }
+  .stage-mark-tape { stroke: rgba(245, 222, 179, 0.55); stroke-width: 3px; stroke-linecap: square; fill: none; }
+  .stage-mark-name { fill: rgba(245, 222, 179, 0.55); font: 11px monospace; pointer-events: none; }
+}
+// A still for an image model keeps the tape and leaves its name off, as the containers do (reading.ts).
+body[data-container-labels="hidden"] #stage-mark .stage-mark-name { display: none; }
+#stage-spikes {
+  pointer-events: none;
+  path { stroke: rgba(245, 222, 179, 0.3); stroke-width: 2px; fill: none; }
+  text { fill: rgba(245, 222, 179, 0.35); font: 10px monospace; }
+  [data-lit] path { stroke: var(--accent-color-main); stroke-width: 3px; }
+  [data-lit] text { fill: var(--accent-color-main); }
+}
+.set-down {
+  fill: none;
+  stroke: rgba(245, 222, 179, 0.7);
+  stroke-width: 2px;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: center;
+  // One speed out to its reach: the ring is the front the neighbours answer to (stage-marks.ts, setDown).
+  animation: set-down 420ms linear forwards;
+}
+@keyframes set-down {
+  from { transform: scale(var(--from, .15)); opacity: .8; }
+  to { transform: scale(1); opacity: 0; }
+}
+// A batch appears seed by seed, in the order it was sown.
+g.node-group[data-sown] > g.node-shape {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sown 260ms cubic-bezier(.2, 1.4, .4, 1) backwards;
+  animation-delay: calc(var(--sown, 0) * 22ms);
+}
+@keyframes sown {
+  from { transform: scale(0); }
+}
+body[data-hand="lively"] g.node-group > g.node-shape {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 150ms ease-out;
+}
+body[data-hand="lively"] g.node-group[data-dragging] > g.node-shape { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .set-down, g.node-group[data-sown] > g.node-shape { animation: none; }
+  .set-down { display: none; }
+}

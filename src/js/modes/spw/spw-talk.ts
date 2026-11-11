@@ -22,9 +22,11 @@ import { compareWith, keptOf, onKept, perspectiveOf, referenceLine } from "./spw
 import { initSpwCompare } from "./spw-compare";
 import { isConceptMove } from "../../ui/concept-history";
 import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
-import { arrivalOf, frameOf } from "./file-subject";
+import { arrivalOf, frameOf, isPlacing } from "./file-subject";
 import { sayNearHandle } from "../../ui/handle-said";
 import { initTreeTrail, setTrailFile, trailLineEdited } from "../../ui/tree-trail";
+import { initHandFeel } from "../../simulation/nodes/hand-feel";
+import { initStageMarks } from "../../ui/stage-marks";
 
 type Row = { line: string; from: string };
 
@@ -165,34 +167,57 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;",
 /** The thread in the order it is shown, newest first (a file loaded reads in its own order). */
 const shownRows = (): Row[] => [...rows].reverse();
 
-/** Where the held line stands in the thread as shown, and how many lines it holds. */
+/** The lines a step lands on: what a file says, not its frame, tags or pointers. A row held by hand stays in, so a reader on one is not lost. */
+const steppableRows = (): Row[] => {
+  const all = shownRows();
+  const content = all.filter(row => !isPlacing(row.line));
+  // A thread of only frames and pointers can still be walked.
+  return content.length ? all.filter(row => !isPlacing(row.line) || row.line === getHeldLine()) : all;
+};
+
+/** Where the held line stands among the lines a step lands on, and how many there are. */
 export function threadPosition(): { at: number; of: number } {
-  const order = shownRows();
+  const order = steppableRows();
   return { at: order.findIndex(row => row.line === getHeldLine()), of: order.length };
 }
 
 /** Hold the line above (-1) or below (1) the held one in the thread as shown; false when there is none. */
 export function stepThread(by: -1 | 1): boolean {
-  const order = shownRows();
+  const order = steppableRows();
   if (order.length < 2) return false;
   const { at } = threadPosition();
   const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : at + by;
   const row = order[next];
-  if (!row) return false;
+  if (!row) {
+    sayNearHandle(by < 0 ? "the first line" : "the last line");
+    return false;
+  }
   hold(row.line);
-  say(`line ${next + 1} of ${order.length} · ${row.line.length > 34 ? `${row.line.slice(0, 33)}…` : row.line}`);
+  saidPlace(next, order.length, row.line);
   return true;
+}
+
+/** Where a step landed, in the Spw window and beside the handle, since the window is usually closed. */
+function saidPlace(at: number, of: number, line: string): void {
+  const text = `line ${at + 1} of ${of} · ${line.length > 34 ? `${line.slice(0, 33)}…` : line}`;
+  say(text);
+  sayNearHandle(text);
+}
+
+/** Where the held line is among the lines a step lands on, for the trail and the corner box. */
+export function threadPlace(): { at: number; of: number } {
+  return threadPosition();
 }
 
 /** Step directly to the first (direction: -1) or last (direction: 1) line in the document thread. */
 export function stepThreadToEdge(direction: -1 | 1): boolean {
-  const order = shownRows();
+  const order = steppableRows();
   if (order.length < 2) return false;
   const next = direction < 0 ? 0 : order.length - 1;
   const row = order[next];
   if (!row || row.line === getHeldLine()) return false;
   hold(row.line);
-  say(`line ${next + 1} of ${order.length} · ${row.line.length > 34 ? `${row.line.slice(0, 33)}…` : row.line}`);
+  saidPlace(next, order.length, row.line);
   return true;
 }
 
@@ -222,7 +247,7 @@ function renderStepper(): void {
       if (button) stepThread(Number(button.dataset.step) as -1 | 1);
     });
   }
-  const order = shownRows();
+  const order = steppableRows();
   const { at, of } = threadPosition();
   step.hidden = of < 2;
   const count = step.querySelector<HTMLElement>("[data-role=spw-step-at]");
@@ -308,6 +333,9 @@ function render(): void {
   const held = getHeldLine();
   const reference = referenceLine();
   const shown = rows.map((row, index) => ({ row, index })).reverse();
+  // The number is the one a step says; a row a step passes over has none.
+  const steps = steppableRows();
+  const stepAt = (row: Row): string => { const place = steps.indexOf(row); return place < 0 ? "·" : String(place + 1); };
   const map = mapFeature();
   // The list keeps its scroll through a render, and then the held row is brought into view.
   const scrolled = element.querySelector("ol")?.scrollTop ?? 0;
@@ -317,7 +345,7 @@ function render(): void {
       const from = row.from !== "typed" && shown[at - 1]?.row.from !== row.from ? `<span>${escape(row.from)}</span>` : "";
       const kept = keptOf(row.line);
       const compared = row.line === reference;
-      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${at + 1}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button><button type="button" data-site="${index}" title="Read it in spwashi.com's parser" aria-label="Read on spwashi.com">⌂</button></li>`;
+      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${stepAt(row)}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button><button type="button" data-site="${index}" title="Read it in spwashi.com's parser" aria-label="Read on spwashi.com">⌂</button></li>`;
     }).join("")}</ol>`;
   const list = element.querySelector("ol");
   const current = list?.querySelector<HTMLElement>("li[aria-current]");
@@ -336,6 +364,8 @@ export function initSpwTalk(): void {
   if (document.querySelector("#spw-talk")) return;
   initFileMap();
   initTreeTrail();
+  initHandFeel();
+  initStageMarks();
   initSpwCompare();
   onKept(() => render());
   onHeldLine((line, before) => {

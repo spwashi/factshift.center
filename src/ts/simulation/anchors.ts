@@ -8,7 +8,7 @@ import type { FactshiftSimulationNode } from '../types/global'
 export function anchorForce(nodes: FactshiftSimulationNode[], alpha: number): void {
   for (const node of nodes) {
     const anchor = node.anchor
-    if (!anchor || node.fx != null) continue
+    if (!anchor || node.fx != null || node.flight) continue
     node.vx = (node.vx ?? 0) + (anchor.x - (node.x ?? 0)) * anchor.strength * alpha
     node.vy = (node.vy ?? 0) + (anchor.y - (node.y ?? 0)) * anchor.strength * alpha
   }

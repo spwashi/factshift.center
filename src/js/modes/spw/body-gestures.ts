@@ -90,6 +90,7 @@ const LAW_SAYS: Record<string, string> = {
 export const lawOf = (region: FactshiftRegion): string => LAW_SAYS[region.local?.mark ?? ""] ?? "";
 
 function frame(region: FactshiftRegion | undefined, said: string): void {
+  walkedPart = null;
   if (!region) {
     sayNearHandle(said);
     return;
@@ -116,9 +117,12 @@ const firstChild = (region: FactshiftRegion): FactshiftRegion | undefined =>
     .filter(each => pathOf(each).startsWith(`${pathOf(region)}:part`) && depthOfPath(pathOf(each)) === depthOfPath(pathOf(region)) + 1)
     .sort((a, b) => before(pathOf(a), pathOf(b)))[0];
 
+const memberPath = (node: FactshiftSimulationNode): string => String(node.id ?? "").replace(/:word$/, "");
+
+/** A body's members in the order the line says them. */
 const membersOf = (region: FactshiftRegion): FactshiftSimulationNode[] => {
   const ids = new Set(region.fold?.members ?? []);
-  return getAllNodes().filter(node => ids.has(String(node.id)));
+  return getAllNodes().filter(node => ids.has(String(node.id))).sort((a, b) => before(memberPath(a), memberPath(b)));
 };
 
 /** Which part ← → last reached in each body, by its path. */
@@ -142,26 +146,77 @@ function stepStrata(region: FactshiftRegion, by: 1 | -1): void {
   sayNearHandle(`${nameOf(region)} · ${["as written", "by its parts", "as particles"][now]}`);
 }
 
-/** Walk the tree from the framed body, or from the outermost: the keys' way to what a flick does. Returns whether it applies. */
-export function walkBodies(direction: "out" | "in" | "before" | "after"): boolean {
-  const all = bodies();
-  if (!all.length) return false;
-  const here = all.find(region => region.id === framedRegionId());
-  if (!here) {
-    if (direction === "out") return false;
-    frame(all.sort((a, b) => before(pathOf(a), pathOf(b)))[0], "in");
-    return true;
+/** Which of the framed body's members the keys are on. */
+let walkedPart: number | null = null;
+
+/** The body a member holds, if it holds one. */
+const bodyOfMember = (member: FactshiftSimulationNode | undefined): FactshiftRegion | undefined => {
+  const path = String(member?.id ?? "").replace(/:word$/, "");
+  return bodies().find(region => pathOf(region) === path);
+};
+
+function selectPart(region: FactshiftRegion, members: FactshiftSimulationNode[], at: number, said = ""): void {
+  walkedPart = at;
+  setSelection([members[at]]);
+  const more = bodyOfMember(members[at]) ? " · holds more" : "";
+  sayNearHandle(`${said ? `${said} · ` : ""}${members[at].name ?? "·"} (${at + 1} of ${members.length})${more}`);
+}
+
+/** Frame a body and stand on one of its members. */
+function standIn(region: FactshiftRegion, at: number, said: string): void {
+  const law = lawOf(region);
+  zoomToBox(region);
+  const members = membersOf(region);
+  if (!members.length) {
+    walkedPart = null;
+    return sayNearHandle(`${nameOf(region)} holds nothing`);
   }
+  selectPart(region, members, Math.max(0, Math.min(at, members.length - 1)), `${said}${law ? ` · ${law}` : ""}`);
+}
+
+/**
+ * Walk the line's tree with the keys. The place is always one member of one
+ * body: down from the whole line stands on the outermost body's first member;
+ * across steps its members, leaves and bodies alike; down on one that holds a
+ * body goes in; up comes out to the member it was. At each end it says so and
+ * the place does not change.
+ */
+export function walkBodies(direction: "out" | "in" | "before" | "after"): void {
+  const all = bodies();
+  if (!all.length) return sayNearHandle("this line holds no body");
+  const here = all.find(region => region.id === framedRegionId());
+  if (!here || walkedPart === null) {
+    if (!here) {
+      if (direction === "out") return sayNearHandle("the whole line");
+      return standIn(all.sort((a, b) => before(pathOf(a), pathOf(b)))[0], 0, "in");
+    }
+    if (direction === "out") {
+      const up = parent(here);
+      if (!up) {
+        resetStageView();
+        return sayNearHandle("the whole line");
+      }
+      return standIn(up, membersOf(up).findIndex(member => bodyOfMember(member) === here), `${nameOf(up)}`);
+    }
+    return standIn(here, 0, nameOf(here));
+  }
+  const members = membersOf(here);
   if (direction === "out") {
     const up = parent(here);
-    if (up) frame(up, "out one level");
-    else {
-      resetStageView();
-      sayNearHandle("the whole stage");
-    }
-  } else if (direction === "in") frame(firstChild(here), firstChild(here) ? "in one level" : `${nameOf(here)} holds no body`);
-  else frame(sibling(here, direction === "before" ? -1 : 1), direction === "before" ? "the body before" : "the body after");
-  return true;
+    if (up) return standIn(up, membersOf(up).findIndex(member => bodyOfMember(member) === here), `${nameOf(up)}`);
+    walkedPart = null;
+    setSelection([]);
+    resetStageView();
+    return sayNearHandle("the whole line");
+  }
+  if (direction === "in") {
+    const inner = bodyOfMember(members[walkedPart]);
+    if (inner) return standIn(inner, 0, nameOf(inner));
+    return sayNearHandle(`${members[walkedPart]?.name ?? "this part"} holds nothing further`);
+  }
+  const next = walkedPart + (direction === "before" ? -1 : 1);
+  if (next < 0 || next >= members.length) return sayNearHandle(direction === "before" ? "the first here" : "the last here");
+  return selectPart(here, members, next);
 }
 
 /** A quick flick on a body, from where it started and which way it went. */

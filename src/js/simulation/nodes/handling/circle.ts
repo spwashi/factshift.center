@@ -1,3 +1,8 @@
+import { isHandLively } from "../hand-feel";
+import { MARK_REACH, lightSpike, setDown, showSpikes } from "../../../ui/stage-marks";
+import { markNear } from "../../../../ts/simulation/stage-mark";
+import { launch } from "../../../../ts/simulation/motion";
+import { warmForSelection } from "../../../../ts/simulation/forces";
 import { identityOf, pinWord } from "../../../modes/spw/identity-pins";
 import { ensureSpwashiInterface } from "../../../spwashi/interface";
 import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
@@ -28,9 +33,9 @@ import { getSpwashiSuperpower } from "../../../spwashi/parameters";
 import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 import { cancelRuntimeCard, closeRuntimeCard, runtimeCardAfterTap } from "../../../modes/spw/runtime-card";
 import { segmentsOf } from "../../../modes/spw/line-anatomy";
-import { isNodeSelected, getSelectedNodes, toggleNodeSelection } from "../../selection";
+import { isNodeSelected, getSelectedNodes, setSelection, toggleNodeSelection } from "../../selection";
 import { deriveMass } from "../data/normalize";
-import { clearCarried, invalidateWellCache, reheatForThrow, setCarried } from "../../../../ts/simulation/forces";
+import { clearCarried, invalidateWellCache, reheatForThrow, restLine, setCarried } from "../../../../ts/simulation/forces";
 import { markGestureFound, registerGestureKinds } from "../../../ui/gesture-found";
 import { nodeLabel } from "../attr/label";
 import { NODE_VERBS, closeVerbRing, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
@@ -410,7 +415,7 @@ export function createCircleDragBehavior() {
           // Held, a node shows what holds it: the line to its home.
           showTether(node);
         }, NODE_HOLD_MS);
-        reheatSimulationForInteraction();
+        // A tap holds still: the canvas warms once the node has actually moved.
         node.x = event.x;
         node.y = event.y;
         node.ondrag = node.callbacks?.ondrag || (() => {});
@@ -427,6 +432,8 @@ export function createCircleDragBehavior() {
               dx: (n.x ?? 0) - event.x,
               dy: (n.y ?? 0) - event.y,
             }));
+          // Nearest first, so what trails strings out from the node in hand.
+          groupOffsets.sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy));
           // pin group members
           for (const { node: n } of groupOffsets) {
             n.fx = n.x;
@@ -471,6 +478,8 @@ export function createCircleDragBehavior() {
         if (!moved && Math.hypot(event.x - dragStart.x, event.y - dragStart.y) > NODE_SLOP) {
           moved = true;
           clearTimeout(holdTimer);
+          reheatSimulationForInteraction();
+          if (isHandLively()) showSpikes(true);
           dragGroup?.setAttribute('data-dragging', '');
           // A top-level part, scene or concept in hand potentiates the slots
           // its line has not filled: they show, to be dropped into.
@@ -541,19 +550,45 @@ export function createCircleDragBehavior() {
         lastDragAt = performance.now();
         if (moved) showTether(node, Math.hypot(dragVx, dragVy) >= THROW_SPEED);
 
-        // move group members in lockstep
-        for (const { node: n, dx, dy } of groupOffsets) {
+        // A lively hand leans the node into its speed, and shows the mark a release would land on.
+        if (moved && isHandLively()) {
+          const speed = Math.hypot(dragVx, dragVy);
+          const stretch = Math.min(0.2, speed / 110);
+          const turn = Math.atan2(dragVy, dragVx);
+          const body = dragGroup?.querySelector<SVGGElement>('g.node-shape');
+          if (body) body.style.transform = `rotate(${turn}rad) scale(${1 + stretch}, ${1 - stretch * 0.7}) rotate(${-turn}rad)`;
+          const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
+          lightSpike(markNear(event.x, event.y, width, height, MARK_REACH)?.name ?? '');
+        }
+
+        // The rest of the selection: in lockstep, or with a lively hand each a little behind the last.
+        const trailing = isHandLively();
+        groupOffsets.forEach(({ node: n, dx, dy }, index) => {
+          if (trailing) {
+            n.carry = { x: event.x + dx, y: event.y + dy, k: Math.max(0.14, 0.5 - index * 0.04) };
+            return;
+          }
           n.fx = event.x + dx;
           n.fy = event.y + dy;
           n.x = n.fx;
           n.y = n.fy;
-        }
+        });
       })
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
         clearTimeout(holdTimer);
         leanToward(null);
         hideTether();
         clearCarried();
+        showSpikes(false);
+        const body = dragGroup?.querySelector<SVGGElement>('g.node-shape');
+        if (body) body.style.transform = '';
+        // What was trailing arrives: a release lands the whole selection where it was going.
+        for (const { node: n } of groupOffsets) {
+          if (!n.carry) continue;
+          n.fx = n.x = n.carry.x;
+          n.fy = n.y = n.carry.y;
+          delete n.carry;
+        }
         delete document.body.dataset.lineDrag;
         dragGroup?.removeAttribute('data-dragging');
         dragGroup = null;
@@ -610,6 +645,12 @@ export function createCircleDragBehavior() {
           if (!offerTie(sources, target)) linkByDrop(sources, target);
           return;
         }
+        // Let go slowly, a node stays where it was put (and what it carried
+        // with it); thrown, it rejoins the physics and goes home (homes.ts).
+        // Shift keeps it whatever the speed. Not moved, it is as it was.
+        const rested = performance.now() - lastDragAt > REST_MS;
+        const shift = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
+        const thrown = moved && !shift && !rested && Math.hypot(dragVx, dragVy) >= THROW_SPEED;
         // Let go inside one of its expression's containers, a node of the held
         // line changes the line (anatomy-drop.ts).
         if (moved && getDragMode() === 'links' && dropIntoLine(node, { x: _event.x, y: _event.y })) {
@@ -617,19 +658,13 @@ export function createCircleDragBehavior() {
           delete node.ondrag;
           return;
         }
-        // A free node let go in a body, a scene or a concept joins the line there.
-        if (moved && getDragMode() === 'links' && dropFreeIntoLine(node, { x: _event.x, y: _event.y })) {
+        // A free node let go in a body, a scene or a concept joins the line there; one thrown across it is only passing.
+        if (moved && !thrown && getDragMode() === 'links' && dropFreeIntoLine(node, { x: _event.x, y: _event.y })) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;
         }
         if (moved) markGestureFound('node:place');
-        // Let go slowly, a node stays where it was put (and what it carried
-        // with it); thrown, it rejoins the physics and goes home (homes.ts).
-        // Shift keeps it whatever the speed. Not moved, it is as it was.
-        const rested = performance.now() - lastDragAt > REST_MS;
-        const shift = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
-        const thrown = moved && !shift && !rested && Math.hypot(dragVx, dragVy) >= THROW_SPEED;
         if (thrown) markGestureFound('node:throw');
         tickSpwashi();
         restoreSimulationAfterInteraction();
@@ -645,6 +680,7 @@ export function createCircleDragBehavior() {
             each.fy = undefined;
             each.vx = dragVx;
             each.vy = dragVy;
+            if (isHandLively()) launch(each, dragVx, dragVy);
           } else {
             each.placed = true;
             each.fx = each.x = each.fx ?? each.x;
@@ -657,7 +693,27 @@ export function createCircleDragBehavior() {
           }
           document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(each.id ?? ''))}"]`)?.toggleAttribute('data-placed', Boolean(each.placed));
         }
-        if (thrown) reheatForThrow(carried);
+        // A lively hand lands a slow release on a mark near it, unless Shift keeps it exactly here.
+        if (moved && !thrown && isHandLively()) {
+          const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
+          const landed = shift ? undefined : markNear(node.fx ?? 0, node.fy ?? 0, width, height, MARK_REACH);
+          if (landed) {
+            const dx = landed.x - (node.fx ?? 0);
+            const dy = landed.y - (node.fy ?? 0);
+            for (const each of carried) {
+              each.fx = each.x = (each.fx ?? 0) + dx;
+              each.fy = each.y = (each.fy ?? 0) + dy;
+            }
+            sayNearHandle(`set · ${landed.name}`);
+          }
+          setDown(node);
+          warmForSelection();
+        }
+        // A thrown selection is let go, or its members would gather on each other and never go home.
+        if (thrown && isHandLively() && isNodeSelected(node)) setSelection([]);
+        // Whatever the hand pushed on its way comes back to rest (forces.ts): a throw's after its trip home.
+        if (thrown) reheatForThrow(carried, restLine);
+        else if (moved) restLine();
         cacheNodes(carried);
         groupOffsets = [];
       });

@@ -195,27 +195,27 @@ export function initKeystrokes() {
       // ── arrow keys → nudge focused node or context navigation ──
       case 'ArrowRight':
         if (nudgeFocusedNode(1, 0, event.shiftKey)) { event.preventDefault(); return; }
-        if (event.shiftKey && walkBodies('after')) { event.preventDefault(); return; }
+        if (event.shiftKey) { event.preventDefault(); walkBodies('after'); return; }
+        // ← → are back and forward and only that; ↑ ↓ are the lines.
         if (canStepConcept(1)) { event.preventDefault(); stepConcept(1); return; }
-        if (stepThread(1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowRight();
         break;
       case 'ArrowLeft':
         if (nudgeFocusedNode(-1, 0, event.shiftKey)) { event.preventDefault(); return; }
-        if (event.shiftKey && walkBodies('before')) { event.preventDefault(); return; }
+        if (event.shiftKey) { event.preventDefault(); walkBodies('before'); return; }
+        // ← → are back and forward and only that; ↑ ↓ are the lines.
         if (canStepConcept(-1)) { event.preventDefault(); stepConcept(-1); return; }
-        if (stepThread(-1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowLeft();
         break;
       case 'ArrowUp':
         if (nudgeFocusedNode(0, -1, event.shiftKey)) { event.preventDefault(); return; }
-        if (event.shiftKey && walkBodies('out')) { event.preventDefault(); return; }
+        if (event.shiftKey) { event.preventDefault(); walkBodies('out'); return; }
         if (stepThread(-1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowUp();
         break;
       case 'ArrowDown':
         if (nudgeFocusedNode(0, 1, event.shiftKey)) { event.preventDefault(); return; }
-        if (event.shiftKey && walkBodies('in')) { event.preventDefault(); return; }
+        if (event.shiftKey) { event.preventDefault(); walkBodies('in'); return; }
         if (stepThread(1)) { event.preventDefault(); return; }
         spwashi.callbacks.arrowDown();
         break;

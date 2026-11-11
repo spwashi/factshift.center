@@ -16,7 +16,15 @@ export function onFramedRegion(listener: () => void): void {
   listeners.add(listener);
 }
 
+const redrawn = new Set<() => void>();
+
+/** Follow each drawing of the line, apart from a change of what is framed. */
+export function onTreeRedrawn(listener: () => void): void {
+  redrawn.add(listener);
+}
+
 /** The line was drawn again: its bodies are new, so the trail reads them again. */
 export function treeRedrawn(): void {
+  redrawn.forEach(listener => listener());
   listeners.forEach(listener => listener());
 }

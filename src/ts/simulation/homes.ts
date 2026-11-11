@@ -5,15 +5,17 @@ import type { FactshiftRegion, FactshiftSimulationNode } from '../types/global'
  * has a reason, taken in this order:
  *
  *   placed  where a hand let it go: it stays (fx, fy)
+ *   flight  thrown and still travelling: nothing pulls it yet
  *   slot    its slot in the held line (its anchor), inside its container
+ *   gather  selected with others and loose: it draws in toward them
  *   region  the middle of the innermost region it is in, by that region's pull
- *   stage   the middle of the stage: a node nothing else holds
+ *   stage   the stage's mark (stage-mark.ts): a node nothing else holds
  *
  * One reason a node, so what moves it can be said: the centering force pulls
  * only stage nodes, a region pulls only the loose nodes in it, and an anchor
  * pulls only its own part. Charge, collision and links still act on all.
  */
-export type HomeReason = 'placed' | 'slot' | 'region' | 'stage'
+export type HomeReason = 'placed' | 'flight' | 'slot' | 'gather' | 'region' | 'stage'
 
 export interface Home {
   x: number
@@ -47,11 +49,12 @@ export function homeOf(
   node: FactshiftSimulationNode,
   regions: FactshiftRegion[],
   stage: [number, number],
-  { placed = true }: { placed?: boolean } = {},
+  { placed = true, gather, stageName = 'the stage' }: { placed?: boolean; gather?: { x: number; y: number }; stageName?: string } = {},
 ): Home {
   if (placed && node.fx != null && node.fy != null) {
     return { x: node.fx, y: node.fy, reason: 'placed', label: node.placed ? 'where it was put' : 'fixed in place' }
   }
+  if (node.flight) return { x: node.x ?? 0, y: node.y ?? 0, reason: 'flight', label: 'in flight' }
   if (node.anchor) {
     const { x, y } = node.anchor
     const part = /:part(\d+)$/.exec(String(node.id ?? ''))
@@ -59,9 +62,10 @@ export function homeOf(
     const label = part ? `${where ? `${where}, ` : ''}slot ${Number(part[1]) + 1}` : where || 'its place in the line'
     return { x, y, reason: 'slot', label }
   }
+  if (gather && node.selected) return { x: gather.x, y: gather.y, reason: 'gather', label: 'with the selection' }
   const region = regionPulling(regions, node.x ?? 0, node.y ?? 0)
   if (region) {
     return { x: region.x + region.width / 2, y: region.y + region.height / 2, reason: 'region', label: regionName(region) }
   }
-  return { x: stage[0], y: stage[1], reason: 'stage', label: 'the stage' }
+  return { x: stage[0], y: stage[1], reason: 'stage', label: stageName }
 }

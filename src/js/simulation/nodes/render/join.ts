@@ -39,6 +39,8 @@ function enterNodes(enter: JoinSelection): NodeWrapperSelection {
     .attr('aria-label', nodeLabel)
     .attr('data-word-pin', d => (d.wordPin ? '' : null))
     .attr('data-absent', d => (d.absent ? '' : null))
+    .attr('data-sown', d => (d.sown === undefined ? null : ''))
+    .style('--sown', d => (d.sown === undefined ? null : String(d.sown)))
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
     .attr('data-node-form', d => d.form ?? null)

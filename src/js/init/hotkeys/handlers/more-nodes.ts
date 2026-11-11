@@ -1,4 +1,7 @@
-import {generateNodes} from "../../../simulation/nodes/data/generate";
+import {generateNodes, sownAt} from "../../../simulation/nodes/data/generate";
+import { sayNearHandle } from "../../../ui/handle-said";
+import { framedRegionId } from "../../../modes/spw/tree-place";
+import { resetStageView } from "../../../simulation/pinch";
 import {setSelection} from "../../../simulation/selection";
 import {refreshKeystrokeStates} from "../../../ui/keystroke-states";
 
@@ -8,6 +11,10 @@ import {refreshKeystrokeStates} from "../../../ui/keystroke-states";
  * canvas lets it go.
  */
 export function moreNodes() {
-  setSelection(generateNodes());
+  // A batch is sown on the open stage, so a camera framed on a body comes back out to show it.
+  if (framedRegionId()) resetStageView();
+  const nodes = generateNodes();
+  setSelection(nodes);
   refreshKeystrokeStates();
+  if (nodes.length) sayNearHandle(`sown ${nodes.length} · ${sownAt()}`);
 }

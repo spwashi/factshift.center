@@ -242,3 +242,9 @@ g.region-group[data-hand] > rect {
   th[scope="row"] { white-space: nowrap; font-weight: 400; color: var(--mainmenu-text-color); }
   small { display: block; font-weight: 400; color: var(--mainmenu-text-color); }
 }
+
+#gesture-map .gesture-map-keys {
+  margin: .5rem .5rem .1rem;
+  color: var(--mainmenu-text-color);
+  kbd { font: inherit; color: var(--accent-color-main); }
+}

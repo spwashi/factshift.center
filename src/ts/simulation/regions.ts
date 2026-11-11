@@ -12,7 +12,7 @@ export function regionForce(
     const ny = node.y ?? 0
     // A region pulls only the loose nodes in it, and only the innermost one
     // with a pull does: a part has its slot, a placed node its place (homes.ts).
-    const pulling = node.anchor || node.fx != null ? undefined : regionPulling(regions, nx, ny)
+    const pulling = node.anchor || node.fx != null || node.flight ? undefined : regionPulling(regions, nx, ny)
 
     for (let r = 0; r < regions.length; r++) {
       const region = regions[r]

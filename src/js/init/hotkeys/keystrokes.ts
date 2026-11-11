@@ -23,6 +23,9 @@ import { clearPins, identityOf, pinWord, pinnedWords, unpinWord } from "../../mo
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { sayNearHandle } from "../../ui/handle-said";
 import { showGestureMap } from "../../ui/hand-on";
+import { handWord, toggleHand } from "../../simulation/nodes/hand-feel";
+import { reheatForThrow, stageMarkNow } from "../../../ts/simulation/forces";
+import { markWasMoved, moveMark, nextMark, releaseMark } from "../../../ts/simulation/stage-mark";
 import { gestureProgress } from "../../ui/gesture-found";
 import { clearSelection, getSelectedNodes, setSelection } from "../../simulation/selection";
 import { openInSpw } from "../../ui/held-expressions";
@@ -195,6 +198,13 @@ const pinWords = (pin: boolean) => {
   redrawHeldLine();
   sayNearHandle(`${[...words].join(', ')} ${pin ? 'held here in every line that says it' : 'let go'}`);
 };
+const stepStageMark = () => {
+  const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
+  const next = nextMark(stageMarkNow(), width, height);
+  moveMark(next.x, next.y, width, height, next.name);
+  reheatForThrow(getAllNodes());
+  sayNearHandle(`the mark · ${next.name}`);
+};
 /** The names row: a word for new nodes, typed in place; kept in this browser. */
 function editNameWord(): void {
   openNameEditor({
@@ -250,6 +260,9 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
 
   // ── transport and position: potential ↔ materialized (~ ↔ *) ──
   { family: 'transport', shortcut: 'y', categories: ['this'], title: 'yoink',           when: hasNodes, callback: handleYoink },
+  // The mark where loose nodes rest, for a hand with no pointer: step it through the nine, or give it back.
+  { family: 'transport', categories: ['this'], title: 'stage mark', state: () => stageMarkNow().name, callback: stepStageMark },
+  { family: 'transport', categories: ['this'], title: 'stage mark given back', when: markWasMoved, callback: () => { releaseMark(); sayNearHandle(`the mark · ${stageMarkNow().name}`); reheatForThrow(getAllNodes()); } },
   { family: 'transport', shortcut: ',', categories: ['this'], title: 'loose positions', when: hasNodes, callback: clearFixedPositions },
   { family: 'transport', shortcut: '.', categories: ['this'], title: 'fixed positions', when: hasNodes, callback: fixPositions },
 
@@ -278,6 +291,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'forces', shortcut: 'b', categories: ['forces'], title: forceRow('boundingBox', 'bounding box'),  callback: () => toggleForce('boundingBox') },
   // Each body's own law, from its word's mark (local-forces.ts): ~soup{…} drifts, .bread{…} settles.
   { family: 'forces', categories: ['forces'], title: forceRow('local', 'body forces'), callback: () => toggleForce('local') },
+  // How a hand feels: plain or lively, kept in this browser, so the two can be compared (hand-feel.ts).
+  { family: 'forces', categories: ['forces'], title: () => (handWord() === 'lively' ? 'hand plain' : 'hand lively'), callback: () => { toggleHand(); sayNearHandle(`the hand is ${handWord()}`); } },
   // Fractal tuning: how much of its parent's strength a body inside a body keeps, alike, softer or faint (reading.ts).
   { family: 'forces', categories: ['forces'], title: () => `nested forces ${nextNestedWord()}`, callback: stepNested },
   { family: 'forces', shortcut: ';', categories: ['forces'], title: () => `velocity decay ${nextVelocityDecay()}`, callback: bonkVelocityDecay },

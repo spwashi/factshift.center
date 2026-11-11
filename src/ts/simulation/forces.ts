@@ -19,6 +19,10 @@ import { regionForce } from './regions'
 import { anchorForce } from './anchors'
 import { pullOf, relationOf } from '../../js/simulation/edges/relations'
 import { homeOf, type Home } from './homes'
+import { currentMark, stageChanged, type StageMark } from './stage-mark'
+import { carryForce, flightForce } from './motion'
+import { isHandLively } from '../../js/simulation/nodes/hand-feel'
+import { getSelectedNodes } from '../../js/simulation/selection'
 
 import type {
   FactshiftAppState,
@@ -391,14 +395,35 @@ function setChargeForce(enabled: boolean, state: FactshiftAppState): void {
 }
 
 /** The simulation's origin: the point centering pulls toward (the stage's middle unless set). */
+/** Where the stage's loose nodes rest now (stage-mark.ts). An address's ?center= names the place and wins. */
+export function stageMarkNow(): StageMark {
+  const state = getAppState()
+  const center = getCenterPosition(state)
+  if (new URLSearchParams(window.location.search).has('center')) return { x: center[0], y: center[1], name: 'center' }
+  const width = state.parameters.width ?? window.innerWidth
+  const height = state.parameters.height ?? window.innerHeight
+  return currentMark(state.regions ?? [], width, height, center)
+}
+
+/** The stage's own middle, which @ leans toward: not the mark, which is where loose nodes wait. */
 export function stageOrigin(): [number, number] {
   return getCenterPosition(getAppState())
+}
+
+/** With a lively hand and two or more chosen: the node chosen last. It holds still under the finger and the others lean toward it. */
+function gatherPoint(): FactshiftSimulationNode | undefined {
+  const selected = getSelectedNodes()
+  if (selected.length < 2 || !isHandLively()) return undefined
+  return selected[selected.length - 1]
 }
 
 /** A node's home and its reason (homes.ts), read from the live state. */
 export function homeOfNode(node: FactshiftSimulationNode, options?: { placed?: boolean }): Home {
   const state = getAppState()
-  return homeOf(node, state.regions ?? [], getCenterPosition(state), options)
+  const mark = stageMarkNow()
+  const toward = gatherPoint()
+  const gather = toward && toward !== node ? { x: toward.x ?? 0, y: toward.y ?? 0 } : undefined
+  return homeOf(node, state.regions ?? [], [mark.x, mark.y], { ...options, gather, stageName: mark.name })
 }
 
 function setCenterForce(enabled: boolean, state: FactshiftAppState, nodes: FactshiftSimulationNode[]): void {
@@ -419,7 +444,7 @@ function setCenterForce(enabled: boolean, state: FactshiftAppState, nodes: Facts
   simulation.force('center', alpha => {
     for (const node of nodes) {
       const home = homeOfNode(node)
-      if (home.reason !== 'stage') continue
+      if (home.reason !== 'stage' && home.reason !== 'gather') continue
       node.vx = (node.vx ?? 0) + (home.x - (node.x ?? 0)) * strength * alpha
       node.vy = (node.vy ?? 0) + (home.y - (node.y ?? 0)) * strength * alpha
     }
@@ -472,6 +497,11 @@ export function initializeForces(): void {
   simulation.force('gravity', alpha => gravityWellForce(nodes, alpha))
   simulation.force('spin', alpha => spinForce(nodes, alpha))
   simulation.force('anchor', alpha => anchorForce(nodes, alpha))
+  // What a hand leaves behind it: a throw's flight, and a selection trailing the node in hand (motion.ts).
+  simulation.force('motion', () => {
+    carryForce(nodes)
+    flightForce(nodes, state.parameters.width ?? window.innerWidth, state.parameters.height ?? window.innerHeight, getVelocityDecay(state))
+  })
   // Each operator moves as it reads: ground settles, ascension lifts, value is heavy (operator-physics.ts).
   simulation.force('operators', alpha => {
     const [x, y] = stageOrigin()
@@ -504,6 +534,7 @@ export function initializeForces(): void {
   }
 
   simulation.restart()
+  stageChanged()
   if (!firstLayout) {
     warmUntilHome(nodes.filter(node => node.anchor && node.fx == null), {
       alpha: FORCE_INTERACTION_DEFAULTS.reinitAlpha,
@@ -511,8 +542,53 @@ export function initializeForces(): void {
       within: FORCE_INTERACTION_DEFAULTS.reinitHomeWithin,
       ms: FORCE_INTERACTION_DEFAULTS.reinitMs,
       orStill: true,
+      then: restLine,
     })
   }
+}
+
+/** Heat goes back to the field's own only when no warming is still running. */
+function coolUnlessWarming(): void {
+  const simulation = getSimulation()
+  if (simulation.on('tick.homing') || simulation.on('tick.resting')) return
+  simulation.alphaTarget(getResolvedForceParameters().alphaTarget)
+}
+
+/**
+ * Every picture has a rest state (spw-workbench depiction-frames.spw). A home
+ * pulls in proportion to the heat, so a part a visitor pushed stops short when
+ * the heat fades, and stays a few pixels off after the visitor has gone. A low,
+ * steady warmth until the line's parts stop brings them back to the rest the
+ * line gave them: the same balance of seat and charge they left.
+ *
+ * Only when a part is still on its way: a release that disturbed nothing in
+ * the line warms nothing, since one heat is felt by every frame on the stage.
+ * A ~ body's parts are not watched: its law halves their pull, so they would
+ * hold every warm to its 3s cap (2026-11-11: warmed 3s, salt went from 9.6px
+ * short of balance to 2.1px; unwatched, it nears balance only while a sibling
+ * warms). Whether to watch them is the creator's call.
+ */
+export function restLine(): void {
+  const simulation = getSimulation()
+  const drifting = new Set((getAppState().regions ?? []).filter(region => region.local?.mark === '~').flatMap(region => region.local?.members ?? []))
+  const { restStillSpeed } = FORCE_INTERACTION_DEFAULTS
+  const moving = (node: FactshiftSimulationNode) => Boolean(node.flight) || Math.hypot(node.vx ?? 0, node.vy ?? 0) > restStillSpeed
+  const parts = (simulation.nodes() as FactshiftSimulationNode[])
+    .filter(node => node.anchor && node.fx == null && !drifting.has(String(node.id)))
+  if (!parts.some(moving)) return
+  const started = performance.now()
+  const { restAlphaTarget, restMs, stillAfterMs } = FORCE_INTERACTION_DEFAULTS
+  // Never cooler than a warming already running (a throw's trip home holds more).
+  simulation
+    .alpha(Math.max(simulation.alpha(), restAlphaTarget))
+    .alphaTarget(Math.max(simulation.alphaTarget(), restAlphaTarget))
+    .restart()
+  simulation.on('tick.resting', () => {
+    const elapsed = performance.now() - started
+    if (elapsed < restMs && (parts.some(moving) || elapsed < stillAfterMs)) return
+    simulation.on('tick.resting', null)
+    coolUnlessWarming()
+  })
 }
 
 let laidOut = false
@@ -527,7 +603,7 @@ let laidOut = false
  */
 function warmUntilHome(
   nodes: FactshiftSimulationNode[],
-  { alpha, alphaTarget, within, ms, orStill = false }: { alpha: number; alphaTarget: number; within: number; ms: number; orStill?: boolean },
+  { alpha, alphaTarget, within, ms, orStill = false, then }: { alpha: number; alphaTarget: number; within: number; ms: number; orStill?: boolean; then?: () => void },
 ): void {
   const simulation = getSimulation()
   const started = performance.now()
@@ -535,19 +611,23 @@ function warmUntilHome(
   simulation.on('tick.homing', () => {
     const elapsed = performance.now() - started
     const away = nodes.some(node => {
+      if (node.flight) return true
       const home = homeOfNode(node, { placed: false })
       if (Math.hypot(home.x - (node.x ?? 0), home.y - (node.y ?? 0)) <= within) return false
       return !(orStill && elapsed > FORCE_INTERACTION_DEFAULTS.stillAfterMs && Math.hypot(node.vx ?? 0, node.vy ?? 0) < FORCE_INTERACTION_DEFAULTS.stillSpeed)
     })
     if (away && elapsed < ms) return
     simulation.on('tick.homing', null)
-    simulation.alphaTarget(getResolvedForceParameters().alphaTarget)
+    coolUnlessWarming()
+    then?.()
   })
 }
 
 export function reheatSimulationForInteraction(): void {
   const simulation = getSimulation()
   const resolved = getResolvedForceParameters()
+  // A hand is down again: its own heat holds, and the next release asks for rest.
+  simulation.on('tick.resting', null)
   const nextAlpha = Math.max(
     simulation.alpha(),
     resolved.alpha,
@@ -560,21 +640,27 @@ export function reheatSimulationForInteraction(): void {
     .restart()
 }
 
+/** A hand let go: the field's own heat again, unless a trip home or a rest is still warming (a tap keeps them). */
 export function restoreSimulationAfterInteraction(): void {
-  const simulation = getSimulation()
-  const resolved = getResolvedForceParameters()
-
-  simulation.alphaTarget(resolved.alphaTarget)
+  coolUnlessWarming()
 }
 
-/** A thrown node goes home: warmer than a reinit, for the trip. */
-export function reheatForThrow(thrown: FactshiftSimulationNode[]): void {
+/** A thrown node goes home: warmer than a reinit, for the trip; then, if asked, the line comes to rest. */
+export function reheatForThrow(thrown: FactshiftSimulationNode[], then?: () => void): void {
   warmUntilHome(thrown, {
     alpha: FORCE_INTERACTION_DEFAULTS.throwAlpha,
     alphaTarget: FORCE_INTERACTION_DEFAULTS.throwAlphaTarget,
     within: FORCE_INTERACTION_DEFAULTS.homeWithin,
     ms: FORCE_INTERACTION_DEFAULTS.homingMs,
+    then,
   })
+}
+
+/** A selection drew in or let go: a short breath of warmth, so those it moves can move, and no more. */
+export function warmForSelection(): void {
+  if (!isHandLively()) return
+  const simulation = getSimulation()
+  simulation.alpha(Math.max(simulation.alpha(), FORCE_INTERACTION_DEFAULTS.breathAlpha)).restart()
 }
 
 export function settleSimulation(): void {

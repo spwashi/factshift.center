@@ -121,6 +121,12 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   particle?: { pair: string; q: number; depth: number }
   /** Placed by a hand: it stays where it was let go (fx, fy) until thrown or loosened */
   placed?: boolean
+  /** Its place in the batch it was sown in, for the moment it appears. */
+  sown?: number
+  /** Thrown and still travelling (motion.ts). */
+  flight?: { vx: number; vy: number }
+  /** Following the node in hand, a little behind it (motion.ts). */
+  carry?: { x: number; y: number; k: number }
   /** Held by a pin on its word (identity-pins.ts), not by a hand on this node. */
   wordPin?: boolean
   /** A pinned word this line does not say: a faint mark in its place. */

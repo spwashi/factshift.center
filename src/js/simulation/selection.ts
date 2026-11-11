@@ -4,6 +4,7 @@ import { replaceSpwashiSelectedNodes } from "../spwashi/editor-state";
 import {
   reheatSimulationForInteraction,
   restoreSimulationAfterInteraction,
+  warmForSelection,
 } from "./forces";
 import { selectNodesInRect } from "./nodes/data/selectors/multiple";
 import { getNodeCollection } from "./nodes/management/collection";
@@ -42,7 +43,9 @@ export function onSelectionChange(listener: (nodes: FactshiftSimulationNode[]) =
 }
 
 function replaceSelection(nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
+  const changed = nodes.length !== selectionState.nodes.length || nodes.some((node, index) => node !== selectionState.nodes[index]);
   selectionState.nodes = nodes;
+  if (changed && !selectionState.dragging) warmForSelection();
   replaceSpwashiSelectedNodes([...nodes]);
   renderSpwSelectionContext(nodes);
   for (const listener of selectionListeners) listener(nodes);
@@ -275,8 +278,9 @@ export function endGroupDrag(e?: MouseEvent): void {
   restoreSimulationAfterInteraction();
 
   if (!e?.shiftKey) {
-    // release and apply momentum
+    // Release and apply momentum; a node a hand or a word's pin placed keeps its place, moved with the group.
     for (const node of selectionState.nodes) {
+      if (node.placed || node.wordPin) continue;
       node.fx = undefined;
       node.fy = undefined;
       node.vx = groupDragVx;
