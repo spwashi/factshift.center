@@ -4,18 +4,58 @@ import { framedBy, upHref } from "../modes/spw/frame-address";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { registerGestureKinds } from "./gesture-found";
 import { canStepLines, stepLines } from "./hash-gestures";
-import { stepThread, threadPlace } from "../modes/spw/spw-talk";
+import { openSpwTreePath, stepThread, threadPlace } from "../modes/spw/spw-talk";
+import { summarize } from "../modes/spw/line-summary";
+import {
+  classifySpwInput,
+  getCurrentSpwDir,
+  getCurrentSpwPath,
+  listSpwChildren,
+  onSpwTree,
+  parentDirOf,
+  setCurrentSpwPath,
+} from "../modes/spw/spw-tree";
+import { isStageMoved, onStageView, resetStageView, stageScale } from "../simulation/pinch";
+import { formatScaleCue } from "./scale-cue";
+import { sayNearHandle } from "./handle-said";
 
 const inThread = (): boolean => threadPlace().of >= 2;
 
-/** ← → on the corner list step through held lines, as they do on the frame. */
+let lastLines: string[] = [];
+let drawerOpen = false;
+let wired = false;
+
+function ensureWired(): void {
+  if (wired) return;
+  wired = true;
+  onSpwTree(() => {
+    if (drawerOpen || lastLines.length || framedBy()) showHeldExpressions(lastLines);
+  });
+  onStageView(() => updateScaleChip());
+}
+
+function updateScaleChip(): void {
+  const chip = document.querySelector<HTMLButtonElement>("#held-expressions .held-scale-chip");
+  if (!chip) return;
+  const k = stageScale();
+  const moved = isStageMoved();
+  const cue = formatScaleCue({
+    plane: 'stage',
+    label: moved ? undefined : 'home',
+    scale: k,
+  });
+  chip.textContent = moved ? cue.text : `.stage · ×1.00`;
+  chip.title = moved ? "Reset camera scale to ×1.00" : "Toggle Spw planes drawer";
+  chip.toggleAttribute("data-moved", moved);
+}
+
+/** ← → on the corner instrument step through held lines, as they do on the frame. */
 function initExpressionSwipe(box: HTMLElement): void {
   if (box.dataset.gestures) return;
   box.dataset.gestures = "";
   const map: GestureMap = {
     surface: "expressions",
     swipe: {
-      // One list: the thread's lines when there are any, as ↑ ↓ walk them; else the lines this browser kept.
       right: { name: () => (inThread() ? "line above" : canStepLines(-1) ? "earlier line" : ""), act: () => (inThread() ? void stepThread(-1) : stepLines(-1)) },
       left: { name: () => (inThread() ? "line below" : canStepLines(1) ? "later line" : ""), act: () => (inThread() ? void stepThread(1) : stepLines(1)) },
     },
@@ -37,45 +77,225 @@ export function openInSpw(line: string): void {
   }, 50);
 }
 
+function makeButton(className: string, text: string, title: string, onClick: () => void): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = className;
+  btn.textContent = text;
+  btn.title = title;
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
 /**
- * The expressions held on the canvas, listed in the corner opposite [...].
- * The box is hidden until a line is held, so the first view is factshift.com's.
- * Choosing an expression opens Spw mode with it in the editor, to rework. On
- * a page entered from a node (frame-page.ts), the parent line comes first,
- * marked ↑: choosing it goes back up, to the parent as it was last saved.
+ * Bottom-right Spw instrument: separates the three cognitive planes cleanly:
+ *   1. Plane Bar: `^parent` / `^dir` · `@stage ×scale` · collapsible drawer toggle
+ *   2. Active Specimen: fractal `summarize()` + inline `‹ at/of ›` thread stepper + explicit `@edit`
+ *   3. Expandable Drawer: `#tree-trail` (frame/bodies), `.spw` directory/crawler tree, and `~"..."` links.
  */
 export function showHeldExpressions(lines: string[]): void {
+  lastLines = [...lines];
+  ensureWired();
+
   const box = document.getElementById("held-expressions");
-  const list = box?.querySelector("ol");
-  if (!box || !list) return;
+  if (!box) return;
   initExpressionSwipe(box);
+
   const up = upHref();
-  const parent = framedBy()?.parent.get("spw") ?? "";
-  const upItem = up ? (() => {
-    const item = document.createElement("li");
-    const link = document.createElement("a");
+  const hasVisibleContext = lines.length > 0 || Boolean(up) || drawerOpen || isStageMoved();
+  box.hidden = !hasVisibleContext;
+  box.toggleAttribute("data-expanded", drawerOpen);
+  if (box.hidden) return;
+
+  // Preserve `#tree-trail` across re-renders so tree-trail.ts keeps its live node.
+  const existingTrail = box.querySelector<HTMLElement>("#tree-trail") ?? (() => {
+    const nav = document.createElement("nav");
+    nav.id = "tree-trail";
+    nav.setAttribute("aria-label", "Where you are in this line");
+    nav.hidden = true;
+    return nav;
+  })();
+
+  // 1. Plane Bar
+  const planeBar = document.createElement("div");
+  planeBar.className = "held-plane-bar";
+
+  if (up) {
+    const parent = framedBy() || "root";
+    const back = document.createElement("a");
+    back.href = up;
+    back.dataset.up = "";
+    back.textContent = `^ ${parent}`;
+    back.title = `Back to ${parent}`;
+    planeBar.append(back);
+  } else {
+    const dir = getCurrentSpwDir();
+    const shortDir = dir === "/" ? "/.spw" : dir.split("/").slice(-2).join("/");
+    planeBar.append(
+      makeButton("held-dir-chip", `^ ${shortDir}`, `Browse ${dir} in Spw tree drawer`, () => {
+        drawerOpen = !drawerOpen;
+        showHeldExpressions(lastLines);
+      }),
+    );
+  }
+
+  const moved = isStageMoved();
+  const scaleLabel = moved ? formatScaleCue({ plane: 'stage', scale: stageScale() }).text : `.stage · ×1.00`;
+  const scaleChip = makeButton("held-scale-chip", scaleLabel, moved ? "Reset camera scale" : "Toggle Spw planes drawer", () => {
+    if (isStageMoved()) {
+      resetStageView();
+      sayNearHandle(".stage · ×1.00");
+    } else {
+      drawerOpen = !drawerOpen;
+      showHeldExpressions(lastLines);
+    }
+  });
+  scaleChip.toggleAttribute("data-moved", moved);
+  planeBar.append(scaleChip);
+
+  const primaryLine = lines[0] ?? "";
+  const inspected = primaryLine ? classifySpwInput(primaryLine, getCurrentSpwPath()) : null;
+  const children = listSpwChildren(getCurrentSpwDir());
+  const toggleBadge = inspected && inspected.references.length > 0
+    ? `~${inspected.references.length}`
+    : `${children.length}n`;
+  const drawerToggle = makeButton(
+    "held-drawer-toggle",
+    drawerOpen ? `▾ ${toggleBadge}` : `▸ ${toggleBadge}`,
+    drawerOpen ? "Collapse frame & .spw tree planes" : "Expand frame, .spw tree, and ~refs",
+    () => {
+      drawerOpen = !drawerOpen;
+      showHeldExpressions(lastLines);
+    },
+  );
+  drawerToggle.setAttribute("aria-expanded", String(drawerOpen));
+  planeBar.append(drawerToggle);
+
+  // 2. Primary Specimen Row
+  const specimenRow = document.createElement("div");
+  specimenRow.className = "held-specimen-row";
+  specimenRow.hidden = lines.length === 0;
+
+  if (primaryLine) {
+    const specText = summarize(primaryLine, 34);
+    const lineBtn = makeButton("held-specimen-line", "", primaryLine, () => {
+      if (isStageMoved()) {
+        resetStageView();
+        sayNearHandle(".stage · ×1.00");
+      } else {
+        drawerOpen = !drawerOpen;
+        showHeldExpressions(lastLines);
+      }
+    });
     const code = document.createElement("code");
-    link.href = up;
-    link.dataset.up = "";
-    link.title = parent;
-    link.setAttribute("aria-label", parent);
-    code.textContent = `↑ ${parent}`;
-    link.append(code);
-    item.append(link);
-    return item;
-  })() : null;
-  list.replaceChildren(...(upItem ? [upItem] : []), ...lines.map((line) => {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    const code = document.createElement("code");
-    button.type = "button";
-    button.title = line;
-    button.setAttribute("aria-label", line);
-    code.textContent = line;
-    button.append(code);
-    button.addEventListener("click", () => openInSpw(line));
-    item.append(button);
-    return item;
-  }));
-  box.hidden = lines.length === 0 && !upItem;
+    code.textContent = specText;
+    lineBtn.append(code);
+    specimenRow.append(lineBtn);
+
+    const { at, of } = threadPlace();
+    if (of >= 2) {
+      const nav = document.createElement("span");
+      nav.className = "held-thread-nav";
+      const prevBtn = makeButton("held-step-btn", "‹", "Previous line in thread", () => void stepThread(-1));
+      const count = document.createElement("span");
+      count.className = "held-thread-count";
+      count.textContent = at < 0 ? `–/${of}` : `${at + 1}/${of}`;
+      const nextBtn = makeButton("held-step-btn", "›", "Next line in thread", () => void stepThread(1));
+      nav.append(prevBtn, count, nextBtn);
+      specimenRow.append(nav);
+    }
+
+    specimenRow.append(
+      makeButton("held-edit-btn", "@edit", "Open expression in Spw prompt", () => openInSpw(primaryLine)),
+    );
+  }
+
+  // 3. Collapsible Drawer (Frame Trail · .spw Tree · ~Refs · Extra Lines)
+  const drawer = document.createElement("div");
+  drawer.className = "held-drawer";
+  drawer.hidden = !drawerOpen;
+  drawer.append(existingTrail);
+
+  if (drawerOpen) {
+    // .spw Directory & Memory Tree
+    const treeSection = document.createElement("section");
+    treeSection.className = "held-spw-tree";
+    const curDir = getCurrentSpwDir();
+    const curFile = getCurrentSpwPath();
+
+    const treeHeader = document.createElement("div");
+    treeHeader.className = "held-section-head";
+    const dirLabel = document.createElement("span");
+    dirLabel.textContent = `^tree · ${curDir}`;
+    treeHeader.append(dirLabel);
+    if (curDir !== "/") {
+      const upDir = parentDirOf(curDir);
+      treeHeader.append(
+        makeButton("held-mini-chip", "..", `Go up to ${upDir}`, () => {
+          setCurrentSpwPath(upDir);
+        }),
+      );
+    }
+    treeSection.append(treeHeader);
+
+    const treeList = document.createElement("div");
+    treeList.className = "held-chip-list";
+    for (const node of children.slice(0, 12)) {
+      const isDir = node.kind === "dir";
+      const isStub = node.kind === "file" && !node.source.trim();
+      const label = isDir ? `${node.name}/` : isStub ? `~${node.name}` : node.name;
+      const chip = makeButton(
+        "held-tree-chip",
+        label,
+        isDir ? `Open directory ${node.path}` : isStub ? `Crawl or inspect ${node.path}` : `Load ${node.path}`,
+        () => {
+          void openSpwTreePath(node.path);
+        },
+      );
+      chip.toggleAttribute("data-current", node.path === curFile);
+      chip.toggleAttribute("data-dir", isDir);
+      chip.toggleAttribute("data-stub", isStub);
+      treeList.append(chip);
+    }
+    treeSection.append(treeList);
+    drawer.append(treeSection);
+
+    // Outgoing ~"..." references from active held expression
+    if (inspected && inspected.references.length > 0) {
+      const refsSection = document.createElement("section");
+      refsSection.className = "held-refs-row";
+      const refsHead = document.createElement("div");
+      refsHead.className = "held-section-head";
+      refsHead.textContent = `~refs (${inspected.references.length})`;
+      refsSection.append(refsHead);
+
+      const refsList = document.createElement("div");
+      refsList.className = "held-chip-list";
+      for (const ref of inspected.references.slice(0, 8)) {
+        const display = ref.alias ? `@${ref.alias} → ${ref.rawPath}` : `~"${ref.rawPath}"`;
+        refsList.append(
+          makeButton("held-ref-chip", display, `Expand ${ref.resolvedPath} into local Spw memory`, () => {
+            void openSpwTreePath(ref.resolvedPath);
+          }),
+        );
+      }
+      refsSection.append(refsList);
+      drawer.append(refsSection);
+    }
+
+    // Extra held lines if multiple pinned
+    const extraList = document.createElement("ol");
+    extraList.className = "held-extra-lines";
+    extraList.hidden = lines.length <= 1;
+    for (const line of lines.slice(1)) {
+      const item = document.createElement("li");
+      item.append(
+        makeButton("held-extra-btn", summarize(line, 30), `Edit: ${line}`, () => openInSpw(line)),
+      );
+      extraList.append(item);
+    }
+    drawer.append(extraList);
+  }
+
+  box.replaceChildren(drawer, specimenRow, planeBar);
 }

@@ -27,6 +27,15 @@ import { sayNearHandle } from "../../ui/handle-said";
 import { initTreeTrail, setTrailFile, trailLineEdited } from "../../ui/tree-trail";
 import { initHandFeel } from "../../simulation/nodes/hand-feel";
 import { initStageMarks } from "../../ui/stage-marks";
+import { recordActivation } from "../../ui/activation-trail";
+import {
+  crawlSpwPath,
+  getSpwNode,
+  ingestSpwDocument,
+  setCurrentSpwPath,
+  stripSpwInlineComment,
+  suggestPastedSpwPath,
+} from "./spw-tree";
 
 type Row = { line: string; from: string };
 
@@ -82,7 +91,7 @@ export function topLevelExpressions(text: string): string[] {
   const open: string[] = [];
   let current = "";
   for (const raw of text.split("\n")) {
-    const line = raw.trim();
+    const line = stripSpwInlineComment(raw).trim();
     if (!line || line.startsWith("//") || /^#(\s|$)/.test(line)) continue;
     if (!current) current = line;
     else {
@@ -124,10 +133,21 @@ function hold(line: string): void {
 }
 
 /** Load a .spw text: every top-level expression becomes a row, and the first is held. */
-export function loadSpwText(text: string, from: string): number {
+export function loadSpwText(text: string, from: string, opts: { ingest?: boolean } = {}): number {
   const expressions = topLevelExpressions(text);
   if (!expressions.length) return 0;
   for (const expression of [...expressions].reverse()) add(expression, from);
+  if (opts.ingest !== false) {
+    const targetPath = from.startsWith('/') ? from : suggestPastedSpwPath(text);
+    ingestSpwDocument(targetPath, text, from === 'pasted' ? 'pasted' : 'crawled');
+  }
+  recordActivation({
+    kind: 'script',
+    id: `script:${from}`,
+    family: 'spw',
+    label: `${from} (${expressions.length})`,
+    spw: `~load[${from}] · ${expressions.length}`,
+  });
   // A file's rows are not equal: the canvas arrives on what the file is
   // about, and says why (file-subject.ts).
   const arrival = arrivalOf(expressions);
@@ -138,6 +158,23 @@ export function loadSpwText(text: string, from: string): number {
   if (thread) thread.open = true;
   say(`${expressions.length} from ${from}`);
   return expressions.length;
+}
+
+/** Open a `.spw` directory or file/ref in local tree memory, crawling remote links when empty. */
+export async function openSpwTreePath(pathOrRef: string): Promise<void> {
+  const existing = getSpwNode(pathOrRef);
+  if (existing?.kind === 'dir') {
+    setCurrentSpwPath(existing.path);
+    sayNearHandle(`^dir ${existing.path}`);
+    return;
+  }
+  const result = await crawlSpwPath(pathOrRef);
+  if (result.node.source.trim()) {
+    const count = loadSpwText(result.node.source, result.node.path, { ingest: false });
+    sayNearHandle(count > 0 ? result.message : `opened ${result.node.name}`);
+  } else {
+    sayNearHandle(result.message);
+  }
 }
 
 function say(text: string): void {
@@ -220,6 +257,20 @@ function saidPlace(at: number, of: number, line: string): void {
 /** Where the held line is among the lines a step lands on, for the trail and the corner box. */
 export function threadPlace(): { at: number; of: number } {
   return threadPosition();
+}
+
+export function threadLines(): Array<{ line: string; from: string; active: boolean }> {
+  const held = getHeldLine();
+  return steppableRows().map(row => ({ line: row.line, from: row.from, active: row.line === held }));
+}
+
+export function holdThreadIndex(index: number): boolean {
+  const order = steppableRows();
+  const row = order[index];
+  if (!row) return false;
+  hold(row.line);
+  saidPlace(index, order.length, row.line);
+  return true;
 }
 
 /** Step directly to the first (direction: -1) or last (direction: 1) line in the document thread. */

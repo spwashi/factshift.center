@@ -22,15 +22,29 @@ import {
 } from './frame-context';
 import {
   collapseOpenHotkeyRow,
+  focusHotkeyRow,
   hotkeyContextInfo,
+  hotkeyFamilyMembers,
   stepHotkeyMenuFocus,
+  triggerHotkeyOption,
   turnHotkeyContextRow,
 } from './hotkey-buttons';
+import {
+  resolveEdgeScrub,
+  scrubIndexForDelta,
+  type EdgeScrubSnapshot,
+  type ScrubPlan,
+  type ScrubSide,
+  type ScrubStop,
+} from './edge-scrub';
+import { getActivationSnapshot } from './activation-trail';
 import { getLastTool, syncFocalActions } from './focal-actions';
 import { sayNearHandle } from './handle-said';
 import { refreshKeystrokeStates } from './keystroke-states';
 import { setDocumentMode } from '../modes';
+import { getDocumentDataIndex } from '../modes/dataindex/util';
 import { getSpwashiModeOrder } from '../spwashi/navigation';
+import { ensureSpwashiInterface } from '../spwashi/interface';
 import { isSpwashiMinimalismEnabled } from '../spwashi/ui';
 import {
   HOTKEY_OPTION,
@@ -51,8 +65,10 @@ import { withNeighbors } from '../simulation/selection-grow';
 import { isStageMoved, resetStageView, zoomToBox } from '../simulation/pinch';
 import { canEnter, enterNode, frameParentName } from '../modes/spw/frame-page';
 import { framedBy } from '../modes/spw/frame-address';
-import { canStepThread, stepThread, threadPlace } from '../modes/spw/spw-talk';
+import { canStepThread, holdThreadIndex, openSpwTreePath, stepThread, threadLines, threadPlace } from '../modes/spw/spw-talk';
+import { getCurrentSpwDir, getCurrentSpwPath, listSpwChildren } from '../modes/spw/spw-tree';
 import { framedBodyState, walkBodies } from '../modes/spw/body-gestures';
+import { framedRegionId } from '../modes/spw/tree-place';
 import type { FactshiftSimulationNode } from '../../ts/types/global';
 
 const PULL = 96;
@@ -364,21 +380,294 @@ function show(
   note.toggleAttribute('data-armed', armed);
 }
 
+const SCRUB_STEP_PX = 32;
+let scrubRail: HTMLElement | null = null;
+
+function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
+  const activeMenu = currentActiveMenu();
+  const openMode = document.body.dataset.mode || '';
+  const modeOrder = getSpwashiModeOrder();
+  const activation = getActivationSnapshot();
+
+  const hotkeyRows = activeMenu === 'hotkey'
+    ? Array.from(document.querySelectorAll<HTMLElement>('#keystroke-options li[data-row]')).map(li => {
+        const family = li.dataset.row || '';
+        const verbBtn = li.querySelector<HTMLElement>('button[data-part="verb"]');
+        const spwTag = verbBtn?.querySelector<HTMLElement>('.keystroke-spw')?.textContent?.trim();
+        const isActive = Boolean(
+          li.hasAttribute('data-open') ||
+          li.contains(document.activeElement) ||
+          (activation.lastFamily && activation.lastFamily === family),
+        );
+        return { family, label: family, spw: spwTag, active: isActive };
+      })
+    : undefined;
+
+  const hotkeyInfo = activeMenu === 'hotkey' ? hotkeyContextInfo() : undefined;
+  const activeHotkeyFamily = hotkeyInfo?.rowName || activation.lastFamily || '';
+  const activeHotkeyMembers = activeHotkeyFamily ? hotkeyFamilyMembers(activeHotkeyFamily) : undefined;
+  const lastFamilyMembers = activation.lastFamily ? hotkeyFamilyMembers(activation.lastFamily) : undefined;
+
+  const openModeControls = openMode
+    ? Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-mode-panel="${CSS.escape(openMode)}"] button`))
+        .filter(btn => !btn.dataset.dataindex && btn.offsetParent !== null)
+        .slice(0, 12)
+        .map(btn => {
+          const id = btn.id || btn.dataset.colorAct || (btn.textContent || '').trim().slice(0, 20);
+          const label = (btn.getAttribute('aria-label') || btn.textContent || id).trim().replace(/\s+/g, ' ');
+          return {
+            id,
+            label,
+            spw: `@${openMode} · !${id}`,
+            active: activation.lastControlId === `${openMode}:${id}`,
+          };
+        })
+    : undefined;
+
+  const currentColor = getDocumentDataIndex();
+  const swatches = Array.from(document.querySelectorAll<HTMLButtonElement>('#colors button[data-dataindex]'))
+    .map(btn => {
+      const color = Number.parseInt(String(btn.dataset.dataindex ?? '').split('-').reverse()[0] ?? '', 10);
+      const count = Number.parseInt(btn.dataset.count ?? btn.textContent ?? '0', 10) || 0;
+      return Number.isNaN(color) ? null : { color, count, active: color === currentColor };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const docThread = threadLines().slice(0, 12).map((row, index) => ({
+    index,
+    label: row.line,
+    active: row.active,
+  }));
+
+  const currentRegionId = framedRegionId();
+  const bodyRegions = (ensureSpwashiInterface().regions ?? [])
+    .filter(r => r.id.startsWith('anatomy:') && (r.fold?.word || r.title))
+    .slice(0, 12)
+    .map(r => ({
+      id: r.id,
+      label: String(r.fold?.word || r.title),
+      active: r.id === currentRegionId,
+    }));
+
+  const currentSpwFile = getCurrentSpwPath();
+  const spwTreeItems = listSpwChildren(getCurrentSpwDir()).slice(0, 10).map(item => ({
+    path: item.path,
+    label: item.name,
+    kind: item.kind,
+    active: item.path === currentSpwFile,
+  }));
+
+  const selected = getSelectedNodes();
+  const selectedLabels = selected.slice(0, 12).map(n => nodeLabel(n));
+
+  return {
+    activeMenu,
+    openMode,
+    modeOrder,
+    hotkeyRows,
+    activeHotkeyFamily,
+    activeHotkeyMembers,
+    openModeControls,
+    swatches,
+    activeSwatch: currentColor,
+    lastSwatch: activation.lastSwatch,
+    lastFamily: activation.lastFamily,
+    lastFamilyMembers,
+    lastMode: activation.lastMode,
+    lastControlId: activation.lastControlId,
+    recentActivations: activation.recentActivations,
+    docThread,
+    bodyRegions,
+    spwTreeItems,
+    selectedLabels,
+    selectedCount: selected.length,
+    canConceptBack: canStepConcept(-1),
+    canConceptForward: canStepConcept(1),
+    conceptBackLabel: conceptStepName(-1),
+    conceptForwardLabel: conceptStepName(1),
+  };
+}
+
+function renderScrubRail(plan: ScrubPlan | null, targetIndex: number, pointerY = 0): void {
+  if (!plan || plan.stops.length === 0) {
+    if (scrubRail) {
+      delete scrubRail.dataset.shown;
+      delete scrubRail.dataset.armed;
+    }
+    return;
+  }
+  if (!scrubRail?.isConnected) {
+    scrubRail = document.body.appendChild(document.createElement('aside'));
+    scrubRail.id = 'frame-scrub';
+    scrubRail.setAttribute('aria-hidden', 'true');
+  }
+  scrubRail.dataset.side = plan.side;
+  scrubRail.dataset.shown = '';
+  const armed = targetIndex >= 0 && Boolean(plan.stops[targetIndex]);
+  scrubRail.toggleAttribute('data-armed', armed);
+  scrubRail.style.setProperty('--scrub-y', `${Math.round(Math.max(88, Math.min(window.innerHeight - 120, pointerY || window.innerHeight * 0.5)))}px`);
+
+  const focus = armed ? targetIndex : plan.anchorIndex;
+  const maxShown = 7;
+  const half = Math.floor(maxShown / 2);
+  let startIdx = Math.max(0, focus - half);
+  let endIdx = Math.min(plan.stops.length, startIdx + maxShown);
+  if (endIdx - startIdx < maxShown) startIdx = Math.max(0, endIdx - maxShown);
+
+  scrubRail.replaceChildren();
+  const head = scrubRail.appendChild(document.createElement('div'));
+  head.className = 'frame-scrub-head';
+  const planeEl = head.appendChild(document.createElement('span'));
+  planeEl.className = 'frame-scrub-plane';
+  planeEl.textContent = plan.plane;
+  const countEl = head.appendChild(document.createElement('span'));
+  countEl.className = 'frame-scrub-count';
+  countEl.textContent = armed ? `${targetIndex + 1}/${plan.stops.length}` : 'cancel · return';
+
+  const list = scrubRail.appendChild(document.createElement('ol'));
+  list.className = 'frame-scrub-stops';
+  for (let i = startIdx; i < endIdx; i += 1) {
+    const stop = plan.stops[i];
+    const item = list.appendChild(document.createElement('li'));
+    if (i === targetIndex) item.setAttribute('data-active', '');
+    if (stop.current) item.setAttribute('data-current', '');
+    const spw = item.appendChild(document.createElement('code'));
+    spw.textContent = stop.spw;
+    const label = item.appendChild(document.createElement('span'));
+    label.textContent = stop.label;
+    if (stop.badge) {
+      const badge = item.appendChild(document.createElement('em'));
+      badge.textContent = stop.badge;
+    }
+  }
+}
+
+function executeScrubStop(stop: ScrubStop): void {
+  const { action } = stop;
+  switch (action.kind) {
+    case 'select-hotkey-row':
+      if (focusHotkeyRow(action.family)) sayNearHandle(`[${action.family}]`);
+      return;
+    case 'select-hotkey-verb':
+      if (triggerHotkeyOption(action.family, action.key)) sayNearHandle(`${stop.spw} · ${stop.label}`);
+      return;
+    case 'select-mode':
+      setDocumentMode(action.mode, false, true);
+      sayNearHandle(`^mode @${action.mode}`);
+      return;
+    case 'select-swatch': {
+      const btn = document.querySelector<HTMLButtonElement>(`#colors button[data-dataindex$="-${action.color}"]`)
+        ?? document.querySelector<HTMLButtonElement>(`#colors button[data-dataindex="${action.color}"]`);
+      if (btn) {
+        btn.click();
+        sayNearHandle(`@color[${action.color}]`);
+      }
+      return;
+    }
+    case 'focus-control': {
+      const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${CSS.escape(action.mode)}"]`);
+      const targetBtn = panel
+        ? Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).find(
+            b => b.id === action.controlId || b.dataset.colorAct === action.controlId || b.textContent?.trim().startsWith(action.controlId),
+          )
+        : null;
+      if (targetBtn) {
+        targetBtn.click();
+        sayNearHandle(stop.spw);
+      }
+      return;
+    }
+    case 'activate-entry': {
+      const entry = action.entry;
+      if (entry.kind === 'hotkey') {
+        const [family, ...rest] = entry.id.split(':');
+        if (family && rest.length) {
+          if (triggerHotkeyOption(family, rest.join(':'))) sayNearHandle(entry.spw);
+          return;
+        }
+      }
+      if (entry.kind === 'mode') {
+        setDocumentMode(entry.id, false, true);
+        sayNearHandle(entry.spw);
+        return;
+      }
+      if (entry.kind === 'swatch') {
+        const color = Number.parseInt(entry.id.replace(/^\D+/, ''), 10);
+        const btn = document.querySelector<HTMLButtonElement>(`#colors button[data-dataindex$="-${color}"]`);
+        if (btn) {
+          btn.click();
+          sayNearHandle(entry.spw);
+          return;
+        }
+      }
+      if (entry.kind === 'control') {
+        const [mode, ...rest] = entry.id.split(':');
+        const ctrlId = rest.join(':');
+        const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${CSS.escape(mode)}"]`);
+        const btn = panel?.querySelector<HTMLButtonElement>(`#${CSS.escape(ctrlId)}`)
+          ?? (panel ? Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).find(b => b.dataset.colorAct === ctrlId || b.textContent?.trim().startsWith(ctrlId)) : null);
+        if (btn) {
+          btn.click();
+          sayNearHandle(entry.spw);
+          return;
+        }
+      }
+      setDocumentMode('spw', false, true);
+      sayNearHandle(entry.spw);
+      return;
+    }
+    case 'jump-thread':
+      holdThreadIndex(action.index);
+      return;
+    case 'jump-body': {
+      const region = (ensureSpwashiInterface().regions ?? []).find(r => r.id === action.regionId);
+      if (region) {
+        zoomToBox(region, 40);
+        sayNearHandle(`{${region.fold?.word || region.title || stop.label}}`);
+      }
+      return;
+    }
+    case 'open-spw-node':
+      void openSpwTreePath(action.path);
+      return;
+    case 'cycle-selection': {
+      const selected = getSelectedNodes();
+      const node = selected[action.index];
+      if (node) {
+        fitSelectedNodes([node]);
+        sayNearHandle(`@sel[${action.index}] · ${nodeLabel(node)}`);
+      }
+      return;
+    }
+    case 'concept-step':
+      stepConcept(action.delta);
+      return;
+    case 'refresh':
+      executeFrameAction({ id: 'frame:refresh', label: 'refresh', available: true });
+      return;
+  }
+}
+
 function initSidePull(): void {
-  let start: { id: number; x: number; y: number; pull: boolean; title: boolean } | null = null;
+  let start: { id: number; x: number; y: number; pull: boolean; title: boolean; side: ScrubSide | null; mouse: boolean } | null = null;
   let pulling: 'down' | 'up' | null = null;
   let pullIntent: FrameDirectionIntent | null = null;
   let pullBadge = '';
+  let scrubPlan: ScrubPlan | null = null;
+  let scrubTarget = -1;
   // -1 back (rightward), +1 forward (leftward), 0 not a sideways step.
   let across: -1 | 1 | 0 = 0;
 
   const stop = () => {
     if (pulling) show(null);
+    if (scrubPlan) renderScrubRail(null, -1);
     if (across) showStepCue(across, null);
     start = null;
     pulling = null;
     pullIntent = null;
     pullBadge = '';
+    scrubPlan = null;
+    scrubTarget = -1;
     across = 0;
   };
   let swallowUntil = 0;
@@ -398,24 +687,37 @@ function initSidePull(): void {
       stop();
       return;
     }
-    if (event.pointerType === 'mouse') return;
     const target = event.target as Element | null;
     const stage = document.body.getBoundingClientRect();
+    const side: ScrubSide | null = event.clientX <= stage.left + SIDE_BAND
+      ? 'left'
+      : event.clientX >= stage.right - SIDE_BAND
+        ? 'right'
+        : null;
+    const isMouse = event.pointerType === 'mouse';
+    if (isMouse && (!side || event.altKey || event.button !== 0)) return;
     const title = target?.closest('h1');
     let pull = false;
     if (title) {
+      if (isMouse) return;
       if (event.clientY >= stage.top || target?.closest('form, input')) return;
       if (event.clientX - title.getBoundingClientRect().left <= TITLE_EDGE) return;
       pull = true;
     } else {
-      if (!target?.closest('svg') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
-      if (event.clientX > stage.left + STEP_BAND && event.clientX < stage.right - STEP_BAND) return;
-      pull = event.clientX <= stage.left + SIDE_BAND || event.clientX >= stage.right - SIDE_BAND;
+      if (side) {
+        if (target?.closest('g.node-group, .region-resize, input, textarea')) return;
+        pull = true;
+      } else {
+        if (!target?.closest('svg') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
+        if (event.clientX > stage.left + STEP_BAND && event.clientX < stage.right - STEP_BAND) return;
+      }
     }
-    start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title) };
-    if (!title) handOn('frame', { x: event.clientX, y: event.clientY });
+    start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title), side, mouse: isMouse };
+    if (!title && !isMouse) handOn('frame', { x: event.clientX, y: event.clientY });
     pulling = null;
     pullIntent = null;
+    scrubPlan = null;
+    scrubTarget = -1;
     across = 0;
   }, true);
 
@@ -430,28 +732,14 @@ function initSidePull(): void {
     if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (!pulling && !across) {
-      if (start.pull && dy > CLAIM && dy > Math.abs(dx) * 2) {
+    if (!pulling && !across && !scrubPlan) {
+      if (start.pull && !start.title && start.side && Math.abs(dy) > CLAIM && Math.abs(dy) > Math.abs(dx) * 1.5) {
+        scrubPlan = resolveEdgeScrub(buildEdgeScrubSnapshot(), start.side);
+      } else if (start.pull && start.title && dy > CLAIM && dy > Math.abs(dx) * 2) {
         pulling = 'down';
-        if (start.title) {
-          pullIntent = { id: 'frame:refresh', label: 'refresh', available: true };
-          pullBadge = '';
-        } else {
-          const resolved = resolveCurrentFrame();
-          pullIntent = resolved.actions.down;
-          pullBadge = resolved.badge;
-        }
-      } else if (start.pull && !start.title && dy < -CLAIM && Math.abs(dy) > Math.abs(dx) * 2) {
-        const resolved = resolveCurrentFrame();
-        if (resolved.actions.up.available) {
-          pulling = 'up';
-          pullIntent = resolved.actions.up;
-          pullBadge = resolved.badge;
-        } else {
-          start = null;
-          return;
-        }
-      } else if (!start.title && Math.abs(dx) > CLAIM && Math.abs(dx) > Math.abs(dy) * 2) {
+        pullIntent = { id: 'frame:refresh', label: 'refresh', available: true };
+        pullBadge = '';
+      } else if (!start.title && !start.mouse && Math.abs(dx) > CLAIM && Math.abs(dx) > Math.abs(dy) * 2) {
         across = dx > 0 ? -1 : 1;
       } else if (Math.abs(dx) > CLAIM || Math.abs(dy) > CLAIM) {
         start = null;
@@ -459,6 +747,11 @@ function initSidePull(): void {
       } else {
         return;
       }
+    }
+    if (scrubPlan) {
+      scrubTarget = scrubIndexForDelta(scrubPlan.anchorIndex, scrubPlan.stops.length, dy, SCRUB_STEP_PX);
+      renderScrubRail(scrubPlan, scrubTarget, event.clientY);
+      return;
     }
     if (across) {
       across = dx > CLAIM ? -1 : dx < -CLAIM ? 1 : across;
@@ -477,6 +770,7 @@ function initSidePull(): void {
     if (!start || event.pointerId !== start.id) return;
     const threshold = pullIntent?.id === 'frame:refresh' ? PULL : STEP_LAND;
     const runPull = pulling && pullIntent?.available && pulled >= threshold ? pullIntent : null;
+    const runScrubStop = scrubPlan && scrubTarget >= 0 ? scrubPlan.stops[scrubTarget] ?? null : null;
     const dx = event.clientX - start.x;
     const horizontalDir: FrameDirection | null = across ? (across < 0 ? 'right' : 'left') : null;
     const resolved = horizontalDir ? resolveCurrentFrame() : null;
@@ -484,9 +778,10 @@ function initSidePull(): void {
       ? resolved.actions[horizontalDir]
       : null;
 
-    if (pulling || across) swallowUntil = performance.now() + CLICK_WINDOW_MS;
+    if (pulling || across || scrubPlan) swallowUntil = performance.now() + CLICK_WINDOW_MS;
     stop();
-    if (runSide) executeFrameAction(runSide);
+    if (runScrubStop) executeScrubStop(runScrubStop);
+    else if (runSide) executeFrameAction(runSide);
     else if (runPull) executeFrameAction(runPull);
   }, true);
 

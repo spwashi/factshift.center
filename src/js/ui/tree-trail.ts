@@ -9,7 +9,6 @@ import { resetStageView, zoomToBox } from "../simulation/pinch";
 import { setDocumentMode } from "../modes";
 import { bodyPathOf, depthOfPath } from "../modes/spw/brace-folds";
 import { framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
-import { stepThread, threadPlace } from "../modes/spw/spw-talk";
 import { lawOf } from "../modes/spw/body-gestures";
 import { getHeldLine } from "../modes/spw/held-line";
 
@@ -50,10 +49,11 @@ function render(): void {
   if (!box) return;
   let nav = box.querySelector<HTMLElement>("#tree-trail");
   if (!nav) {
+    const drawer = box.querySelector<HTMLElement>(".held-drawer") ?? box;
     nav = document.createElement("nav");
     nav.id = "tree-trail";
     nav.setAttribute("aria-label", "Where you are in this line");
-    box.prepend(nav);
+    drawer.prepend(nav);
   }
   const all = bodies();
   const framed = all.find(region => region.id === framedRegionId());
@@ -62,25 +62,16 @@ function render(): void {
   const depth = framed ? depthOfPath(here) + 1 : 0;
   const inside = all.filter(region => depthOfPath(pathOf(region)) === depth && (!framed || pathOf(region).startsWith(`${here}:`)));
   const places: HTMLElement[] = [];
-  const { at, of } = threadPlace();
-  const lines = document.createElement("span");
-  lines.className = "tree-trail-lines";
-  if (of >= 2) {
-    const count = document.createElement("span");
-    count.textContent = at < 0 ? `–/${of}` : `${at + 1}/${of}`;
-    count.title = "Which line of the thread is held";
-    lines.append(crumb("↑", "The line above (↑)", () => stepThread(-1)), count, crumb("↓", "The line below (↓)", () => stepThread(1)));
-  }
   const inFile = Boolean(fileFrame) && fileLines.has(getHeldLine());
   if (inFile) places.push(crumb(`#>${fileFrame}`, "The file's lines", () => setDocumentMode("spw", false, true)));
   places.push(crumb("line", "The whole line", () => resetStageView(), !framed));
   for (const region of chain) places.push(crumb(labelOf(region), lawOf(region) || "Frame this body", () => zoomToBox(region), region === framed));
-  const worth = of >= 2 || inFile || chain.length || inside.length > 1 || all.some(region => depthOfPath(pathOf(region)) > 0);
+  const worth = Boolean(inFile || chain.length || inside.length > 1 || all.some(region => depthOfPath(pathOf(region)) > 0));
   nav.hidden = !worth;
   const row = document.createElement("span");
   row.className = "tree-trail-inside";
   for (const region of inside.slice(0, 6)) row.append(crumb(labelOf(region), lawOf(region) || "In one level", () => zoomToBox(region)));
-  nav.replaceChildren(...(of >= 2 ? [lines] : []), ...places.flatMap((place, index) => (index ? [Object.assign(document.createElement("span"), { textContent: "›", ariaHidden: "true" }), place] : [place])), ...(inside.length ? [row] : []));
+  nav.replaceChildren(...places.flatMap((place, index) => (index ? [Object.assign(document.createElement("span"), { textContent: "›", ariaHidden: "true" }), place] : [place])), ...(inside.length ? [row] : []));
 }
 
 export function initTreeTrail(): void {

@@ -3,7 +3,9 @@ import { initLinePaint } from "./line-paint";
 import { initLineEdit } from "./line-edit";
 import { showSpwPrint } from "./line-format";
 import { getHeldLine } from "./held-line";
-import { stepThread } from "./spw-talk";
+import { loadSpwText, openSpwTreePath, stepThread } from "./spw-talk";
+import { classifySpwInput } from "./spw-tree";
+import { sayNearHandle } from "../../ui/handle-said";
 import {initPageImage, setPageImage} from "../../ui/page-image";
 import {focusFocalSquare} from "../../ui/focal-point";
 import {processLine}                 from "./process-line";
@@ -107,25 +109,51 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
   // Keep the paste handler idempotent across repeated editor initialization.
   spwInput.onpaste = (event: ClipboardEvent) => {
     const items = event.clipboardData?.items;
-    if (!items) {
+    if (items) {
+      for (const item of items) {
+        if (item.type.indexOf('image') === 0) {
+          const blob = item.getAsFile();
+          if (!blob) continue;
+          const fileReader = new FileReader();
+          fileReader.onload = fileLoadedEvent => {
+            const srcData = fileLoadedEvent.target?.result;
+            if (typeof srcData === 'string') {
+              setPageImage(srcData);
+              initPageImage();
+            }
+          };
+          fileReader.readAsDataURL(blob);
+          return;
+        }
+      }
+    }
+    const text = event.clipboardData?.getData('text/plain')?.trim();
+    if (!text) return;
+    const classified = classifySpwInput(text);
+    if (classified.kind === 'spw-url') {
+      event.preventDefault();
+      try {
+        const parsed = new URL(text);
+        const inlineSpw = parsed.searchParams.get('spw');
+        if (inlineSpw) {
+          const loaded = loadSpwText(inlineSpw, 'url');
+          if (loaded > 0) {
+            spwInput.value = getHeldLine();
+            sayNearHandle('~paste[url] · spw param');
+          }
+          return;
+        }
+      } catch { /* fall through to crawler */ }
+      void openSpwTreePath(text);
       return;
     }
-    for (const item of items) {
-      if (item.type.indexOf('image') === 0) {
-        const blob = item.getAsFile();
-        if (!blob) {
-          continue;
-        }
-        const fileReader = new FileReader();
-
-        fileReader.onload = fileLoadedEvent => {
-          const srcData = fileLoadedEvent.target?.result;
-          if (typeof srcData === 'string') {
-            setPageImage(srcData);
-            initPageImage();
-          }
-        };
-        fileReader.readAsDataURL(blob);
+    if (classified.kind === 'spw-script') {
+      event.preventDefault();
+      const loaded = loadSpwText(text, 'pasted');
+      if (loaded > 0) {
+        spwInput.value = getHeldLine();
+        const refNote = classified.references.length > 0 ? ` · +${classified.references.length} refs` : '';
+        sayNearHandle(`~paste[script] · ${loaded} expr${refNote}`);
       }
     }
   };

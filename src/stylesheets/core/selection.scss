@@ -162,6 +162,11 @@ g.node-group .node-label * {
     opacity: 1;
     transition: none;
   }
+  &[data-armed] {
+    background: var(--accent-color-main);
+    color: #111;
+    outline-color: currentColor;
+  }
 }
 
 // A part slid along an ordered body leans toward the seat a release would

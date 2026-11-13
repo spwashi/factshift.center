@@ -6,6 +6,7 @@ import {
 } from "../spwashi/navigation";
 import { acknowledgeSpwashiLonging } from "../spwashi/callbacks";
 import { attachToolTile } from "../ui/tool-tiles";
+import { recordActivation } from "../ui/activation-trail";
 
 const MODE_NAVIGATION_FEATURE = 'mode-navigation';
 
@@ -22,6 +23,15 @@ export function setDocumentMode(
   if (doToggle && getDocumentMode() === nextMode) nextMode = null;
   setSpwashiMode(nextMode);
   document.body.dataset.mode = nextMode ?? '';
+  if (nextMode) {
+    recordActivation({
+      kind: 'mode',
+      id: nextMode,
+      family: nextMode,
+      label: `@${nextMode}`,
+      spw: `^mode @${nextMode}`,
+    });
+  }
   notifySpwashiModeChange(nextMode, direct);
 }
 

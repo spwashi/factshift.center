@@ -8,6 +8,7 @@ import {
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, setSelection } from "../../simulation/selection";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
+import { recordActivation } from "../../ui/activation-trail";
 
 // The color tool as layers (the creator, 2026-11-07: reflect on its utility,
 // and on the visual meaning a color can carry). A color is a perspective: new
@@ -158,6 +159,13 @@ export function initializeDataindexMode(): void {
     if (!color) return;
 
     setDocumentDataIndex(color);
+    recordActivation({
+      kind: 'swatch',
+      id: `swatch-${getDocumentDataIndex()}`,
+      family: 'dataindex',
+      label: `color ${getDocumentDataIndex()}`,
+      spw: `@color[${getDocumentDataIndex()}]`,
+    });
     // The panel stays open to say what the choice means; the acts are beside it.
     if (solo !== null) {
       solo = getDocumentDataIndex();

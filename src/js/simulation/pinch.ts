@@ -21,11 +21,12 @@ import { getAllNodes } from "./nodes/data/selectors/multiple";
 import { cacheNodesNow } from "./nodes/data/store";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { refreshKeystrokeStates } from "../ui/keystroke-states";
-import { canEnter, enterNode } from "../modes/spw/frame-page";
+import { canEnter, enterNode, frameParentName } from "../modes/spw/frame-page";
 import { framedBy, upHref } from "../modes/spw/frame-address";
 import { closeRuntimeCard } from "../modes/spw/runtime-card";
 import { beginBodyPinch, bodyAt, endBodyPinch, moveBodyPinch, type BodyPinch } from "../modes/spw/body-gestures";
 import { setFramedRegion } from "../modes/spw/tree-place";
+import { classifyBodyThreshold, classifyStageThreshold, formatScaleCue } from "../ui/scale-cue";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 const MIN_ZOOM = 0.35;
@@ -83,9 +84,17 @@ export function pinchAteClick(): boolean {
   return true;
 }
 
+const stageViewListeners = new Set<(k: number) => void>();
+
+export function onStageView(listener: (k: number) => void): () => void {
+  stageViewListeners.add(listener);
+  return () => stageViewListeners.delete(listener);
+}
+
 function applyView(): void {
   document.querySelector('#simulation .simulation-content')
     ?.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
+  stageViewListeners.forEach(listener => listener(view.k));
 }
 
 /** Zoom by a factor around a screen point, keeping that point still. */
@@ -191,7 +200,13 @@ function markPinched(nodes: FactshiftSimulationNode[]): void {
 let note: HTMLOutputElement | null = null;
 
 /** The figure above the fingers. It does not announce each move. Null puts it away. */
-function sayPinch(at: { x: number; y: number } | null, nodes: FactshiftSimulationNode[] = [], scope: Scope = 'all', scale = 1): void {
+function sayPinch(
+  at: { x: number; y: number } | null,
+  nodes: FactshiftSimulationNode[] = [],
+  scope: Scope = 'all',
+  scale = 1,
+  body?: BodyPinch,
+): void {
   if (!note?.isConnected) {
     note = document.body.appendChild(document.createElement('output'));
     note.id = 'pinch-said';
@@ -199,9 +214,45 @@ function sayPinch(at: { x: number; y: number } | null, nodes: FactshiftSimulatio
   }
   if (!at) {
     delete note.dataset.shown;
+    delete note.dataset.armed;
     return;
   }
-  note.textContent = scope === 'node' ? `${Math.round(nodes[0]?.r ?? 0)}` : `×${scale.toFixed(2)}`;
+  if (body) {
+    const bodyName = body.region.fold?.word || body.region.title || 'body';
+    const folded = Boolean(body.region.fold?.folded);
+    const threshold = classifyBodyThreshold(scale, { bodyName, folded });
+    const cue = formatScaleCue({
+      plane: 'body',
+      label: bodyName,
+      scale,
+      action: threshold.action,
+      armed: threshold.armed,
+    });
+    note.textContent = cue.text;
+    note.toggleAttribute('data-armed', cue.armed);
+  } else {
+    const lead = nodes[0];
+    const targetName = scope === 'node' && lead && canEnter(lead)
+      ? String(lead.name ?? lead.identity ?? lead.id ?? '').trim()
+      : '';
+    const threshold = classifyStageThreshold(scale, {
+      targetName: targetName || undefined,
+      inEnteredFrame: Boolean(framedBy()) && scope !== 'node',
+      parentName: frameParentName(),
+    });
+    const plane = scope === 'node' ? 'node' : scope === 'selection' ? 'selection' : 'canvas';
+    const cue = formatScaleCue({
+      plane,
+      radius: lead?.r,
+      scale,
+      count: nodes.length,
+      label: scope === 'node' && lead ? String(lead.name ?? lead.identity ?? '').trim() : undefined,
+      action: threshold.action,
+      armed: threshold.armed,
+    });
+    note.textContent = cue.text;
+    note.toggleAttribute('data-armed', cue.armed);
+  }
   note.style.setProperty('--at-x', `${at.x}px`);
   note.style.setProperty('--at-y', `${at.y}px`);
   note.dataset.shown = '';
@@ -281,7 +332,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
     if (pinch.body) {
       pinch.scale = scale;
       moveBodyPinch(pinch.body, scale);
-      sayPinch(midpoint(first, second), [], 'all', scale);
+      sayPinch(midpoint(first, second), [], 'all', scale, pinch.body);
       return;
     }
     if (takeFrameGesture(scale)) return;
@@ -348,7 +399,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
         held.scale *= Math.exp(-event.deltaY / 200);
         held.last = performance.now();
         moveBodyPinch(pinchedBody, held.scale);
-        sayPinch({ x: event.clientX, y: event.clientY }, [], 'all', held.scale);
+        sayPinch({ x: event.clientX, y: event.clientY }, [], 'all', held.scale, pinchedBody);
         clearTimeout(settle);
         settle = setTimeout(() => {
           wheeled = null;
@@ -460,7 +511,16 @@ export function initLensPinch(lens: HTMLElement): void {
       zoomNote.style.top = `${Math.max(8, mark.top - 10)}px`;
     }
     const nearHome = Math.abs(view.k - 1) < 0.02;
-    zoomNote.textContent = `${nearHome ? '.stage' : '@stage'} · ×${view.k.toFixed(2)}`;
+    const frameTag = framedBy() ? frameParentName() || 'frame' : '';
+    const cue = formatScaleCue({
+      plane: 'stage',
+      label: frameTag || undefined,
+      scale: view.k,
+      action: nearHome ? 'home' : view.k > 1.35 ? '#>close' : view.k < 0.7 ? '^wide' : undefined,
+      armed: !nearHome && (view.k >= 1.35 || view.k <= 0.7),
+    });
+    zoomNote.textContent = cue.text;
+    zoomNote.toggleAttribute('data-armed', cue.armed);
     zoomNote.dataset.shown = '';
     window.clearTimeout(zoomTimer);
     zoomTimer = window.setTimeout(() => { if (zoomNote) delete zoomNote.dataset.shown; }, 1100);

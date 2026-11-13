@@ -4,6 +4,7 @@ import { getSpwashiKeystrokeOptions } from "../spwashi/ui";
 import { clearKeystrokeStates, refreshKeystrokeStates, registerKeystrokeState, setKeystrokeRerender } from "./keystroke-states";
 import { computeSlideDelta, formatSpwReceipt, inferHotkeySpec } from "./interaction-tree";
 import { HOTKEY_OPTION } from "../util/toggle-interface-depth";
+import { recordActivation } from "./activation-trail";
 import type { FactshiftKeystrokeOption } from "../../ts/types/global";
 
 const titleOf = (title: FactshiftKeystrokeOption['title']): string =>
@@ -100,6 +101,104 @@ function step(list: HTMLElement, from: HTMLElement, by: number): void {
   const next = stops[stops.indexOf(here) + by];
   next?.focus({ preventScroll: true });
   next?.scrollIntoView({ block: 'nearest' });
+}
+
+export interface HotkeyMemberDescriptor {
+  family: string;
+  key: string;
+  label: string;
+  spw: string;
+  active: boolean;
+}
+
+export function hotkeyFamilyMembers(family: string): HotkeyMemberDescriptor[] {
+  if (!family) return [];
+  const chosen = readChoice(family);
+  const items: Array<{ option: FactshiftKeystrokeOption; key: string }> = [];
+  getSpwashiKeystrokeOptions()
+    .map(option => option as FactshiftKeystrokeOption)
+    .forEach((option, index) => {
+      if (!option.callback || !titleOf(option.title)) return;
+      if (!(option.when?.() ?? true)) return;
+      const optFamily = option.family || keyOf(option, index);
+      if (optFamily === family) items.push({ option, key: keyOf(option, index) });
+    });
+  const chosenIndex = items.findIndex(item => item.key === chosen);
+  const activeIndex = chosenIndex >= 0 ? chosenIndex : 0;
+  return items.map((item, idx) => {
+    const label = titleOf(item.option.title);
+    const spec = inferHotkeySpec({
+      family,
+      title: label,
+      hasState: Boolean(item.option.state),
+      index: idx,
+      count: items.length,
+      spw: item.option.spw,
+    });
+    return {
+      family,
+      key: item.key,
+      label,
+      spw: spec.expr,
+      active: idx === activeIndex,
+    };
+  });
+}
+
+export function focusHotkeyRow(family: string): boolean {
+  const row = document.querySelector<HTMLElement>(`#keystroke-options li[data-row="${CSS.escape(family)}"] button[data-part="verb"]`);
+  if (!row) return false;
+  row.focus();
+  row.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
+export function triggerHotkeyOption(family: string, key: string): boolean {
+  const options = getSpwashiKeystrokeOptions().map(option => option as FactshiftKeystrokeOption);
+  let match: FactshiftKeystrokeOption | null = null;
+  let matchIndex = 0;
+  const familyGroup: Array<{ option: FactshiftKeystrokeOption; key: string }> = [];
+  options.forEach((option, index) => {
+    if (!option.callback || !titleOf(option.title)) return;
+    if (!(option.when?.() ?? true)) return;
+    const optFamily = option.family || keyOf(option, index);
+    if (optFamily === family) {
+      const memberKey = keyOf(option, index);
+      familyGroup.push({ option, key: memberKey });
+      if (memberKey === key) {
+        match = option;
+        matchIndex = familyGroup.length - 1;
+      }
+    }
+  });
+  if (!match) return false;
+  const option = match as FactshiftKeystrokeOption;
+  const label = titleOf(option.title);
+  writeChoice(family, key);
+  const declined = option.callback?.() === 'declined';
+  const spec = inferHotkeySpec({
+    family,
+    title: label,
+    hasState: Boolean(option.state),
+    index: matchIndex,
+    count: familyGroup.length,
+    spw: option.spw,
+  });
+  if (!declined) {
+    recordActivation({
+      kind: 'hotkey',
+      id: `${family}:${key}`,
+      family,
+      label,
+      spw: spec.expr,
+    });
+  }
+  refreshKeystrokeStates();
+  if (document.body.dataset.interfaceDepth === HOTKEY_OPTION) {
+    focusNext = { row: family, part: 'verb', key };
+    initHotkeyButtons();
+  }
+  return !declined;
 }
 
 export function hotkeyContextInfo(): {
@@ -228,6 +327,15 @@ export function initHotkeyButtons(): void {
       spw: member.option.spw,
     });
     const declined = member.option.callback?.() === 'declined';
+    if (!declined) {
+      recordActivation({
+        kind: 'hotkey',
+        id: `${family}:${member.key}`,
+        family,
+        label: leadsTo,
+        spw: spec.expr,
+      });
+    }
     said = formatSpwReceipt(spec, leadsTo, declined);
     refreshKeystrokeStates();
   };

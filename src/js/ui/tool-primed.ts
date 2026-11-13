@@ -19,6 +19,7 @@ import { getHeldLine } from '../modes/spw/held-line';
 import { selectionAsLine } from '../simulation/selection-line';
 import { sayNearHandle } from './handle-said';
 import { openToolAt, showTool } from './tool-steps';
+import { recordActivation } from './activation-trail';
 
 type Primed = { name: string; act: () => void; said?: string };
 
@@ -31,7 +32,20 @@ export function initPrimedActions(): void {
   document.addEventListener('click', (event) => {
     const button = (event.target as Element | null)?.closest<HTMLElement>('[data-mode-panel] button');
     const mode = button?.closest<HTMLElement>('[data-mode-panel]')?.dataset.modePanel;
-    if (button && mode) lastPressed.set(mode, button);
+    if (button && mode) {
+      lastPressed.set(mode, button);
+      const id = button.id || button.dataset.dataindex || button.dataset.colorAct || button.textContent?.trim() || mode;
+      const controlLabel = (button.getAttribute('aria-label') || button.textContent || id).trim().replace(/\s+/g, ' ').slice(0, 28);
+      if (!button.dataset.dataindex) {
+        recordActivation({
+          kind: 'control',
+          id: `${mode}:${id}`,
+          family: mode,
+          label: controlLabel,
+          spw: `@${mode} · !${id}`,
+        });
+      }
+    }
   }, true);
 }
 

@@ -102,13 +102,19 @@
   z-index: 1001;
   translate: -50% -100%;
   margin: 0;
-  padding: 0 .3rem;
+  padding: .15rem .45rem;
+  border: thin solid color-mix(in srgb, var(--accent-color-main) 55%, transparent);
   background: #222;
   color: var(--accent-color-main);
-  font: 700 .8rem/1.4 monospace;
+  font: 700 .76rem/1.4 monospace;
+  white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   &[data-shown] { opacity: 1; }
+  &[data-armed] {
+    background: var(--accent-color-main);
+    color: #111;
+  }
 }
 
 /* In hand: the handle rings while it is held or carried. */

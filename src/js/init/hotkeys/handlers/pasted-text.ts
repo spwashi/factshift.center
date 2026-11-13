@@ -3,8 +3,10 @@ import {NODE_MANAGER}          from "../../../simulation/nodes/nodes";
 import {pushNode}              from "../../../simulation/nodes/data/operate";
 import {appendLinks}           from "../../../simulation/edges/management/index";
 import {reinitSpwashi}         from "../../../spwashi/simulation-state";
-import {loadSpwText}           from "../../../modes/spw/spw-talk";
-import {setDocumentMode}       from "../../../modes/index";
+import {loadSpwText, openSpwTreePath} from "../../../modes/spw/spw-talk";
+import {classifySpwInput}            from "../../../modes/spw/spw-tree";
+import {setDocumentMode}             from "../../../modes/index";
+import {sayNearHandle}               from "../../../ui/handle-said";
 import type {
   FactshiftSimulationLink,
   FactshiftSimulationNode,
@@ -60,9 +62,33 @@ export function processPastedText(clipboardText: string): boolean | undefined {
   // Not JSON: parse as Spw document or statements into the thread
   const text = String(clipboardText ?? "").trim();
   if (text) {
+    const classified = classifySpwInput(text);
+    if (classified.kind === "spw-url") {
+      try {
+        const parsed = new URL(text);
+        const inlineSpw = parsed.searchParams.get("spw");
+        if (inlineSpw) {
+          const count = loadSpwText(inlineSpw, "url");
+          if (count > 0) {
+            setDocumentMode("spw", false, true);
+            sayNearHandle("~paste[url] · spw param");
+            return true;
+          }
+        }
+      } catch { /* fall through to crawler */ }
+      void openSpwTreePath(text);
+      setDocumentMode("spw", false, true);
+      return true;
+    }
     const count = loadSpwText(text, "pasted");
     if (count > 0) {
       setDocumentMode("spw", false, true);
+      if (classified.kind === "spw-script") {
+        const refNote = classified.references.length > 0 ? ` · +${classified.references.length} refs` : "";
+        sayNearHandle(`~paste[script] · ${count} expr${refNote}`);
+      } else if (classified.kind === "spw-snippet") {
+        sayNearHandle("~paste[snippet]");
+      }
       return true;
     }
   }

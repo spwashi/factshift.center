@@ -54,3 +54,94 @@
   #concept-step[data-side=left] { translate: 0 -50%; }
   #concept-step[data-side=right] { translate: 0 -50%; }
 }
+
+/* Edge-hugging vertical scrub rail (edge-scrub.ts + frame-refresh.ts). */
+#frame-scrub {
+  position: fixed;
+  top: var(--scrub-y, 50%);
+  transform: translateY(-50%);
+  z-index: 21;
+  display: grid;
+  gap: .25rem;
+  width: min(17.5rem, 74vw);
+  padding: .4rem .55rem;
+  border: thin solid var(--standard-outline);
+  background: color-mix(in srgb, var(--mainmenu-background, #111) 94%, transparent);
+  color: var(--mainmenu-text-color);
+  font-family: monospace;
+  font-size: .72rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .1s ease;
+  box-shadow: 0 .45rem 1.2rem color-mix(in srgb, currentColor 14%, transparent);
+
+  &[data-side=left] {
+    left: .25rem;
+    border-left: .2rem solid var(--spw-operator-accent, currentColor);
+  }
+  &[data-side=right] {
+    right: .25rem;
+    border-right: .2rem solid var(--spw-operator-accent, currentColor);
+    .frame-scrub-head { flex-direction: row-reverse; }
+  }
+  &[data-shown] { opacity: 1; }
+
+  .frame-scrub-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    padding-bottom: .25rem;
+    border-bottom: thin solid color-mix(in srgb, currentColor 18%, transparent);
+    font-size: .66rem;
+    letter-spacing: .04em;
+    opacity: .84;
+  }
+  .frame-scrub-plane { font-weight: 700; }
+  .frame-scrub-count { opacity: .72; }
+
+  .frame-scrub-stops {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .15rem;
+
+    li {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: baseline;
+      gap: .4rem;
+      padding: .2rem .32rem;
+      opacity: .66;
+
+      code {
+        font-size: .7rem;
+        font-variant-ligatures: none;
+        opacity: .85;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 8.5rem;
+      }
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      em {
+        font-style: normal;
+        font-size: .62rem;
+        opacity: .68;
+        white-space: nowrap;
+      }
+      &[data-current] { opacity: .88; }
+      &[data-active] {
+        opacity: 1;
+        background: var(--mainmenu-text-color);
+        color: var(--mainmenu-background);
+        code, em { opacity: .92; }
+      }
+    }
+  }
+}
