@@ -12,10 +12,11 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 2px;
-  opacity: 0.5;
+  opacity: 0.65;
   transition: opacity var(--transition-fast);
 
-  &:hover { opacity: 0.9; }
+  &:hover,
+  &:focus-within { opacity: 0.95; }
 
   button {
     font-family: monospace;
@@ -30,6 +31,7 @@
     &[data-active] {
       color: var(--accent-color-main);
       border-color: var(--accent-color-main);
+      background: rgba(245, 222, 179, 0.14);
     }
   }
 

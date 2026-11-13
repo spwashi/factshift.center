@@ -1,6 +1,8 @@
 // The card a surface shows when it is held: its name, what a tap does, and
 // where each swipe lands. It is for the eye; the [...] menu's gestures row
 // says the same for every reader. flashCompass names a held node.
+import { ephemeralMs } from "./ephemeral";
+import { directionSigil } from "./interaction-tree";
 import type { Direction, GestureMap } from "./gestures";
 
 const GLYPH: Record<Direction, string> = { left: "←", right: "→", up: "↑", down: "↓" };
@@ -46,12 +48,12 @@ function escape(text: string): string {
 function showCard(element: Element, map: GestureMap): void {
   const { card } = ensure();
   const rows = [
-    row("tap", escape(map.tap?.() ?? "")),
+    row(`. tap`, escape(map.tap?.() ?? "")),
     ...(["left", "right", "up", "down"] as Direction[]).map(direction =>
-      row(GLYPH[direction], escape(map.swipe?.[direction]?.name() ?? ""))),
+      row(`${directionSigil(direction)} ${GLYPH[direction]}`, escape(map.swipe?.[direction]?.name() ?? ""))),
   ];
-  if (map.place) rows.push(row("hold, drag", "move"));
-  card.innerHTML = `<p>${escape(map.surface)}</p><dl>${rows.join("")}</dl>`;
+  if (map.place) rows.push(row("? drag", "move"));
+  card.innerHTML = `<p>@${escape(map.surface)}</p><dl>${rows.join("")}</dl>`;
   card.hidden = false;
   const rect = element.getBoundingClientRect();
   const { height, width } = card.getBoundingClientRect();
@@ -64,7 +66,7 @@ export function showCompass(element: Element, map: GestureMap, autoHideMs = 0): 
   const { landing } = ensure();
   landing.hidden = true;
   showCard(element, map);
-  if (autoHideMs) hideCompass(autoHideMs);
+  if (autoHideMs) hideCompass(Math.max(autoHideMs, ephemeralMs()));
 }
 
 export function hideCompass(delay = 0): void {
@@ -85,5 +87,5 @@ export function flashCompass(element: Element, name: string): void {
   const rect = element.getBoundingClientRect();
   const { width, height } = landing.getBoundingClientRect();
   clampInto(landing, rect.left + rect.width / 2 - width / 2, rect.top - GAP - height);
-  hideCompass(800);
+  hideCompass(Math.min(1200, ephemeralMs()));
 }

@@ -172,6 +172,35 @@
   /* A row turns: swipe across its verb. The page keeps vertical pans for the list. */
   button[data-part="verb"] {
     touch-action: pan-y;
+    transition: transform 90ms ease-out, border-color 120ms ease-out;
+    &[data-sliding] {
+      transform: translateX(var(--slide-dx, 0px));
+      border-color: var(--accent-color-main);
+    }
+  }
+  .keystroke-spw {
+    flex: 0 0 auto;
+    margin-left: .45rem;
+    font-family: monospace;
+    font-size: .75em;
+    color: var(--menu-quiet);
+  }
+  .keystroke-menu-filter {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding: .2rem 0 .35rem;
+    border-bottom: thin solid var(--menu-rule);
+    font-family: monospace;
+    font-size: .72rem;
+    color: var(--menu-quiet);
+    button {
+      padding: .1rem .4rem;
+      min-height: 1.75rem;
+      font-size: .72rem;
+    }
   }
 
   /* A toggle's state is a small box beside its name: lightly filled when on,

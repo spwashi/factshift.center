@@ -12,6 +12,7 @@ import { canStep, endSlide, enterTool, hasStepped, initToolSteps, pressStepped, 
 import { initPrimedActions, performPrimed, primedAction } from './tool-primed';
 import { showCompass } from "./gesture-compass";
 import { registerGestureKinds } from "./gesture-found";
+import { sayNearHandle } from "./handle-said";
 import { getSpwashiModeOrder } from "../spwashi/navigation";
 import {
   HOTKEY_OPTION,
@@ -225,7 +226,11 @@ function slideModes(event: PointerEvent | null): void {
     index = reachable ? Math.min(items.length - 1, Math.max(0, from + steps)) : -1;
   }
   const lit = index >= 0 ? items[index] : undefined;
-  slide.mode = lit?.dataset.modeAction ?? '';
+  const nextMode = lit?.dataset.modeAction ?? '';
+  if (nextMode && nextMode !== slide.mode) {
+    sayNearHandle(`~@${nextMode} · !${primedAction(nextMode).name}`);
+  }
+  slide.mode = nextMode;
   if (lit) lit.dataset.scrub = '';
 }
 

@@ -2,6 +2,7 @@ import {toggleHotkeyMenu} from "../init/hotkeys/handlers/toggle-hotkey-menu";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
 import { getSpwashiKeystrokeOptions } from "../spwashi/ui";
 import { clearKeystrokeStates, refreshKeystrokeStates, registerKeystrokeState, setKeystrokeRerender } from "./keystroke-states";
+import { computeSlideDelta, formatSpwReceipt, inferHotkeySpec } from "./interaction-tree";
 import { HOTKEY_OPTION } from "../util/toggle-interface-depth";
 import type { FactshiftKeystrokeOption } from "../../ts/types/global";
 
@@ -143,13 +144,23 @@ export function initHotkeyButtons(): void {
     focusNext = stop;
     initHotkeyButtons();
   };
-  /** Do a verb: light it, say it at the foot, and rebuild the list around what it changed. */
+  /** Do a verb: light it, say its Spw receipt at the foot, and rebuild the list around what it changed. */
   const act = (family: string, member: Member, button: HTMLButtonElement) => {
     pressed = { row: family, key: member.key, at: performance.now() };
     button.setAttribute('data-pressed', '');
     // The title read before the press is what the press leads to.
     const leadsTo = titleOf(member.option.title);
-    said = member.option.callback?.() === 'declined' ? '' : leadsTo;
+    const group = families.get(family) ?? [member];
+    const spec = inferHotkeySpec({
+      family,
+      title: leadsTo,
+      hasState: Boolean(member.option.state),
+      index: Math.max(0, group.indexOf(member)),
+      count: group.length,
+      spw: member.option.spw,
+    });
+    const declined = member.option.callback?.() === 'declined';
+    said = formatSpwReceipt(spec, leadsTo, declined);
     refreshKeystrokeStates();
   };
   const light = (button: HTMLButtonElement, family: string, key: string) => {
@@ -172,8 +183,29 @@ export function initHotkeyButtons(): void {
   };
 
   // =menu{forces; interface; save} shows those rows in that order (menuHandler.ts).
+  const shownFamilies = ordered(families);
+  if (shownFamilies.length < families.size) {
+    const filterBar = keystrokeOptions.appendChild(document.createElement('li'));
+    filterBar.className = 'keystroke-menu-filter';
+    const expr = filterBar.appendChild(document.createElement('span'));
+    expr.textContent = `=menu{${shownFamilies.map(([name]) => name).join('; ')}}`;
+    const reset = filterBar.appendChild(document.createElement('button'));
+    reset.type = 'button';
+    reset.textContent = '=menu{*}';
+    reset.title = 'Show every row';
+    reset.onclick = () => {
+      try {
+        localStorage.removeItem(MENU_ROWS_KEY);
+      } catch {
+        // Ignore storage failure in private windows.
+      }
+      said = '=menu{*} · all rows';
+      initHotkeyButtons();
+    };
+  }
+
   let lastLabel: string | null = null;
-  for (const [family, members] of ordered(families)) {
+  for (const [family, members] of shownFamilies) {
     const chosen = readChoice(family);
     const at = Math.max(0, members.findIndex(member => member.key === chosen));
     const shown = members[at];
@@ -220,19 +252,72 @@ export function initHotkeyButtons(): void {
     button.dataset.key = shown.key;
     button.textContent = titleOf(option.title);
     let swiped = false;
+    let pointerId = -1;
     let downX = 0;
     let downY = 0;
+    let axis: 'x' | 'y' | null = null;
+    let previewOffset = 0;
+    const clearSlide = () => {
+      pointerId = -1;
+      axis = null;
+      delete button.dataset.sliding;
+      button.style.removeProperty('--slide-dx');
+    };
+    const showSlidePreview = (offset: number, nextIndex: number) => {
+      if (!saidOutput) return;
+      const foot = saidOutput.closest('.keystroke-said');
+      if (offset === 0) {
+        saidOutput.textContent = said;
+        foot?.toggleAttribute('data-said', Boolean(said));
+        return;
+      }
+      const next = members[nextIndex];
+      const nextTitle = titleOf(next.option.title);
+      saidOutput.textContent = `~ ${nextTitle} [${nextIndex + 1}/${members.length}]`;
+      foot?.setAttribute('data-said', '');
+    };
     button.addEventListener('pointerdown', (event) => {
       swiped = false;
+      previewOffset = 0;
+      axis = null;
+      pointerId = event.pointerId;
       downX = event.clientX;
       downY = event.clientY;
     });
-    button.addEventListener('pointerup', (event) => {
+    button.addEventListener('pointermove', (event) => {
+      if (members.length < 2 || event.pointerId !== pointerId) return;
       const dx = event.clientX - downX;
-      if (members.length > 1 && Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(event.clientY - downY)) {
-        swiped = true;
-        turn(dx < 0 ? 1 : -1);
+      const dy = event.clientY - downY;
+      if (!axis) {
+        if (Math.hypot(dx, dy) < 8) return;
+        axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'x' : 'y';
+        if (axis === 'y') return;
       }
+      if (axis !== 'x') return;
+      button.dataset.sliding = '';
+      button.style.setProperty('--slide-dx', `${Math.max(-22, Math.min(22, dx * 0.45))}px`);
+      const { offset, nextIndex } = computeSlideDelta(-dx, SWIPE_PX, members.length, at, true);
+      if (offset !== previewOffset) {
+        previewOffset = offset;
+        showSlidePreview(offset, nextIndex);
+      }
+    });
+    button.addEventListener('pointerup', (event) => {
+      if (event.pointerId !== pointerId) return;
+      const dx = event.clientX - downX;
+      const wasX = axis === 'x';
+      const offset = previewOffset || (wasX && Math.abs(dx) > SWIPE_PX ? (dx < 0 ? 1 : -1) : 0);
+      clearSlide();
+      if (members.length > 1 && offset !== 0 && (wasX || (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(event.clientY - downY)))) {
+        swiped = true;
+        turn(offset);
+      } else {
+        showSlidePreview(0, at);
+      }
+    });
+    button.addEventListener('pointercancel', () => {
+      clearSlide();
+      showSlidePreview(0, at);
     });
     button.onclick = () => {
       if (swiped) {
@@ -317,7 +402,20 @@ export function initHotkeyButtons(): void {
       verb.type = 'button';
       verb.dataset.part = 'body';
       verb.dataset.key = member.key;
-      verb.textContent = titleOf(member.option.title);
+      const memberTitle = titleOf(member.option.title);
+      const spec = inferHotkeySpec({
+        family,
+        title: memberTitle,
+        hasState: Boolean(member.option.state),
+        index,
+        count: members.length,
+        spw: member.option.spw,
+      });
+      verb.textContent = memberTitle;
+      const spwTag = verb.appendChild(document.createElement('span'));
+      spwTag.className = 'keystroke-spw';
+      spwTag.setAttribute('aria-hidden', 'true');
+      spwTag.textContent = spec.expr.split(' ')[0];
       if (index === at) verb.setAttribute('aria-current', 'true');
       verb.onclick = () => {
         writeChoice(family, member.key);

@@ -391,6 +391,8 @@ export interface FactshiftKeystrokeOption {
   /** Returning 'declined' says a question the press asked was answered no, so nothing is reported as done. */
   callback?: () => unknown
   shortcutName?: string
+  /** Optional explicit Spw expression for receipts and consequence hints. */
+  spw?: string
   [key: string]: unknown
 }
 

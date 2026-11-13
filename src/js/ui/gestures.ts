@@ -118,6 +118,7 @@ export function attachGestures(element: HTMLElement, map: GestureMap): void {
       buzz();
       markGestureFound(`${map.surface}:hold`);
       map.grip?.start();
+      if (map.swipe || map.tap) showCompass(element, map, 2800);
     }, HOLD_MS);
   });
 

@@ -16,14 +16,18 @@ export function setLastTool(mode: string): void {
  * Spw the first time), or, with the tool open, the tool primed (its field in
  * focus); a menu, if open, closes first.
  */
-export function focalNextAction(): { verb: 'tool' | 'menu'; label: string } {
+export function focalNextAction(): { verb: 'tool' | 'menu' | 'prime'; label: string; spw: string } {
   const depth = document.body.dataset.interfaceDepth ?? '';
   const mode = document.body.dataset.mode || '';
   if (depth === HOTKEY_OPTION || depth === MAIN_MENU_OPTION) {
-    return { verb: 'tool', label: `${mode || lastTool} tool` };
+    const tool = mode || lastTool;
+    return { verb: 'tool', label: `${tool} tool`, spw: `@${tool} · tool` };
   }
-  // Open, the lens primes the tool; closed, it opens it.
-  return { verb: 'menu', label: mode ? `${mode} primed` : `${lastTool} tool` };
+  if (mode) {
+    return { verb: 'prime', label: `${mode} primed`, spw: `!${mode} · primed` };
+  }
+  // Closed at ground, tapping opens or steps toward the last tool.
+  return { verb: 'tool', label: `${lastTool} tool`, spw: `~@${lastTool} · open` };
 }
 
 /** What the handle's tap leads to, as an end state: it toggles the tool. */
@@ -45,7 +49,7 @@ function setPressed(button: HTMLButtonElement, open: boolean, name: string, face
 
 /** Name what the focal mark, the mode list and the shortcut list lead to. */
 export function syncFocalActions(): void {
-  const { label } = focalNextAction();
+  const { label, spw, verb } = focalNextAction();
 
   const focal = document.getElementById('focal-square');
   if (focal) {
@@ -56,8 +60,16 @@ export function syncFocalActions(): void {
     const lens = document.getElementById('tool-lens');
     focal.setAttribute('aria-label', `Handle${where}: tap, ${handleTapLabel()}. Drag carries the tool.`);
     focal.title = `handle: ${handleTapLabel()}`;
-    focal.dataset.focalNext = focalNextAction().verb;
-    if (lens) lens.setAttribute('aria-label', `Lens: ${label}. Arrows: modes, menu, tool, new node.`);
+    focal.dataset.focalNext = verb;
+    if (lens) {
+      const stepExpr = lens.dataset.stepExpr;
+      lens.setAttribute(
+        'aria-label',
+        stepExpr
+          ? `Stepping ${stepExpr}. Up or down between siblings, right enters, left backs out.`
+          : `Lens (${spw}): tap, ${label}. Arrows: modes, menu, tool, new node.`,
+      );
+    }
   }
 
   const depth = document.body.dataset.interfaceDepth ?? '';

@@ -405,6 +405,9 @@ export function initStagePinch(svg: SVGSVGElement): void {
       view.x -= event.deltaX;
       view.y -= event.deltaY;
       applyView();
+      clearTimeout(settle);
+      settle = setTimeout(() => refreshKeystrokeStates(), 180);
+      return;
     }
     refreshKeystrokeStates();
   }, { passive: false });
@@ -456,10 +459,11 @@ export function initLensPinch(lens: HTMLElement): void {
       zoomNote.style.left = `${mark.left + mark.width / 2}px`;
       zoomNote.style.top = `${Math.max(8, mark.top - 10)}px`;
     }
-    zoomNote.textContent = `×${view.k.toFixed(2)}`;
+    const nearHome = Math.abs(view.k - 1) < 0.02;
+    zoomNote.textContent = `${nearHome ? '.stage' : '@stage'} · ×${view.k.toFixed(2)}`;
     zoomNote.dataset.shown = '';
     window.clearTimeout(zoomTimer);
-    zoomTimer = window.setTimeout(() => { if (zoomNote) delete zoomNote.dataset.shown; }, 700);
+    zoomTimer = window.setTimeout(() => { if (zoomNote) delete zoomNote.dataset.shown; }, 1100);
   };
 
   window.addEventListener('pointerdown', (event) => {

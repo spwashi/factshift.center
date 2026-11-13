@@ -24,6 +24,9 @@
 // a phone's keyboard; a press does.
 
 import { MAIN_MENU_OPTION } from '../util/toggle-interface-depth';
+import { syncFocalActions } from './focal-actions';
+import { sayNearHandle } from './handle-said';
+import { formatStepExpression } from './interaction-tree';
 
 const CONTROLS = 'button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])';
 const SLIDE_STEP = 32;
@@ -113,13 +116,61 @@ function current(): HTMLElement | null {
   return stepped;
 }
 
+function stepSiblings(element: HTMLElement, at: Level): { index?: number; count?: number; expr: string } {
+  const mode = document.body.dataset.mode || '';
+  if (at === 'menu') {
+    const items = [...document.querySelectorAll<HTMLElement>('#mode-menu li[data-mode-action] > button')].filter(shown);
+    const menuItem = element.closest<HTMLElement>('[data-mode-action]')?.dataset.modeAction || labelOf(element);
+    return {
+      index: items.indexOf(element),
+      count: items.length,
+      expr: formatStepExpression({ level: 1, mode, menuItem, index: items.indexOf(element), count: items.length }),
+    };
+  }
+  if (at === 'card') {
+    const cards = [...(element.parentElement?.querySelectorAll<HTMLElement>(':scope > .card') ?? [])].filter(shown);
+    const idx = cards.indexOf(element);
+    return {
+      index: idx,
+      count: cards.length,
+      expr: formatStepExpression({ level: 2, mode, card: labelOf(element), index: idx >= 0 ? idx : undefined, count: cards.length }),
+    };
+  }
+  const cardEl = element.closest<HTMLElement>('.card');
+  const scope = cardEl ?? element.closest<HTMLElement>('[data-mode-window]') ?? element.parentElement;
+  const controls = [...(scope?.querySelectorAll<HTMLElement>(CONTROLS) ?? [])].filter(shown);
+  const idx = controls.indexOf(element);
+  return {
+    index: idx,
+    count: controls.length,
+    expr: formatStepExpression({
+      level: 3,
+      mode,
+      card: cardEl ? labelOf(cardEl) : undefined,
+      control: labelOf(element),
+      index: idx >= 0 ? idx : undefined,
+      count: controls.length,
+    }),
+  };
+}
+
 function mark(element: HTMLElement | null, at: Level | null): void {
   stepped?.removeAttribute('data-stepped');
   stepped = element;
   level = element ? at : null;
-  if (element) {
-    element.setAttribute('data-stepped', at ?? '');
+  const lens = document.getElementById('tool-lens');
+  if (element && at) {
+    element.setAttribute('data-stepped', at);
     element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const { expr } = stepSiblings(element, at);
+    if (lens) {
+      lens.dataset.stepExpr = expr;
+      lens.setAttribute('aria-label', `Stepping ${expr}. Up or down between siblings, right enters, left backs out.`);
+    }
+    sayNearHandle(expr);
+  } else if (lens) {
+    delete lens.dataset.stepExpr;
+    syncFocalActions();
   }
 }
 
@@ -312,7 +363,7 @@ export function stepTool(way: Way): boolean {
   return true;
 }
 
-/** Follow a held slide up or down: one more step for each stretch of the finger. */
+/** Follow a held slide up or down cleanly in both directions along the step list. */
 export function slideTool(event: PointerEvent | null, way: 'up' | 'down'): void {
   if (!event) {
     if (slide) mark(slide.before, slide.level);
@@ -325,8 +376,10 @@ export function slideTool(event: PointerEvent | null, way: 'up' | 'down'): void 
     return;
   }
   const travelled = (way === 'down' ? 1 : -1) * (event.clientY - slide.anchorY);
-  const steps = 1 + Math.max(0, Math.round(travelled / SLIDE_STEP));
-  while (slide.from < steps && stepTool(way)) slide.from += 1;
+  const target = 1 + Math.max(0, Math.round(travelled / SLIDE_STEP));
+  const back: 'up' | 'down' = way === 'down' ? 'up' : 'down';
+  while (slide.from < target && stepTool(way)) slide.from += 1;
+  while (slide.from > target && stepTool(back)) slide.from -= 1;
 }
 
 /** Let go of a slide: what it reached stays stepped. */
