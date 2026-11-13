@@ -100,8 +100,14 @@ export function stepConcept(by: number): void {
 let cue: HTMLOutputElement | null = null;
 let downX = 0;
 
+export interface StepCueOverride {
+  label: string;
+  context?: string;
+  nowhere?: string;
+}
+
 /** Show the cue for a step from this side, pulled `distance` px; null puts it away. */
-export function showStepCue(by: number, distance: number | null): void {
+export function showStepCue(by: number, distance: number | null, override?: StepCueOverride): void {
   if (!cue?.isConnected) {
     cue = document.body.appendChild(document.createElement("output"));
     cue.id = "concept-step";
@@ -110,17 +116,26 @@ export function showStepCue(by: number, distance: number | null): void {
   if (distance === null) {
     delete cue.dataset.shown;
     delete cue.dataset.armed;
+    delete cue.dataset.context;
     return;
   }
-  const name = conceptStepName(by);
+  const name = override ? override.label : conceptStepName(by);
+  const emptyText = override?.nowhere ?? (by < 0 ? "nothing before this" : "nothing ahead");
   cue.dataset.side = by < 0 ? "left" : "right";
+  if (override?.context) cue.dataset.context = override.context;
+  else delete cue.dataset.context;
   cue.dataset.shown = "";
   cue.toggleAttribute("data-armed", Boolean(name) && distance >= LAND);
   cue.toggleAttribute("data-nowhere", !name);
   // It arrives whole as letting go would land, so its name is read before the step.
   cue.style.setProperty("--progress", String(Math.min(Math.max(distance, 0) / LAND, 1)));
-  const [way, ...line] = (name || (by < 0 ? "nothing before this" : "nothing ahead")).split(" · ");
+  const [way, ...line] = (name || emptyText).split(" · ");
   cue.replaceChildren();
+  if (override?.context) {
+    const tag = cue.appendChild(document.createElement("span"));
+    tag.className = "concept-step-context";
+    tag.textContent = override.context;
+  }
   const head = cue.appendChild(document.createElement("span"));
   head.className = "concept-step-way";
   head.textContent = `${by < 0 ? "‹" : "›"} ${way}`;

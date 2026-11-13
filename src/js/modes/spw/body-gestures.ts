@@ -254,6 +254,21 @@ export function flickBody(region: FactshiftRegion, zone: Zone, dx: number, dy: n
   }
 }
 
+/** Contextual summary of the currently framed AST body (if any), and whether the line holds bodies to enter. */
+export function framedBodyState(): { name: string; hasParent: boolean; hasInner: boolean; hasBodies: boolean } {
+  const all = bodies();
+  const here = all.find(region => region.id === framedRegionId());
+  if (!here) {
+    return { name: "", hasParent: false, hasInner: false, hasBodies: all.length > 0 };
+  }
+  return {
+    name: here.fold?.word || "body",
+    hasParent: Boolean(parent(here)),
+    hasInner: Boolean(firstChild(here)),
+    hasBodies: all.length > 0,
+  };
+}
+
 /** A pinch on a body: its geometry when it began, and when. */
 export interface BodyPinch {
   region: FactshiftRegion;

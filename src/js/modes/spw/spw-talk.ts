@@ -181,6 +181,19 @@ export function threadPosition(): { at: number; of: number } {
   return { at: order.findIndex(row => row.line === getHeldLine()), of: order.length };
 }
 
+/** Preview whether holding the line above (-1) or below (1) would land, and its concise label. */
+export function canStepThread(by: -1 | 1): { can: boolean; label: string } {
+  const order = steppableRows();
+  if (order.length < 2) return { can: false, label: "" };
+  const { at } = threadPosition();
+  const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : at + by;
+  const row = order[next];
+  if (!row) return { can: false, label: "" };
+  const shortLine = row.line.length > 26 ? `${row.line.slice(0, 25)}…` : row.line;
+  const dirWord = by < 0 ? "prev line" : "next line";
+  return { can: true, label: `${dirWord} · ${shortLine}` };
+}
+
 /** Hold the line above (-1) or below (1) the held one in the thread as shown; false when there is none. */
 export function stepThread(by: -1 | 1): boolean {
   const order = steppableRows();

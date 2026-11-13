@@ -35,6 +35,9 @@ function selectedNodeIds(
 
 // Who follows the selection: the node tool's select card says it in words.
 const selectionListeners = new Set<(nodes: FactshiftSimulationNode[]) => void>();
+const MAX_SELECTION_HISTORY = 12;
+const selectionHistory: FactshiftSimulationNode[][] = [];
+let restoringHistory = false;
 
 /** Follow the selection: called with the nodes selected, in the order they were chosen. */
 export function onSelectionChange(listener: (nodes: FactshiftSimulationNode[]) => void): () => void {
@@ -43,13 +46,59 @@ export function onSelectionChange(listener: (nodes: FactshiftSimulationNode[]) =
 }
 
 function replaceSelection(nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
-  const changed = nodes.length !== selectionState.nodes.length || nodes.some((node, index) => node !== selectionState.nodes[index]);
+  const previous = selectionState.nodes;
+  const changed = nodes.length !== previous.length || nodes.some((node, index) => node !== previous[index]);
+  if (changed && !restoringHistory && previous.length > 0 && nodes.length > 0) {
+    selectionHistory.push([...previous]);
+    if (selectionHistory.length > MAX_SELECTION_HISTORY) selectionHistory.shift();
+  }
   selectionState.nodes = nodes;
   if (changed && !selectionState.dragging) warmForSelection();
   replaceSpwashiSelectedNodes([...nodes]);
   renderSpwSelectionContext(nodes);
   for (const listener of selectionListeners) listener(nodes);
   return nodes;
+}
+
+export function canUndoSelection(): boolean {
+  return selectionHistory.length > 0;
+}
+
+export function undoSelection(): FactshiftSimulationNode[] | null {
+  const onCanvas = new Set(getNodeCollection());
+  while (selectionHistory.length > 0) {
+    const prev = selectionHistory.pop()!.filter(node => onCanvas.has(node));
+    if (prev.length > 0) {
+      restoringHistory = true;
+      try {
+        setSelection(prev);
+      } finally {
+        restoringHistory = false;
+      }
+      return prev;
+    }
+  }
+  return null;
+}
+
+/** Cycle selection along canvas nodes relative to the active anchor. */
+export function stepSelection(by: -1 | 1): FactshiftSimulationNode | null {
+  const all = getNodeCollection();
+  if (!all.length) return null;
+  const anchor = selectionState.nodes[0];
+  const currentIdx = anchor ? all.indexOf(anchor) : -1;
+  const nextIdx = currentIdx < 0
+    ? (by > 0 ? 0 : all.length - 1)
+    : (currentIdx + by + all.length) % all.length;
+  const next = all[nextIdx];
+  if (!next) return null;
+  restoringHistory = true;
+  try {
+    setSelection([next]);
+  } finally {
+    restoringHistory = false;
+  }
+  return next;
 }
 
 export function reconcileSelection(
@@ -86,6 +135,7 @@ export function clearSelection(): void {
     node.selected = false;
   }
   selectionState.ids.clear();
+  selectionHistory.length = 0;
   replaceSelection([]);
 }
 

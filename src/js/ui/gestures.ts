@@ -32,6 +32,8 @@ export interface SwipeAction {
 export interface GestureMap {
   /** The surface's name, as a noun ("focal mark"). */
   surface: string;
+  /** Optional contextual header label for the hold card (falls back to `surface`). */
+  surfaceLabel?: () => string;
   /** What a tap does here, as a noun ("menu"), for the compass. */
   tap?: () => string;
   /** A body to move, not a handle to flick: any drag carries it at once. */

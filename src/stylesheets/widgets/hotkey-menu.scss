@@ -371,6 +371,14 @@ html {
   white-space: nowrap;
   pointer-events: none;
   translate: -50% calc(-100% - 1px);
+  &[data-dir="up"] {
+    top: auto;
+    bottom: 0;
+    translate: -50% calc(100% + 1px);
+    &[data-shown] {
+      translate: -50% calc(-1 * var(--pull, 0px));
+    }
+  }
   &[data-shown] {
     translate: -50% var(--pull, 0px);
   }

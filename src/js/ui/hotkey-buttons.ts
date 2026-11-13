@@ -102,6 +102,74 @@ function step(list: HTMLElement, from: HTMLElement, by: number): void {
   next?.scrollIntoView({ block: 'nearest' });
 }
 
+export function hotkeyContextInfo(): {
+  openRow: boolean;
+  rowName: string;
+  canTurn: boolean;
+  rowCount: number;
+} {
+  const list = document.querySelector<HTMLElement>('#keystroke-options');
+  if (!list) return { openRow: false, rowName: '', canTurn: false, rowCount: 0 };
+  const rows = [...list.querySelectorAll<HTMLElement>('li[data-row]')];
+  const focusedLi = (document.activeElement as Element | null)?.closest<HTMLElement>('li[data-row]') ?? null;
+  const openLi = list.querySelector<HTMLElement>('li[data-open]');
+  const activeLi = focusedLi ?? openLi ?? rows.find(li => Boolean(li.querySelector('.keystroke-turn:not(.keystroke-turn--none)'))) ?? rows[0] ?? null;
+  const rowName = activeLi?.dataset.row ?? '';
+  const canTurn = Boolean(activeLi?.querySelector('.keystroke-turn:not(.keystroke-turn--none)'));
+  return {
+    openRow: Boolean(openRow || openLi),
+    rowName,
+    canTurn,
+    rowCount: rows.length,
+  };
+}
+
+export function turnHotkeyContextRow(by: -1 | 1): string | null {
+  const list = document.querySelector<HTMLElement>('#keystroke-options');
+  if (!list) return null;
+  const focusedLi = (document.activeElement as Element | null)?.closest<HTMLElement>('li[data-row]') ?? null;
+  const openLi = list.querySelector<HTMLElement>('li[data-open]');
+  const rows = [...list.querySelectorAll<HTMLElement>('li[data-row]')];
+  const targetLi = (focusedLi?.querySelector('.keystroke-turn:not(.keystroke-turn--none)') ? focusedLi : null)
+    ?? (openLi?.querySelector('.keystroke-turn:not(.keystroke-turn--none)') ? openLi : null)
+    ?? rows.find(li => Boolean(li.querySelector('.keystroke-turn:not(.keystroke-turn--none)')))
+    ?? null;
+  const verbBtn = targetLi?.querySelector<HTMLButtonElement>('button[data-part="verb"]');
+  if (!targetLi || !verbBtn) return null;
+  // Re-use arrow key handling so choice persistence, focus restoration, and redraw stay canonical.
+  verbBtn.focus({ preventScroll: true });
+  verbBtn.dispatchEvent(new KeyboardEvent('keydown', { key: by > 0 ? 'ArrowRight' : 'ArrowLeft', bubbles: true }));
+  const updatedRow = document.querySelector<HTMLElement>(`#keystroke-options li[data-row="${CSS.escape(targetLi.dataset.row ?? '')}"] button[data-part="verb"]`);
+  return updatedRow?.textContent?.trim() ?? null;
+}
+
+export function collapseOpenHotkeyRow(): boolean {
+  if (!openRow) return false;
+  const family = openRow;
+  openRow = '';
+  focusNext = { row: family, part: 'verb' };
+  initHotkeyButtons();
+  return true;
+}
+
+export function stepHotkeyMenuFocus(by: 1 | -1): boolean {
+  const list = document.querySelector<HTMLElement>('#keystroke-options');
+  if (!list) return false;
+  const stops = [...list.querySelectorAll<HTMLElement>('button[data-part="verb"], button[data-part="body"]')];
+  if (!stops.length) return false;
+  const active = document.activeElement instanceof HTMLElement && list.contains(document.activeElement)
+    ? document.activeElement
+    : null;
+  const idx = active ? stops.indexOf(active) : -1;
+  const next = idx < 0
+    ? stops[by > 0 ? 0 : stops.length - 1]
+    : stops[(idx + by + stops.length) % stops.length];
+  if (!next) return false;
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
 export function initHotkeyButtons(): void {
   const keystrokeOptions = document.querySelector<HTMLElement>('#keystroke-options');
   if (!keystrokeOptions) {

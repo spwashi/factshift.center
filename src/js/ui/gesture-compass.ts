@@ -53,7 +53,8 @@ function showCard(element: Element, map: GestureMap): void {
       row(`${directionSigil(direction)} ${GLYPH[direction]}`, escape(map.swipe?.[direction]?.name() ?? ""))),
   ];
   if (map.place) rows.push(row("? drag", "move"));
-  card.innerHTML = `<p>@${escape(map.surface)}</p><dl>${rows.join("")}</dl>`;
+  const heading = map.surfaceLabel?.() || map.surface;
+  card.innerHTML = `<p>@${escape(heading)}</p><dl>${rows.join("")}</dl>`;
   card.hidden = false;
   const rect = element.getBoundingClientRect();
   const { height, width } = card.getBoundingClientRect();
