@@ -71,7 +71,9 @@ import { framedBodyState, walkBodies } from '../modes/spw/body-gestures';
 import { framedRegionId } from '../modes/spw/tree-place';
 import type { FactshiftSimulationNode } from '../../ts/types/global';
 
-const PULL = 96;
+// A refresh arms after a short pull: an installed canvas has no reload button of
+// the browser's, so this pull and the header's button are how a page is refreshed.
+const PULL = 64;
 const STEP_LAND = 56;
 const SIDE_BAND = 28;
 const STEP_BAND = 72;
@@ -705,7 +707,7 @@ function initSidePull(): void {
       pull = true;
     } else {
       if (side) {
-        if (target?.closest('g.node-group, .region-resize, input, textarea')) return;
+        if (target?.closest('g.node-group, .region-resize, input, textarea, #frame-refresh-button')) return;
         pull = true;
       } else {
         if (!target?.closest('svg') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
@@ -817,8 +819,42 @@ function trackVerticalFrame(dir: 'up' | 'down'): (event: PointerEvent | null) =>
   };
 }
 
+/**
+ * One tap refreshes, from the header's top-left corner, opposite the wonder
+ * square. With unsaved changes the first tap asks, and a second within three
+ * seconds refreshes.
+ */
+function initRefreshButton(): void {
+  const header = document.querySelector('header[data-region="header"]');
+  if (!header || document.getElementById('frame-refresh-button')) return;
+  const button = document.createElement('button');
+  button.id = 'frame-refresh-button';
+  button.type = 'button';
+  button.textContent = '↻';
+  const rest = () => {
+    delete button.dataset.armed;
+    button.setAttribute('aria-label', 'Refresh the canvas');
+    button.title = 'Refresh the canvas (or pull down from the title)';
+  };
+  rest();
+  let armedUntil = 0;
+  button.addEventListener('click', () => {
+    if (saveStatus() === 'unsaved changes' && performance.now() > armedUntil) {
+      armedUntil = performance.now() + 3000;
+      button.dataset.armed = '';
+      button.setAttribute('aria-label', 'Unsaved changes: tap again to refresh');
+      button.title = 'Unsaved changes: tap again to refresh';
+      window.setTimeout(() => { if (performance.now() >= armedUntil) rest(); }, 3100);
+      return;
+    }
+    window.location.reload();
+  });
+  header.prepend(button);
+}
+
 export function initFrameRefresh(): void {
   initSidePull();
+  initRefreshButton();
   const frame = document.documentElement;
   const map: GestureMap = {
     surface: 'frame',

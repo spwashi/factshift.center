@@ -1,5 +1,5 @@
 // Pure context resolver for vertical left/right edge scrubbing on
-// factshift.center. Unlike coarse 4-way edge swipes (frame-context.ts), an
+// factshift.center. The left edge is where (places), the right is how (acts). Unlike coarse 4-way edge swipes (frame-context.ts), an
 // edge scrub sweeps continuously up and down an edge rail whose stops depend on:
 //   - which overlay menu is open ([...] rows on left, row verbs on right; @modes
 //     on left, tool swatches/controls/tree on right);
@@ -229,101 +229,121 @@ function documentSubstrateStops(s: EdgeScrubSnapshot): ScrubStop[] {
   return stops;
 }
 
-/** Resolve the contextual vertical scrub rail for `side` ('left' | 'right'). */
-export function resolveEdgeScrub(s: EdgeScrubSnapshot, side: ScrubSide): ScrubPlan {
-  // 1. `[...]` Hotkey Menu open
+type RailPlan = Omit<ScrubPlan, 'side'>;
+
+const REFRESH_STOP: ScrubStop = { id: 'refresh', label: 'refresh canvas', spw: '!refresh', badge: 'canvas', current: true, action: { kind: 'refresh' } };
+
+const anchorOf = (stops: ScrubStop[]): number => Math.max(0, stops.findIndex(stop => stop.current));
+
+/**
+ * The left rail reads where you are: which row of an open menu, which tool, and,
+ * with menus closed, the place in the document (the .spw tree, its bodies and
+ * the thread of lines), then the selection, then the concept history.
+ */
+function whereRail(s: EdgeScrubSnapshot): RailPlan {
   if (s.activeMenu === 'hotkey') {
-    if (side === 'left') {
-      const rows = s.hotkeyRows ?? [];
-      if (rows.length > 0) {
-        let anchor = Math.max(0, rows.findIndex(r => r.active || (s.activeHotkeyFamily && r.family === s.activeHotkeyFamily)));
-        if (anchor < 0) anchor = 0;
-        return {
-          side,
-          plane: 'menu:[…] · families',
-          badge: '[…] families',
-          anchorIndex: anchor,
-          stops: rows.map((row, idx) => ({
-            id: `row:${row.family}`,
-            label: short(row.label, 22),
-            spw: short(row.spw || `@${row.family}`, 28),
-            badge: idx === anchor ? 'current' : undefined,
-            current: idx === anchor,
-            action: { kind: 'select-hotkey-row', family: row.family },
-          })),
-        };
-      }
-    } else {
-      const members = s.activeHotkeyMembers ?? [];
-      if (members.length > 1) {
-        const { stops, anchor } = memberStops(members);
-        const fam = short(s.activeHotkeyFamily || members[0]?.family || 'verbs', 14);
-        return {
-          side,
-          plane: `[${fam}] · verbs`,
-          badge: `[${fam}] verbs`,
-          anchorIndex: anchor,
-          stops,
-        };
-      }
-      const recent = recentStops(s);
-      if (recent.length > 0) {
-        return {
-          side,
-          plane: '^recent · activations',
-          badge: '^recent',
-          anchorIndex: 0,
-          stops: recent,
-        };
-      }
+    const rows = s.hotkeyRows ?? [];
+    if (rows.length > 0) {
+      const anchor = Math.max(0, rows.findIndex(r => r.active || (s.activeHotkeyFamily && r.family === s.activeHotkeyFamily)));
+      return {
+        plane: 'menu:[…] · families',
+        badge: '[…] families',
+        anchorIndex: anchor,
+        stops: rows.map((row, idx) => ({
+          id: `row:${row.family}`,
+          label: short(row.label, 22),
+          spw: short(row.spw || `@${row.family}`, 28),
+          badge: idx === anchor ? 'current' : undefined,
+          current: idx === anchor,
+          action: { kind: 'select-hotkey-row', family: row.family },
+        })),
+      };
     }
   }
 
-  // 2. `@modes` / Tool Panel open
   if (s.activeMenu === 'mode') {
-    if (side === 'left') {
-      const stops = modeStops(s.modeOrder, s.openMode, s.lastMode ?? '');
-      const anchor = Math.max(0, stops.findIndex(stop => stop.current));
-      return {
-        side,
-        plane: '@modes · tools',
-        badge: '@modes',
-        anchorIndex: anchor,
-        stops,
-      };
-    }
+    const stops = modeStops(s.modeOrder, s.openMode, s.lastMode ?? '');
+    return { plane: '@modes · tools', badge: '@modes', anchorIndex: anchorOf(stops), stops };
+  }
 
+  const substrate = documentSubstrateStops(s);
+  if (substrate.length > 0) {
+    const tree = (s.spwTreeItems?.length ?? 0) > 0;
+    return {
+      plane: tree ? '.spw · tree & thread' : '{body} · document',
+      badge: tree ? '.spw tree' : 'document',
+      anchorIndex: anchorOf(substrate),
+      stops: substrate,
+    };
+  }
+
+  if ((s.selectedCount ?? 0) > 1 && (s.selectedLabels?.length ?? 0) > 1) {
+    return {
+      plane: `@sel[${s.selectedCount}] · focus`,
+      badge: `@sel[${s.selectedCount}]`,
+      anchorIndex: 0,
+      stops: s.selectedLabels!.map((label, index) => ({
+        id: `sel:${index}`,
+        label: short(label, 24),
+        spw: `@sel[${index}] · ${short(label, 18)}`,
+        badge: index === 0 ? 'lead' : undefined,
+        current: index === 0,
+        action: { kind: 'cycle-selection', index },
+      })),
+    };
+  }
+
+  const concept: ScrubStop[] = [];
+  if (s.canConceptBack) {
+    concept.push({
+      id: 'concept:back',
+      label: short(s.conceptBackLabel || 'previous concept', 24),
+      spw: `< ${short(s.conceptBackLabel || 'prev', 20)}`,
+      badge: 'prev',
+      action: { kind: 'concept-step', delta: -1 },
+    });
+  }
+  if (s.canConceptForward) {
+    concept.push({
+      id: 'concept:forward',
+      label: short(s.conceptForwardLabel || 'next concept', 24),
+      spw: `> ${short(s.conceptForwardLabel || 'next', 20)}`,
+      badge: 'next',
+      action: { kind: 'concept-step', delta: 1 },
+    });
+  }
+  if (concept.length > 0) {
+    concept.push(REFRESH_STOP);
+    return { plane: 'concept · frame', badge: 'frame', anchorIndex: concept.length - 1, stops: concept };
+  }
+  return { plane: 'canvas · refresh', badge: 'canvas', anchorIndex: 0, stops: [REFRESH_STOP] };
+}
+
+/**
+ * The right rail reads how you act: an open family's verbs, an open tool's
+ * swatches and controls, and, with menus closed, what you did last (a swatch,
+ * a family's siblings), then the session's activations and the tools.
+ */
+function howRail(s: EdgeScrubSnapshot): RailPlan {
+  if (s.activeMenu === 'hotkey') {
+    const members = s.activeHotkeyMembers ?? [];
+    if (members.length > 1) {
+      const { stops, anchor } = memberStops(members);
+      const fam = short(s.activeHotkeyFamily || members[0]?.family || 'verbs', 14);
+      return { plane: `[${fam}] · verbs`, badge: `[${fam}] verbs`, anchorIndex: anchor, stops };
+    }
+  }
+
+  if (s.activeMenu === 'mode') {
     if (s.openMode === 'dataindex' && (s.swatches?.length ?? 0) > 0) {
       const { stops, anchor } = swatchStops(s.swatches!, s.activeSwatch ?? s.lastSwatch);
-      return {
-        side,
-        plane: '@color · swatches',
-        badge: '@color[0..12]',
-        anchorIndex: anchor,
-        stops,
-      };
+      return { plane: '@color · swatches', badge: '@color[0..12]', anchorIndex: anchor, stops };
     }
-
-    if (s.openMode === 'spw') {
-      const subStops = documentSubstrateStops(s);
-      if (subStops.length > 0) {
-        const anchor = Math.max(0, subStops.findIndex(stop => stop.current));
-        return {
-          side,
-          plane: '#spw · tree & bodies',
-          badge: '.spw substrate',
-          anchorIndex: anchor,
-          stops: subStops,
-        };
-      }
-    }
-
     const controls = s.openModeControls ?? [];
     if (controls.length > 0) {
       let anchor = controls.findIndex(c => c.active || (s.lastControlId && s.lastControlId.endsWith(`:${c.id}`)));
       if (anchor < 0) anchor = 0;
       return {
-        side,
         plane: `@${s.openMode} · controls`,
         badge: `@${s.openMode} panel`,
         anchorIndex: anchor,
@@ -339,126 +359,43 @@ export function resolveEdgeScrub(s: EdgeScrubSnapshot, side: ScrubSide): ScrubPl
     }
   }
 
-  // 3. Menus closed (`activeMenu === 'none'`)
-  if (side === 'left') {
-    // Left rail mirrors the session's live activation trail & tool memory.
-    const stops = recentStops(s);
-    const hasRecent = (s.recentActivations?.length ?? 0) > 0;
-    return {
-      side,
-      plane: hasRecent ? '^recent · activations' : '@modes · tools',
-      badge: hasRecent ? '^recent' : '@modes',
-      anchorIndex: 0,
-      stops: stops.length > 0
-        ? stops
-        : [{ id: 'refresh', label: 'refresh canvas', spw: '!refresh', badge: 'canvas', current: true, action: { kind: 'refresh' } }],
-    };
+  if (s.activeMenu === 'none') {
+    const newest = s.recentActivations?.[0];
+    if ((newest?.kind === 'swatch' || s.lastMode === 'dataindex') && (s.swatches?.length ?? 0) > 0) {
+      const { stops, anchor } = swatchStops(s.swatches!, s.activeSwatch ?? s.lastSwatch);
+      return { plane: '@color · recent swatch', badge: '@color[…]', anchorIndex: anchor, stops };
+    }
+    if ((s.lastFamilyMembers?.length ?? 0) > 1) {
+      const { stops, anchor } = memberStops(s.lastFamilyMembers!);
+      const fam = short(s.lastFamily || newest?.family, 14);
+      return {
+        plane: newest?.kind === 'hotkey' ? `[${fam}] · siblings` : `[${fam}] · recent`,
+        badge: `[${fam}]`,
+        anchorIndex: anchor,
+        stops,
+      };
+    }
   }
 
-  // Right rail when menus closed: active structural substrate tailored by recency + selection + doc/tree.
-  const newest = s.recentActivations?.[0];
-  if ((newest?.kind === 'swatch' || s.lastMode === 'dataindex') && (s.swatches?.length ?? 0) > 0) {
-    const { stops, anchor } = swatchStops(s.swatches!, s.activeSwatch ?? s.lastSwatch);
-    return {
-      side,
-      plane: '@color · recent swatch',
-      badge: '@color[…]',
-      anchorIndex: anchor,
-      stops,
-    };
-  }
-
-  if (newest?.kind === 'hotkey' && (s.lastFamilyMembers?.length ?? 0) > 1) {
-    const { stops, anchor } = memberStops(s.lastFamilyMembers!);
-    const fam = short(s.lastFamily || newest.family, 14);
-    return {
-      side,
-      plane: `[${fam}] · siblings`,
-      badge: `[${fam}]`,
-      anchorIndex: anchor,
-      stops,
-    };
-  }
-
-  const substrate = documentSubstrateStops(s);
-  if (substrate.length > 1) {
-    const anchor = Math.max(0, substrate.findIndex(stop => stop.current));
-    return {
-      side,
-      plane: (s.spwTreeItems?.length ?? 0) > 0 ? '.spw · tree & thread' : '{body} · document',
-      badge: (s.spwTreeItems?.length ?? 0) > 0 ? '.spw tree' : 'document',
-      anchorIndex: anchor,
-      stops: substrate,
-    };
-  }
-
-  if ((s.selectedCount ?? 0) > 1 && (s.selectedLabels?.length ?? 0) > 1) {
-    return {
-      side,
-      plane: `@sel[${s.selectedCount}] · focus`,
-      badge: `@sel[${s.selectedCount}]`,
-      anchorIndex: 0,
-      stops: s.selectedLabels!.map((label, index) => ({
-        id: `sel:${index}`,
-        label: short(label, 24),
-        spw: `@sel[${index}] · ${short(label, 18)}`,
-        badge: index === 0 ? 'lead' : undefined,
-        current: index === 0,
-        action: { kind: 'cycle-selection', index },
-      })),
-    };
-  }
-
-  if ((s.lastFamilyMembers?.length ?? 0) > 1) {
-    const { stops, anchor } = memberStops(s.lastFamilyMembers!);
-    const fam = short(s.lastFamily, 14);
-    return {
-      side,
-      plane: `[${fam}] · recent`,
-      badge: `[${fam}]`,
-      anchorIndex: anchor,
-      stops,
-    };
-  }
-
-  const conceptualStops: ScrubStop[] = [];
-  if (s.canConceptBack) {
-    conceptualStops.push({
-      id: 'concept:back',
-      label: short(s.conceptBackLabel || 'previous concept', 24),
-      spw: `< ${short(s.conceptBackLabel || 'prev', 20)}`,
-      badge: 'prev',
-      action: { kind: 'concept-step', delta: -1 },
-    });
-  }
-  conceptualStops.push(...modeStops(s.modeOrder, s.openMode, s.lastMode ?? '').slice(0, 4));
-  if (s.canConceptForward) {
-    conceptualStops.push({
-      id: 'concept:forward',
-      label: short(s.conceptForwardLabel || 'next concept', 24),
-      spw: `> ${short(s.conceptForwardLabel || 'next', 20)}`,
-      badge: 'next',
-      action: { kind: 'concept-step', delta: 1 },
-    });
-  }
-  if (conceptualStops.length === 0) {
-    conceptualStops.push({
-      id: 'refresh',
-      label: 'refresh canvas',
-      spw: '!refresh',
-      badge: 'canvas',
-      current: true,
-      action: { kind: 'refresh' },
-    });
-  }
-  const anchor = Math.max(0, conceptualStops.findIndex(stop => stop.current));
+  const recent = recentStops(s);
+  const hasRecent = (s.recentActivations?.length ?? 0) > 0;
   return {
-    side,
-    plane: 'concept · frame',
-    badge: 'frame',
-    anchorIndex: anchor,
-    stops: conceptualStops,
+    plane: hasRecent ? '^recent · activations' : '@modes · tools',
+    badge: hasRecent ? '^recent' : '@modes',
+    anchorIndex: 0,
+    stops: recent.length > 0 ? recent : [REFRESH_STOP],
   };
+}
+
+/**
+ * Resolve the vertical scrub rail for `side`. The two rails read different
+ * dimensions, whatever is open: the left is where (a place to go), the right is
+ * how (an act to take). Each plane says which it is, so a reader learns the
+ * split by its first word.
+ */
+export function resolveEdgeScrub(s: EdgeScrubSnapshot, side: ScrubSide): ScrubPlan {
+  const plan = side === 'left' ? whereRail(s) : howRail(s);
+  return { ...plan, side, plane: `${side === 'left' ? 'where' : 'how'} · ${plan.plane}` };
 }
 
 /**

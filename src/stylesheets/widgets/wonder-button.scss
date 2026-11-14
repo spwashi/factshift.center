@@ -37,3 +37,40 @@
     background: rgba(245, 222, 179, 0.28);
   }
 }
+
+/* One tap refreshes (frame-refresh.ts initRefreshButton), in the corner
+   opposite the wonder square, since an installed canvas has no reload of the
+   browser's. Armed (unsaved changes, first tap) it asks for a second. */
+#frame-refresh-button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: max(3rem, 44px);
+  height: max(3rem, 44px);
+  padding: 0;
+  background: rgba(34, 34, 34, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--accent-color-main);
+  border: thin solid var(--standard-outline);
+  border-top: none;
+  border-left: none;
+  border-bottom-right-radius: 8px;
+  font-family: monospace;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  &:focus-visible {
+    outline: 2px solid var(--accent-color-main);
+    outline-offset: 1px;
+  }
+  &[data-armed] {
+    background: rgba(245, 222, 179, 0.28);
+    box-shadow: 0 0 16px rgba(245, 222, 179, 0.45);
+  }
+  &:active {
+    transform: scale(0.97);
+  }
+}
