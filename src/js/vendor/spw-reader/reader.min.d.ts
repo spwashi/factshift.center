@@ -72,14 +72,30 @@ export interface SlotHash {
  */
 export interface ParseResult {
   success: boolean;
-  tokens: readonly unknown[];
+  tokens: readonly ParseToken[];
   errors: readonly unknown[];
   warnings: readonly unknown[];
   duration: number;
   lexProfile?: string;
 }
 
-export function parse(source: string): ParseResult;
+/** A token as the reader yields it; the canvas reads its type, value and span. */
+export interface ParseToken {
+  type: string;
+  value: string;
+  span: { start: { offset: number; line: number; column: number }; end: { offset: number; line: number; column: number } };
+}
+
+/**
+ * How much of the grammar's trace a parse keeps. 'trace' is the default; under
+ * 'none' or 'diagnostics' the reader builds no rule events at all (workbench
+ * bcf0da18), and the tree, tokens, errors and warnings are the same.
+ */
+export interface ParseOptions {
+  eventPolicy?: 'trace' | 'diagnostics' | 'none';
+}
+
+export function parse(source: string, options?: ParseOptions): ParseResult;
 
 export function readLine(text: string): SlotReading;
 export function readAt(text: string, path: ReadonlyArray<'a' | 'b' | number>): SlotReading | null;

@@ -33,7 +33,7 @@ import {
   getSpwNode,
   ingestSpwDocument,
   setCurrentSpwPath,
-  stripSpwInlineComment,
+  stripSpwComments,
   suggestPastedSpwPath,
 } from "./spw-tree";
 
@@ -83,15 +83,15 @@ export function fromSpw64(code: string): string {
  * scenes stay apart as parts in order) unless the line already ends with a
  * separator or an opener, or the next begins with a closer or a separator;
  * inside [ ] and ( ) it is a space. Quotes are read a line at a time, so a
- * brace in a sentence is not a brace. Comments (// and a # with a space after
- * it) are left out at any depth.
+ * brace in a sentence is not a brace. Comments are left out at any depth: // lines,
+ * and whatever the reader tokenizes as a comment (spw-tree.ts stripSpwComments).
  */
 export function topLevelExpressions(text: string): string[] {
   const out: string[] = [];
   const open: string[] = [];
   let current = "";
-  for (const raw of text.split("\n")) {
-    const line = stripSpwInlineComment(raw).trim();
+  for (const raw of stripSpwComments(text).split("\n")) {
+    const line = raw.trim();
     if (!line || line.startsWith("//") || /^#(\s|$)/.test(line)) continue;
     if (!current) current = line;
     else {

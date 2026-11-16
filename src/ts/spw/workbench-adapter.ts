@@ -27,7 +27,9 @@ function diagnosticsFromParse(
 }
 
 function diagnosticsFromSource(source: string): WorkbenchDiagnostics {
-  return diagnosticsFromParse(parse(source))
+  // The diagnostics read counts and the duration, never the rule trace, so the
+  // reader builds none (workbench bcf0da18); the counts and the tree are the same.
+  return diagnosticsFromParse(parse(source, { eventPolicy: 'none' }))
 }
 
 function createWorkbenchRun(

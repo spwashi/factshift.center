@@ -6,6 +6,8 @@
 // and `~"..."` links resolve relative directories, expand linked concepts into
 // memory, and remain inspectable from both the corner plane and edge scrubs.
 
+import { parse } from '../../vendor/spw-reader/reader.min.js';
+
 export type SpwInputKind =
   | 'canvas-json'
   | 'spw-url'
@@ -54,37 +56,55 @@ const STORAGE_KEY = 'factshift.spw-tree.v1';
 const DEFAULT_DIR = '/.spw';
 const MAX_NODES = 64;
 
-/** Strip trailing inline `# ...` comments outside quotes without touching `#>`, `#:`, `#[`, or URL `#frag`. */
-export function stripSpwInlineComment(line: string): string {
-  let quote: '"' | '`' | null = null;
-  let escaped = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i];
-    if (escaped) {
-      escaped = false;
-      continue;
-    }
-    if (ch === '\\' && quote !== null) {
-      escaped = true;
-      continue;
-    }
-    if (quote !== null) {
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === '`') {
-      quote = ch;
-      continue;
-    }
-    if (ch === '#') {
-      const prev = i === 0 ? '' : line[i - 1];
-      const next = line[i + 1] ?? '';
-      if ((i === 0 || /\s/.test(prev)) && !/[>:\[{(@]/.test(next)) {
-        return line.slice(0, i).trimEnd();
-      }
-    }
+// Comments are cut where the reader says a comment is, not by a rule of our
+// own. A # span the reader tokenizes as a mark, a particle or a name (#!aim,
+// #:pipeline, #>name, #index{…}) stays; only its COMMENT tokens (a # with a
+// space after it, as of the reader in vendor/spw-reader) are removed. This
+// follows the parser; whether a # after a space ought to be a comment is still
+// an open question in the language, and this does not answer it.
+const READER = { eventPolicy: 'none' } as const;
+
+// The tree's readers each cut the same source in turn (a paste is split, its
+// references read, its statements listed), so the last cut is kept and a
+// second reader of the same text costs nothing.
+let lastSource = '';
+let lastCut = '';
+
+/** The source with every span the reader tokenizes as a comment removed, line breaks kept. */
+export function stripSpwComments(text: string): string {
+  const source = String(text ?? '');
+  // The reader's comments start with a # or a //; a source with neither has none.
+  if (!source.includes('#') && !source.includes('//')) return source;
+  if (source === lastSource) return lastCut;
+  const cut = cutComments(source);
+  lastSource = source;
+  lastCut = cut;
+  return cut;
+}
+
+function cutComments(source: string): string {
+  let result: ReturnType<typeof parse>;
+  try {
+    result = parse(source, READER);
+  } catch {
+    return source;
   }
-  return line;
+  let out = '';
+  let at = 0;
+  for (const token of result.tokens) {
+    if (token.type !== 'COMMENT') continue;
+    out += source.slice(at, token.span.start.offset);
+    at = token.span.end.offset;
+  }
+  if (at === 0) return source;
+  out += source.slice(at);
+  // A cut leaves the space before the comment; trim each line's end, as the old cutter did.
+  return out.split('\n').map((line) => line.trimEnd()).join('\n');
+}
+
+/** One line with its comments removed. Prefer stripSpwComments on a whole source, so a line is read in its context. */
+export function stripSpwInlineComment(line: string): string {
+  return stripSpwComments(line).trimEnd();
 }
 
 /** Split source text into top-level Spw expressions while stripping comments and tracking nested braces/quotes. */
@@ -94,8 +114,8 @@ export function parseSpwExpressions(text: string): string[] {
   let depth = 0;
   let quote: '"' | '`' | null = null;
 
-  for (const rawLine of text.split('\n')) {
-    const stripped: string = quote === null ? stripSpwInlineComment(rawLine) : rawLine;
+  for (const rawLine of stripSpwComments(text).split('\n')) {
+    const stripped: string = rawLine;
     const trimmed = stripped.trim();
     if (!buf.length && (!trimmed || trimmed.startsWith('//') || /^#(\s|$)/.test(trimmed))) continue;
     buf.push(stripped);
@@ -214,8 +234,8 @@ export function extractSpwReferences(text: string, basePath = `${DEFAULT_DIR}/pa
   const seen = new Set<string>();
   const refPattern = /(?:@([A-Za-z0-9_.-]+)\s*:\s*)?~\s*"([^"\n]+)"/g;
 
-  for (const rawLine of text.split('\n')) {
-    const line = stripSpwInlineComment(rawLine).trim();
+  for (const rawLine of stripSpwComments(text).split('\n')) {
+    const line = rawLine.trim();
     if (!line || line.startsWith('//')) continue;
     let match: RegExpExecArray | null;
     refPattern.lastIndex = 0;
