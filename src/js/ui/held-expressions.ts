@@ -216,7 +216,6 @@ export function showHeldExpressions(lines: string[]): void {
   const drawer = document.createElement("div");
   drawer.className = "held-drawer";
   drawer.hidden = !drawerOpen;
-  drawer.append(existingTrail);
 
   if (drawerOpen) {
     // .spw Directory & Memory Tree
@@ -299,5 +298,8 @@ export function showHeldExpressions(lines: string[]): void {
     drawer.append(extraList);
   }
 
-  box.replaceChildren(drawer, specimenRow, planeBar);
+  // The trail (#>file › line › body{…}) is where you are, so it stays in sight
+  // above the held line whenever tree-trail.ts finds it worth showing; the
+  // drawer keeps the tree and the refs.
+  box.replaceChildren(drawer, existingTrail, specimenRow, planeBar);
 }

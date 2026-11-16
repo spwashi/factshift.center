@@ -107,6 +107,7 @@ test('document-oriented contexts prioritize thread lines, AST bodies, and parent
   assert.equal(spwThread.orientation, 'document');
   assert.equal(spwThread.actions.right.id, 'doc:prev-line');
   assert.equal(spwThread.actions.left.id, 'doc:next-line');
+  // One depth axis: a swipe up goes in, a swipe down comes out, on a line and on a body alike.
   assert.equal(spwThread.actions.up.id, 'doc:in-body');
   assert.equal(spwThread.actions.down.id, 'doc:to-canvas');
 
@@ -118,8 +119,13 @@ test('document-oriented contexts prioritize thread lines, AST bodies, and parent
   assert.equal(body.kind, 'nav:document');
   assert.equal(body.actions.right.id, 'doc:prev-body');
   assert.equal(body.actions.left.id, 'doc:next-body');
-  assert.equal(body.actions.up.id, 'doc:out-body');
-  assert.equal(body.actions.down.id, 'doc:in-body');
+  assert.equal(body.actions.right.label, 'prev part · garden', 'across a body is its parts, and says so');
+  assert.equal(body.actions.up.id, 'doc:in-body');
+  assert.equal(body.actions.down.id, 'doc:out-body');
+  assert.equal(body.actions.down.label, 'out · parent body');
+  // A body with nothing inside has nowhere further in.
+  assert.equal(resolveFrameContext(base({ framedBodyName: 'garden' })).actions.up.available, false);
+  assert.equal(resolveFrameContext(base({ framedBodyName: 'garden' })).actions.down.label, 'out · whole line');
 
   const entered = resolveFrameContext(base({
     inEnteredFrame: true,
@@ -130,8 +136,10 @@ test('document-oriented contexts prioritize thread lines, AST bodies, and parent
   }));
   assert.equal(entered.kind, 'nav:document');
   assert.equal(entered.actions.right.id, 'doc:history-prev');
-  assert.equal(entered.actions.up.id, 'doc:up-parent');
-  assert.equal(entered.actions.up.label, 'up · home');
+  // Out past the whole line is the page this one was entered from; a refresh waits at the root.
+  assert.equal(entered.actions.down.id, 'doc:up-parent');
+  assert.equal(entered.actions.down.label, 'out · ^home');
+  assert.notEqual(entered.actions.up.id, 'doc:up-parent');
 });
 
 test('conceptual context keeps concept history, kept frames/view reset, and ground refresh or panel close', () => {

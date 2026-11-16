@@ -18,7 +18,8 @@ import type { FactshiftSimulationNode } from '../../../ts/types/global';
 const PLACEHOLDER = '·';
 const ENTERABLE = /^(word|scene|concept|part\d+)$/;
 // The parent's own place and history stay with the parent.
-const NOT_CARRIED = new Set(['spw', 'frame', 'in', 'title']);
+// A framed ?body= names a place in this page's line, not the entered node's; the parent keeps it in ?in=.
+const NOT_CARRIED = new Set(['spw', 'frame', 'in', 'title', 'body']);
 
 export const canEnter = (node: FactshiftSimulationNode): boolean =>
   String(node.id ?? '').startsWith('anatomy:') && ENTERABLE.test(segmentsOf(node.id).at(-1) ?? '');

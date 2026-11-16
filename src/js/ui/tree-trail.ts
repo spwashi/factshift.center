@@ -74,9 +74,33 @@ function render(): void {
   nav.replaceChildren(...places.flatMap((place, index) => (index ? [Object.assign(document.createElement("span"), { textContent: "›", ariaHidden: "true" }), place] : [place])), ...(inside.length ? [row] : []));
 }
 
+/**
+ * The framed body is part of the address (?body=anatomy:part1), so a reload,
+ * a shared link, and the way back up from an entered page (whose ?in= keeps
+ * the parent's whole address) land on the body that was framed. The entry is
+ * replaced, not pushed: framing is a look, not a step of history.
+ */
+function writeBodyAddress(): void {
+  const id = framedRegionId();
+  const path = id ? bodyPathOf(id) : null;
+  const url = new URL(window.location.href);
+  if (path) url.searchParams.set("body", path);
+  else url.searchParams.delete("body");
+  if (url.href !== window.location.href) history.replaceState(history.state, "", url);
+}
+
 export function initTreeTrail(): void {
   onFramedRegion(render);
+  onFramedRegion(writeBodyAddress);
+  // The body the address names, framed once the line it belongs to is first drawn.
+  let addressed = new URLSearchParams(window.location.search).get("body") ?? "";
   onTreeRedrawn(() => {
+    if (addressed) {
+      const target = bodies().find(region => pathOf(region) === addressed);
+      addressed = "";
+      lastHeld = getHeldLine();
+      if (target) return zoomToBox(target);
+    }
     // Stepping to another line keeps the camera on the same place in it, if the
     // new line has one, and otherwise shows the whole line, never a stale box.
     const held = getHeldLine();

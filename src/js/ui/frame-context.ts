@@ -247,6 +247,11 @@ export function resolveFrameContext(s: FrameContextSnapshot): ResolvedFrameConte
     const historyPrev = s.canDocHistoryBack ? act('doc:history-prev', s.docHistoryBackLabel || 'earlier line') : quiet();
     const historyNext = s.canDocHistoryForward ? act('doc:history-next', s.docHistoryForwardLabel || 'later line') : quiet();
 
+    // One depth axis, as a scroll moves a page: a swipe up goes in (as ↓ and
+    // Shift+↓ do), a swipe down comes out (as ↑ and Shift+↑ do). Coming out
+    // runs body → parent body → whole line → the page this one was entered
+    // from, and at the root a swipe down refreshes, as the pull from the top
+    // does. Up once came out of a framed body and went in on the whole line.
     if (s.framedBodyName) {
       const bodyLabel = short(s.framedBodyName, 16);
       return {
@@ -255,16 +260,15 @@ export function resolveFrameContext(s: FrameContextSnapshot): ResolvedFrameConte
         badge: '@doc·body',
         surfaceLabel: `frame · @doc (${bodyLabel})`,
         actions: {
+          // Across a framed body is its parts, one at a time (body-gestures.ts walkBodies).
           right: s.hasDocThread && s.canDocStepBack
             ? act('doc:prev-line', s.docBackLabel || 'prev line')
-            : act('doc:prev-body', `prev · ${bodyLabel}`),
+            : act('doc:prev-body', `prev part · ${bodyLabel}`),
           left: s.hasDocThread && s.canDocStepForward
             ? act('doc:next-line', s.docForwardLabel || 'next line')
-            : act('doc:next-body', `next · ${bodyLabel}`),
-          up: act('doc:out-body', s.hasParentBody ? 'out · parent body' : 'out · whole line'),
-          down: s.hasInnerBody
-            ? act('doc:in-body', 'in · child body')
-            : act('stage:reset-view', 'whole line'),
+            : act('doc:next-body', `next part · ${bodyLabel}`),
+          up: s.hasInnerBody ? act('doc:in-body', 'in · child body') : quiet(),
+          down: act('doc:out-body', s.hasParentBody ? 'out · parent body' : 'out · whole line'),
         },
       };
     }
@@ -272,21 +276,21 @@ export function resolveFrameContext(s: FrameContextSnapshot): ResolvedFrameConte
     const prevLine = s.canDocStepBack ? act('doc:prev-line', s.docBackLabel || 'prev line') : quiet();
     const nextLine = s.canDocStepForward ? act('doc:next-line', s.docForwardLabel || 'next line') : quiet();
 
-    const upAction = s.inEnteredFrame
-      ? act('doc:up-parent', `up · ${short(s.parentName, 16) || 'parent'}`)
-      : s.hasInnerBody
-        ? act('doc:in-body', 'in · body')
-        : s.isStageMoved
-          ? act('stage:reset-view', 'reset view')
-          : s.keptFrames > 0
-            ? act('frame:kept', 'kept frames')
-            : quiet();
+    const upAction = s.hasInnerBody
+      ? act('doc:in-body', 'in · body')
+      : s.isStageMoved
+        ? act('stage:reset-view', 'reset view')
+        : s.keptFrames > 0
+          ? act('frame:kept', 'kept frames')
+          : quiet();
 
     const downAction = s.openMode
       ? act('doc:to-canvas', `to canvas`)
       : s.isStageMoved
         ? act('stage:reset-view', 'reset view')
-        : act('frame:refresh', s.hasUnsavedChanges ? 'refresh · unsaved changes' : 'refresh');
+        : s.inEnteredFrame
+          ? act('doc:up-parent', `out · ^${short(s.parentName, 16) || 'parent'}`)
+          : act('frame:refresh', s.hasUnsavedChanges ? 'refresh · unsaved changes' : 'refresh');
 
     return {
       kind: 'nav:document',

@@ -33,6 +33,7 @@ import { bodyPathOf, depthOfPath, stepStratum } from "./brace-folds";
 import { foldHeldBody, redrawHeldLine } from "./held-line";
 import { keepRegion } from "./region-overrides";
 import { framedRegionId } from "./tree-place";
+import { upHref } from "./frame-address";
 
 /** Quick is under this long from touch to lift. */
 export const QUICK_MS = 280;
@@ -182,6 +183,13 @@ function standIn(region: FactshiftRegion, at: number, said: string): void {
  * the place does not change.
  */
 export function walkBodies(direction: "out" | "in" | "before" | "after"): void {
+  // Out from the whole line of an entered page is the page it was entered
+  // from, as a swipe down there is (frame-context.ts): Shift+↑ walks all the way out.
+  const up = direction === "out" && !framedRegionId() ? upHref() : null;
+  if (up) {
+    window.location.assign(up);
+    return;
+  }
   const all = bodies();
   if (!all.length) return sayNearHandle("this line holds no body");
   const here = all.find(region => region.id === framedRegionId());
