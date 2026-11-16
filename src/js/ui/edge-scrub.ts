@@ -2,10 +2,21 @@
 // factshift.center. The left edge is where (places), the right is how (acts). Unlike coarse 4-way edge swipes (frame-context.ts), an
 // edge scrub sweeps continuously up and down an edge rail whose stops depend on:
 //   - which overlay menu is open ([...] rows on left, row verbs on right; @modes
-//     on left, tool swatches/controls/tree on right);
+//     on left, the open tool's swatches or controls on right);
+//   - which tool is open, and where the hand is in it: a tool's cards on the
+//     left and the hand's card's controls on the right; the lines a map or a
+//     filter would reach on the left; the document's nearest places for Spw;
 //   - what the person most recently activated in this session (activation-trail.ts);
 //   - whether the active canvas is document/Spw-tree oriented, swatch/tool
 //     oriented, selection-focused, or conceptual.
+//
+// A rail walks one kind of thing, in the order its host supplies: cards, or
+// controls, or lines, or bodies, never a run of one kind into another. Tapping
+// through (tool-steps.ts, the tree's trail) reaches everything; a scrub is the
+// practiced hand's way along the nearest dimension, so each stop keeps room to
+// be read. Card and control stops say the line the focal lens says with that
+// thing stepped (tool-steps.ts railCards), so a hand learns one name for each
+// place. This module stays free of value imports so node tests load it alone.
 
 import type { ActivationEntry } from "./activation-trail";
 import type { ActiveMenu } from "./frame-context";
@@ -20,11 +31,26 @@ export interface ScrubOptionMember {
   active?: boolean;
 }
 
-export interface ScrubControlItem {
+/** One card of the open tool (a tool without cards is one card named for the tool). */
+export interface ScrubCardItem {
+  name: string;
+  /** What the focal lens says with this card stepped, e.g. `@node › #select[2/6]`. */
+  line?: string;
+  /** The hand is in this card. */
+  current?: boolean;
+  /** Its controls' names, in reading order. */
+  controls: string[];
+  /** What the focal lens says with each control stepped, e.g. `@node.select › !all[1/5]`. */
+  controlLines?: string[];
+  /** The stepped control's place among `controls`, or -1. */
+  currentControl?: number;
+}
+
+/** A line a map or a filter would reach: a node on the canvas, or an expression of the held line. */
+export interface ScrubPlaceItem {
   id: string;
-  label: string;
-  spw: string;
-  active?: boolean;
+  line: string;
+  selected?: boolean;
 }
 
 export interface ScrubSwatchItem {
@@ -59,7 +85,12 @@ export interface EdgeScrubSnapshot {
   hotkeyRows?: Array<{ family: string; label: string; spw?: string; active?: boolean }>;
   activeHotkeyFamily?: string;
   activeHotkeyMembers?: ScrubOptionMember[];
-  openModeControls?: ScrubControlItem[];
+  /** The open tool's panel is shown (with or without the tool column out). */
+  toolOpen?: boolean;
+  /** The open tool's cards, in the order ↑ ↓ walks them (tool-steps.ts railCards). */
+  toolCards?: ScrubCardItem[];
+  /** For map and filter: the lines the next cast or filter reaches. */
+  places?: ScrubPlaceItem[];
   swatches?: ScrubSwatchItem[];
   activeSwatch?: number | null;
   lastSwatch?: number | null;
@@ -84,7 +115,9 @@ export type ScrubCommitAction =
   | { kind: 'select-hotkey-verb'; family: string; key: string }
   | { kind: 'select-mode'; mode: string }
   | { kind: 'select-swatch'; color: number }
-  | { kind: 'focus-control'; mode: string; controlId: string }
+  | { kind: 'step-card'; mode: string; index: number }
+  | { kind: 'press-control'; mode: string; card: number; index: number }
+  | { kind: 'focus-place'; id: string }
   | { kind: 'activate-entry'; entry: ActivationEntry }
   | { kind: 'jump-thread'; index: number }
   | { kind: 'jump-body'; regionId: string }
@@ -194,51 +227,133 @@ function recentStops(s: EdgeScrubSnapshot): ScrubStop[] {
   return stops;
 }
 
-function documentSubstrateStops(s: EdgeScrubSnapshot): ScrubStop[] {
-  const stops: ScrubStop[] = [];
-  for (const item of s.spwTreeItems ?? []) {
-    stops.push({
-      id: `tree:${item.path}`,
-      label: short(item.label, 24),
-      spw: short(item.kind === 'dir' ? `${item.path}/` : item.path, 30),
-      badge: item.kind,
-      current: Boolean(item.active),
-      action: { kind: 'open-spw-node', path: item.path },
-    });
-  }
-  for (const body of s.bodyRegions ?? []) {
-    stops.push({
-      id: `body:${body.id}`,
-      label: short(body.label, 24),
-      spw: `{${short(body.label, 20)}}`,
-      badge: 'body',
-      current: Boolean(body.active),
-      action: { kind: 'jump-body', regionId: body.id },
-    });
-  }
-  for (const line of s.docThread ?? []) {
-    stops.push({
-      id: `thread:${line.index}`,
-      label: short(line.label, 24),
-      spw: short(line.label, 30),
-      badge: `#${line.index + 1}`,
-      current: Boolean(line.active),
-      action: { kind: 'jump-thread', index: line.index },
-    });
-  }
-  return stops;
-}
-
 type RailPlan = Omit<ScrubPlan, 'side'>;
 
 const REFRESH_STOP: ScrubStop = { id: 'refresh', label: 'refresh canvas', spw: '!refresh', badge: 'canvas', current: true, action: { kind: 'refresh' } };
 
 const anchorOf = (stops: ScrubStop[]): number => Math.max(0, stops.findIndex(stop => stop.current));
 
+/** The color tool's id (the color mode was once called dataindex). */
+const COLOR_TOOL = 'color';
+/** Tools that cast onto, or keep, lines on the canvas: their places are those lines. */
+const PLACE_TOOLS = new Set(['map', 'filter']);
+/** The most stops a rail holds; past it, a window around where the hand is. */
+const RAIL_MAX = 12;
+
+/** `count` indices, at most RAIL_MAX of them, around `at`. */
+function windowAround(count: number, at: number): number[] {
+  const size = Math.min(count, RAIL_MAX);
+  const start = clamp(at - Math.floor(size / 2), 0, count - size);
+  return Array.from({ length: size }, (_, offset) => start + offset);
+}
+
 /**
- * The left rail reads where you are: which row of an open menu, which tool, and,
- * with menus closed, the place in the document (the .spw tree, its bodies and
- * the thread of lines), then the selection, then the concept history.
+ * The document's nearest dimension, one kind at a time: a framed body's
+ * siblings, else the thread's lines, else the .spw tree. Each is a different
+ * scale of place; walking them on one rail ran a body into a line into a file.
+ */
+function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
+  const bodies = s.bodyRegions ?? [];
+  const thread = s.docThread ?? [];
+  const tree = s.spwTreeItems ?? [];
+  const bodyRail = (): RailPlan => {
+    const stops = bodies.map((body): ScrubStop => ({
+      id: `body:${body.id}`,
+      label: short(body.label, 24),
+      spw: `{${short(body.label, 20)}}`,
+      badge: 'body',
+      current: Boolean(body.active),
+      action: { kind: 'jump-body', regionId: body.id },
+    }));
+    return { plane: '{body} · bodies', badge: '{body}', anchorIndex: anchorOf(stops), stops };
+  };
+  const threadRail = (): RailPlan => {
+    const stops = thread.map((line): ScrubStop => ({
+      id: `thread:${line.index}`,
+      label: short(line.label, 24),
+      spw: short(line.label, 30),
+      badge: `#${line.index + 1}`,
+      current: Boolean(line.active),
+      action: { kind: 'jump-thread', index: line.index },
+    }));
+    return { plane: 'thread · lines', badge: 'thread', anchorIndex: anchorOf(stops), stops };
+  };
+  const treeRail = (): RailPlan => {
+    const stops = tree.map((item): ScrubStop => ({
+      id: `tree:${item.path}`,
+      label: short(item.label, 24),
+      spw: short(item.kind === 'dir' ? `${item.path}/` : item.path, 30),
+      badge: item.kind,
+      current: Boolean(item.active),
+      action: { kind: 'open-spw-node', path: item.path },
+    }));
+    return { plane: '.spw · tree', badge: '.spw tree', anchorIndex: anchorOf(stops), stops };
+  };
+  if (bodies.some(body => body.active)) return bodyRail();
+  if (thread.length > 1) return threadRail();
+  if (tree.length > 0) return treeRail();
+  if (bodies.length > 0) return bodyRail();
+  if (thread.length > 0) return threadRail();
+  return null;
+}
+
+/** An open tool's cards: where the hand is in the tool. Each stop says what the focal lens says there. */
+function toolCardRail(mode: string, cards: ScrubCardItem[]): RailPlan {
+  const stops = cards.map((card, index): ScrubStop => ({
+    id: `card:${mode}:${index}`,
+    label: short(card.name, 22),
+    spw: card.line || `@${mode} › #${card.name}`,
+    badge: `${card.controls.length}`,
+    current: Boolean(card.current),
+    action: { kind: 'step-card', mode, index },
+  }));
+  return { plane: `@${mode} · cards`, badge: `@${mode}`, anchorIndex: anchorOf(stops), stops };
+}
+
+/** The controls of the card the hand is in (or the tool's first card), in reading order. */
+function cardControlRail(mode: string, cards: ScrubCardItem[]): RailPlan | null {
+  const at = Math.max(0, cards.findIndex(card => card.current));
+  const card = cards[at];
+  if (!card || card.controls.length === 0) return null;
+  const many = cards.length > 1;
+  const count = card.controls.length;
+  const here = card.currentControl ?? -1;
+  const stops = windowAround(count, Math.max(0, here)).map((index): ScrubStop => ({
+    id: `ctrl:${mode}:${at}:${index}`,
+    label: short(card.controls[index], 24),
+    spw: card.controlLines?.[index] || `${many ? `@${mode}.${card.name}` : `@${mode}`} › !${card.controls[index]}`,
+    current: index === here,
+    action: { kind: 'press-control', mode, card: at, index },
+  }));
+  return {
+    plane: many ? `@${mode}.${card.name} · controls` : `@${mode} · controls`,
+    badge: many ? `#${card.name}` : `@${mode}`,
+    anchorIndex: anchorOf(stops),
+    stops,
+  };
+}
+
+/** The lines a map's cast or a filter's keep would reach, the selection's first. */
+function placeRail(mode: string, places: ScrubPlaceItem[]): RailPlan | null {
+  if (places.length === 0) return null;
+  const lead = Math.max(0, places.findIndex(place => place.selected));
+  const stops = windowAround(places.length, lead).map((index): ScrubStop => ({
+    id: `place:${places[index].id}`,
+    label: short(places[index].line, 24),
+    spw: short(places[index].line, 30),
+    badge: places[index].selected ? 'selected' : undefined,
+    current: index === lead,
+    action: { kind: 'focus-place', id: places[index].id },
+  }));
+  return { plane: `@${mode} · lines it reaches`, badge: `@${mode}`, anchorIndex: anchorOf(stops), stops };
+}
+
+/**
+ * The left rail reads where you are: which row of an open menu, which tool;
+ * inside an open tool, which of its cards (or, for map and filter, which line
+ * it reaches); with menus closed, the document's nearest dimension (a body's
+ * siblings, the thread, or the .spw tree), then the selection, then the
+ * concept history.
  */
 function whereRail(s: EdgeScrubSnapshot): RailPlan {
   if (s.activeMenu === 'hotkey') {
@@ -266,16 +381,22 @@ function whereRail(s: EdgeScrubSnapshot): RailPlan {
     return { plane: '@modes · tools', badge: '@modes', anchorIndex: anchorOf(stops), stops };
   }
 
-  const substrate = documentSubstrateStops(s);
-  if (substrate.length > 0) {
-    const tree = (s.spwTreeItems?.length ?? 0) > 0;
-    return {
-      plane: tree ? '.spw · tree & thread' : '{body} · document',
-      badge: tree ? '.spw tree' : 'document',
-      anchorIndex: anchorOf(substrate),
-      stops: substrate,
-    };
+  if (s.toolOpen && s.openMode) {
+    const cards = s.toolCards ?? [];
+    if (cards.length > 1) return toolCardRail(s.openMode, cards);
+    if (PLACE_TOOLS.has(s.openMode)) {
+      const places = placeRail(s.openMode, s.places ?? []);
+      if (places) return places;
+    }
+    // Spw's places are the document's; any other one-card tool stands among the tools.
+    if (s.openMode !== 'spw') {
+      const stops = modeStops(s.modeOrder, s.openMode, s.lastMode ?? '');
+      return { plane: '@modes · tools', badge: '@modes', anchorIndex: anchorOf(stops), stops };
+    }
   }
+
+  const inDocument = documentRail(s);
+  if (inDocument) return inDocument;
 
   if ((s.selectedCount ?? 0) > 1 && (s.selectedLabels?.length ?? 0) > 1) {
     return {
@@ -320,9 +441,10 @@ function whereRail(s: EdgeScrubSnapshot): RailPlan {
 }
 
 /**
- * The right rail reads how you act: an open family's verbs, an open tool's
- * swatches and controls, and, with menus closed, what you did last (a swatch,
- * a family's siblings), then the session's activations and the tools.
+ * The right rail reads how you act: an open family's verbs; inside an open
+ * tool, the swatches (color) or the controls of the card the hand is in; and,
+ * with menus closed, what you did last (a swatch, a family's siblings), then
+ * the session's activations and the tools.
  */
 function howRail(s: EdgeScrubSnapshot): RailPlan {
   if (s.activeMenu === 'hotkey') {
@@ -334,34 +456,18 @@ function howRail(s: EdgeScrubSnapshot): RailPlan {
     }
   }
 
-  if (s.activeMenu === 'mode') {
-    if (s.openMode === 'dataindex' && (s.swatches?.length ?? 0) > 0) {
+  if (s.activeMenu !== 'hotkey' && s.toolOpen && s.openMode) {
+    if (s.openMode === COLOR_TOOL && (s.swatches?.length ?? 0) > 0) {
       const { stops, anchor } = swatchStops(s.swatches!, s.activeSwatch ?? s.lastSwatch);
       return { plane: '@color · swatches', badge: '@color[0..12]', anchorIndex: anchor, stops };
     }
-    const controls = s.openModeControls ?? [];
-    if (controls.length > 0) {
-      let anchor = controls.findIndex(c => c.active || (s.lastControlId && s.lastControlId.endsWith(`:${c.id}`)));
-      if (anchor < 0) anchor = 0;
-      return {
-        plane: `@${s.openMode} · controls`,
-        badge: `@${s.openMode} panel`,
-        anchorIndex: anchor,
-        stops: controls.map((ctrl, idx) => ({
-          id: `ctrl:${s.openMode}:${ctrl.id}`,
-          label: short(ctrl.label, 24),
-          spw: short(ctrl.spw, 30),
-          badge: idx === anchor ? 'primed' : undefined,
-          current: idx === anchor,
-          action: { kind: 'focus-control', mode: s.openMode, controlId: ctrl.id },
-        })),
-      };
-    }
+    const controls = cardControlRail(s.openMode, s.toolCards ?? []);
+    if (controls) return controls;
   }
 
   if (s.activeMenu === 'none') {
     const newest = s.recentActivations?.[0];
-    if ((newest?.kind === 'swatch' || s.lastMode === 'dataindex') && (s.swatches?.length ?? 0) > 0) {
+    if ((newest?.kind === 'swatch' || s.lastMode === COLOR_TOOL) && (s.swatches?.length ?? 0) > 0) {
       const { stops, anchor } = swatchStops(s.swatches!, s.activeSwatch ?? s.lastSwatch);
       return { plane: '@color · recent swatch', badge: '@color[…]', anchorIndex: anchor, stops };
     }

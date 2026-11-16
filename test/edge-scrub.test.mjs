@@ -2,7 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEdgeScrub, scrubIndexForDelta } from '../src/js/ui/edge-scrub.ts';
 
-const baseModes = ['edit', 'dataindex', 'spw', 'draw'];
+// The tool ids the app produces (DEFAULT_MODE_ORDER in src/js/spwashi/interface.ts).
+const baseModes = ['reflex', 'color', 'map', 'filter', 'node', 'query', 'debug', 'story', 'spw'];
+
+// Lines as tool-steps.ts railCards writes them: what the focal lens says with each stepped.
+const nodeCards = [
+  { name: 'make', line: '@node › #make[1/3]', controls: ['add', 'names'] },
+  {
+    name: 'select',
+    line: '@node › #select[2/3]',
+    controls: ['all', 'none', 'invert'],
+    controlLines: ['@node.select › !all[1/3]', '@node.select › !none[2/3]', '@node.select › !invert[3/3]'],
+    current: true,
+    currentControl: 1,
+  },
+  { name: 'arrange', line: '@node › #arrange[3/3]', controls: ['circle', 'grid'] },
+];
 
 test('edge-scrub maps [...] menu to families on left and family verbs on right', () => {
   const snap = {
@@ -32,10 +47,11 @@ test('edge-scrub maps [...] menu to families on left and family verbs on right',
   assert.equal(right.stops[2].action.kind, 'select-hotkey-verb');
 });
 
-test('edge-scrub maps open dataindex mode to modes on left and swatches on right', () => {
+test('edge-scrub maps the open color tool to modes on left and swatches on right', () => {
   const snap = {
     activeMenu: 'mode',
-    openMode: 'dataindex',
+    openMode: 'color',
+    toolOpen: true,
     modeOrder: baseModes,
     activeSwatch: 3,
     swatches: [
@@ -53,6 +69,80 @@ test('edge-scrub maps open dataindex mode to modes on left and swatches on right
   assert.equal(right.plane, 'how · @color · swatches');
   assert.equal(right.anchorIndex, 1);
   assert.equal(right.stops[1].action.kind, 'select-swatch');
+
+  // With the column put away and the color tool still open, the swatches stay on the right.
+  const panelOnly = resolveEdgeScrub({ ...snap, activeMenu: 'none' }, 'right');
+  assert.equal(panelOnly.plane, 'how · @color · swatches');
+});
+
+test('inside a tool with cards, the left walks its cards and the right the hand card\'s controls', () => {
+  const snap = { activeMenu: 'none', openMode: 'node', toolOpen: true, modeOrder: baseModes, toolCards: nodeCards };
+
+  const left = resolveEdgeScrub(snap, 'left');
+  assert.equal(left.plane, 'where · @node · cards');
+  assert.equal(left.anchorIndex, 1);
+  assert.deepEqual(left.stops.map((stop) => stop.spw), ['@node › #make[1/3]', '@node › #select[2/3]', '@node › #arrange[3/3]']);
+  assert.deepEqual(left.stops[2].action, { kind: 'step-card', mode: 'node', index: 2 });
+
+  const right = resolveEdgeScrub(snap, 'right');
+  assert.equal(right.plane, 'how · @node.select · controls');
+  assert.equal(right.anchorIndex, 1);
+  assert.deepEqual(right.stops.map((stop) => stop.spw), ['@node.select › !all[1/3]', '@node.select › !none[2/3]', '@node.select › !invert[3/3]']);
+  assert.deepEqual(right.stops[0].action, { kind: 'press-control', mode: 'node', card: 1, index: 0 });
+
+  // A tool of one card: the left stands among the tools, the right walks the tool's controls.
+  const oneCard = { activeMenu: 'none', openMode: 'query', toolOpen: true, modeOrder: baseModes, toolCards: [{ name: 'query', controls: ['go'] }] };
+  assert.equal(resolveEdgeScrub(oneCard, 'left').plane, 'where · @modes · tools');
+  assert.equal(resolveEdgeScrub(oneCard, 'right').stops[0].spw, '@query › !go');
+});
+
+test('a map or a filter walks the lines it reaches on the left', () => {
+  const snap = {
+    activeMenu: 'none',
+    openMode: 'map',
+    toolOpen: true,
+    modeOrder: baseModes,
+    toolCards: [{ name: 'map', controls: ['word', '[]', '{}', 'cast', 'run'] }],
+    places: [
+      { id: 'n1', line: 'seed{water}' },
+      { id: 'n2', line: 'garden[weekly]{beds}', selected: true },
+    ],
+  };
+  const left = resolveEdgeScrub(snap, 'left');
+  assert.equal(left.plane, 'where · @map · lines it reaches');
+  assert.equal(left.anchorIndex, 1);
+  assert.equal(left.stops[1].spw, 'garden[weekly]{beds}');
+  assert.deepEqual(left.stops[0].action, { kind: 'focus-place', id: 'n1' });
+  assert.equal(resolveEdgeScrub(snap, 'right').plane, 'how · @map · controls');
+});
+
+test('a long card keeps a window of twelve around the hand', () => {
+  const controls = Array.from({ length: 20 }, (_, index) => `c${index}`);
+  const right = resolveEdgeScrub({
+    activeMenu: 'none', openMode: 'spw', toolOpen: true, modeOrder: baseModes,
+    toolCards: [{ name: 'spw', controls, currentControl: 15 }],
+  }, 'right');
+  assert.equal(right.stops.length, 12);
+  assert.equal(right.stops[right.anchorIndex].label, 'c15');
+});
+
+test('each rail walks one kind of thing', () => {
+  const snapshots = [
+    { activeMenu: 'none', openMode: 'node', toolOpen: true, modeOrder: baseModes, toolCards: nodeCards },
+    { activeMenu: 'none', openMode: 'map', toolOpen: true, modeOrder: baseModes, places: [{ id: 'a', line: 'a' }, { id: 'b', line: 'b' }] },
+    {
+      activeMenu: 'none', openMode: '', modeOrder: baseModes,
+      spwTreeItems: [{ path: '/.spw/index.spw', label: 'index.spw', kind: 'file' }],
+      bodyRegions: [{ id: 'anatomy:1', label: 'garden' }, { id: 'anatomy:2', label: 'beds' }],
+      docThread: [{ index: 0, label: 'seed{water}' }, { index: 1, label: 'seed{sun}', active: true }],
+    },
+  ];
+  for (const snapshot of snapshots) {
+    for (const side of ['left', 'right']) {
+      const kinds = new Set(resolveEdgeScrub(snapshot, side).stops.map((stop) => stop.action.kind).filter((kind) => kind !== 'refresh'));
+      assert.ok(kinds.size <= 1, `${side} of ${snapshot.openMode || 'the document'} mixes ${[...kinds].join(', ')}`);
+    }
+  }
 });
 
 test('edge-scrub honors recent swatch and recent hotkey activations when menus closed', () => {
@@ -105,8 +195,8 @@ test('edge-scrub honors recent swatch and recent hotkey activations when menus c
   assert.equal(afterHotkey.stops.length, 2);
 });
 
-test('the document, its tree and its thread are places, so they ride the left edge', () => {
-  const docLeft = resolveEdgeScrub({
+test('the document, its tree and its thread are places, so they ride the left edge, the nearest one at a time', () => {
+  const doc = {
     activeMenu: 'none',
     openMode: '',
     modeOrder: baseModes,
@@ -116,9 +206,21 @@ test('the document, its tree and its thread are places, so they ride the left ed
     ],
     bodyRegions: [{ id: 'anatomy:1', label: 'garden' }],
     docThread: [{ index: 0, label: 'seed{water}', active: true }],
-  }, 'left');
-  assert.equal(docLeft.plane, 'where · .spw · tree & thread');
-  assert.equal(docLeft.stops[0].action.kind, 'open-spw-node');
+  };
+  // One line held: the tree is the nearest place with somewhere else to go.
+  const treeLeft = resolveEdgeScrub(doc, 'left');
+  assert.equal(treeLeft.plane, 'where · .spw · tree');
+  assert.equal(treeLeft.stops.length, 2);
+  assert.equal(treeLeft.stops[0].action.kind, 'open-spw-node');
+
+  // A thread of lines comes before the tree; a framed body before both.
+  const threaded = { ...doc, docThread: [{ index: 0, label: 'seed{water}', active: true }, { index: 1, label: 'seed{sun}' }] };
+  assert.equal(resolveEdgeScrub(threaded, 'left').plane, 'where · thread · lines');
+  const framed = { ...threaded, bodyRegions: [{ id: 'anatomy:1', label: 'garden', active: true }, { id: 'anatomy:2', label: 'beds' }] };
+  assert.equal(resolveEdgeScrub(framed, 'left').plane, 'where · {body} · bodies');
+
+  // The Spw tool's places are the document's.
+  assert.equal(resolveEdgeScrub({ ...threaded, openMode: 'spw', toolOpen: true }, 'left').plane, 'where · thread · lines');
 });
 
 test('scrubIndexForDelta cancels inside deadzone and clamps steps symmetrically', () => {
@@ -135,7 +237,9 @@ test('the left edge is always where and the right always how, whatever is open',
   const snapshots = [
     { activeMenu: 'none', openMode: '', modeOrder: baseModes },
     { activeMenu: 'none', openMode: '', modeOrder: baseModes, selectedCount: 2, selectedLabels: ['a', 'b'], canConceptBack: true },
-    { activeMenu: 'mode', openMode: 'spw', modeOrder: baseModes, openModeControls: [{ id: 'walk', label: 'walk', spw: '~walk' }] },
+    { activeMenu: 'mode', openMode: 'spw', toolOpen: true, modeOrder: baseModes, toolCards: [{ name: 'spw', controls: ['line', 'run'] }] },
+    { activeMenu: 'none', openMode: 'node', toolOpen: true, modeOrder: baseModes, toolCards: nodeCards },
+    { activeMenu: 'none', openMode: 'map', toolOpen: true, modeOrder: baseModes, places: [{ id: 'a', line: 'a' }] },
     { activeMenu: 'hotkey', openMode: '', modeOrder: baseModes, hotkeyRows: [{ family: 'forces', label: 'forces' }], activeHotkeyMembers: [] },
   ];
   for (const snapshot of snapshots) {

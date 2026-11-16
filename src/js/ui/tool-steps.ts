@@ -461,3 +461,68 @@ export function stepOut(): boolean {
   column = null;
   return true;
 }
+
+/** One card of the open tool, as an edge rail reads it: its name, its controls in reading order, and where the hand is. */
+export interface RailCard {
+  name: string;
+  /** What the focal lens says with this card stepped. */
+  line: string;
+  /** The hand is in this card: the card is stepped, or one of its controls is. */
+  current: boolean;
+  controls: string[];
+  /** What the focal lens says with each control stepped. */
+  controlLines: string[];
+  /** The stepped control's place among `controls`, or -1. */
+  currentControl: number;
+}
+
+const readingOrder = (card: HTMLElement): HTMLElement[] => rowsOf(controlsIn(card)).flat();
+
+/**
+ * The open tool's cards for the edge rails, in the order ↑ ↓ walks them. A tool
+ * without cards is one card, named for the tool, so the rails and the nub agree
+ * on what a card is.
+ */
+export function railCards(): RailCard[] {
+  const list = cards();
+  if (!list.length) return [];
+  const here = current();
+  const inCard = here ? (level === 'card' ? here : cardOf(here)) : null;
+  const mode = document.body.dataset.mode || 'tool';
+  return list.map(card => {
+    const order = readingOrder(card);
+    return {
+      name: hasCards() ? labelOf(card) : mode,
+      line: hasCards() ? stepSiblings(card, 'card').expr : `@${mode}`,
+      current: card === inCard,
+      controls: order.map(labelOf),
+      controlLines: order.map(control => stepSiblings(control, 'control').expr),
+      currentControl: here && level === 'control' ? order.indexOf(here) : -1,
+    };
+  });
+}
+
+/** Step to the open tool's card at `index`, as ↑ ↓ would; false when the tool has no such card. */
+export function stepToCard(index: number): boolean {
+  if (!hasCards()) return false;
+  const card = cards()[index];
+  if (!card) return false;
+  column = null;
+  mark(card, 'card');
+  return true;
+}
+
+/**
+ * Press the control at `index` in the card at `cardIndex` and leave it
+ * stepped, as a tap would. A field is stepped, not pressed, so a scrub never
+ * raises a phone's keyboard. Returns the control's name, or '' when it is gone.
+ */
+export function pressControlAt(cardIndex: number, index: number): string {
+  const card = cards()[cardIndex];
+  const control = card ? readingOrder(card)[index] : undefined;
+  if (!control) return '';
+  column = centerOf(control).x;
+  mark(control, 'control');
+  if (!isField(control)) control.click();
+  return labelOf(control);
+}

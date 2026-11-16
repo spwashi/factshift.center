@@ -38,6 +38,8 @@ import {
   type ScrubStop,
 } from './edge-scrub';
 import { getActivationSnapshot } from './activation-trail';
+import { isToolOpen, pressControlAt, railCards, stepToCard } from './tool-steps';
+import { scopePlaces } from '../modes/mapfilter/places';
 import { getLastTool, syncFocalActions } from './focal-actions';
 import { sayNearHandle } from './handle-said';
 import { refreshKeystrokeStates } from './keystroke-states';
@@ -410,19 +412,17 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
   const activeHotkeyMembers = activeHotkeyFamily ? hotkeyFamilyMembers(activeHotkeyFamily) : undefined;
   const lastFamilyMembers = activation.lastFamily ? hotkeyFamilyMembers(activation.lastFamily) : undefined;
 
-  const openModeControls = openMode
-    ? Array.from(document.querySelectorAll<HTMLButtonElement>(`[data-mode-panel="${CSS.escape(openMode)}"] button`))
-        .filter(btn => !btn.dataset.dataindex && btn.offsetParent !== null)
-        .slice(0, 12)
-        .map(btn => {
-          const id = btn.id || btn.dataset.colorAct || (btn.textContent || '').trim().slice(0, 20);
-          const label = (btn.getAttribute('aria-label') || btn.textContent || id).trim().replace(/\s+/g, ' ');
-          return {
-            id,
-            label,
-            spw: `@${openMode} · !${id}`,
-            active: activation.lastControlId === `${openMode}:${id}`,
-          };
+  // The open tool, as the nub steps it: its cards and the hand's place in them,
+  // and, for map and filter, the lines the next cast or keep reaches.
+  const toolOpen = Boolean(openMode) && isToolOpen();
+  const toolCards = toolOpen ? railCards() : undefined;
+  const selectedIds = new Set(getSelectedNodes().map(node => String(node.id ?? '')));
+  const places = toolOpen && (openMode === 'map' || openMode === 'filter')
+    ? scopePlaces()
+        .filter(place => place.line.trim())
+        .map(place => {
+          const id = String(place.node.id ?? '');
+          return { id, line: place.line, selected: selectedIds.has(id) };
         })
     : undefined;
 
@@ -469,7 +469,9 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
     hotkeyRows,
     activeHotkeyFamily,
     activeHotkeyMembers,
-    openModeControls,
+    toolOpen,
+    toolCards,
+    places,
     swatches,
     activeSwatch: currentColor,
     lastSwatch: activation.lastSwatch,
@@ -566,17 +568,21 @@ function executeScrubStop(stop: ScrubStop): void {
       }
       return;
     }
-    case 'focus-control': {
-      const panel = document.querySelector<HTMLElement>(`[data-mode-panel="${CSS.escape(action.mode)}"]`);
-      const targetBtn = panel
-        ? Array.from(panel.querySelectorAll<HTMLButtonElement>('button')).find(
-            b => b.id === action.controlId || b.dataset.colorAct === action.controlId || b.textContent?.trim().startsWith(action.controlId),
-          )
-        : null;
-      if (targetBtn) {
-        targetBtn.click();
-        sayNearHandle(stop.spw);
-      }
+    case 'step-card':
+      // The nub's own step (tool-steps.ts marks the card and says its line).
+      if (document.body.dataset.mode === action.mode) stepToCard(action.index);
+      return;
+    case 'press-control':
+      // Pressed and left stepped, as a tap would; a field is stepped, not pressed.
+      if (document.body.dataset.mode === action.mode) pressControlAt(action.card, action.index);
+      return;
+    case 'focus-place': {
+      const node = getAllNodes().find(each => String(each.id ?? '') === action.id);
+      if (!node) return;
+      // A place already in the selection is looked at; a place outside it becomes the whole scope.
+      if (!getSelectedNodes().includes(node)) setSelection([node]);
+      fitSelectedNodes([node]);
+      sayNearHandle(`${stop.spw} · @${document.body.dataset.mode || 'map'}`);
       return;
     }
     case 'activate-entry': {
