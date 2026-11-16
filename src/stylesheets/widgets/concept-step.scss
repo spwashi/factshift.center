@@ -58,6 +58,10 @@
 /* Edge-hugging vertical scrub rail (edge-scrub.ts + frame-refresh.ts). */
 #frame-scrub {
   position: fixed;
+  /* body > aside (core/main-aside.scss) pins asides to the bottom left; the rail
+     takes its own side and its own height. */
+  left: auto;
+  bottom: auto;
   top: var(--scrub-y, 50%);
   transform: translateY(-50%);
   z-index: 21;
@@ -128,6 +132,12 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      /* A stop that is its mark and name alone gives the code the row. */
+      &:has(> span:empty) {
+        grid-template-columns: 1fr auto;
+        span:empty { display: none; }
+        code { max-width: none; }
       }
       em {
         font-style: normal;

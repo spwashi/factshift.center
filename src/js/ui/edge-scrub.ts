@@ -14,9 +14,10 @@
 // controls, or lines, or bodies, never a run of one kind into another. Tapping
 // through (tool-steps.ts, the tree's trail) reaches everything; a scrub is the
 // practiced hand's way along the nearest dimension, so each stop keeps room to
-// be read. Card and control stops say the line the focal lens says with that
-// thing stepped (tool-steps.ts railCards), so a hand learns one name for each
-// place. This module stays free of value imports so node tests load it alone.
+// be read. A card or control stop is its mark and name (#select, !all): the
+// plane names whose they are and the rail counts them, and the focal lens says
+// the whole line once the scrub lands (tool-steps.ts). This module stays free
+// of value imports so node tests load it alone.
 
 import type { ActivationEntry } from "./activation-trail";
 import type { ActiveMenu } from "./frame-context";
@@ -34,14 +35,10 @@ export interface ScrubOptionMember {
 /** One card of the open tool (a tool without cards is one card named for the tool). */
 export interface ScrubCardItem {
   name: string;
-  /** What the focal lens says with this card stepped, e.g. `@node › #select[2/6]`. */
-  line?: string;
   /** The hand is in this card. */
   current?: boolean;
   /** Its controls' names, in reading order. */
   controls: string[];
-  /** What the focal lens says with each control stepped, e.g. `@node.select › !all[1/5]`. */
-  controlLines?: string[];
   /** The stepped control's place among `controls`, or -1. */
   currentControl?: number;
 }
@@ -297,20 +294,31 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
   return null;
 }
 
-/** An open tool's cards: where the hand is in the tool. Each stop says what the focal lens says there. */
+/**
+ * Where a rail starts: at the stop the hand is on, or, with none, just above
+ * the first stop (-1), so a scrub down reaches the first stop rather than
+ * skipping it. A scrub that ends where it started commits nothing.
+ */
+const startOf = (stops: ScrubStop[]): number => stops.findIndex(stop => stop.current);
+
+/**
+ * An open tool's cards: where the hand is in the tool. A stop is its mark and
+ * name (#select); the plane says whose cards they are, and the rail's count
+ * says which of how many, so no stop repeats what the head already says.
+ */
 function toolCardRail(mode: string, cards: ScrubCardItem[]): RailPlan {
   const stops = cards.map((card, index): ScrubStop => ({
     id: `card:${mode}:${index}`,
-    label: short(card.name, 22),
-    spw: card.line || `@${mode} › #${card.name}`,
+    label: '',
+    spw: `#${short(card.name, 18)}`,
     badge: `${card.controls.length}`,
     current: Boolean(card.current),
     action: { kind: 'step-card', mode, index },
   }));
-  return { plane: `@${mode} · cards`, badge: `@${mode}`, anchorIndex: anchorOf(stops), stops };
+  return { plane: `@${mode} · cards`, badge: `@${mode}`, anchorIndex: startOf(stops), stops };
 }
 
-/** The controls of the card the hand is in (or the tool's first card), in reading order. */
+/** The controls of the card the hand is in (or the tool's first card), in reading order, each its mark and name (!all). */
 function cardControlRail(mode: string, cards: ScrubCardItem[]): RailPlan | null {
   const at = Math.max(0, cards.findIndex(card => card.current));
   const card = cards[at];
@@ -320,15 +328,15 @@ function cardControlRail(mode: string, cards: ScrubCardItem[]): RailPlan | null 
   const here = card.currentControl ?? -1;
   const stops = windowAround(count, Math.max(0, here)).map((index): ScrubStop => ({
     id: `ctrl:${mode}:${at}:${index}`,
-    label: short(card.controls[index], 24),
-    spw: card.controlLines?.[index] || `${many ? `@${mode}.${card.name}` : `@${mode}`} › !${card.controls[index]}`,
+    label: '',
+    spw: `!${short(card.controls[index], 24)}`,
     current: index === here,
     action: { kind: 'press-control', mode, card: at, index },
   }));
   return {
     plane: many ? `@${mode}.${card.name} · controls` : `@${mode} · controls`,
     badge: many ? `#${card.name}` : `@${mode}`,
-    anchorIndex: anchorOf(stops),
+    anchorIndex: startOf(stops),
     stops,
   };
 }
@@ -336,16 +344,16 @@ function cardControlRail(mode: string, cards: ScrubCardItem[]): RailPlan | null 
 /** The lines a map's cast or a filter's keep would reach, the selection's first. */
 function placeRail(mode: string, places: ScrubPlaceItem[]): RailPlan | null {
   if (places.length === 0) return null;
-  const lead = Math.max(0, places.findIndex(place => place.selected));
-  const stops = windowAround(places.length, lead).map((index): ScrubStop => ({
+  const lead = places.findIndex(place => place.selected);
+  const stops = windowAround(places.length, Math.max(0, lead)).map((index): ScrubStop => ({
     id: `place:${places[index].id}`,
-    label: short(places[index].line, 24),
+    label: '',
     spw: short(places[index].line, 30),
     badge: places[index].selected ? 'selected' : undefined,
     current: index === lead,
     action: { kind: 'focus-place', id: places[index].id },
   }));
-  return { plane: `@${mode} · lines it reaches`, badge: `@${mode}`, anchorIndex: anchorOf(stops), stops };
+  return { plane: `@${mode} · lines it reaches`, badge: `@${mode}`, anchorIndex: startOf(stops), stops };
 }
 
 /**

@@ -5,18 +5,11 @@ import { resolveEdgeScrub, scrubIndexForDelta } from '../src/js/ui/edge-scrub.ts
 // The tool ids the app produces (DEFAULT_MODE_ORDER in src/js/spwashi/interface.ts).
 const baseModes = ['reflex', 'color', 'map', 'filter', 'node', 'query', 'debug', 'story', 'spw'];
 
-// Lines as tool-steps.ts railCards writes them: what the focal lens says with each stepped.
+// Cards as tool-steps.ts railCards reads them: names, controls in reading order, and where the hand is.
 const nodeCards = [
-  { name: 'make', line: '@node › #make[1/3]', controls: ['add', 'names'] },
-  {
-    name: 'select',
-    line: '@node › #select[2/3]',
-    controls: ['all', 'none', 'invert'],
-    controlLines: ['@node.select › !all[1/3]', '@node.select › !none[2/3]', '@node.select › !invert[3/3]'],
-    current: true,
-    currentControl: 1,
-  },
-  { name: 'arrange', line: '@node › #arrange[3/3]', controls: ['circle', 'grid'] },
+  { name: 'make', controls: ['add', 'names'] },
+  { name: 'select', controls: ['all', 'none', 'invert'], current: true, currentControl: 1 },
+  { name: 'arrange', controls: ['circle', 'grid'] },
 ];
 
 test('edge-scrub maps [...] menu to families on left and family verbs on right', () => {
@@ -81,19 +74,31 @@ test('inside a tool with cards, the left walks its cards and the right the hand 
   const left = resolveEdgeScrub(snap, 'left');
   assert.equal(left.plane, 'where · @node · cards');
   assert.equal(left.anchorIndex, 1);
-  assert.deepEqual(left.stops.map((stop) => stop.spw), ['@node › #make[1/3]', '@node › #select[2/3]', '@node › #arrange[3/3]']);
+  // A stop is its mark and name; the plane says whose, and nothing repeats it.
+  assert.deepEqual(left.stops.map((stop) => stop.spw), ['#make', '#select', '#arrange']);
+  assert.ok(left.stops.every((stop) => stop.label === ''));
   assert.deepEqual(left.stops[2].action, { kind: 'step-card', mode: 'node', index: 2 });
 
   const right = resolveEdgeScrub(snap, 'right');
   assert.equal(right.plane, 'how · @node.select · controls');
   assert.equal(right.anchorIndex, 1);
-  assert.deepEqual(right.stops.map((stop) => stop.spw), ['@node.select › !all[1/3]', '@node.select › !none[2/3]', '@node.select › !invert[3/3]']);
+  assert.deepEqual(right.stops.map((stop) => stop.spw), ['!all', '!none', '!invert']);
   assert.deepEqual(right.stops[0].action, { kind: 'press-control', mode: 'node', card: 1, index: 0 });
 
   // A tool of one card: the left stands among the tools, the right walks the tool's controls.
   const oneCard = { activeMenu: 'none', openMode: 'query', toolOpen: true, modeOrder: baseModes, toolCards: [{ name: 'query', controls: ['go'] }] };
   assert.equal(resolveEdgeScrub(oneCard, 'left').plane, 'where · @modes · tools');
-  assert.equal(resolveEdgeScrub(oneCard, 'right').stops[0].spw, '@query › !go');
+  assert.equal(resolveEdgeScrub(oneCard, 'right').stops[0].spw, '!go');
+});
+
+test('with nothing stepped, a rail starts above its first stop, so a scrub down reaches it', () => {
+  const fresh = { activeMenu: 'none', openMode: 'node', toolOpen: true, modeOrder: baseModes, toolCards: nodeCards.map(({ current, currentControl, ...card }) => card) };
+  const left = resolveEdgeScrub(fresh, 'left');
+  assert.equal(left.anchorIndex, -1);
+  assert.equal(scrubIndexForDelta(left.anchorIndex, left.stops.length, 32, 32), 0);
+  const right = resolveEdgeScrub(fresh, 'right');
+  assert.equal(right.anchorIndex, -1);
+  assert.equal(right.stops[scrubIndexForDelta(right.anchorIndex, right.stops.length, 32, 32)].spw, '!add');
 });
 
 test('a map or a filter walks the lines it reaches on the left', () => {
@@ -123,7 +128,7 @@ test('a long card keeps a window of twelve around the hand', () => {
     toolCards: [{ name: 'spw', controls, currentControl: 15 }],
   }, 'right');
   assert.equal(right.stops.length, 12);
-  assert.equal(right.stops[right.anchorIndex].label, 'c15');
+  assert.equal(right.stops[right.anchorIndex].spw, '!c15');
 });
 
 test('each rail walks one kind of thing', () => {

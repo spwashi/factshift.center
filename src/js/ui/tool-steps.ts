@@ -465,13 +465,9 @@ export function stepOut(): boolean {
 /** One card of the open tool, as an edge rail reads it: its name, its controls in reading order, and where the hand is. */
 export interface RailCard {
   name: string;
-  /** What the focal lens says with this card stepped. */
-  line: string;
   /** The hand is in this card: the card is stepped, or one of its controls is. */
   current: boolean;
   controls: string[];
-  /** What the focal lens says with each control stepped. */
-  controlLines: string[];
   /** The stepped control's place among `controls`, or -1. */
   currentControl: number;
 }
@@ -493,10 +489,8 @@ export function railCards(): RailCard[] {
     const order = readingOrder(card);
     return {
       name: hasCards() ? labelOf(card) : mode,
-      line: hasCards() ? stepSiblings(card, 'card').expr : `@${mode}`,
       current: card === inCard,
       controls: order.map(labelOf),
-      controlLines: order.map(control => stepSiblings(control, 'control').expr),
       currentControl: here && level === 'control' ? order.indexOf(here) : -1,
     };
   });

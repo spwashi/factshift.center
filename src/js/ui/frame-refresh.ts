@@ -390,6 +390,13 @@ function show(
 
 const SCRUB_STEP_PX = 32;
 let scrubRail: HTMLElement | null = null;
+/**
+ * The pointer an edge scrub or a top pull has claimed. The frame's own swipe
+ * declines it, so one touch makes one gesture: at the very edge the touch lands
+ * on <html>, where the frame's swipe would otherwise also act on release
+ * (closing the tool, clearing the selection, or refreshing).
+ */
+let claimedPointer: number | null = null;
 
 function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
   const activeMenu = currentActiveMenu();
@@ -729,6 +736,7 @@ function initSidePull(): void {
       }
     }
     start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title), side, mouse: isMouse };
+    claimedPointer = pull ? event.pointerId : null;
     if (!title && !isMouse) handOn('frame', { x: event.clientX, y: event.clientY });
     pulling = null;
     pullIntent = null;
@@ -738,7 +746,9 @@ function initSidePull(): void {
   }, true);
 
   window.addEventListener('click', (event) => {
-    if (performance.now() > swallowUntil) return;
+    // Only the hand's own click after a gesture is swallowed; a press the
+    // scrub makes itself (a control, a swatch) is not a trusted event and passes.
+    if (!event.isTrusted || performance.now() > swallowUntil) return;
     swallowUntil = 0;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -841,6 +851,7 @@ export function initFrameRefresh(): void {
     surfaceLabel: () => resolveCurrentFrame().surfaceLabel,
     accept: (event) => {
       if (event.target !== frame) return false;
+      if (event instanceof PointerEvent && event.pointerId === claimedPointer) return false;
       if (event instanceof PointerEvent) {
         startX = event.clientX;
         startY = event.clientY;
