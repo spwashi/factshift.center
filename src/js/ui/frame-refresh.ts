@@ -40,6 +40,7 @@ import {
 import { getActivationSnapshot } from './activation-trail';
 import { isToolOpen, pressControlAt, railCards, stepToCard } from './tool-steps';
 import { scopePlaces } from '../modes/mapfilter/places';
+import { reinitSpwashi } from '../spwashi/simulation-state';
 import { getLastTool, syncFocalActions } from './focal-actions';
 import { sayNearHandle } from './handle-said';
 import { refreshKeystrokeStates } from './keystroke-states';
@@ -590,8 +591,12 @@ function executeScrubStop(stop: ScrubStop): void {
     case 'focus-place': {
       const node = getAllNodes().find(each => String(each.id ?? '') === action.id);
       if (!node) return;
-      // A place already in the selection is looked at; a place outside it becomes the whole scope.
-      if (!getSelectedNodes().includes(node)) setSelection([node]);
+      // A place already in the selection is looked at; a place outside it becomes
+      // the whole scope, and shows at once rather than at the next redraw.
+      if (!getSelectedNodes().includes(node)) {
+        setSelection([node]);
+        reinitSpwashi();
+      }
       fitSelectedNodes([node]);
       sayNearHandle(`${stop.spw} · @${document.body.dataset.mode || 'map'}`);
       return;

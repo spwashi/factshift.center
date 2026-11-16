@@ -174,13 +174,16 @@ function mark(element: HTMLElement | null, at: Level | null): void {
   }
 }
 
-/** What a control is called, for the compass and the swipe's name. */
-const labelOf = (element: HTMLElement | null | undefined): string => {
+/** What a control is called, whole: an edge rail shortens it with an ellipsis. */
+const nameOf = (element: HTMLElement | null | undefined): string => {
   if (!element) return '';
   if (element.classList.contains('card')) return element.querySelector('.card-header')?.firstChild?.textContent?.trim() ?? 'card';
   return (element.getAttribute('aria-label') || element.title || element.textContent?.trim()
-    || (element as HTMLInputElement).placeholder || element.tagName.toLowerCase()).slice(0, 24);
+    || (element as HTMLInputElement).placeholder || element.tagName.toLowerCase()).replace(/\s+/g, ' ');
 };
+
+/** What a control is called, for the compass and the swipe's name. */
+const labelOf = (element: HTMLElement | null | undefined): string => nameOf(element).slice(0, 24);
 
 export type Way = 'up' | 'down' | 'left' | 'right';
 
@@ -488,9 +491,9 @@ export function railCards(): RailCard[] {
   return list.map(card => {
     const order = readingOrder(card);
     return {
-      name: hasCards() ? labelOf(card) : mode,
+      name: hasCards() ? nameOf(card) : mode,
       current: card === inCard,
-      controls: order.map(labelOf),
+      controls: order.map(nameOf),
       currentControl: here && level === 'control' ? order.indexOf(here) : -1,
     };
   });

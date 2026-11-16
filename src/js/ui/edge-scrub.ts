@@ -182,8 +182,8 @@ function swatchStops(swatches: ScrubSwatchItem[], current: number | null | undef
     if (isCurrent) anchor = index;
     return {
       id: `swatch:${item.color}`,
-      label: `color ${item.color}`,
-      spw: `@color[${item.color}] · ${item.count}`,
+      label: '',
+      spw: `@color[${item.color}]`,
       badge: item.count > 0 ? `${item.count}` : undefined,
       current: isCurrent,
       action: { kind: 'select-swatch', color: item.color },
@@ -256,8 +256,8 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
   const bodyRail = (): RailPlan => {
     const stops = bodies.map((body): ScrubStop => ({
       id: `body:${body.id}`,
-      label: short(body.label, 24),
-      spw: `{${short(body.label, 20)}}`,
+      label: '',
+      spw: `{${short(body.label, 26)}}`,
       badge: 'body',
       current: Boolean(body.active),
       action: { kind: 'jump-body', regionId: body.id },
@@ -267,8 +267,8 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
   const threadRail = (): RailPlan => {
     const stops = thread.map((line): ScrubStop => ({
       id: `thread:${line.index}`,
-      label: short(line.label, 24),
-      spw: short(line.label, 30),
+      label: '',
+      spw: short(line.label, 34),
       badge: `#${line.index + 1}`,
       current: Boolean(line.active),
       action: { kind: 'jump-thread', index: line.index },
