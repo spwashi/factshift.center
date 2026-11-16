@@ -127,7 +127,8 @@ function add(line: string, from: string): void {
 
 function hold(line: string): void {
   holding = true;
-  setHeldLine(line);
+  // Another line of the thread is not the entered node: its frame stays behind (held-line.ts).
+  setHeldLine(line, { leaveFrame: true });
   holding = false;
   render();
 }

@@ -253,8 +253,12 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
   const bodies = s.bodyRegions ?? [];
   const thread = s.docThread ?? [];
   const tree = s.spwTreeItems ?? [];
+  // A long file or a wide line keeps the stops around the one the hand is on,
+  // as the card and place rails do, so the rail and the corner box agree.
+  const around = <T extends { active?: boolean }>(items: T[]): T[] =>
+    windowAround(items.length, Math.max(0, items.findIndex(item => item.active))).map(index => items[index]);
   const bodyRail = (): RailPlan => {
-    const stops = bodies.map((body): ScrubStop => ({
+    const stops = around(bodies).map((body): ScrubStop => ({
       id: `body:${body.id}`,
       label: '',
       spw: `{${short(body.label, 26)}}`,
@@ -265,7 +269,7 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
     return { plane: '{body} · bodies', badge: '{body}', anchorIndex: anchorOf(stops), stops };
   };
   const threadRail = (): RailPlan => {
-    const stops = thread.map((line): ScrubStop => ({
+    const stops = around(thread).map((line): ScrubStop => ({
       id: `thread:${line.index}`,
       label: '',
       spw: short(line.label, 34),

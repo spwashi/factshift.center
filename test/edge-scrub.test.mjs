@@ -226,6 +226,15 @@ test('the document, its tree and its thread are places, so they ride the left ed
 
   // The Spw tool's places are the document's.
   assert.equal(resolveEdgeScrub({ ...threaded, openMode: 'spw', toolOpen: true }, 'left').plane, 'where · thread · lines');
+
+  // A long file: the rail holds the lines around the one held, not the first twelve,
+  // and each stop keeps the line's own number, so the rail and the corner box agree.
+  const long = { ...doc, docThread: Array.from({ length: 40 }, (_, index) => ({ index, label: `line${index}{}`, active: index === 30 })) };
+  const rail = resolveEdgeScrub(long, 'left');
+  assert.equal(rail.stops.length, 12);
+  assert.ok(rail.stops.some((stop) => stop.badge === '#31' && stop.current), 'line 31 is on the rail');
+  assert.equal(rail.stops[rail.anchorIndex].action.index, 30);
+  assert.deepEqual(rail.stops.map((stop) => stop.action.index), Array.from({ length: 12 }, (_, at) => 24 + at));
 });
 
 test('scrubIndexForDelta cancels inside deadzone and clamps steps symmetrically', () => {

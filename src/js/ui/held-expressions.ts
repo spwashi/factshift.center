@@ -1,6 +1,7 @@
 import { setDocumentMode } from "../modes";
 import { getSpwashiEditor } from "../spwashi/editor-state";
 import { framedBy, upHref } from "../modes/spw/frame-address";
+import { frameParentName } from "../modes/spw/frame-page";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { registerGestureKinds } from "./gesture-found";
 import { canStepLines, stepLines } from "./hash-gestures";
@@ -121,7 +122,8 @@ export function showHeldExpressions(lines: string[]): void {
   planeBar.className = "held-plane-bar";
 
   if (up) {
-    const parent = framedBy() || "root";
+    // The parent line's word: framedBy() is the address, which printed as [object Object].
+    const parent = frameParentName() || "root";
     const back = document.createElement("a");
     back.href = up;
     back.dataset.up = "";

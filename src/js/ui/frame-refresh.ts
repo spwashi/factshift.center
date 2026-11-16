@@ -447,16 +447,19 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
-  const docThread = threadLines().slice(0, 12).map((row, index) => ({
+  // Every line and every body, each with its own index: the rail windows them
+  // around where the hand is (edge-scrub.ts), so line 30 of 40 is on it.
+  const docThread = threadLines().map((row, index) => ({
     index,
     label: row.line,
     active: row.active,
   }));
 
   const currentRegionId = framedRegionId();
+  // The bodies the trail and the body walk name: drawn by their parts, not empty.
+  // A scene or an empty slot is not a body to stop at.
   const bodyRegions = (ensureSpwashiInterface().regions ?? [])
-    .filter(r => r.id.startsWith('anatomy:') && (r.fold?.word || r.title))
-    .slice(0, 12)
+    .filter(r => r.id.startsWith('anatomy') && r.fold && !r.empty)
     .map(r => ({
       id: r.id,
       label: String(r.fold?.word || r.title),

@@ -24,7 +24,13 @@ export function onHeldLine(listener: (line: string, before: string) => void): vo
   listeners.add(listener);
 }
 
-export function setHeldLine(line: string, { project = true, address = true, title = true } = {}): void {
+/**
+ * `leaveFrame`: the line comes from elsewhere (a step through the thread), so
+ * an entered page's ?frame= and ?in= stay with the page it was. Kept, a save
+ * (frame-page.ts saveIntoFrame) would write the stepped-to line into the
+ * entered node's place in its parent. An edit of the entered line keeps them.
+ */
+export function setHeldLine(line: string, { project = true, address = true, title = true, leaveFrame = false } = {}): void {
   const before = heldLine;
   heldLine = line;
   setSpwashiItem('parameters.spw-parse-field', line);
@@ -39,8 +45,15 @@ export function setHeldLine(line: string, { project = true, address = true, titl
     const url = new URL(window.location.href);
     if (line) url.searchParams.set('spw', line);
     else url.searchParams.delete('spw');
+    const left = leaveFrame && line !== before && url.searchParams.has('frame');
+    if (left) {
+      url.searchParams.delete('frame');
+      url.searchParams.delete('in');
+    }
     // Another concept takes a new entry, so back and forward walk between them (concept-history.ts).
     writeConceptAddress(url, before, line);
+    // The corner box drew its way up from the address before this write; draw it again without one.
+    if (left) showHeldExpressions(line ? [line] : []);
   }
   if (project) {
     projectLineAnatomy(line);
