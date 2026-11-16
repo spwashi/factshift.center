@@ -2,7 +2,7 @@
 //   1. active menu (`[...]` hotkey menu or `@modes` column)
 //   2. node selection cardinality (`none` vs `single` vs `multi`)
 //   3. navigational orientation (`document` vs `conceptual`)
-//   4. ground canvas / top title bar (`pull to refresh`)
+//   4. the top of the frame, the header or the stage's top band (`pull to refresh`)
 //
 // `frame-context.ts` owns the pure resolution tree so the frame compass, side
 // pull bands, and Node unit tests agree on every direction (`← → ↑ ↓`).
@@ -73,14 +73,18 @@ import { framedBodyState, walkBodies } from '../modes/spw/body-gestures';
 import { framedRegionId } from '../modes/spw/tree-place';
 import type { FactshiftSimulationNode } from '../../ts/types/global';
 
-// A refresh arms after a short pull: an installed canvas has no reload button of
-// the browser's, so this pull and the header's button are how a page is refreshed.
+// A refresh arms after a short pull down from the top of the frame: an installed
+// canvas has no reload of the browser's, and a button in the header drew the eye
+// away from the canvas, so the pull is how a page is refreshed. The note says
+// "release to refresh" (and "unsaved changes" when there are some) before the
+// hand lets go; pulling back up puts it away.
 const PULL = 64;
 const STEP_LAND = 56;
 const SIDE_BAND = 28;
 const STEP_BAND = 72;
 const CLAIM = 12;
-const TITLE_EDGE = 24;
+/** How far below the stage's top edge a pull to refresh may start, between the side rails. */
+const TOP_BAND = 32;
 const CLICK_WINDOW_MS = 350;
 
 let startY = 0;
@@ -704,16 +708,20 @@ function initSidePull(): void {
         : null;
     const isMouse = event.pointerType === 'mouse';
     if (isMouse && (!side || event.altKey || event.button !== 0)) return;
-    const title = target?.closest('h1');
+    // The top of the frame pulls down to refresh: anywhere in the header but its
+    // controls, or a band along the stage's top edge between the side rails.
+    const onControl = Boolean(target?.closest('button, a[href], input, select, textarea, form, [contenteditable]'));
+    const inHeader = event.clientY < stage.top && Boolean(target?.closest('header[data-region="header"]'));
+    if (inHeader && isMouse) return;
+    const inTopBand = !side && event.clientY >= stage.top && event.clientY <= stage.top + TOP_BAND
+      && Boolean(target?.closest('svg')) && !target?.closest('g.node-group, .region-resize');
+    const title = !isMouse && !onControl && (inHeader || inTopBand);
     let pull = false;
     if (title) {
-      if (isMouse) return;
-      if (event.clientY >= stage.top || target?.closest('form, input')) return;
-      if (event.clientX - title.getBoundingClientRect().left <= TITLE_EDGE) return;
       pull = true;
     } else {
       if (side) {
-        if (target?.closest('g.node-group, .region-resize, input, textarea, #frame-refresh-button')) return;
+        if (target?.closest('g.node-group, .region-resize, input, textarea')) return;
         pull = true;
       } else {
         if (!target?.closest('svg') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
@@ -825,42 +833,8 @@ function trackVerticalFrame(dir: 'up' | 'down'): (event: PointerEvent | null) =>
   };
 }
 
-/**
- * One tap refreshes, from the header's top-left corner, opposite the wonder
- * square. With unsaved changes the first tap asks, and a second within three
- * seconds refreshes.
- */
-function initRefreshButton(): void {
-  const header = document.querySelector('header[data-region="header"]');
-  if (!header || document.getElementById('frame-refresh-button')) return;
-  const button = document.createElement('button');
-  button.id = 'frame-refresh-button';
-  button.type = 'button';
-  button.textContent = '↻';
-  const rest = () => {
-    delete button.dataset.armed;
-    button.setAttribute('aria-label', 'Refresh the canvas');
-    button.title = 'Refresh the canvas (or pull down from the title)';
-  };
-  rest();
-  let armedUntil = 0;
-  button.addEventListener('click', () => {
-    if (saveStatus() === 'unsaved changes' && performance.now() > armedUntil) {
-      armedUntil = performance.now() + 3000;
-      button.dataset.armed = '';
-      button.setAttribute('aria-label', 'Unsaved changes: tap again to refresh');
-      button.title = 'Unsaved changes: tap again to refresh';
-      window.setTimeout(() => { if (performance.now() >= armedUntil) rest(); }, 3100);
-      return;
-    }
-    window.location.reload();
-  });
-  header.prepend(button);
-}
-
 export function initFrameRefresh(): void {
   initSidePull();
-  initRefreshButton();
   const frame = document.documentElement;
   const map: GestureMap = {
     surface: 'frame',
