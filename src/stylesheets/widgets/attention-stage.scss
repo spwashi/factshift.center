@@ -72,6 +72,28 @@
   .attention-frame, .attention-wash, .attention-ring { opacity: 0; transition: opacity 0.4s ease; }
 }
 
+/* Entered, it comes through the lens: the slate says the step sooner, and the iris (attention-stage.ts iris()) closes on the node or opens from it. */
+.attention-stage.entered .attention-slate { transition-delay: 0.7s; }
+.attention-iris {
+  --iris-r: 0px;
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  background: rgba(5, 3, 7, 0.96);
+  -webkit-mask-image: radial-gradient(circle at var(--iris-x) var(--iris-y), transparent var(--iris-r), #000 calc(var(--iris-r) + 1px));
+  mask-image: radial-gradient(circle at var(--iris-x) var(--iris-y), transparent var(--iris-r), #000 calc(var(--iris-r) + 1px));
+}
+.attention-iris-ring {
+  position: absolute;
+  left: var(--iris-x);
+  top: var(--iris-y);
+  width: calc(var(--iris-r) * 2);
+  height: calc(var(--iris-r) * 2);
+  transform: translate(-50%, -50%);
+  border: 2px dashed var(--attention-lime, #c8ff00);
+  border-radius: 50%;
+}
+
 /* The canvas pulls focus as the bars land. */
 #simulation.attention-pull { transition: filter 1.4s ease; }
 #simulation.attention-soft { filter: blur(8px); }

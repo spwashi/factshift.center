@@ -13,6 +13,7 @@ import { editLine, readLineSlots, segmentsOf, writeLineSlots } from './line-anat
 import { getHeldLine } from './held-line';
 import { framedBy } from './frame-address';
 import { showHeldExpressions } from '../../ui/held-expressions';
+import { isAttentionTitle, pushInto } from '../../ui/attention-stage';
 import type { FactshiftSimulationNode } from '../../../ts/types/global';
 
 const PLACEHOLDER = '·';
@@ -62,13 +63,17 @@ export function enterNode(node: FactshiftSimulationNode): void {
   const here = new URL(window.location.href);
   const next = new URL(window.location.href);
   next.search = '';
-  next.searchParams.set('spw', expressionAt(getHeldLine(), segments) || PLACEHOLDER);
+  const expression = expressionAt(getHeldLine(), segments) || PLACEHOLDER;
+  next.searchParams.set('spw', expression);
   here.searchParams.forEach((value, key) => {
     if (!NOT_CARRIED.has(key)) next.searchParams.set(key, value);
   });
   next.searchParams.set('frame', segments.join(':'));
   next.searchParams.set('in', here.searchParams.toString());
-  window.location.assign(next.toString());
+  const go = () => window.location.assign(next.toString());
+  // Entering attention.productions is a shot of its own: the iris closes on the node first (attention-stage.ts).
+  if (isAttentionTitle(expression)) pushInto(String(node.id ?? ''), go);
+  else go();
 }
 
 /**
