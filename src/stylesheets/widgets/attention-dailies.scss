@@ -1,0 +1,119 @@
+/* A shot sent from attention.productions plays as its dailies (src/js/ui/attention-dailies.ts): a clapper claps, the frame takes the shot's ratio and light, then it settles into a slate. */
+.attention-dailies {
+  --bar-x: 0px;
+  --bar-y: 0px;
+  --light-key: #ffb36b;
+  --dailies-ink: #f2e8f8;
+  --dailies-lime: #c8ff00;
+  position: fixed;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dailies-bar {
+  position: absolute;
+  background: rgba(5, 3, 7, 0.92);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dailies-bar-top, .dailies-bar-bottom { left: 0; right: 0; height: var(--bar-y); transform: scaleY(0); }
+.dailies-bar-top { top: 0; transform-origin: top; }
+.dailies-bar-bottom { bottom: 0; transform-origin: bottom; }
+.dailies-bar-left, .dailies-bar-right { top: 0; bottom: 0; width: var(--bar-x); transform: scaleX(0); }
+.dailies-bar-left { left: 0; transform-origin: left; }
+.dailies-bar-right { right: 0; transform-origin: right; }
+.dailies-wash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 70% at var(--light-x, 0%) var(--light-y, 50%), color-mix(in srgb, var(--light-key) 34%, transparent), transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.dailies-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.dailies-ring {
+  position: absolute;
+  left: var(--focus-x, 50%);
+  top: var(--focus-y, 50%);
+  width: 15vmin;
+  height: 15vmin;
+  margin: -7.5vmin 0 0 -7.5vmin;
+  border: 2px dashed var(--light-key);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(2.2);
+  transition: opacity 0.6s ease 0.3s, transform 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s, left 0.6s ease, top 0.6s ease;
+}
+
+/* The clapper: striped sticks over a board with the shot on it. */
+.dailies-clap {
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  width: min(19rem, 70%);
+  transform: translate(-50%, -160%);
+  transform-origin: 0 0;
+  transition: transform 0.42s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.5s ease;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.45));
+}
+.dailies-sticks {
+  height: 22px;
+  border-radius: 3px 3px 0 0;
+  background: repeating-linear-gradient(-55deg, #111 0 14px, #f4f0f6 14px 28px);
+  transform-origin: 2px 100%;
+  transform: rotate(-24deg);
+  transition: transform 0.09s cubic-bezier(0.6, 0, 1, 0.6);
+}
+.dailies-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  padding: 10px 12px 12px;
+  background: #121014;
+  border: 2px solid #f4f0f6;
+  border-top-width: 0;
+  color: var(--dailies-ink);
+  font: 600 11px/1.3 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dailies-ar { text-transform: none; }
+.dailies-title { grid-column: 1 / -1; color: var(--dailies-lime); letter-spacing: 0.16em; }
+.dailies-subject { grid-column: 1 / -1; text-transform: none; letter-spacing: 0.02em; font-weight: 500; color: var(--light-key); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dailies-slate {
+  position: absolute;
+  left: calc(var(--bar-x) + 14px);
+  bottom: calc(var(--bar-y) + 10px);
+  margin: 0;
+  font: 600 12px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.1em;
+  color: var(--light-key);
+  opacity: 0;
+  transition: opacity 0.6s ease, left 0.9s ease, bottom 0.9s ease;
+}
+
+.attention-dailies.dropping .dailies-clap { transform: translate(-50%, 0); }
+.attention-dailies.clapped .dailies-sticks { transform: none; }
+.attention-dailies.clapped .dailies-flash { animation: dailies-flash 0.32s ease-out; }
+.attention-dailies.framed {
+  .dailies-bar-top, .dailies-bar-bottom { transform: scaleY(1); }
+  .dailies-bar-left, .dailies-bar-right { transform: scaleX(1); }
+  .dailies-wash { opacity: 1; }
+  .dailies-ring { opacity: 1; transform: scale(1); }
+}
+.attention-dailies.settled {
+  .dailies-clap { transform: translate(-50%, -160%); opacity: 0; transition-duration: 0.6s; }
+  .dailies-slate { opacity: 0.92; }
+  .dailies-ring { animation: dailies-breathe 3.6s ease-in-out infinite; }
+}
+.attention-dailies.lifting {
+  .dailies-bar-top, .dailies-bar-bottom { transform: scaleY(0); transition-duration: 0.5s; }
+  .dailies-bar-left, .dailies-bar-right { transform: scaleX(0); transition-duration: 0.5s; }
+  .dailies-wash, .dailies-ring, .dailies-slate, .dailies-clap { opacity: 0; transition: opacity 0.4s ease; }
+}
+
+@keyframes dailies-flash { 0% { opacity: 0.28; } 100% { opacity: 0; } }
+@keyframes dailies-breathe { 50% { transform: scale(1.08) rotate(24deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .attention-dailies * { transition: none !important; animation: none !important; }
+}

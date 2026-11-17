@@ -6,7 +6,8 @@
 // one attention.productions draws, and it stays while that title holds; any
 // other title lifts it. A shot sent from attention.productions (a #spw64= link
 // carrying its Spw and its Midjourney prompt) is not this: it loads as lines,
-// like any script. The overlay takes no pointer, so the canvas works through it.
+// like any script, and plays as its dailies (attention-dailies.ts). The
+// overlay takes no pointer, so the canvas works through it.
 //
 // Entering it is its own shot. When a node that reads attention.productions is
 // entered (a spread, a wheel, a tap; frame-page.ts enterNode), the iris closes

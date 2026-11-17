@@ -11,6 +11,7 @@ import {compoundOf, readLineSlots}   from "../modes/spw/line-anatomy";
 import {summarize}                   from "../modes/spw/line-summary";
 import {setHeldLine}                 from "../modes/spw/held-line";
 import { stageForTitle } from "./attention-stage";
+import { dailiesForTitle } from "./attention-dailies";
 import { isMutexTitle } from "./mutex-lines";
 
 type HeaderSideEffects = {
@@ -81,6 +82,8 @@ export function setTitleText(text: string): void {
   showTitleHash(text);
   // attention.productions as the title rolls the canvas into its viewfinder; another title lifts it.
   stageForTitle(text);
+  // A shot sent from attention.productions plays as its dailies while one of its lines is held (attention-dailies.ts).
+  dailiesForTitle(text);
   // mutex.buzz as the title reads the lock from mutex.buzz and holds what holds it now (mutex-feed.ts, loaded only then).
   if (isMutexTitle(text)) void import("./mutex-feed").then((feed) => feed.consumeMutex());
 }

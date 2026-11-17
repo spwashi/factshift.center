@@ -28,6 +28,7 @@ import { initTreeTrail, setTrailFile, trailLineEdited } from "../../ui/tree-trai
 import { initHandFeel } from "../../simulation/nodes/hand-feel";
 import { initStageMarks } from "../../ui/stage-marks";
 import { recordActivation } from "../../ui/activation-trail";
+import { readSentShot, rollDailies } from "../../ui/attention-dailies";
 import {
   crawlSpwPath,
   getSpwNode,
@@ -452,7 +453,11 @@ export function initSpwTalk(): void {
   const match = /^#spw64=([A-Za-z0-9_-]+)$/.exec(window.location.hash);
   if (match) {
     try {
-      loadSpwText(fromSpw64(match[1]), "a link");
+      const text = fromSpw64(match[1]);
+      loadSpwText(text, "a link");
+      // A shot sent from attention.productions plays as its dailies.
+      const sent = readSentShot(text);
+      if (sent) rollDailies(sent);
     } catch {
       say("the link's script could not be read");
     }
