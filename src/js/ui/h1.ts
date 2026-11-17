@@ -10,6 +10,7 @@ import {parse}                       from "../vendor/spw/parser/parse.mjs";
 import {compoundOf, readLineSlots}   from "../modes/spw/line-anatomy";
 import {summarize}                   from "../modes/spw/line-summary";
 import {setHeldLine}                 from "../modes/spw/held-line";
+import { stageForTitle } from "./attention-stage";
 
 type HeaderSideEffects = {
   doFocusH1After: boolean
@@ -77,6 +78,8 @@ export function setTitleText(text: string): void {
   [...header.childNodes].filter(node => node !== form).forEach(node => node.remove());
   header.insertBefore(document.createTextNode(shown), form);
   showTitleHash(text);
+  // attention.productions as the title rolls the canvas into its viewfinder; another title lifts it.
+  stageForTitle(text);
 }
 
 /** Whether typed text reads as a line of Spw, a slot or a join, to hold on the canvas. */

@@ -1,0 +1,84 @@
+/* When the title is attention.productions, the canvas is its viewfinder (src/js/ui/attention-stage.ts). */
+.attention-stage {
+  --bar: 0px;
+  --attention-ink: #f2e8f8;
+  --attention-lime: #c8ff00;
+  position: fixed;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.attention-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--bar);
+  background: rgba(5, 3, 7, 0.9);
+  transform: scaleY(0);
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.attention-bar-top { top: 0; transform-origin: top; }
+.attention-bar-bottom { bottom: 0; transform-origin: bottom; }
+.attention-frame { position: absolute; left: 4%; right: 4%; top: calc(var(--bar) + 3%); bottom: calc(var(--bar) + 3%); }
+.attention-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: scale(1.04); transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s; }
+.attention-corners { fill: none; stroke: var(--attention-ink); stroke-width: 3; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity 0.8s ease 0.5s; }
+.attention-third { stroke: var(--attention-ink); stroke-width: 1; stroke-opacity: 0; vector-effect: non-scaling-stroke; transition: stroke-opacity 0.8s ease 1s; }
+.attention-ring {
+  position: absolute;
+  left: 33.333%;
+  top: 50%;
+  width: 16vmin;
+  height: 16vmin;
+  margin: -8vmin 0 0 -8vmin;
+  border: 2px dashed var(--attention-lime);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(2.4);
+  transition: opacity 0.6s ease 0.9s, transform 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s, left 0.4s linear, top 0.4s linear;
+}
+.attention-slate {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  margin: 0;
+  font: 600 12px/1 ui-monospace, "SFMono-Regular", Menlo, monospace;
+  letter-spacing: 0.12em;
+  color: var(--attention-lime);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.6s ease 1.5s, transform 0.6s ease 1.5s;
+}
+.attention-wash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(55% 65% at 80% 75%, rgba(255, 179, 107, 0.26), transparent 70%) 0 0 / 140% 140% no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 1.2s ease 0.3s;
+  animation: attention-drift 14s ease-in-out infinite alternate;
+}
+
+.attention-stage.rolling {
+  .attention-bar { transform: scaleY(1); }
+  .attention-lines { transform: none; }
+  .attention-corners { opacity: 1; }
+  .attention-third { stroke-opacity: 0.14; }
+  .attention-ring { opacity: 1; transform: scale(1); animation: attention-breathe 3.6s ease-in-out 2.4s infinite; }
+  .attention-slate { opacity: 0.9; transform: none; }
+  .attention-wash { opacity: 1; }
+}
+.attention-stage.lifting {
+  .attention-bar { transform: scaleY(0); transition-duration: 0.5s; }
+  .attention-frame, .attention-wash, .attention-ring { opacity: 0; transition: opacity 0.4s ease; }
+}
+
+/* The canvas pulls focus as the bars land. */
+#simulation.attention-pull { transition: filter 1.4s ease; }
+#simulation.attention-soft { filter: blur(8px); }
+
+@keyframes attention-breathe { 50% { transform: scale(1.08) rotate(24deg); } }
+@keyframes attention-drift { to { background-position: -14vw -10vh; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .attention-stage *, #simulation.attention-pull { transition: none !important; animation: none !important; }
+}
