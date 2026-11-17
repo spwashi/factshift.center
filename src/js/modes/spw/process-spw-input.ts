@@ -3,7 +3,8 @@ import { initLinePaint } from "./line-paint";
 import { initLineEdit } from "./line-edit";
 import { showSpwPrint } from "./line-format";
 import { getHeldLine } from "./held-line";
-import { loadSpwText, openSpwTreePath, stepThread } from "./spw-talk";
+import { arrowRead } from "./line-place";
+import { loadSpwText, openSpwTreePath, readArrowState, refreshArrowHint, stepThread } from "./spw-talk";
 import { classifySpwInput } from "./spw-tree";
 import { sayNearHandle } from "../../ui/handle-said";
 import {initPageImage, setPageImage} from "../../ui/page-image";
@@ -24,6 +25,8 @@ import {
 } from "./prime";
 import type {FactshiftSimulationNode} from "../../../ts/types/global";
 import type {SpwInputResult, SpwSideEffects} from "./types";
+
+const hinted = new WeakSet<EventTarget>();
 
 function getSpwParseField(): HTMLInputElement | HTMLTextAreaElement | null {
   return document.querySelector<HTMLInputElement | HTMLTextAreaElement>('#spw-parse-field');
@@ -176,23 +179,12 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
       return;
     }
 
-    // ↑ on the prompt's first row and ↓ on its last walk the thread, as a
-    // shell's history does, while the prompt says what is held; once it is
-    // edited they are the caret's again. A line wrapped over several rows
-    // steps only from its very start or end, so the caret can still move in it.
+    // ↑ ↓ walk the thread only at an edge, while the prompt still says what
+    // is held (line-place.ts). Anywhere else they move the caret. The hint
+    // names which of the two this press will do.
     if ((event.key === 'ArrowUp' || event.key === 'ArrowDown') && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
       const up = event.key === 'ArrowUp';
-      const value = spwInput.value;
-      const start = spwInput.selectionStart ?? 0;
-      const end = spwInput.selectionEnd ?? 0;
-      const style = getComputedStyle(spwInput);
-      const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
-      const rows = Math.round((spwInput.scrollHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / lineHeight);
-      const wrapped = rows > value.split('\n').length;
-      const edge = wrapped
-        ? (up ? start === 0 : end === value.length)
-        : (up ? !value.slice(0, start).includes('\n') : !value.slice(end).includes('\n'));
-      if (start === end && edge && value.trim() === getHeldLine().trim() && stepThread(up ? -1 : 1)) {
+      if (arrowRead({ ...readArrowState(), key: up ? 'up' : 'down' }) === 'lines' && stepThread(up ? -1 : 1)) {
         event.preventDefault();
         spwInput.value = getHeldLine();
         spwInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -212,6 +204,14 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
       focusFocalSquare();
     }
   };
+  if (!hinted.has(spwInput)) {
+    hinted.add(spwInput);
+    const paint = () => refreshArrowHint();
+    spwInput.addEventListener('keyup', paint);
+    spwInput.addEventListener('input', paint);
+    spwInput.addEventListener('click', paint);
+    spwInput.addEventListener('select', paint);
+  }
   return spwInput;
 }
 

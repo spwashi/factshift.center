@@ -10,7 +10,7 @@
 // every line but the held one go.
 //
 // An edit to the held line rewrites its row in place; a new concept takes a
-// new row at the top. The thread is walked in the order it is shown: ‹ › beside the window's name
+// new row at the top. The thread is walked in the order it is shown: ↑ n of N ↓ beside the window's name
 // (and ↑ ↓ in a prompt that says what is held) hold the line above or below,
 // the count says where you are, and the row held is kept in view. A row's ⇆
 // compares the held line with it (spw-compare.ts), so walking the thread
@@ -24,6 +24,7 @@ import { isConceptMove } from "../../ui/concept-history";
 import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
 import { arrivalOf, frameOf, isPlacing } from "./file-subject";
 import { sayNearHandle } from "../../ui/handle-said";
+import { arrowHint, type ArrowState } from "./line-place";
 import { initTreeTrail, setTrailFile, trailLineEdited } from "../../ui/tree-trail";
 import { initHandFeel } from "../../simulation/nodes/hand-feel";
 import { initStageMarks } from "../../ui/stage-marks";
@@ -229,7 +230,7 @@ export function canStepThread(by: -1 | 1): { can: boolean; label: string } {
   const row = order[next];
   if (!row) return { can: false, label: "" };
   const shortLine = row.line.length > 26 ? `${row.line.slice(0, 25)}…` : row.line;
-  const dirWord = by < 0 ? "prev line" : "next line";
+  const dirWord = by < 0 ? "line above" : "line below";
   return { can: true, label: `${dirWord} · ${shortLine}` };
 }
 
@@ -296,7 +297,30 @@ function rowCode(line: string): string {
   return `<b>${escape(line.slice(0, cut))}</b>${escape(line.slice(cut))}`;
 }
 
-/** ‹ n/N › beside the window's name, while the thread holds two lines or more. */
+/** Where the prompt's caret is, for the hint and for ↑ ↓. */
+export function readArrowState(): ArrowState {
+  const field = document.querySelector<HTMLTextAreaElement | HTMLInputElement>("#spw-parse-field");
+  const prompt = field?.value ?? "";
+  const start = field?.selectionStart ?? 0;
+  const end = field?.selectionEnd ?? 0;
+  let wrapped = false;
+  if (field && field.scrollHeight > 0) {
+    const style = getComputedStyle(field);
+    const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+    const pad = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    const rowsPainted = Math.round((field.scrollHeight - pad) / lineHeight);
+    wrapped = rowsPainted > prompt.split("\n").length;
+  }
+  return { of: threadPosition().of, prompt, held: getHeldLine(), start, end, wrapped };
+}
+
+/** The hint says whether ↑ ↓ will change the line or move the caret. */
+export function refreshArrowHint(): void {
+  const hint = document.querySelector<HTMLElement>("[data-role=spw-hint]");
+  if (hint) hint.textContent = arrowHint(readArrowState());
+}
+
+/** ↑ n of N ↓ beside the window's name, while the thread holds two lines or more. */
 function renderStepper(): void {
   const field = document.querySelector<HTMLElement>("#spw-container .spw-field");
   if (!field) return;
@@ -306,7 +330,7 @@ function renderStepper(): void {
     step.className = "spw-step";
     step.setAttribute("role", "group");
     step.setAttribute("aria-label", "Lines of the thread");
-    step.innerHTML = `<button type="button" data-step="-1">‹</button><span data-role="spw-step-at" aria-live="polite"></span><button type="button" data-step="1">›</button>`;
+    step.innerHTML = `<button type="button" data-step="-1">↑</button><span data-role="spw-step-at" aria-live="polite"></span><button type="button" data-step="1">↓</button>`;
     field.querySelector(".spw-head")?.after(step);
     step.addEventListener("click", (event) => {
       const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-step]");
@@ -318,7 +342,7 @@ function renderStepper(): void {
   step.hidden = of < 2;
   const count = step.querySelector<HTMLElement>("[data-role=spw-step-at]");
   if (count) {
-    count.textContent = `${at < 0 ? "–" : at + 1}/${of}`;
+    count.textContent = `${at < 0 ? "–" : at + 1} of ${of}`;
     count.title = at < 0 ? "the held line is not in the thread" : `line ${at + 1} of ${of}`;
   }
   const [up, down] = step.querySelectorAll<HTMLButtonElement>("[data-step]");
@@ -330,8 +354,7 @@ function renderStepper(): void {
   down.title = below ? `Hold the line below (↓): ${below.line}` : "the last line";
   up.setAttribute("aria-label", above ? "Hold the line above" : "No line above");
   down.setAttribute("aria-label", below ? "Hold the line below" : "No line below");
-  const hint = document.querySelector<HTMLElement>("[data-role=spw-hint]");
-  if (hint) hint.textContent = `${of > 1 ? "↑ ↓ lines · " : ""}Cmd/Ctrl+Enter run · Esc canvas`;
+  refreshArrowHint();
 }
 
 function thread(): HTMLDetailsElement | null {
@@ -405,7 +428,8 @@ function render(): void {
   const map = mapFeature();
   // The list keeps its scroll through a render, and then the held row is brought into view.
   const scrolled = element.querySelector("ol")?.scrollTop ?? 0;
-  element.innerHTML = `<summary><span>lines · ${rows.length}</span><span class="spw-talk-acts">${rows.length > 1 ? `<button type="button" data-clear-thread title="Let every line go but the held one">clear</button>` : ""}<button type="button" data-map aria-pressed="${map !== null}" title="Draw the thread whole, gathered by a feature; again for the next">${map ? `map: ${map}` : "map"}</button><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button></span><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
+  const full = rows.length >= LIMIT ? " · full" : "";
+  element.innerHTML = `<summary><span>lines · ${rows.length}${full}</span><span class="spw-talk-acts">${rows.length > 1 ? `<button type="button" data-clear-thread title="Let every line go but the held one">clear</button>` : ""}<button type="button" data-map aria-pressed="${map !== null}" title="Draw the thread whole, gathered by a feature; again for the next">${map ? `map: ${map}` : "map"}</button><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button></span><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
     <ol>${shown.map(({ row, index }, at) => {
       // A row says where it came from once, where a run from one place begins.
       const from = row.from !== "typed" && shown[at - 1]?.row.from !== row.from ? `<span>${escape(row.from)}</span>` : "";

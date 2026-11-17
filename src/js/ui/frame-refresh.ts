@@ -6,7 +6,7 @@
 //
 // `frame-context.ts` owns the pure resolution tree so the frame compass, side
 // pull bands, and Node unit tests agree on every direction (`← → ↑ ↓`).
-import { attachGestures, gestureKinds, type GestureMap } from './gestures';
+import { attachGestures, gestureKinds, SWIPE_COMMIT, type GestureMap } from './gestures';
 import { handOn } from './hand-on';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
@@ -67,6 +67,7 @@ import { getAllNodes } from '../simulation/nodes/data/selectors/multiple';
 import { withNeighbors } from '../simulation/selection-grow';
 import { isStageMoved, resetStageView, zoomToBox } from '../simulation/pinch';
 import { canEnter, enterNode, frameParentName } from '../modes/spw/frame-page';
+import { swallowsTap } from './gesture-claim';
 import { framedBy } from '../modes/spw/frame-address';
 import { canStepThread, holdThreadIndex, openSpwTreePath, stepThread, threadLines, threadPlace } from '../modes/spw/spw-talk';
 import { getCurrentSpwDir, getCurrentSpwPath, listSpwChildren } from '../modes/spw/spw-tree';
@@ -682,6 +683,7 @@ function initSidePull(): void {
   let pullBadge = '';
   let scrubPlan: ScrubPlan | null = null;
   let scrubTarget = -1;
+  let scrubDeparted = false;
   // -1 back (rightward), +1 forward (leftward), 0 not a sideways step.
   let across: -1 | 1 | 0 = 0;
 
@@ -695,6 +697,7 @@ function initSidePull(): void {
     pullBadge = '';
     scrubPlan = null;
     scrubTarget = -1;
+    scrubDeparted = false;
     across = 0;
   };
   let swallowUntil = 0;
@@ -750,6 +753,7 @@ function initSidePull(): void {
     pullIntent = null;
     scrubPlan = null;
     scrubTarget = -1;
+    scrubDeparted = false;
     across = 0;
   }, true);
 
@@ -784,6 +788,7 @@ function initSidePull(): void {
     }
     if (scrubPlan) {
       scrubTarget = scrubIndexForDelta(scrubPlan.anchorIndex, scrubPlan.stops.length, dy, SCRUB_STEP_PX);
+      if (scrubTarget >= 0) scrubDeparted = true;
       renderScrubRail(scrubPlan, scrubTarget, event.clientY);
       return;
     }
@@ -808,11 +813,17 @@ function initSidePull(): void {
     const dx = event.clientX - start.x;
     const horizontalDir: FrameDirection | null = across ? (across < 0 ? 'right' : 'left') : null;
     const resolved = horizontalDir ? resolveCurrentFrame() : null;
-    const runSide = horizontalDir && Math.abs(dx) >= STEP_LAND && resolved?.actions[horizontalDir].available
+    const sideCrossed = Boolean(across && Math.abs(dx) >= STEP_LAND);
+    const runSide = horizontalDir && sideCrossed && resolved?.actions[horizontalDir].available
       ? resolved.actions[horizontalDir]
       : null;
-
-    if (pulling || across || scrubPlan) swallowUntil = performance.now() + CLICK_WINDOW_MS;
+    // A wobble that never crossed its line leaves the tap. A scrub that left
+    // home eats it even when the finger comes back.
+    if (swallowsTap({
+      pullCrossed: Boolean(pulling && pulled >= threshold),
+      sideCrossed,
+      scrubDeparted,
+    })) swallowUntil = performance.now() + CLICK_WINDOW_MS;
     stop();
     if (runScrubStop) executeScrubStop(runScrubStop);
     else if (runSide) executeFrameAction(runSide);
@@ -846,7 +857,9 @@ function trackVerticalFrame(dir: 'up' | 'down'): (event: PointerEvent | null) =>
     const resolved = resolveCurrentFrame();
     const intent = resolved.actions[dir];
     const delta = dir === 'down' ? Math.max(0, event.clientY - startY) : Math.min(0, event.clientY - startY);
-    const threshold = intent.id === 'frame:refresh' ? PULL : 36;
+    // The bare frame flicks at the gesture's own line. The side rails land at
+    // STEP_LAND, further along, so a brush of the rail does not change the line.
+    const threshold = intent.id === 'frame:refresh' ? PULL : SWIPE_COMMIT;
     show(delta, intent, resolved.badge, dir, threshold);
   };
 }

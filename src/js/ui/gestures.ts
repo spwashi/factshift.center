@@ -55,7 +55,8 @@ const MOVE_SLOP = 10;
 // A body to move answers the first few pixels, so a drag feels immediate; a
 // tap's wobble stays under it.
 const DRAG_SLOP = 3;
-const SWIPE_COMMIT = 36;
+/** How far a swipe travels before it locks and, on release, lands. */
+export const SWIPE_COMMIT = 36;
 // A swipe's direction locks once it crosses the line, so a path that drifts
 // diagonally keeps the gesture it began; it unlocks only by coming back near
 // where it started, which takes the swipe back.

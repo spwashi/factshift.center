@@ -1,6 +1,6 @@
 /* ── walking the thread (spw-talk.ts) ─────────────────────────────────
-   ‹ n/N › beside the window's name: where the held line stands among the
-   thread's lines, and a step to the one above or below. */
+   ↑ n of N ↓ beside the window's name: where the held line stands among the
+   thread's lines, and a step to the one above or below. The marks match ↑ ↓. */
 #spw-container .spw-step {
   display: flex;
   align-items: center;
@@ -33,7 +33,7 @@
     }
   }
   [data-role=spw-step-at] {
-    min-width: 5ch;
+    min-width: 8ch;
     padding: 0 .35rem;
     text-align: center;
     color: var(--spw-muted);

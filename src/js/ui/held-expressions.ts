@@ -5,7 +5,7 @@ import { frameParentName } from "../modes/spw/frame-page";
 import { attachGestures, gestureKinds, type GestureMap } from "./gestures";
 import { registerGestureKinds } from "./gesture-found";
 import { canStepLines, stepLines } from "./hash-gestures";
-import { openSpwTreePath, stepThread, threadPlace } from "../modes/spw/spw-talk";
+import { canStepThread, openSpwTreePath, stepThread, threadPlace } from "../modes/spw/spw-talk";
 import { summarize } from "../modes/spw/line-summary";
 import {
   classifySpwInput,
@@ -198,11 +198,16 @@ export function showHeldExpressions(lines: string[]): void {
     if (of >= 2) {
       const nav = document.createElement("span");
       nav.className = "held-thread-nav";
-      const prevBtn = makeButton("held-step-btn", "‹", "Previous line in thread", () => void stepThread(-1));
+      const above = canStepThread(-1);
+      const below = canStepThread(1);
+      const prevBtn = makeButton("held-step-btn", "↑", above.can ? above.label : "the first line", () => void stepThread(-1));
+      prevBtn.disabled = !above.can;
       const count = document.createElement("span");
       count.className = "held-thread-count";
-      count.textContent = at < 0 ? `–/${of}` : `${at + 1}/${of}`;
-      const nextBtn = makeButton("held-step-btn", "›", "Next line in thread", () => void stepThread(1));
+      count.textContent = `${at < 0 ? "–" : at + 1} of ${of}`;
+      count.title = at < 0 ? "the held line is not in the thread" : `line ${at + 1} of ${of}`;
+      const nextBtn = makeButton("held-step-btn", "↓", below.can ? below.label : "the last line", () => void stepThread(1));
+      nextBtn.disabled = !below.can;
       nav.append(prevBtn, count, nextBtn);
       specimenRow.append(nav);
     }
