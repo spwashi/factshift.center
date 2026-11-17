@@ -1,4 +1,3 @@
-import {initializeStorySequence}                                           from "../story/mode-story";
 import {getDataIndexForNumber, getDocumentDataIndex, setDocumentDataIndex} from "./util";
 import {
   acknowledgeSpwashiLonging,
@@ -178,7 +177,6 @@ export function initializeDataindexMode(): void {
 }
 
 export function onColorModeStart(): void {
-  initializeStorySequence(true);
   renderColors();
   document
     .querySelector<HTMLButtonElement>(

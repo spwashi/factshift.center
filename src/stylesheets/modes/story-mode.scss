@@ -1,22 +1,32 @@
 #story-mode-container {
   display: none;
-  position: absolute;
-  bottom: 0;
-  height: 5rem;
+  flex-direction: column;
+  padding: .5rem;
+  border: thin solid var(--standard-outline);
+  background: var(--form-background);
+  color: var(--mainmenu-text-color);
   .action-group {
-    padding: .5rem;
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
+    gap: .35rem;
     button {
-      padding: 1rem;
-      margin: .5rem;
+      padding: .6rem .9rem;
+      margin: 0;
       font-family: monospace;
       cursor: pointer;
       border: thin solid var(--standard-outline);
       background: var(--mainmenu-background);
       color: var(--mainmenu-text-color);
+      &:focus-visible {
+        outline: 2px solid var(--mainmenu-text-color);
+        outline-offset: -3px;
+      }
     }
   }
+}
+@media (pointer: coarse) {
+  #story-mode-container .action-group button { min-height: 44px; }
 }
 [data-mode=story] {
   #story-mode-container {

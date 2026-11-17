@@ -109,8 +109,11 @@ export function currentMark(regions: FactshiftRegion[], width: number, height: n
       ? { x: box.left / 2, y: height / 2, name: 'the wings, stage right' }
       : { x: box.right + right / 2, y: height / 2, name: 'the wings, stage left' }
   }
-  // A phone's line fills the stage, so what is loose waits in whatever is left below it.
-  if (below >= BAND_MIN) return { x: width / 2, y: box.bottom + below / 2, name: 'down center' }
+  // A phone's line fills the stage, so what is loose waits in whatever is left below it,
+  // clear of the bottom focal/held-expressions chrome on narrow viewports.
+  const bottomGuard = width <= 640 ? 64 : 24
+  const usableBelow = below - bottomGuard
+  if (usableBelow >= BAND_MIN) return { x: width / 2, y: box.bottom + usableBelow / 2, name: 'down center' }
   return { x: center[0], y: center[1], name: 'center' }
 }
 

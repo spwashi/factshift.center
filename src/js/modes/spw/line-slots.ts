@@ -11,10 +11,18 @@ import {
   readLine,
   writeLine,
   joinParts as joinWith,
+  pivotsOf,
+  spokenLine,
+  SPOKEN_NAMES_SITE,
+  readNumberForm,
+  outline,
+  roles,
   type LineChange,
+  type PivotEntry,
   type SlotKey,
   type SlotReading,
   type Separator,
+  type SpokenReading,
 } from "../../vendor/spw-reader/reader.min.js";
 import { sayInNodePanel } from "../../ui/node-panel";
 import { FORM_NAMES, bindingOf, formOf, isLineForm, type Form } from "./line-forms";
@@ -79,22 +87,44 @@ export function joinParts(parts: string[], separator: string): string {
   return joinWith(parts, separator as Separator);
 }
 
-/** One expression's slots composed as a line, in reading order: what led the word still leads it. */
+/** One expression's slots composed as a line, in reading order: what led stays ahead, and post-word slots follow `slots.order` when supplied. */
 export function writeLineSlots(slots: LineSlots): string {
   const lead = slots.lead ?? [];
-  const scene = slots.scene ? `(${slots.scene})` : "";
-  const concept = slots.concept ? `<${slots.concept}>` : "";
+  const wrap: Record<Exclude<SlotKey, "word">, string> = {
+    mode: slots.mode ? `[${slots.mode}]` : "",
+    body: slots.body ? `{${slots.body}}` : "",
+    scene: slots.scene ? `(${slots.scene})` : "",
+    concept: slots.concept ? `<${slots.concept}>` : "",
+  };
+  const written = new Set<SlotKey>(["word", ...lead]);
+  const postOrder: SlotKey[] = [...(slots.order ?? []), "mode", "body", "scene", "concept"];
+  const tail: string[] = [];
+  for (const key of postOrder) {
+    if (key === "word" || written.has(key)) continue;
+    written.add(key);
+    const piece = wrap[key];
+    if (piece) tail.push(piece);
+  }
   return [
     slots.charge ? `${slots.charge} ` : "",
-    ...lead.map(slot => (slot === "scene" ? scene : concept)),
+    ...lead.map(slot => wrap[slot]),
     slots.word,
-    slots.mode ? `[${slots.mode}]` : "",
-    slots.body ? `{${slots.body}}` : "",
-    lead.includes("scene") ? "" : scene,
-    lead.includes("concept") ? "" : concept,
+    ...tail,
     slots.rest ?? "",
   ].join("");
 }
+
+/** Validated structural pivots for a line using the workbench's pivot enumerator. */
+export function linePivots(line: string): PivotEntry[] {
+  return pivotsOf(line.trim());
+}
+
+/** Spoken site-vocabulary reading of a line (`SPOKEN_NAMES_SITE`: projection, scope, body, mode). */
+export function lineSpoken(line: string): SpokenReading {
+  return spokenLine(line.trim(), { names: SPOKEN_NAMES_SITE });
+}
+
+export { readNumberForm as lineNumberForm, outline as lineOutline, roles as lineRoles };
 
 /**
  * Two lines joined by a mark (~ ^ & @), or null: the last mark outside every

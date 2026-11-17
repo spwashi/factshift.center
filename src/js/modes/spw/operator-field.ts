@@ -86,10 +86,12 @@ export function initSpwOperatorField(
     go.disabled = !next;
     if (next) {
       said.textContent = next.says;
+      said.title = next.spoken ?? next.says;
       shown.textContent = next.kind === "enter" ? source() : next.line;
       go.setAttribute("aria-label", next.line || next.says);
     } else {
       said.textContent = "";
+      said.removeAttribute("title");
       shown.textContent = "";
       go.removeAttribute("aria-label");
     }

@@ -9,8 +9,8 @@
   flex-direction: column;
   align-items: stretch;
   padding: .7rem .85rem .8rem;
-  position: absolute;
-  background: #222;
+  border: thin solid var(--standard-outline);
+  background: var(--form-background);
   color: var(--spw-container-text-color);
   &:focus {
     outline: thick solid var(--accent-color-main);
@@ -56,9 +56,9 @@
 
 #spw-container {
   --spw-ink: var(--mainmenu-text-color);
-  --spw-muted: color-mix(in srgb, var(--mainmenu-text-color) 58%, transparent);
+  --spw-muted: color-mix(in oklab, var(--mainmenu-text-color) 58%, transparent);
   --spw-accent: var(--accent-color-main);
-  --spw-rule: color-mix(in srgb, var(--standard-outline) 45%, transparent);
+  --spw-rule: color-mix(in oklab, var(--standard-outline) 45%, transparent);
   /* The slots' tones (line-paint.ts), taken from the canvas: the word in the
      ink, parts as its orange part nodes, the concept as its olive node; the
      mark and a join, which act, in a warm coral; the lens and the scene in
@@ -69,7 +69,7 @@
   --spw-tone-part: #ecaa63;
   --spw-tone-scene: #a3bdd6;
   --spw-tone-concept: #c2d27f;
-  --spw-tone-seam: color-mix(in srgb, var(--spw-ink) 50%, transparent);
+  --spw-tone-seam: color-mix(in oklab, var(--spw-ink) 50%, transparent);
   --spw-line-font: 1.15rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

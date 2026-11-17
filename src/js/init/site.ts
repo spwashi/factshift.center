@@ -15,7 +15,7 @@ function applyDomainCSS(config: ReturnType<typeof getSiteConfig>): void {
   const root = document.documentElement;
   if (config.accentHue !== undefined) {
     root.style.setProperty('--domain-hue', String(config.accentHue));
-    root.style.setProperty('--domain-accent', `hsl(${config.accentHue}, 70%, 50%)`);
+    root.style.setProperty('--domain-accent', config.accentColor ?? `hsl(${config.accentHue}, 70%, 50%)`);
   }
 }
 

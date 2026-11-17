@@ -335,6 +335,7 @@ export interface FactshiftCallbacks {
   arrowDown: () => void
   onMapMode?: () => void
   onFilterMode?: () => void
+  onQueryMode?: () => void
   onDebugMode?: () => void
   [key: string]: unknown
 }

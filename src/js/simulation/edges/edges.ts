@@ -1,5 +1,5 @@
 import {linkBySpwParts} from "./data/link-spw";
-import { RELATIONS, pullOf, relationOf } from "./relations";
+import { RELATION_COLORINDEX, RELATIONS, pullOf, relationOf } from "./relations";
 import { openLinkCard } from "./link-card";
 import {getLinkCollection, replaceLinkCollection} from "./management";
 import { getNodeCollection } from "../nodes/management/collection";
@@ -137,9 +137,9 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
       .join(enter => {
         const line = enter.append('line').classed(selector.slice(5), true);
         if (hit) line.on('click', (event: MouseEvent, tie) => openLinkCard(asLink(tie), { x: event.clientX, y: event.clientY }));
-        else line.attr('data-colorindex', 'spwashi-stroke-6');
         return line;
       })
+      .attr('data-colorindex', tie => (hit ? null : `spwashi-stroke-${RELATION_COLORINDEX[tie.region.tie ?? 'defines'] ?? 6}`))
       .attr('data-relation', tie => (hit ? null : tie.region.tie ?? 'defines'))
       .attr('stroke-width', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].width))
       .attr('stroke-dasharray', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].dash || null))

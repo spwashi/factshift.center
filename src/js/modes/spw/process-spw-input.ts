@@ -6,6 +6,7 @@ import { getHeldLine } from "./held-line";
 import { arrowRead } from "./line-place";
 import { loadSpwText, openSpwTreePath, readArrowState, refreshArrowHint, stepThread } from "./spw-talk";
 import { classifySpwInput } from "./spw-tree";
+import { submitDomainNovelty } from "../../ui/domain-enhancements";
 import { sayNearHandle } from "../../ui/handle-said";
 import {initPageImage, setPageImage} from "../../ui/page-image";
 import {focusFocalSquare} from "../../ui/focal-point";
@@ -132,6 +133,12 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
     }
     const text = event.clipboardData?.getData('text/plain')?.trim();
     if (!text) return;
+    const novelty = submitDomainNovelty(text, m => m.sourceKind === 'url');
+    if (novelty) {
+      event.preventDefault();
+      spwInput.value = novelty.line;
+      return;
+    }
     const classified = classifySpwInput(text);
     if (classified.kind === 'spw-url') {
       event.preventDefault();

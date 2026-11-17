@@ -72,6 +72,9 @@ const modeActions: Record<string, ModeAction> = {
   filter: (_direct) => {
     invokeSpwashiCallback('onFilterMode');
   },
+  query: (_direct) => {
+    invokeSpwashiCallback('onQueryMode');
+  },
   debug: (_direct) => {
     invokeSpwashiCallback('onDebugMode');
   },

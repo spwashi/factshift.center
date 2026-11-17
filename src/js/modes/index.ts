@@ -7,6 +7,7 @@ import {
 import { acknowledgeSpwashiLonging } from "../spwashi/callbacks";
 import { attachToolTile } from "../ui/tool-tiles";
 import { recordActivation } from "../ui/activation-trail";
+import { MODE_SIGILS } from "./sigils";
 
 const MODE_NAVIGATION_FEATURE = 'mode-navigation';
 
@@ -37,14 +38,31 @@ export function setDocumentMode(
 
 function createModeSelectionItem(mode: string): HTMLLIElement {
   const li = document.createElement('li');
+  const sigil = MODE_SIGILS[mode] ?? '';
   li.dataset.modeAction = mode;
+  li.dataset.modeSigil = sigil;
   li.dataset.interfaceElement = 'main-menu';
   li.dataset.spwFeature = MODE_NAVIGATION_FEATURE;
 
   const button = document.createElement('button');
   button.id = `mode-selector--${mode}`;
-  button.innerText = mode;
+  button.dataset.modeSigil = sigil;
   button.dataset.spwFeature = MODE_NAVIGATION_FEATURE;
+  button.setAttribute('aria-label', mode);
+  button.title = sigil ? `${sigil} ${mode}` : mode;
+
+  if (sigil) {
+    const sigilEl = document.createElement('span');
+    sigilEl.className = 'mode-sigil';
+    sigilEl.setAttribute('aria-hidden', 'true');
+    sigilEl.textContent = sigil;
+    button.appendChild(sigilEl);
+  }
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'mode-label';
+  labelEl.textContent = mode;
+  button.appendChild(labelEl);
 
   li.appendChild(button);
   // A swipe → on the tile takes what the tool has primed (tool-tiles.ts).

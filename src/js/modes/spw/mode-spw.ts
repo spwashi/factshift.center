@@ -41,6 +41,7 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
 import { setHeldLine } from "./held-line";
 import { initSpwOperatorField } from "./operator-field";
+import { submitDomainNovelty } from "../../ui/domain-enhancements";
 
 // Whether a run shows the runtime's trace on the canvas in place of the line.
 const TRACE_KEY = 'factshift.spw-trace';
@@ -223,6 +224,16 @@ export function initializeSpwParseField(): void {
   // A run sets the mode its line names (none for most, which closes the
   // window); an operator's run keeps the window open for the next key.
   const runPrompt = (keepOpen = false): void => {
+    const rawTrimmed = spwInput.value.trim();
+    const novelty = isRuntimeTraceShown()
+      ? null
+      : submitDomainNovelty(rawTrimmed, m => m.sourceKind === 'url');
+    if (novelty) {
+      spwInput.value = novelty.line;
+      setSpwPromptStatus(novelty.summary);
+      showSpwPrint();
+      return;
+    }
     const spwashi = ensureSpwashiInterface();
     const {
       nextDocumentMode,

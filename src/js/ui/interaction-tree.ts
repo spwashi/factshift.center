@@ -78,25 +78,28 @@ export function computeSlideDelta(
   return { offset, nextIndex };
 }
 
-/** Compact Spw breadcrumb for the 3-level focal-lens step tree (tool -> card -> control). */
+/** Compact, reader-parseable Spw expression for the 3-level focal-lens step tree (tool -> card -> control). */
 export function formatStepExpression(path: StepPath): string {
-  const clean = (value?: string) => (value ?? '').trim().replace(/\s+/g, ' ');
-  const idx = path.index !== undefined && path.count && path.count > 1
-    ? `[${path.index + 1}/${path.count}]`
+  const clean = (value?: string, fallback = 'item') => {
+    const normalized = (value ?? '').trim().replace(/[\[\]{}()<>]/g, '').replace(/\s+/g, ' ');
+    return normalized || fallback;
+  };
+  const ratio = path.index !== undefined && path.count && path.count > 1
+    ? `${path.index + 1}/${path.count}`
     : '';
-  const mode = clean(path.mode) || 'ground';
+  const mode = clean(path.mode, 'ground');
   if (path.level === 1) {
-    const item = clean(path.menuItem) || mode;
-    return `#>tools${idx} › @${item}`;
+    const item = clean(path.menuItem, mode);
+    return `#>tools${ratio ? `[${ratio}]` : ''}{@${item}}`;
   }
   if (path.level === 2) {
-    const card = clean(path.card) || 'card';
-    return `@${mode} › #${card}${idx}`;
+    const card = clean(path.card, 'card');
+    return `@${mode}[${card}]${ratio ? `(${ratio})` : ''}`;
   }
   if (path.level === 3) {
-    const card = clean(path.card);
-    const control = clean(path.control) || 'act';
-    return card ? `@${mode}.${card} › !${control}${idx}` : `@${mode} › !${control}${idx}`;
+    const card = clean(path.card, '');
+    const control = clean(path.control, 'act');
+    return `@${mode}${card ? `[${card}]` : ''}{!${control}}${ratio ? `(${ratio})` : ''}`;
   }
   return `@${mode}`;
 }

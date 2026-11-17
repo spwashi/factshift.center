@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readLine } from '../src/js/vendor/spw-reader/reader.min.js';
 import {
   computeSlideDelta,
   directionSigil,
@@ -34,20 +35,18 @@ test('computeSlideDelta supports bidirectional scrubbing with wrap and clamp', (
   assert.deepEqual(computeSlideDelta(40, 0, 4, 1, true), { offset: 0, nextIndex: 1 });
 });
 
-test('formatStepExpression renders the 3-level tool tree path cleanly', () => {
-  assert.equal(formatStepExpression({ level: 0, mode: 'spw' }), '@spw');
-  assert.equal(
-    formatStepExpression({ level: 1, mode: 'spw', menuItem: 'reflex', index: 0, count: 9 }),
-    '#>tools[1/9] › @reflex',
-  );
-  assert.equal(
-    formatStepExpression({ level: 2, mode: 'node', card: 'feel', index: 1, count: 4 }),
-    '@node › #feel[2/4]',
-  );
-  assert.equal(
-    formatStepExpression({ level: 3, mode: 'node', card: 'feel', control: 'slack', index: 2, count: 5 }),
-    '@node.feel › !slack[3/5]',
-  );
+test('formatStepExpression renders valid, parseable Spw expressions for all 3 tool tree levels', () => {
+  const cases = [
+    [formatStepExpression({ level: 0, mode: 'spw' }), '@spw'],
+    [formatStepExpression({ level: 1, mode: 'spw', menuItem: 'reflex', index: 0, count: 9 }), '#>tools[1/9]{@reflex}'],
+    [formatStepExpression({ level: 2, mode: 'node', card: 'feel', index: 1, count: 4 }), '@node[feel](2/4)'],
+    [formatStepExpression({ level: 3, mode: 'node', card: 'feel', control: 'slack', index: 2, count: 5 }), '@node[feel]{!slack}(3/5)'],
+    [formatStepExpression({ level: 3, mode: 'spw', control: 'run' }), '@spw{!run}'],
+  ];
+  for (const [actual, expected] of cases) {
+    assert.equal(actual, expected);
+    assert.equal(readLine(actual).whole, true, `${actual} parses cleanly with readLine`);
+  }
 });
 
 test('inferHotkeySpec and formatSpwReceipt preserve explicit expressions and declined guards', () => {

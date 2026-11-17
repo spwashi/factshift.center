@@ -2,14 +2,23 @@ import type { FactshiftSimulationNode, DimensionKey } from '../types/global'
 import type { DimensionName } from '../domains/config'
 // DimensionName (from config) and DimensionKey (from node) are identical sets
 
+type StageCenter = { x: number; y: number }
+
 type DimensionalForce = (
   nodes: FactshiftSimulationNode[],
-  alpha: number
+  alpha: number,
+  center: StageCenter,
 ) => void
 
-function creationForce(nodes: FactshiftSimulationNode[], alpha: number): void {
-  const cx = window.innerWidth / 2
-  const cy = window.innerHeight / 2
+const SETTLED_ALPHA = 0.02
+
+function defaultCenter(): StageCenter {
+  if (typeof window === 'undefined') return { x: 400, y: 300 }
+  return { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+}
+
+function creationForce(nodes: FactshiftSimulationNode[], alpha: number, center: StageCenter): void {
+  const { x: cx, y: cy } = center
   for (const node of nodes) {
     const val = node.dimensions?.creation ?? 0
     if (val <= 0) continue
@@ -23,12 +32,14 @@ function creationForce(nodes: FactshiftSimulationNode[], alpha: number): void {
 }
 
 function entropyForce(nodes: FactshiftSimulationNode[], alpha: number): void {
+  if (alpha < SETTLED_ALPHA) return
+  const decay = alpha * alpha
   for (const node of nodes) {
     const val = node.dimensions?.entropy ?? 0
     if (val <= 0) continue
     const mass = node.mass ?? 1
-    node.vx = (node.vx ?? 0) + (Math.random() - 0.5) * alpha * val * 2 / mass
-    node.vy = (node.vy ?? 0) + (Math.random() - 0.5) * alpha * val * 2 / mass
+    node.vx = (node.vx ?? 0) + (Math.random() - 0.5) * decay * val * 2.4 / mass
+    node.vy = (node.vy ?? 0) + (Math.random() - 0.5) * decay * val * 2.4 / mass
   }
 }
 
@@ -44,26 +55,30 @@ function structureForce(nodes: FactshiftSimulationNode[], alpha: number): void {
 }
 
 function forceForce(nodes: FactshiftSimulationNode[], alpha: number): void {
+  if (alpha < SETTLED_ALPHA) return
+  const decay = alpha * alpha
   for (const node of nodes) {
     const val = node.dimensions?.force ?? 0
     if (val <= 0) continue
     const mass = node.mass ?? 1
     const angle = Math.random() * Math.PI * 2
-    const impulse = alpha * val * 5 / mass
+    const impulse = decay * val * 5 / mass
     node.vx = (node.vx ?? 0) + Math.cos(angle) * impulse
     node.vy = (node.vy ?? 0) + Math.sin(angle) * impulse
   }
 }
 
 function signalForce(nodes: FactshiftSimulationNode[], alpha: number): void {
+  if (alpha < SETTLED_ALPHA) return
+  const env = alpha * Math.min(1, alpha * 4)
   for (const node of nodes) {
     const val = node.dimensions?.signal ?? 0
     if (val <= 0) continue
     const mass = node.mass ?? 1
     const time = Date.now() * 0.001
     const freq = val * 0.5
-    node.vx = (node.vx ?? 0) + Math.sin(time * freq) * alpha * 0.5 / mass
-    node.vy = (node.vy ?? 0) + Math.cos(time * freq) * alpha * 0.5 / mass
+    node.vx = (node.vx ?? 0) + Math.sin(time * freq) * env * 0.5 / mass
+    node.vy = (node.vy ?? 0) + Math.cos(time * freq) * env * 0.5 / mass
   }
 }
 
@@ -122,12 +137,13 @@ export function getDimensionalForceStrength(dimension: DimensionName): number {
 
 export function applyDimensionalForces(
   nodes: FactshiftSimulationNode[],
-  alpha: number
+  alpha: number,
+  center: StageCenter = defaultCenter(),
 ): void {
   for (const [dimension, force] of Object.entries(DIMENSIONAL_FORCES)) {
     const strength = getDimensionalForceStrength(dimension as DimensionName)
     if (strength > 0) {
-      force(nodes, alpha * strength)
+      force(nodes, alpha * strength, center)
     }
   }
 }

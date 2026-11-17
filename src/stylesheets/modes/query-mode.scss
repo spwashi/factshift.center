@@ -1,12 +1,54 @@
 #querymod-mode-container {
   display: none;
-  position: absolute;
+  flex-direction: column;
+  padding: .75rem;
+  border: thin solid var(--standard-outline);
+  background: var(--form-background);
+  color: var(--mainmenu-text-color);
+  font-family: monospace;
 }
 #query-parameters {
-  width: 20rem;
-  textarea {
-    white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  width: min(100%, 24rem);
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    font-size: .75rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
   }
+  textarea {
+    width: 100%;
+    min-height: 4.5rem;
+    box-sizing: border-box;
+    padding: .5rem .65rem;
+    border: thin solid var(--standard-outline);
+    background: var(--mainmenu-background);
+    color: var(--mainmenu-text-color);
+    font: .9rem/1.35 monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  button {
+    align-self: flex-end;
+    margin: 0;
+    padding: .45rem .9rem;
+    border: thin solid var(--accent-color-main);
+    background: var(--mainmenu-background);
+    color: var(--accent-color-main);
+    font: .85rem/1 monospace;
+    cursor: pointer;
+    &:focus-visible {
+      outline: 2px solid var(--mainmenu-text-color);
+      outline-offset: -3px;
+    }
+  }
+}
+@media (pointer: coarse) {
+  #query-parameters button { min-height: 44px; }
 }
 [data-mode=query] {
   #querymod-mode-container {

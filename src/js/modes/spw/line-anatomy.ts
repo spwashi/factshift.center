@@ -24,6 +24,7 @@ import { keptRegion } from "./region-overrides";
 import { isFolded, isParticled } from "./brace-folds";
 import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
+import { RELATION_COLORINDEX } from "../../simulation/edges/relations";
 import { particlesOn } from "./reading";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
@@ -629,8 +630,13 @@ function planOf(line: string, width: number, depth: number, path: string): LineP
   return { wordY, height: below("height"), written: below("written") };
 }
 
-// The outline of a word with its body, which a ( ) applies to.
-const OUTLINE_STROKE = "rgba(245, 222, 179, 0.22)";
+// Outlines and region tones, keyed by role and backed by Spw CSS tokens.
+const OUTLINE_STROKE = "var(--spw-outline-stroke, rgba(245, 222, 179, 0.28))";
+const EXPRESSION_STROKE = "var(--spw-tone-scene, #a3bdd6)";
+const READING_STROKE = "var(--spw-tone-concept, #c2d27f)";
+const BINDING_STROKE = "var(--spw-tone-body, #d8c195)";
+const UNREAD_STROKE = "var(--spw-tone-mark, #f29a7e)";
+const UNREAD_FILL = "color-mix(in oklab, var(--spw-tone-mark, #f29a7e) 8%, transparent)";
 const OUTLINE_PAD = 10;
 
 const REGION_FILL = "rgba(245, 222, 179, 0.04)";
@@ -730,7 +736,7 @@ function bindingAnatomy(form: Binding, box: Box, path: string, depth: number): A
     width: Math.max(right - left, titleWidth(title, SLOT_TITLE) + 16),
     height: drawn.bottom + OUTLINE_PAD - box.y,
     fill: "none",
-    stroke: OUTLINE_STROKE,
+    stroke: BINDING_STROKE,
     effects: {},
     outline: true,
   });
@@ -776,10 +782,10 @@ function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy
     regions.push(...inner.regions);
     ids[block.index] = inner.root;
   }
-  // A path's items follow each other, as a body's in order do.
+  // A path's items relay forward, distinct from a semicolon sequence.
   if (form.kind === "path") {
     ids.forEach((id, index) => {
-      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: 0.02, colorindex: 6, kind: kind("follows") });
+      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: 0.04, colorindex: RELATION_COLORINDEX.relays, kind: kind("relays") });
     });
   }
   return { nodes, links, regions, root: ids[0] ?? `${path}:item0` };
@@ -988,9 +994,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       const before = previous ? nodes.find(each => each.id === previous) : undefined;
       const alongRow = before && Math.abs((before.y ?? 0) - at.y) < PART_R && (before.x ?? 0) < at.x;
       if (ordinal && previous !== undefined && (alongRow || separator === "~>")) {
-        const relation = separator === "." ? "accesses" : "follows";
-        // One name holds close; a sequence or a path holds its order loosely.
-        links.push({ source: previous, target: id, strength: separator === "." ? 0.4 : 0.02, colorindex: 6, kind: kind(relation) });
+        const relation = separator === "." ? "accesses" : separator.includes("~>") ? "relays" : "follows";
+        const strength = relation === "accesses" ? 0.4 : relation === "relays" ? 0.04 : 0.08;
+        // One name holds close; a sequence keeps its row; a relay steps forward.
+        links.push({ source: previous, target: id, strength, colorindex: RELATION_COLORINDEX[relation], kind: kind(relation) });
       }
       previous = id;
     }
@@ -1068,7 +1075,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       width: right - left,
       height: bottom - top,
       fill: "none",
-      stroke: OUTLINE_STROKE,
+      stroke: EXPRESSION_STROKE,
       effects: {},
       outline: true,
       heldBy: id,
@@ -1098,7 +1105,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       width: right - left,
       height: bottom - top,
       fill: "none",
-      stroke: OUTLINE_STROKE,
+      stroke: READING_STROKE,
       effects: {},
       outline: true,
       heldBy: `${path}:concept`,
@@ -1125,8 +1132,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       y: bottom,
       width: box.w * 0.84,
       height: 28,
-      fill: EMPTY_FILL,
-      stroke: EMPTY_STROKE,
+      fill: UNREAD_FILL,
+      stroke: UNREAD_STROKE || OUTLINE_STROKE,
       effects: {},
     });
   }

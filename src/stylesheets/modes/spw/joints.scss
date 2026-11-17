@@ -21,19 +21,19 @@
     min-height: 34px;
     padding: 0 .4rem;
     border: none;
-    border-left: thin solid color-mix(in srgb, var(--spw-rule) 50%, transparent);
+    border-left: thin solid color-mix(in oklab, var(--spw-rule) 50%, transparent);
     background: none;
     color: var(--spw-muted);
     font: 700 1rem/1 monospace;
     &:first-child { border-left: none; }
     /* A key wears its slot's tone, as the text does (line-paint.ts). */
-    &[data-joint=mark], &[data-joint=between] { color: color-mix(in srgb, var(--spw-tone-mark) 80%, transparent); }
-    &[data-joint=word] { color: color-mix(in srgb, var(--spw-ink) 85%, transparent); }
-    &[data-joint=mode] { color: color-mix(in srgb, var(--spw-tone-mode) 85%, transparent); }
-    &[data-joint=body] { color: color-mix(in srgb, var(--spw-tone-body) 85%, transparent); }
+    &[data-joint=mark], &[data-joint=between] { color: color-mix(in oklab, var(--spw-tone-mark) 80%, transparent); }
+    &[data-joint=word] { color: color-mix(in oklab, var(--spw-ink) 85%, transparent); }
+    &[data-joint=mode] { color: color-mix(in oklab, var(--spw-tone-mode) 85%, transparent); }
+    &[data-joint=body] { color: color-mix(in oklab, var(--spw-tone-body) 85%, transparent); }
     &[data-joint=seam] { color: var(--spw-tone-seam); }
-    &[data-joint=scene] { color: color-mix(in srgb, var(--spw-tone-scene) 85%, transparent); }
-    &[data-joint=concept] { color: color-mix(in srgb, var(--spw-tone-concept) 85%, transparent); }
+    &[data-joint=scene] { color: color-mix(in oklab, var(--spw-tone-scene) 85%, transparent); }
+    &[data-joint=concept] { color: color-mix(in oklab, var(--spw-tone-concept) 85%, transparent); }
     /* Small joints stay small: the mark, a seam, a join, and a room not yet
        opened sit as squares at the row's end instead of taking a row. */
     &:is([data-joint=mark], [data-joint=seam], [data-joint=between], [data-empty=true]) {
@@ -52,7 +52,7 @@
     }
     &[aria-pressed=true] {
       color: var(--spw-accent);
-      background: color-mix(in srgb, var(--spw-accent) 14%, transparent);
+      background: color-mix(in oklab, var(--spw-accent) 14%, transparent);
       box-shadow: inset 0 -2px 0 var(--spw-accent);
     }
     &:focus:not(:focus-visible) { outline: none; }
@@ -70,7 +70,7 @@
   padding: .3rem .7rem .35rem 2.95rem;
   border: none;
   border-top: thin dashed var(--spw-accent);
-  background: color-mix(in srgb, var(--spw-accent) 7%, transparent);
+  background: color-mix(in oklab, var(--spw-accent) 7%, transparent);
   color: var(--spw-muted);
   font: .75rem/1.3 monospace;
   text-align: start;

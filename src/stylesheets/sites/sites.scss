@@ -1,14 +1,35 @@
-@use "sass:color";
+$site-accents: (
+  "boon.land": #0bb1a9,
+  "bane.land": #daa520,
+  "bone.land": #cccccc,
+  "lore.land": #089892,
+  "localhost": #809980,
+  "attention.productions": #c8ff00,
+  "mutex.buzz": #ffc53d,
+  "tealstripesvibes.com": #14b8a6,
+  "spw.quest": #9ad7ff,
+  "wap.mom": #f4efe4,
+  "texture.website": #d9b38c,
+  "autonomous.feedback": #7dd3fc,
+  "smut.today": #fb7185,
+  "spwashi.com": #1a9e8f
+);
 
 body:is([data-site-name="factshift.com"], [data-site-name="factshift.center"]) {}
-body[data-site-name="boon.land"] { --accent-color-main: #0bb1a9; --standard-outline: #0bb1a9; }
-body[data-site-name="bane.land"] { --accent-color-main: #daa520; --standard-outline: #daa520; }
-body[data-site-name="bone.land"] { --accent-color-main: #cccccc; --standard-outline: #cccccc; }
-body[data-site-name="lore.land"] { --accent-color-main: #089892; --standard-outline: #089892; }
-body[data-site-name="localhost"] { --accent-color-main: #809980; --standard-outline: #809980; }
 
-html:has(body[data-site-name="boon.land"]) { --html-background: #{color.scale(#0bb1a9, $lightness: -50%)} }
-html:has(body[data-site-name="bane.land"]) { --html-background: #{color.scale(#daa520, $lightness: -50%)} }
-html:has(body[data-site-name="bone.land"]) { --html-background: #{color.scale(#cccccc, $lightness: -50%)} }
-html:has(body[data-site-name="lore.land"]) { --html-background: #{color.scale(#089892, $lightness: -50%)} }
-html:has(body[data-site-name="localhost"]) { --html-background: #{color.scale(#809980, $lightness: -50%)} }
+@each $site, $accent in $site-accents {
+  body[data-site-name="#{$site}"] {
+    --accent-color-main: #{$accent};
+    --standard-outline: #{$accent};
+  }
+  html:has(body[data-site-name="#{$site}"]) {
+    --html-background: color-mix(in oklab, #{$accent} 26%, #141414);
+  }
+}
+
+/* When an ecosystem domain is entered as a novelty input, tint the instrument chrome via --domain-accent. */
+html[data-novelty-domain] {
+  --accent-color-main: var(--domain-accent, #f5deb3);
+  --standard-outline: var(--domain-accent, #f5deb3);
+  --html-background: color-mix(in oklab, var(--domain-accent, #4c1d1d) 28%, #161414);
+}

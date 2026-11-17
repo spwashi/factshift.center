@@ -18,13 +18,13 @@
   .t-said { color: var(--spw-ink); }
   .t-rest {
     color: var(--spw-muted);
-    text-decoration: underline dotted color-mix(in srgb, var(--spw-tone-mark) 70%, transparent);
+    text-decoration: underline dotted color-mix(in oklab, var(--spw-tone-mark) 70%, transparent);
     text-underline-offset: .2em;
   }
-  .t-ghost { color: color-mix(in srgb, var(--spw-ink) 30%, transparent); }
+  .t-ghost { color: color-mix(in oklab, var(--spw-ink) 30%, transparent); }
   [data-here] {
-    background: color-mix(in srgb, var(--spw-ink) 10%, transparent);
-    box-shadow: 0 2px 0 color-mix(in srgb, var(--spw-ink) 45%, transparent);
+    background: color-mix(in oklab, var(--spw-ink) 10%, transparent);
+    box-shadow: 0 2px 0 color-mix(in oklab, var(--spw-ink) 45%, transparent);
     border-radius: 2px;
   }
 }

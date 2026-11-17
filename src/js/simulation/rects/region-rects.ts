@@ -23,6 +23,12 @@ const TAB_H = 18;
 const TAB_INSET = 12;
 const LIP = 3;
 const isBody = (d: FactshiftRegion): boolean => /:definition$/.test(d.id) && !d.empty;
+const isScene = (d: FactshiftRegion): boolean => /:scene-region$/.test(d.id) && !d.empty;
+const isConcept = (d: FactshiftRegion): boolean => /:concept-region$/.test(d.id) && !d.empty;
+const isBinding = (d: FactshiftRegion): boolean => /:binding$/.test(d.id);
+const isExpression = (d: FactshiftRegion): boolean => /:expression$/.test(d.id);
+const isReading = (d: FactshiftRegion): boolean => /:reading$/.test(d.id);
+const isUnread = (d: FactshiftRegion): boolean => /:rest$/.test(d.id);
 const tabWidth = (d: FactshiftRegion): number => (isBody(d) ? d.title.length * TAB_SIZE * 0.6 + 14 : 0);
 // The tab is also where a tap folds the body and opens it again (file-map.ts):
 // a band around it, at least the 24px a pointer target needs.
@@ -68,6 +74,12 @@ export function updateRegionRects(
           .classed('region-fixed', d => Boolean(d.fixed))
           .classed('region-folded', d => Boolean(d.fold?.folded))
           .classed('region-body', isBody)
+          .classed('region-scene', isScene)
+          .classed('region-concept', isConcept)
+          .classed('region-binding', isBinding)
+          .classed('region-expression', isExpression)
+          .classed('region-reading', isReading)
+          .classed('region-unread', isUnread)
           .classed('region-label', isContainerLabel);
 
         group.append('rect')
@@ -75,11 +87,11 @@ export function updateRegionRects(
           .attr('y', d => d.y)
           .attr('width', d => d.width)
           .attr('height', d => d.height)
-          .attr('fill', d => d.fill || 'rgba(100,200,255,0.1)')
-          .attr('stroke', d => d.stroke || '#6cf')
+          .attr('fill', d => d.fill || 'none')
+          .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
           .attr('stroke-width', 2)
           .attr('stroke-dasharray', '6 3')
-          .attr('rx', d => (isBody(d) ? 14 : 0));
+          .attr('rx', d => (isBody(d) ? 14 : isScene(d) || isConcept(d) ? 8 : 0));
 
         // A body's lip, just inside its rim, and the tab its name sits on.
         group.append('rect')
@@ -100,7 +112,7 @@ export function updateRegionRects(
         group.append('text')
           .attr('x', titleX)
           .attr('y', titleY)
-          .attr('fill', '#999')
+          .attr('fill', 'var(--mainmenu-text-color, #f5deb3)')
           .attr('font-size', '11px')
           .attr('font-family', 'monospace')
           .text(d => d.title);
@@ -216,15 +228,21 @@ export function updateRegionRects(
           .classed('region-fixed', d => Boolean(d.fixed))
           .classed('region-folded', d => Boolean(d.fold?.folded))
           .classed('region-body', isBody)
+          .classed('region-scene', isScene)
+          .classed('region-concept', isConcept)
+          .classed('region-binding', isBinding)
+          .classed('region-expression', isExpression)
+          .classed('region-reading', isReading)
+          .classed('region-unread', isUnread)
           .classed('region-label', isContainerLabel);
         update.select('rect')
           .attr('x', d => d.x)
           .attr('y', d => d.y)
           .attr('width', d => d.width)
           .attr('height', d => d.height)
-          .attr('fill', d => d.fill || 'rgba(100,200,255,0.1)')
-          .attr('stroke', d => d.stroke || '#6cf')
-          .attr('rx', d => (isBody(d) ? 14 : 0));
+          .attr('fill', d => d.fill || 'none')
+          .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
+          .attr('rx', d => (isBody(d) ? 14 : isScene(d) || isConcept(d) ? 8 : 0));
 
         update.select('.region-lip')
           .attr('x', d => d.x + LIP)

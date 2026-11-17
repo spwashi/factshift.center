@@ -28,7 +28,7 @@
 //   other      a link from elsewhere (Spw input)   its own strength
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'pairs' | 'modes' | 'drawn' | 'other';
+export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'relays' | 'binds' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'pairs' | 'modes' | 'drawn' | 'other';
 
 export interface Pull {
   distance: number;
@@ -37,11 +37,35 @@ export interface Pull {
   dash: string;
 }
 
+/** Semantic palette indices keyed by link relation so ties and seams are visually distinct. */
+export const RELATION_COLORINDEX: Readonly<Record<Relation, number>> = Object.freeze({
+  holds: 6,
+  defines: 6,
+  accesses: 0,
+  follows: 6,
+  relays: 12,
+  binds: 2,
+  stages: 7,
+  applies: 7,
+  refers: 8,
+  goes: 8,
+  charges: 5,
+  bond: 5,
+  resonance: 9,
+  names: 9,
+  pairs: 12,
+  modes: 9,
+  drawn: 4,
+  other: 4,
+});
+
 export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
   holds: { distance: 140, strength: 0.02, width: 1.5, dash: '' },
   defines: { distance: 0, strength: 0, width: 1.5, dash: '' },
-  accesses: { distance: 70, strength: 0.02, width: 1, dash: '' },
-  follows: { distance: 70, strength: 0.02, width: 1, dash: '4 3' },
+  accesses: { distance: 48, strength: 0.4, width: 1.5, dash: '' },
+  follows: { distance: 72, strength: 0.08, width: 1.4, dash: '6 3' },
+  relays: { distance: 92, strength: 0.04, width: 1.5, dash: '2 4 6 4' },
+  binds: { distance: 56, strength: 0.25, width: 1.5, dash: '2 2' },
   stages: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
   applies: { distance: 0, strength: 0, width: 1.5, dash: '6 4' },
   refers: { distance: 0, strength: 0, width: 1.5, dash: '12 5' },
@@ -59,7 +83,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
 export function relationOf(link: FactshiftSimulationLink): Relation {
   const kind = String(link.kind ?? '');
   if (kind === 'drawn') return 'drawn';
-  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names', 'pairs', 'modes'] as const) {
+  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'relays', 'binds', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names', 'pairs', 'modes'] as const) {
     if (kind.split(' + ').includes(relation)) return relation;
   }
   return 'other';
@@ -105,7 +129,9 @@ export function describeLink(link: FactshiftSimulationLink): string {
     case 'holds': return `${t} is part of ${s}: it sits in ${s}'s definition`;
     case 'defines': return `${s} is defined by what ${t} holds`;
     case 'accesses': return `${s}.${t}: ${t} is read on ${s}, as an object's member`;
-    case 'follows': return `${t} follows ${s}: the next in order`;
+    case 'follows': return `${t} follows ${s}: the next step in order`;
+    case 'relays': return `${s} ~> ${t}: flows forward into ${t}`;
+    case 'binds': return `${s}: ${t} — bound key and value`;
     case 'stages': return `${s} is staged in ${t}: a loose tie`;
     // The part of speech is open (a scope where the word points to its body,
     // or an argument given to it); either way it is the whole expression's.

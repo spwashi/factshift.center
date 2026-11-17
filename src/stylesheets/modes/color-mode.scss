@@ -1,27 +1,34 @@
 #color-mode-container {
   display: none;
+  flex-direction: column;
+  align-items: stretch;
+  border: thin solid var(--standard-outline);
+  background: var(--form-background);
+  color: var(--mainmenu-text-color);
 }
 #colors {
-  margin: 1rem;
+  margin: .75rem;
   border: thin solid var(--standard-outline);
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
-  grid-template-rows: 1fr 1fr 1fr;
+  grid-template-columns: repeat(5, minmax(2.5rem, 3.5rem));
+  grid-auto-rows: auto;
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in oklab, var(--mainmenu-background) 85%, black);
   :nth-child(7) {
-    grid-column: 5 / 3;
+    grid-column: 3 / 5;
   }
   .color-swatch {
-    width: 5rem;
-    height: 5rem;
+    width: 100%;
+    aspect-ratio: 1;
+    border: thin solid rgba(0, 0, 0, .35);
+    cursor: pointer;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
   }
-  :is(:focus) {
-    outline: thick solid var(--mainmenu-text-color);
-  }
-  :is(:focus):before {
-    content: 'X';
-    font-weight: bold;
-    color: white;
-    font-size: 3rem;
+  button:focus-visible {
+    outline: 2px solid var(--mainmenu-text-color);
+    outline-offset: -3px;
+    z-index: 2;
   }
 }
 [data-mode=color] {

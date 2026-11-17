@@ -1,6 +1,5 @@
 // Types for the workbench's reader build (reader.min.js beside this file),
-// copied from spw-seed's line/ and canonical/slot-hash.ts at the revision in
-// release.json. Only what the canvas uses is typed; the bundle exports more.
+// aligned with spw-seed / spw-lsp reader exports at the revision in release.json.
 
 export type SlotKey = 'word' | 'mode' | 'body' | 'scene' | 'concept';
 export type PairKey = Exclude<SlotKey, 'word'>;
@@ -65,10 +64,104 @@ export interface SlotHash {
   vector: number[];
 }
 
+export type PivotKind = 'side' | 'mark' | 'walls' | 'bond' | 'spacing' | 'exchange' | 'attach';
+
+export interface PivotEntry {
+  kind: PivotKind;
+  fragment: string | null;
+  line: string;
+  from: Record<string, unknown>;
+  to: Record<string, unknown>;
+  read: { line: boolean; parser: boolean; spoken: boolean };
+  status: 'read' | 'not_read';
+}
+
+export interface PivotReadCounts {
+  total: number;
+  read: number;
+  notRead: number;
+  byKind: Record<string, { read: number; notRead: number }>;
+}
+
+export interface SpokenNames {
+  marks: Readonly<Record<string, string>>;
+  slots: Readonly<Record<PairKey, string>>;
+  joins: Readonly<Record<Separator, string>>;
+  bonds: Readonly<Record<JoinMark, BondName>>;
+  end: string;
+  labeled: string;
+  key: string;
+  unread: string;
+  charge: string;
+}
+
+export interface SpokenClause {
+  role: 'word' | 'slot' | 'join' | 'mark' | 'bond' | 'key' | 'unread' | 'charge' | 'end';
+  says: string;
+  start: number;
+  end: number;
+  depth: number;
+  slot?: PairKey;
+  through?: number;
+  parts?: number;
+}
+
+export interface SpokenReading {
+  schema: string;
+  source: string;
+  clauses: SpokenClause[];
+  text: string;
+  implied: Array<[string, number, number]>;
+  unread: number;
+  depth: number;
+}
+
+export interface NumberFormResult {
+  kind?: 'scalar' | 'ratio' | 'range' | 'uncertainty';
+  problem?: string;
+  value?: number;
+  high?: number;
+  ratio?: [number, number];
+  uncertainty?: number;
+  unit?: string;
+  text: string;
+}
+
+export interface QuantityResult {
+  value?: number;
+  high?: number;
+  unit?: string;
+  base?: number;
+  highBase?: number;
+  text?: string;
+  problem?: string;
+}
+
+export interface OutlineSymbol {
+  name: string;
+  detail: string;
+  kind: number;
+  range: { start: { line: number; character: number }; end: { line: number; character: number } };
+  selectionRange: { start: { line: number; character: number }; end: { line: number; character: number } };
+  children?: OutlineSymbol[];
+}
+
+export interface RoleSpan {
+  line: number;
+  char: number;
+  length: number;
+  role: string;
+  modifiers: string[];
+}
+
+export interface AnchorEntry {
+  name: string;
+  line: number;
+  char: number;
+}
+
 /**
- * The workbench's parse, the one spw-workbench/parser resolves to. Only the
- * fields the canvas reads are typed; the result carries more (ast, gaps,
- * events, dialect). The runtime's own parse result fits the same shape.
+ * The workbench's parse, the one spw-workbench/parser resolves to.
  */
 export interface ParseResult {
   success: boolean;
@@ -83,14 +176,10 @@ export interface ParseResult {
 export interface ParseToken {
   type: string;
   value: string;
+  kind?: string;
   span: { start: { offset: number; line: number; column: number }; end: { offset: number; line: number; column: number } };
 }
 
-/**
- * How much of the grammar's trace a parse keeps. 'trace' is the default; under
- * 'none' or 'diagnostics' the reader builds no rule events at all (workbench
- * bcf0da18), and the tree, tokens, errors and warnings are the same.
- */
 export interface ParseOptions {
   eventPolicy?: 'trace' | 'diagnostics' | 'none';
 }
@@ -104,6 +193,28 @@ export function writeAt(text: string, path: ReadonlyArray<'a' | 'b' | number>, c
 export function joinParts(parts: readonly string[], separator: Separator): string;
 export function slotHash(input: SlotReading | string, options?: { seed?: string; length?: number }): SlotHash;
 
+export function pivotsOf(line: string, options?: { order?: readonly string[] }, names?: unknown): PivotEntry[];
+export function pivotReadCounts(line: string, options?: { order?: readonly string[] }): PivotReadCounts;
+export function spokenLine(line: string, options?: { names?: SpokenNames; ends?: 'nested' | 'flat'; counts?: boolean }): SpokenReading;
+export function splitMarks(word: string): { before: string[]; name: string; after: string[] };
+export function scanPairLabels(source: string, options?: { profile?: string; direction?: 'forward' | 'backward' }): unknown;
+export function pairLabelsAround(source: string, offset: number): unknown;
+export function readFragments(line: string): unknown;
+export function isNumberForm(text: string): boolean;
+export function readNumberForm(text: string): NumberFormResult;
+export function readQuantity(text: string, dimension: string): QuantityResult;
+export function anchors(source: string): AnchorEntry[];
+export function outline(source: string): OutlineSymbol[];
+export function roles(source: string, options?: { path?: string }): RoleSpan[];
+export function highlightHtml(source: string, options?: { classPrefix?: string }): string;
+
+export const ACT_MARKS: readonly string[];
+export const PIVOTS_SCHEMA: string;
+export const PIVOT_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>>;
+export const SPOKEN_SCHEMA: string;
+export const SPOKEN_NAMES: SpokenNames;
+export const SPOKEN_NAMES_SITE: SpokenNames;
 export const SLOT_KEYS: readonly SlotKey[];
 export const SLOT_NAMES: Readonly<Record<SlotKey, { pair: string | null; reader: string; site: string }>>;
 export const BONDS: Readonly<Record<JoinMark, BondName>>;
+export const SPW_PARSER_BUILD: Readonly<{ package: string; version: string; commit: string; source: string }>;

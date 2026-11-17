@@ -1,6 +1,8 @@
 #debug-mode-container {
   display: none;
-  position: absolute;
+  border: thin solid var(--standard-outline);
+  background: var(--form-background);
+  color: var(--mainmenu-text-color);
 }
 #output {
   white-space: pre;
@@ -13,8 +15,7 @@
   align-items: flex-start;
   gap: .45rem;
   max-width: 28rem;
-  padding: 1rem;
-  background: #222;
+  padding: .75rem;
 }
 #debug-mode-container {
   [data-role=debug-stages] {

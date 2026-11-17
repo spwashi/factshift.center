@@ -7,6 +7,8 @@ import {
   compoundOf,
   editLine,
   joinParts,
+  linePivots,
+  lineSpoken,
   partsOf,
   readLineSlots,
   separatorOf,
@@ -34,6 +36,8 @@ export type Turn = {
   line: string;
   says: string;
   receipt: string;
+  /** Spoken site-vocabulary paraphrase when `line` is valid Spw. */
+  spoken?: string;
   /** Anatomy segment enterNode reads: word, concept, scene, part0. */
   segment?: string;
   /** Operator name to play on the word while this turn is held. */
@@ -62,7 +66,15 @@ const lineTurn = (
   move: Turn["move"],
   says: string,
   play?: string,
-): Turn => ({ kind: "line", move, line, says, receipt: `* ${line}`, play });
+): Turn => ({
+  kind: "line",
+  move,
+  line,
+  says,
+  receipt: `* ${line}`,
+  spoken: lineSpoken(line).text,
+  play,
+});
 
 const enterTurn = (segment: string, value: string): Turn => ({
   kind: "enter",
@@ -139,6 +151,11 @@ function markJoint(line: string, word: string): Joint | null {
     if (!next) return [];
     return [lineTurn(next, "mark", sigil || "◌", operatorOf(sigil)?.name)];
   });
+  for (const pivot of linePivots(line)) {
+    if (pivot.kind === "side" && pivot.status === "read" && !turns.some(turn => turn.line === pivot.line)) {
+      turns.push(lineTurn(pivot.line, "mark", `${mark || "◌"} side`, operatorOf(mark)?.name));
+    }
+  }
   if (!turns.length) return null;
   return { id: "mark", label: mark || "◌", empty: !mark, turns };
 }

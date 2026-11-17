@@ -1,3 +1,4 @@
+import { MODE_SIGILS } from "../modes/sigils";
 import { HOTKEY_OPTION, MAIN_MENU_OPTION } from "../util/toggle-interface-depth";
 
 // The tool a tap brings back: the last one put away, Spw the first time.
@@ -83,11 +84,12 @@ export function syncFocalActions(): void {
   }
 
   const openMode = document.body.dataset.mode ?? '';
-  document.querySelectorAll<HTMLButtonElement>('#mainmenu-shortcuts [data-mode-action] button').forEach((button) => {
+  document.querySelectorAll<HTMLButtonElement>('#mainmenu-shortcuts [data-mode-action] button, #mode-menu [data-mode-action] button').forEach((button) => {
     const mode = button.closest<HTMLElement>('[data-mode-action]')?.dataset.modeAction ?? '';
+    const sigil = button.dataset.modeSigil || MODE_SIGILS[mode] || '';
     const open = mode !== '' && mode === openMode;
     button.setAttribute('aria-pressed', String(open));
-    button.removeAttribute('aria-label');
-    button.title = `${mode}${open ? ' (open)' : ''}`;
+    button.setAttribute('aria-label', mode);
+    button.title = `${sigil ? `${sigil} ` : ''}${mode}${open ? ' (open)' : ''}`;
   });
 }

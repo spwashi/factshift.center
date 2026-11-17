@@ -38,7 +38,7 @@ const PUSH = 0.6
 const LEVEL = 0.1
 
 /** The marks a body's law is written by. */
-export const LOCAL_MARKS = new Set(['.', '^', '*', '~', '=', '@', '?', '!', '%'])
+export const LOCAL_MARKS = new Set(['.', '^', '*', '~', '=', '@', '?', '!', '%', '#', '&', '$'])
 
 /** The mark a body takes from its word: its first character, when that is one of the laws. */
 export function localMarkOf(word: string): string {
@@ -94,9 +94,10 @@ export function localForce(
         break
       }
       case '@':
+      case '&':
       case '?': {
-        // Toward the body's middle (@), or away from it (?).
-        const pull = law.mark === '@' ? GATHER : -OPEN
+        // Toward the body's middle (@, &), or away from it (?).
+        const pull = law.mark === '?' ? -OPEN : GATHER
         for (const node of members) {
           node.vx = (node.vx ?? 0) + (cx - (node.x ?? 0)) * pull * alpha
           node.vy = (node.vy ?? 0) + (cy - (node.y ?? 0)) * pull * alpha
@@ -126,6 +127,25 @@ export function localForce(
         for (const node of members) node.vy = (node.vy ?? 0) + (level - (node.y ?? 0)) * LEVEL * alpha
         break
       }
+      case '#': {
+        // Resonance ring: members level onto their mean radius around the body's middle.
+        const meanR = members.reduce((sum, n) => sum + Math.hypot((n.x ?? cx) - cx, (n.y ?? cy) - cy), 0) / members.length
+        for (const node of members) {
+          const dx = (node.x ?? cx) - cx
+          const dy = (node.y ?? cy) - cy
+          const r = Math.hypot(dx, dy) || 1
+          const delta = (meanR - r) * 0.04 * alpha
+          node.vx = (node.vx ?? 0) + (dx / r) * delta
+          node.vy = (node.vy ?? 0) + (dy / r) * delta
+        }
+        break
+      }
+      case '$':
+        for (const node of members) {
+          node.vx = (node.vx ?? 0) * HEAVY
+          node.vy = (node.vy ?? 0) * HEAVY + SETTLE * 0.45 * alpha
+        }
+        break
       default:
         break
     }

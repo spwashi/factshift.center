@@ -490,7 +490,10 @@ export function initializeForces(): void {
   setCenterForce(isForceEnabled('center'), state, nodes)
   setBoundingBoxForce(isForceEnabled('boundingBox'), nodes, state)
 
-  simulation.force('dimensional', alpha => applyDimensionalForces(nodes, alpha))
+  simulation.force('dimensional', alpha => {
+    const [x, y] = getCenterPosition(state)
+    applyDimensionalForces(nodes, alpha, { x, y })
+  })
 
   // particle physics forces — always active, self-gating
   cachedWellIndices = null

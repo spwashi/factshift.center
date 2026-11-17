@@ -10,12 +10,16 @@
   align-items: flex-start;
 }
 :is(#map-mode-container, #filter-mode-container) {
-  background-color: #222;
-  padding: 1rem;
-  margin: 2rem;
+  background: var(--form-background);
+  color: var(--mainmenu-text-color);
+  border: thin solid var(--standard-outline);
+  padding: .75rem;
+  margin: 0;
+  gap: .5rem;
 }
-:is(#map-mode-container, #filter-mode-container) button:focus {
-  outline: thick solid var(--mainmenu-text-color);
+:is(#map-mode-container, #filter-mode-container) button:focus-visible {
+  outline: 2px solid var(--mainmenu-text-color);
+  outline-offset: -3px;
 }
 :is(#map-mode-container, #filter-mode-container) button {
   padding: .55rem .8rem;
@@ -109,10 +113,10 @@ body[data-mode=map] {
     stroke: var(--accent-color-main, #f5deb3);
     stroke-dasharray: none;
     stroke-width: 2.5px;
-    fill: color-mix(in srgb, var(--accent-color-main, #f5deb3) 10%, transparent);
+    fill: color-mix(in oklab, var(--accent-color-main, #f5deb3) 12%, transparent);
   }
   .region-group[data-lit="same"] rect:not(.region-resize) {
-    fill: color-mix(in srgb, var(--accent-color-main, #f5deb3) 26%, transparent);
+    fill: color-mix(in oklab, var(--accent-color-main, #f5deb3) 26%, transparent);
   }
   g.node-group.asked > g.node-shape rect {
     stroke-width: 3px;

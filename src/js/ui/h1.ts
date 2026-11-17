@@ -13,6 +13,7 @@ import {setHeldLine}                 from "../modes/spw/held-line";
 import { stageForTitle } from "./attention-stage";
 import { dailiesForTitle } from "./attention-dailies";
 import { isMutexTitle } from "./mutex-lines";
+import { applyDomainNoveltyForTitle, submitDomainNovelty } from "./domain-enhancements";
 
 type HeaderSideEffects = {
   doFocusH1After: boolean
@@ -86,6 +87,8 @@ export function setTitleText(text: string): void {
   dailiesForTitle(text);
   // mutex.buzz as the title reads the lock from mutex.buzz and holds what holds it now (mutex-feed.ts, loaded only then).
   if (isMutexTitle(text)) void import("./mutex-feed").then((feed) => feed.consumeMutex());
+  // Peer ecosystem domains unlock their tooling profile and domain tokens cleanly.
+  applyDomainNoveltyForTitle(text);
 }
 
 /** Whether typed text reads as a line of Spw, a slot or a join, to hold on the canvas. */
@@ -283,6 +286,10 @@ export function initH1(): void {
     // run in the Spw prompt holds it: the title, the address and the anatomy
     // follow, and what else is on the canvas stays.
     const typed = input.value.trim();
+    if (submitDomainNovelty(typed, m => m.host !== 'attention.productions' && m.host !== 'mutex.buzz')) {
+      hideForm(false);
+      return;
+    }
     if (readsAsLine(typed)) {
       setHeldLine(typed);
       hideForm(false);
