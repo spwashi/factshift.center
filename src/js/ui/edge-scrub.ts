@@ -5,7 +5,8 @@
 //     on left, the open tool's swatches or controls on right);
 //   - which tool is open, and where the hand is in it: a tool's cards on the
 //     left and the hand's card's controls on the right; the lines a map or a
-//     filter would reach on the left; the document's nearest places for Spw;
+//     filter would reach on the left; a document's lines on the left and that
+//     line's parts on the right;
 //   - what the person most recently activated in this session (activation-trail.ts);
 //   - whether the active canvas is document/Spw-tree oriented, swatch/tool
 //     oriented, selection-focused, or conceptual.
@@ -245,9 +246,11 @@ function windowAround(count: number, at: number): number[] {
 }
 
 /**
- * The document's nearest dimension, one kind at a time: a framed body's
- * siblings, else the thread's lines, else the .spw tree. Each is a different
- * scale of place; walking them on one rail ran a body into a line into a file.
+ * The document's nearest dimension, one kind at a time. A file of more than
+ * one line is the where, even while a body is framed: that line's parts ride
+ * the right edge (`linePartsRail`) so a scrub can move through the document
+ * and through the line. One line, a framed body, or the .spw tree still takes
+ * the left alone. Walking two scales on one rail ran a body into a line.
  */
 function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
   const bodies = s.bodyRegions ?? [];
@@ -290,12 +293,33 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
     }));
     return { plane: '.spw · tree', badge: '.spw tree', anchorIndex: anchorOf(stops), stops };
   };
-  if (bodies.some(body => body.active)) return bodyRail();
   if (thread.length > 1) return threadRail();
+  if (bodies.some(body => body.active)) return bodyRail();
   if (tree.length > 0) return treeRail();
   if (bodies.length > 0) return bodyRail();
   if (thread.length > 0) return threadRail();
   return null;
+}
+
+/**
+ * The parts of the line the thread is holding. They take the right edge only
+ * when the left edge is that thread, so the two scrubs are the document and
+ * the line. One part, or a file of one line, stays on the left.
+ */
+function linePartsRail(s: EdgeScrubSnapshot): RailPlan | null {
+  const bodies = s.bodyRegions ?? [];
+  const thread = s.docThread ?? [];
+  if (thread.length < 2 || bodies.length < 2) return null;
+  const shown = windowAround(bodies.length, Math.max(0, bodies.findIndex(body => body.active))).map(index => bodies[index]);
+  const stops = shown.map((body): ScrubStop => ({
+    id: `body:${body.id}`,
+    label: '',
+    spw: `{${short(body.label, 26)}}`,
+    badge: 'part',
+    current: Boolean(body.active),
+    action: { kind: 'jump-body', regionId: body.id },
+  }));
+  return { plane: '{body} · parts', badge: '{body}', anchorIndex: anchorOf(stops), stops };
 }
 
 /**
@@ -363,9 +387,8 @@ function placeRail(mode: string, places: ScrubPlaceItem[]): RailPlan | null {
 /**
  * The left rail reads where you are: which row of an open menu, which tool;
  * inside an open tool, which of its cards (or, for map and filter, which line
- * it reaches); with menus closed, the document's nearest dimension (a body's
- * siblings, the thread, or the .spw tree), then the selection, then the
- * concept history.
+ * it reaches); with menus closed, the document's lines (or, for one line, its
+ * bodies or the .spw tree), then the selection, then the concept history.
  */
 function whereRail(s: EdgeScrubSnapshot): RailPlan {
   if (s.activeMenu === 'hotkey') {
@@ -454,9 +477,10 @@ function whereRail(s: EdgeScrubSnapshot): RailPlan {
 
 /**
  * The right rail reads how you act: an open family's verbs; inside an open
- * tool, the swatches (color) or the controls of the card the hand is in; and,
- * with menus closed, what you did last (a swatch, a family's siblings), then
- * the session's activations and the tools.
+ * tool, the swatches (color) or the controls of the card the hand is in; the
+ * parts of the line a multi-line document is holding; and, with menus closed,
+ * what you did last (a swatch, a family's siblings), then the session's
+ * activations and the tools.
  */
 function howRail(s: EdgeScrubSnapshot): RailPlan {
   if (s.activeMenu === 'hotkey') {
@@ -475,6 +499,14 @@ function howRail(s: EdgeScrubSnapshot): RailPlan {
     }
     const controls = cardControlRail(s.openMode, s.toolCards ?? []);
     if (controls) return controls;
+  }
+
+  // A file of lines owns the left edge. Its held line's parts own the right,
+  // unless a tool is open and already took this edge.
+  const documentIsTheSubject = s.activeMenu === 'none' && (!s.toolOpen || !s.openMode || s.openMode === 'spw');
+  if (documentIsTheSubject) {
+    const parts = linePartsRail(s);
+    if (parts) return parts;
   }
 
   if (s.activeMenu === 'none') {

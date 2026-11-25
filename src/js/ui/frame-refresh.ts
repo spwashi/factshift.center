@@ -82,7 +82,8 @@ import type { FactshiftSimulationNode } from '../../ts/types/global';
 // hand lets go; pulling back up puts it away.
 const PULL = 64;
 const STEP_LAND = 56;
-const SIDE_BAND = 28;
+/** Outer strip that starts a vertical scrub. Wide enough for a thumb, inside the 72px shoulder that steps sideways. */
+const SIDE_BAND = 44;
 const STEP_BAND = 72;
 const CLAIM = 12;
 /** How far below the stage's top edge a pull to refresh may start, between the side rails. */

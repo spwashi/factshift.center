@@ -73,7 +73,7 @@
   background: color-mix(in srgb, var(--mainmenu-background, #111) 94%, transparent);
   color: var(--mainmenu-text-color);
   font-family: monospace;
-  font-size: .72rem;
+  font-size: .8125rem;
   pointer-events: none;
   opacity: 0;
   transition: opacity .1s ease;
@@ -90,6 +90,11 @@
   }
   &[data-shown] { opacity: 1; }
 
+  /* The [...] menu owns the lower left. A left scrub lifts clear of it. */
+  body[data-interface-depth="hotkey-menu"] &[data-side=left] {
+    top: 22%;
+  }
+
   .frame-scrub-head {
     display: flex;
     justify-content: space-between;
@@ -97,7 +102,7 @@
     gap: .5rem;
     padding-bottom: .25rem;
     border-bottom: thin solid color-mix(in srgb, currentColor 18%, transparent);
-    font-size: .66rem;
+    font-size: .75rem;
     letter-spacing: .04em;
     opacity: .84;
   }

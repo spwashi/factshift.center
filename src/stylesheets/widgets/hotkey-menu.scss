@@ -1,14 +1,16 @@
 #hotkey-container {
-  width: 5rem;
-  height: 4rem;
+  /* Clears the 6rem [...] button, then lets the list grow up the right side. */
+  width: auto;
+  height: auto;
   position: absolute;
   bottom: 0;
-  left: 0;
+  left: 6rem;
+  right: .5rem;
   margin: 0;
-  padding: 0 1rem;
+  padding: 0;
   line-height: 1.5rem;
-  justify-content: center;
-  align-items: center;
+  justify-content: flex-start;
+  align-items: flex-end;
 }
 #hotkey-menu-toggle {
   position: absolute;
@@ -55,15 +57,17 @@
    left edge, outlined buttons on one right edge, then the row's › and its
    shortcut, each in a column of its own. */
 #keystroke-options {
-  /* Wheat at 62% on the menu's ground reads at 5.6:1; the rule is ornament. */
+  /* Wheat at 62% on the menu's ground reads at 5.6:1; the rule is ornament.
+     The words a person reads to navigate share one floor. */
   --menu-quiet: rgba(245, 222, 179, .62);
   --menu-rule: rgba(245, 222, 179, .18);
+  --menu-read: .8125rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   box-sizing: border-box;
   width: max-content;
-  max-width: calc(100vw - 7rem - .5rem);
+  max-width: calc(100vw - 6.5rem);
   /* The menu grows up from the corner; taller than the screen (a long row
      open on a phone), it scrolls in its own box. */
   max-height: calc(100vh - 2rem);
@@ -73,13 +77,13 @@
   /* An open row scrolled into view clears the foot. */
   scroll-padding-bottom: 2.75rem;
   touch-action: pan-y;
-  margin: 0 0 1em;
-  padding: .5rem 2rem 0;
+  margin: 0 0 0 .4rem;
+  padding: .5rem 1.25rem 0;
   list-style: none;
   background: var(--show-keystroke-options-background);
   position: absolute;
   bottom: 0;
-  left: 100%;
+  left: 0;
   color: var(--menu-quiet);
 
   /* A row, and a verb under an open row, take the list's columns. */
@@ -118,11 +122,15 @@
     display: flex;
     align-items: center;
     gap: .35em;
-    min-width: 3.5rem;
-    margin-right: 1.5rem;
+    min-width: 0;
+    margin-right: .75rem;
     font-family: monospace;
-    font-size: .7rem;
+    font-size: var(--menu-read);
     white-space: nowrap;
+  }
+  /* An empty category still occupies the column, but it must not widen it. */
+  .keystroke-category[aria-hidden="true"] {
+    margin-right: 0;
   }
   /* An open row is named, without brackets, beside its first verb: the word
      a =menu line takes. */
@@ -194,7 +202,7 @@
     padding: .2rem 0 .35rem;
     border-bottom: thin solid var(--menu-rule);
     font-family: monospace;
-    font-size: .72rem;
+    font-size: var(--menu-read);
     color: var(--menu-quiet);
     button {
       padding: .1rem .4rem;
@@ -241,7 +249,7 @@
   }
   .keystroke-count {
     font-family: monospace;
-    font-size: .7rem;
+    font-size: var(--menu-read);
   }
   .keystroke-turn-mark {
     font-size: 1.1rem;
@@ -303,8 +311,8 @@
     padding: .2rem 0 .4rem;
     background: var(--show-keystroke-options-background);
     font-family: monospace;
-    font-size: .75rem;
-    line-height: 1.5rem;
+    font-size: var(--menu-read);
+    line-height: 1.45rem;
     color: var(--mainmenu-text-color);
     white-space: nowrap;
     overflow: hidden;
@@ -322,10 +330,10 @@
    button before the list would widen past the screen. */
 @media (max-width: 40rem) {
   #keystroke-options {
-    padding: .5rem 1rem 0;
-    .keystroke-category,
+    padding: .45rem .75rem 0;
+    .keystroke-category:not([aria-hidden="true"]),
     .keystroke-row-name {
-      margin-right: 1rem;
+      margin-right: .5rem;
     }
   }
 }

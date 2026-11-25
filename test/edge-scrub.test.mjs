@@ -218,11 +218,17 @@ test('the document, its tree and its thread are places, so they ride the left ed
   assert.equal(treeLeft.stops.length, 2);
   assert.equal(treeLeft.stops[0].action.kind, 'open-spw-node');
 
-  // A thread of lines comes before the tree; a framed body before both.
+  // A thread of lines comes before the tree. While that thread is the where,
+  // the framed line's parts take the right, so neither scrub hides the other.
   const threaded = { ...doc, docThread: [{ index: 0, label: 'seed{water}', active: true }, { index: 1, label: 'seed{sun}' }] };
   assert.equal(resolveEdgeScrub(threaded, 'left').plane, 'where · thread · lines');
   const framed = { ...threaded, bodyRegions: [{ id: 'anatomy:1', label: 'garden', active: true }, { id: 'anatomy:2', label: 'beds' }] };
-  assert.equal(resolveEdgeScrub(framed, 'left').plane, 'where · {body} · bodies');
+  assert.equal(resolveEdgeScrub(framed, 'left').plane, 'where · thread · lines');
+  const parts = resolveEdgeScrub(framed, 'right');
+  assert.equal(parts.plane, 'how · {body} · parts');
+  assert.equal(parts.anchorIndex, 0);
+  assert.deepEqual(parts.stops.map((stop) => stop.spw), ['{garden}', '{beds}']);
+  assert.equal(parts.stops[0].action.kind, 'jump-body');
 
   // The Spw tool's places are the document's.
   assert.equal(resolveEdgeScrub({ ...threaded, openMode: 'spw', toolOpen: true }, 'left').plane, 'where · thread · lines');
