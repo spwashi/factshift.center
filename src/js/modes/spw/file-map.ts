@@ -156,8 +156,8 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
     return "no lines in the thread to map";
   }
   shown = entries.map(entry => entry.line);
-  // The held line leaves the canvas; the map stands in for it, and the title says so.
-  setHeldLine("", { address: true, title: false });
+  // The map stands in for the line. The address keeps it, so a copy is still the scene.
+  setHeldLine("", { address: true, title: false, retain: true });
   clearMap();
   setTitleText(by === "whole" ? "the file, whole" : `map · by ${by}`);
 

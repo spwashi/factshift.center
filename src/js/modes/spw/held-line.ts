@@ -11,8 +11,11 @@ import { writeConceptAddress } from "../../ui/concept-history";
 import { sayNearHandle } from "../../ui/handle-said";
 import { bodyPathOf, clearFolds, foldsAway, setFold, toggleFold } from "./brace-folds";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { stageHref } from "./stage-address";
 
 let heldLine = '';
+/** The last line the stage was holding, so a stand-in (the map) does not forget it. */
+let retainedLine = '';
 const listeners = new Set<(line: string, before: string) => void>();
 
 export function getHeldLine(): string {
@@ -24,15 +27,23 @@ export function onHeldLine(listener: (line: string, before: string) => void): vo
   listeners.add(listener);
 }
 
+/** The address a copy should hand on: the line in hand, or the one the stage still remembers. */
+export function currentStageHref(): string {
+  return stageHref(window.location.href, heldLine || retainedLine);
+}
+
 /**
  * `leaveFrame`: the line comes from elsewhere (a step through the thread), so
  * an entered page's ?frame= and ?in= stay with the page it was. Kept, a save
  * (frame-page.ts saveIntoFrame) would write the stepped-to line into the
  * entered node's place in its parent. An edit of the entered line keeps them.
+ * `retain`: an empty line stands in (the map) and the address keeps the line.
  */
-export function setHeldLine(line: string, { project = true, address = true, title = true, leaveFrame = false } = {}): void {
+export function setHeldLine(line: string, { project = true, address = true, title = true, leaveFrame = false, retain = false } = {}): void {
   const before = heldLine;
   heldLine = line;
+  if (line) retainedLine = line;
+  else if (!retain) retainedLine = '';
   setSpwashiItem('parameters.spw-parse-field', line);
   if (title) {
     document.title = line;
@@ -44,7 +55,7 @@ export function setHeldLine(line: string, { project = true, address = true, titl
   if (address) {
     const url = new URL(window.location.href);
     if (line) url.searchParams.set('spw', line);
-    else url.searchParams.delete('spw');
+    else if (!retain) url.searchParams.delete('spw');
     const left = leaveFrame && line !== before && url.searchParams.has('frame');
     if (left) {
       url.searchParams.delete('frame');

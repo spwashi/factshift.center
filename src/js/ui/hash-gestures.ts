@@ -4,14 +4,14 @@
 //
 //   tap          open its page (the link it always was)
 //   ← →          the later or the earlier line this browser held
-//   ↑            copy a link to this page
+//   ↑            copy a link to the line this stage is holding
 //   ↓            keep this page as a frame (stage/frame.ts)
 //
 // The lines held are one cursor in this browser (document-place.ts), the most recent last.
 // ← → step that cursor. They do not rewrite a line. The note leaves on --ephemeral-hold.
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
-import { getHeldLine, onHeldLine, setHeldLine } from '../modes/spw/held-line';
+import { currentStageHref, getHeldLine, onHeldLine, setHeldLine } from '../modes/spw/held-line';
 import { listFrames, loadFrame, saveFrame } from '../../ts/stage/frame';
 import { canStepDocument, documentPlace, peekDocument, rememberLine, stepDocument } from './document-place';
 import { expire } from './ephemeral';
@@ -46,6 +46,13 @@ function say(text: string): void {
 
 const short = (line: string) => (line.length > 34 ? `${line.slice(0, 33)}…` : line);
 const hashText = () => document.querySelector('#title-md5')?.textContent?.trim() || 'this page';
+
+function copyStage(): void {
+  const link = currentStageHref();
+  navigator.clipboard?.writeText(link)
+    .then(() => say(`stage copied · ${hashText()}`))
+    .catch(() => say('copy refused; the address bar has the link'));
+}
 
 /** Step through the lines this browser held: -1 the earlier, +1 the later (the hash's ← →, the frame's). A step asks the document cursor and does not rewrite a line. */
 export function stepLines(by: number): void {
@@ -84,13 +91,8 @@ export function initHashGestures(): void {
       right: { name: () => (canStepDocument(-1) ? 'earlier line' : ''), act: () => stepLines(-1) },
       left: { name: () => (canStepDocument(1) ? 'later line' : ''), act: () => stepLines(1) },
       up: {
-        name: () => 'copy link',
-        act: () => {
-          const link = window.location.href;
-          navigator.clipboard?.writeText(link)
-            .then(() => say(`link copied · ${hashText()}`))
-            .catch(() => say('copy refused; the address bar has the link'));
-        },
+        name: () => 'copy stage',
+        act: () => { copyStage(); },
       },
       down: {
         name: () => 'keep frame',
