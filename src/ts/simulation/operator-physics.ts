@@ -13,6 +13,10 @@
 //   %  measure        aligns vertically toward the measured baseline
 //   $  substrate      heavy grounding mass + downward floor bias
 import type { FactshiftSimulationNode } from '../types/global'
+import type { SceneTune } from './scene-tune'
+
+/** Field: the physics as written. A scene tune scales these (scene-tune.ts). */
+const FIELD: SceneTune = { settle: 1, lift: 1, wonder: 1, heavy: 1, push: 1, cohesion: 1 }
 
 const SETTLE = 2.4
 const LIFT = 2.4
@@ -39,34 +43,34 @@ function applyCenterPull(node: FactshiftSimulationNode, center: { x: number; y: 
   node.vy = (node.vy ?? 0) + (center.y - (node.y ?? 0)) * pull * alpha
 }
 
-function applyRingDetent(node: FactshiftSimulationNode, center: { x: number; y: number }, alpha: number): void {
+function applyRingDetent(node: FactshiftSimulationNode, center: { x: number; y: number }, alpha: number, scale = 1): void {
   const dx = (node.x ?? center.x) - center.x
   const dy = (node.y ?? center.y) - center.y
   const quant = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
   const r = Math.max(48, Math.hypot(dx, dy))
-  node.vx = (node.vx ?? 0) + (center.x + r * Math.cos(quant) - (node.x ?? center.x)) * DETENT * alpha
-  node.vy = (node.vy ?? 0) + (center.y + r * Math.sin(quant) - (node.y ?? center.y)) * DETENT * alpha
+  node.vx = (node.vx ?? 0) + (center.x + r * Math.cos(quant) - (node.x ?? center.x)) * DETENT * scale * alpha
+  node.vy = (node.vy ?? 0) + (center.y + r * Math.sin(quant) - (node.y ?? center.y)) * DETENT * scale * alpha
 }
 
-function applyCentroidCohesion(subjects: FactshiftSimulationNode[], alpha: number): void {
+function applyCentroidCohesion(subjects: FactshiftSimulationNode[], alpha: number, scale = 1): void {
   if (subjects.length < 2) return
   const sx = subjects.reduce((sum, n) => sum + (n.x ?? 0), 0) / subjects.length
   const sy = subjects.reduce((sum, n) => sum + (n.y ?? 0), 0) / subjects.length
   for (const node of subjects) {
-    node.vx = (node.vx ?? 0) + (sx - (node.x ?? 0)) * COHESION * alpha
-    node.vy = (node.vy ?? 0) + (sy - (node.y ?? 0)) * COHESION * alpha
+    node.vx = (node.vx ?? 0) + (sx - (node.x ?? 0)) * COHESION * scale * alpha
+    node.vy = (node.vy ?? 0) + (sy - (node.y ?? 0)) * COHESION * scale * alpha
   }
 }
 
-function applyBaselineLevel(measured: FactshiftSimulationNode[], alpha: number): void {
+function applyBaselineLevel(measured: FactshiftSimulationNode[], alpha: number, scale = 1): void {
   if (measured.length < 2) return
   const baseline = measured.reduce((sum, n) => sum + (n.y ?? 0), 0) / measured.length
   for (const node of measured) {
-    node.vy = (node.vy ?? 0) + (baseline - (node.y ?? 0)) * LEVEL * alpha
+    node.vy = (node.vy ?? 0) + (baseline - (node.y ?? 0)) * LEVEL * scale * alpha
   }
 }
 
-function applyActionRoom(pushers: FactshiftSimulationNode[], nodes: FactshiftSimulationNode[], alpha: number): void {
+function applyActionRoom(pushers: FactshiftSimulationNode[], nodes: FactshiftSimulationNode[], alpha: number, scale = 1): void {
   if (!pushers.length || nodes.length > CROWD_LIMIT) return
   for (const pusher of pushers) {
     for (const other of nodes) {
@@ -76,40 +80,54 @@ function applyActionRoom(pushers: FactshiftSimulationNode[], nodes: FactshiftSim
       const distance = Math.hypot(dx, dy)
       const room = ROOM + (pusher.r ?? 0) + (other.r ?? 0)
       if (!distance || distance >= room) continue
-      const push = ((room - distance) / room) * PUSH * alpha * room * 0.05
+      const push = ((room - distance) / room) * PUSH * scale * alpha * room * 0.05
       other.vx = (other.vx ?? 0) + (dx / distance) * push
       other.vy = (other.vy ?? 0) + (dy / distance) * push
     }
   }
 }
 
+/** Heavier than 1 damps more. 1 leaves the written drag. */
+function damp(base: number, heavy: number): number {
+  return Math.max(0.55, Math.min(0.95, base / heavy))
+}
+
+/**
+ * Each mark moves as it reads. `tune` is the scene: field is 1, and a held
+ * line or the feel card’s word scales settle, lift, wonder, weight, push, and cohesion.
+ */
 export function operatorForce(
   nodes: FactshiftSimulationNode[],
   alpha: number,
   center: { x: number; y: number },
+  tune: SceneTune = FIELD,
 ): void {
   const pushers: FactshiftSimulationNode[] = []
   const subjects: FactshiftSimulationNode[] = []
   const measured: FactshiftSimulationNode[] = []
+  const settle = SETTLE * tune.settle
+  const lift = LIFT * tune.lift
+  const heavy = damp(HEAVY, tune.heavy)
+  const mass = damp(0.82, tune.heavy)
 
   for (const node of nodes) {
     if (node.fx != null || node.fy != null) continue
     switch ((node.mark ?? String(node.name ?? '')).charAt(0)) {
-      case '.': node.vy = (node.vy ?? 0) + SETTLE * alpha; break
-      case '^': node.vy = (node.vy ?? 0) - LIFT * alpha; break
+      case '.': node.vy = (node.vy ?? 0) + settle * alpha; break
+      case '^': node.vy = (node.vy ?? 0) - lift * alpha; break
       case '*':
-        node.vx = (node.vx ?? 0) * HEAVY
-        node.vy = (node.vy ?? 0) * HEAVY
+        node.vx = (node.vx ?? 0) * heavy
+        node.vy = (node.vy ?? 0) * heavy
         break
       case '$':
-        node.vx = (node.vx ?? 0) * 0.82
-        node.vy = (node.vy ?? 0) * 0.82 + SETTLE * 0.55 * alpha
+        node.vx = (node.vx ?? 0) * mass
+        node.vy = (node.vy ?? 0) * mass + settle * 0.55 * alpha
         break
       case '~': applyAnchorShare(node, alpha, -LOOSE); break
       case '=': applyAnchorShare(node, alpha, 1); break
       case '@': applyCenterPull(node, center, alpha, LEAN); break
-      case '?': applyCenterPull(node, center, alpha, -WONDER); break
-      case '#': applyRingDetent(node, center, alpha); break
+      case '?': applyCenterPull(node, center, alpha, -WONDER * tune.wonder); break
+      case '#': applyRingDetent(node, center, alpha, tune.wonder); break
       case '&': subjects.push(node); break
       case '%': measured.push(node); break
       case '!': pushers.push(node); break
@@ -117,7 +135,7 @@ export function operatorForce(
     }
   }
 
-  applyCentroidCohesion(subjects, alpha)
-  applyBaselineLevel(measured, alpha)
-  applyActionRoom(pushers, nodes, alpha)
+  applyCentroidCohesion(subjects, alpha, tune.cohesion)
+  applyBaselineLevel(measured, alpha, tune.settle)
+  applyActionRoom(pushers, nodes, alpha, tune.push)
 }

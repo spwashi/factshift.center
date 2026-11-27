@@ -1,4 +1,6 @@
 import { operatorForce } from './operator-physics'
+import { tuneFrom } from './scene-tune'
+import { getSpwashiItem } from '../../js/spwashi/storage'
 import { localForce } from './local-forces'
 import { pairForce } from './particles'
 import { depthShare } from '../../js/modes/spw/reading'
@@ -505,10 +507,16 @@ export function initializeForces(): void {
     carryForce(nodes)
     flightForce(nodes, state.parameters.width ?? window.innerWidth, state.parameters.height ?? window.innerHeight, getVelocityDecay(state))
   })
-  // Each operator moves as it reads: ground settles, ascension lifts, value is heavy (operator-physics.ts).
+  // Each operator moves as it reads. The feel card’s scene word and the held
+  // line scale that reading (scene-tune.ts, the pie’s handle leans).
+  // Read once per layout: a new line or a new scene word lays the stage out
+  // again (held-line.ts, physics-params.ts), so the tick never reads storage.
+  const query = new URLSearchParams(window.location.search)
+  const stored = getSpwashiItem('parameters.spw-parse-field')
+  const tune = tuneFrom(typeof stored === 'string' && stored ? stored : (query.get('spw') || ''), query.get('scene'))
   simulation.force('operators', alpha => {
     const [x, y] = stageOrigin()
-    operatorForce(nodes, alpha, { x, y })
+    operatorForce(nodes, alpha, { x, y }, tune)
   })
 
   // region physics — apply spatial zone effects

@@ -5,6 +5,7 @@
 //   flow     glide · easy · even · thick · stuck       how fast motion dies
 //   gather   free · drift · near · hold · pin          the pull to the middle
 //   ties     slack · loose · drawn · taut · tight      every link's pull, scaled
+//   scene    field · parlour · hall · carnival · hush  the pie's scene words, on the operators
 //
 // The middle words are the defaults. A choice is laid out at once and written
 // into the address, so a reload or a shared link keeps it; a value set some
@@ -14,6 +15,7 @@
 import { getSpwashiForces } from "../spwashi/parameters";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { FORCE_DEFAULTS } from "../../ts/simulation/force-config";
+import { SCENE_WORDS } from "../../ts/simulation/scene-tune";
 import { sayInNodePanel } from "./node-panel";
 
 interface Feel {
@@ -98,6 +100,26 @@ function writeAddress(feel: Feel, value: number): void {
   }
 }
 
+function sceneWord(): string {
+  try {
+    const word = new URLSearchParams(window.location.search).get('scene') || 'field';
+    return word in SCENE_WORDS ? word : 'field';
+  } catch {
+    return 'field';
+  }
+}
+
+function writeScene(word: string): void {
+  try {
+    const url = new URL(window.location.href);
+    if (word === 'field') url.searchParams.delete('scene');
+    else url.searchParams.set('scene', word);
+    history.replaceState(history.state, '', url);
+  } catch {
+    // The address could not be written; the tick still reads a scene it can.
+  }
+}
+
 /** Light each row's word for its value now, in words or as parameters. */
 export function syncPhysicsParams(): void {
   for (const feel of feels()) {
@@ -112,6 +134,10 @@ export function syncPhysicsParams(): void {
   }
   const toggle = document.querySelector<HTMLButtonElement>('.node-feel-toggle');
   toggle?.setAttribute('aria-pressed', String(asParameters));
+  const scene = sceneWord();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="scene"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === scene));
+  });
 }
 
 export function initPhysicsParams(): void {
@@ -139,6 +165,29 @@ export function initPhysicsParams(): void {
         reinitSpwashi();
         syncPhysicsParams();
         sayInNodePanel(`${name} ${say(before)} → ${say(value)}`);
+      };
+    }
+  }
+  const sceneGroup = document.querySelector<HTMLElement>('.node-feel[data-param="scene"] .action-group');
+  if (sceneGroup && !sceneGroup.childElementCount) {
+    sceneGroup.setAttribute('role', 'group');
+    sceneGroup.setAttribute('aria-label', 'scene');
+    for (const [word, spec] of Object.entries(SCENE_WORDS)) {
+      const button = sceneGroup.appendChild(document.createElement('button'));
+      button.type = 'button';
+      button.dataset.word = word;
+      button.textContent = word;
+      button.title = spec.says;
+      button.onclick = () => {
+        const before = sceneWord();
+        if (before === word) {
+          sayInNodePanel(`scene is ${word}. ${spec.says}`);
+          return;
+        }
+        writeScene(word);
+        reinitSpwashi();
+        syncPhysicsParams();
+        sayInNodePanel(`scene ${before} → ${word}. ${spec.says}`);
       };
     }
   }
