@@ -51,8 +51,8 @@ const ROWS: Array<[string, string, string]> = [
   ["drag", "moves it; from a side edge, moves that side", "· "],
   ["pinch", "resizes it; quick, folds or opens it", "· "],
   ["flick ← →", "steps its parts; in from an edge, the next body", "back and forward through lines"],
-  ["flick ↑ ↓", "as written, by its parts, as particles", "kept frames; refresh"],
-  ["flick ↗ ↙", "out one level, in one level", "· "],
+  ["flick ↑ ↓", "by its parts, as particles; back as written", "in a body; out, and at the top refresh"],
+  ["flick ↗ ↙", "in one level, out one level", "· "],
   ["tap", "frames it", "· "],
 ];
 

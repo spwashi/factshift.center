@@ -18,8 +18,10 @@
 //                       the finger, so → brings the part before
 //   ↖ ↘         the ring's corners (verb-ring.ts): ↖ selects its parts,
 //                       ↘ opens it as written to edit
-//   ↗ ↙         depth   the camera one level out (its parent body, else the
-//                       whole stage) or in (its first nested body)
+//   ↗ ↙         depth   the camera one level in (its first nested body) or
+//                       out (its parent body, else the whole stage)
+// Every direction keeps the compass's sign (ui/compass.ts): up goes in,
+// down comes out, as on the frame; rightward brings what came before.
 // Every act says what it did beside the handle (handle-said.ts) and never
 // rewrites the line; ↘'s editor writes it only when the reader settles it.
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
@@ -34,6 +36,7 @@ import { foldHeldBody, redrawHeldLine } from "./held-line";
 import { keepRegion } from "./region-overrides";
 import { framedRegionId } from "./tree-place";
 import { upHref } from "./frame-address";
+import { bodyFlick } from "../../ui/compass";
 
 /** Quick is under this long from touch to lift. */
 export const QUICK_MS = 280;
@@ -227,38 +230,33 @@ export function walkBodies(direction: "out" | "in" | "before" | "after"): void {
   return selectPart(here, members, next);
 }
 
-/** A quick flick on a body, from where it started and which way it went. */
+/** A quick flick on a body, from where it started and which way it went (compass.ts reads it). */
 export function flickBody(region: FactshiftRegion, zone: Zone, dx: number, dy: number, at: { x: number; y: number }): void {
-  // The edges: in from the opener's side is back, in from the closer's side is forward.
-  if (zone === "left" && dx > 0 && Math.abs(dx) > Math.abs(dy)) return frame(sibling(region, -1), "the body before");
-  if (zone === "right" && dx < 0 && Math.abs(dx) > Math.abs(dy)) return frame(sibling(region, 1), "the body after");
-  const angle = (Math.atan2(-dy, dx) * 180) / Math.PI;
-  const sector = Math.round(angle / 45);
-  switch (sector) {
-    case 0: return stepPart(region, -1);
-    case 4:
-    case -4: return stepPart(region, 1);
-    case 2: return stepStrata(region, 1);
-    case -2: return stepStrata(region, -1);
-    case 3: {
+  switch (bodyFlick(zone, dx, dy)) {
+    case "sibling-before": return frame(sibling(region, -1), "the body before");
+    case "sibling-after": return frame(sibling(region, 1), "the body after");
+    case "part-before": return stepPart(region, -1);
+    case "part-after": return stepPart(region, 1);
+    case "strata-in": return stepStrata(region, 1);
+    case "strata-out": return stepStrata(region, -1);
+    case "select-parts": {
       const members = membersOf(region);
       setSelection(members);
       return sayNearHandle(`${nameOf(region)} · ${members.length} selected`);
     }
-    case -1: {
+    case "edit-written": {
       // Once the release is done with focus, so the editor keeps it.
       const path = pathOf(region);
       setTimeout(() => renameNode({ id: `${path}:literal`, name: `${region.fold?.word ?? ""}{…}` } as FactshiftSimulationNode, at), 0);
       return undefined;
     }
-    case 1: {
+    case "frame-in": return frame(firstChild(region), firstChild(region) ? "in one level" : `${nameOf(region)} holds no body`);
+    case "frame-out": {
       const up = parent(region);
       if (up) return frame(up, "out one level");
       resetStageView();
       return sayNearHandle("the whole stage");
     }
-    case -3: return frame(firstChild(region), firstChild(region) ? "in one level" : `${nameOf(region)} holds no body`);
-    default: return undefined;
   }
 }
 
