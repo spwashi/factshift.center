@@ -12,6 +12,7 @@ import {
   writeLine,
   joinParts as joinWith,
   pivotsOf,
+  splitMarks,
   spokenLine,
   SPOKEN_NAMES_SITE,
   readNumberForm,
@@ -25,7 +26,7 @@ import {
   type SpokenReading,
 } from "../../vendor/spw-reader/reader.min.js";
 import { sayInNodePanel } from "../../ui/node-panel";
-import { FORM_NAMES, bindingOf, formOf, isLineForm, type Form } from "./line-forms";
+import { FORM_NAMES, bindingOf, formOf, isContour, isLineForm, type Form } from "./line-forms";
 
 export interface LineSlots {
   charge: string;
@@ -112,6 +113,21 @@ export function writeLineSlots(slots: LineSlots): string {
     ...tail,
     slots.rest ?? "",
   ].join("");
+}
+
+export { splitMarks };
+
+/**
+ * Move every mark glued to a name onto its other side, nearest kept nearest.
+ * `=foo` becomes `foo=`, and `foo=` becomes `=foo`. A name with marks on both
+ * sides stays as written: there is no single side to cross.
+ */
+export function flipWordMarks(word: string): string {
+  const { before, name, after } = splitMarks(word);
+  if (!name) return word;
+  if (before.length && !after.length) return name + [...before].reverse().join("");
+  if (after.length && !before.length) return [...after].reverse().join("") + name;
+  return word;
 }
 
 /** Validated structural pivots for a line using the workbench's pivot enumerator. */
@@ -257,8 +273,10 @@ export function editLine(
     at += 1;
   }
   // A place read only in part is not rewritten: an edit could reach only the
-  // slots that were read, and the rest would lose its place.
-  if (reading.rest.trim()) {
+  // slots that were read, and the rest would lose its place. A contour is
+  // words the operation is about; the edit keeps those bytes and moves the slots.
+  const tail = reading.rest.trim();
+  if (tail && !isContour(tail)) {
     sayInNodePanel(`only part of ${reading.source.slice(reading.start, reading.end).trim()} reads as slots; edit it as text`);
     return line;
   }

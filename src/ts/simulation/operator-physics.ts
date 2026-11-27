@@ -94,7 +94,7 @@ export function operatorForce(
 
   for (const node of nodes) {
     if (node.fx != null || node.fy != null) continue
-    switch (String(node.name ?? '').charAt(0)) {
+    switch ((node.mark ?? String(node.name ?? '')).charAt(0)) {
       case '.': node.vy = (node.vy ?? 0) + SETTLE * alpha; break
       case '^': node.vy = (node.vy ?? 0) - LIFT * alpha; break
       case '*':

@@ -9,6 +9,7 @@
 // Every act rewrites the line byte for byte through editLine, and the canvas,
 // title and address follow (held-line.ts).
 import { editLine, segmentsOf } from "../../modes/spw/line-anatomy";
+import { flipWordMarks } from "../../modes/spw/line-slots";
 import { OPERATORS } from "../../modes/spw/operators";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
 import { renameNode } from "../editable-node";
@@ -18,9 +19,9 @@ import { liftPending } from "./link-confirm";
 import { NODE_VERBS, type RingVerb } from "./verb-ring";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type LineVerb = "drop" | "earlier" | "later" | "turn" | "rename" | "mark";
+export type LineVerb = "drop" | "earlier" | "later" | "turn" | "rename" | "mark" | "side";
 
-type Role = "word" | "part" | "scene" | "concept" | "charge";
+type Role = "word" | "part" | "scene" | "concept" | "charge" | "side";
 type Place = { role: Role; index: number; parent: string[] };
 
 /** Where a node sits in the held line, or null for a node the line does not hold. */
@@ -31,6 +32,7 @@ function placeOf(node: FactshiftSimulationNode): Place | null {
   const part = /^part(\d+)$/.exec(head);
   const parent = segments.slice(0, -1);
   if (part) return { role: "part", index: Number(part[1]), parent };
+  if (/^(before|after)\d+$/.test(head)) return { role: "side", index: -1, parent: segments.slice(0, -2) };
   if (head === "word" || head === "scene" || head === "concept" || head === "charge") return { role: head, index: -1, parent };
   return null;
 }
@@ -70,9 +72,14 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
   if (!read) return null;
   const angleOf = (verb: string) => NODE_VERBS.find(each => each.verb === verb)!.angle;
   const keep = (verb: string) => NODE_VERBS.find(each => each.verb === verb)!;
+  // A mark seated beside its name crosses to the other side. It is not renamed as text.
+  if (place.role === "side") {
+    return [keep("select"), { verb: "side", label: "other side", angle: angleOf("z") }];
+  }
   const list: RingVerb[] = [keep("grow"), keep("shrink"), keep("select")];
   list.push({ verb: "rename", label: "rename", angle: angleOf("spin") });
-  const sigil = OPERATORS.some(op => op.sigil === String(node.name ?? "").charAt(0)) ? String(node.name).charAt(0) : "";
+  const lead = (node.mark ?? String(node.name ?? "")).charAt(0);
+  const sigil = OPERATORS.some(op => op.sigil === lead) ? lead : "";
   // The name's operator takes the up-right. Otherwise the role does: a word
   // chooses a mark, a concept lifts, a charge scales. A part or a scene turns.
   if (sigil) list.push({ verb: "operator", label: sigil, angle: angleOf("z") });
@@ -107,7 +114,24 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
     liftPending(node);
     return true;
   }
-  if (!place || !["drop", "earlier", "later", "turn", "rename", "mark"].includes(verb)) return false;
+  if (!place || !["drop", "earlier", "later", "turn", "rename", "mark", "side"].includes(verb)) return false;
+  const line = getHeldLine();
+  if (verb === "side") {
+    let said = "";
+    const next = editLine(line, [...place.parent, ""], (_target, slots) => {
+      const flipped = flipWordMarks(slots.word);
+      if (flipped === slots.word) return;
+      said = `${slots.word} to ${flipped}`;
+      slots.word = flipped;
+    });
+    if (next === line) {
+      sayNearHandle("the mark stays on its side");
+      return true;
+    }
+    setHeldLine(next);
+    if (said) sayNearHandle(said);
+    return true;
+  }
   if (verb === "rename") {
     const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();
     renameNode(node, box ? { x: box.left + box.width / 2, y: box.top } : { x: innerWidth / 2, y: innerHeight / 2 });
@@ -121,7 +145,6 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
     });
     return true;
   }
-  const line = getHeldLine();
   const to = verb === "turn" ? turnTarget(place) : null;
   let said = "";
   const next = editLine(line, [...place.parent, ""], (_target, slots, parts) => {

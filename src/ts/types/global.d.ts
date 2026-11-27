@@ -131,6 +131,12 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   wordPin?: boolean
   /** A pinned word this line does not say: a faint mark in its place. */
   absent?: boolean
+  /**
+   * The operator marks that lead a word whose name is shown bare, its marks
+   * seated beside it (line-anatomy.ts). Physics and the ring read the mark here.
+   * A seat itself is '' so it carries no operator of its own.
+   */
+  mark?: string
   /** Semantic kind — space-delimited classifier chain
    *  (e.g. "operator + delimiter + conceptual.open", "nominal", "phrasal") */
   kind?: string

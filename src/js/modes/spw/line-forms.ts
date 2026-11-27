@@ -80,8 +80,15 @@ export function bindingOf(text: string): Extract<Form, { kind: "binding" }> | nu
   return { kind: "binding", head, marks: match[1], name: match[2], op: match[3].includes("=") ? "=" : ":", value: text.slice(head.length) };
 }
 
-/** Several plain words with nothing a slot reader would take: a phrase, not a word with an unread tail. */
-const isPhrase = (text: string): boolean => /\s/.test(text) && !/[{}[\]()<>]/.test(text) && !/(^|\s)[~^&@](\s|$)/.test(text) && !text.includes("~>");
+/**
+ * Several plain words with nothing a slot reader would take: a phrase, not a
+ * word with an unread tail. A mark anywhere is an operation, not a sentence:
+ * `!save the garden` keeps its act, and the words after it are the contour.
+ */
+const isPhrase = (text: string): boolean => /\s/.test(text) && !/[{}[\]()<>]/.test(text) && !/(^|\s)[~^&@](\s|$)/.test(text) && !text.includes("~>") && !/(^|\s)[~?!*.^#@&=%$]\S/.test(text);
+
+/** Words with no mark and no brace: the contour an operation is about, not a reading that failed. */
+export const isContour = (text: string): boolean => /^[\p{L}\p{N}][\p{L}\p{N}\s'’,.-]*$/u.test(text.trim());
 
 export function formOf(raw: string): Form {
   const text = raw.trim();

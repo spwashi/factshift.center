@@ -26,8 +26,8 @@ import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
 import { RELATION_COLORINDEX } from "../../simulation/edges/relations";
 import { particlesOn } from "./reading";
-import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, type LineSlots } from "./line-slots";
-import { captionOf, formOf, isBlockForm, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
+import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks, type LineSlots } from "./line-slots";
+import { captionOf, formOf, isBlockForm, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
 import type {
   FactshiftRegion,
@@ -918,6 +918,39 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   const hold = (id: string, role: string, strength: number, colorindex: number) => {
     links.push({ source: wordId, target: id, strength, colorindex, kind: kind(role) });
   };
+  // A mark glued to the name sits on the side it was written, not as a letter
+  // of the name. The nearest mark is the closest seat. Tapping it crosses to
+  // the other side (line-verbs.ts).
+  const sides = splitMarks(slots.word);
+  if (sides.name && (sides.before.length || sides.after.length)) {
+    nodes[0].name = sides.name;
+    // The word still moves and acts by the marks that lead it (operator-physics.ts).
+    nodes[0].mark = sides.before.join("");
+    const seatSide = (edge: "before" | "after", marks: string[]) => {
+      const nearestFirst = edge === "before" ? [...marks].reverse() : marks;
+      nearestFirst.forEach((mark, index) => {
+        const id = `${wordId}:${edge}${index}`;
+        const at = { x: heart.x + (edge === "before" ? -1 : 1) * (reach.r + 18 + index * 20), y: heart.y };
+        nodes.push({
+          id,
+          identity: id,
+          name: mark,
+          mark: "",
+          kind: kind(edge),
+          r: 9,
+          charge: -40,
+          colorindex: 5,
+          x: at.x,
+          y: at.y,
+          anchor: { ...at, strength: SEAT_HOLD },
+          text: { fontSize: depth ? 11 : 13 },
+        });
+        hold(id, edge, 0.7, 5);
+      });
+    };
+    seatSide("before", sides.before);
+    seatSide("after", sides.after);
+  }
 
   // The mode as an atom: as wide as its word, with the word set inside it,
   // bonded close to the right of the line's word and level with its upper
@@ -1125,9 +1158,13 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   if (slots.rest?.trim()) {
     const filled = regions.filter(each => !each.empty);
     const bottom = Math.max(word.bottom, ...filled.map(each => each.y + each.height)) + OUTLINE_PAD;
+    const restText = slots.rest.trim();
+    // Words after an operation are the contour it is about. Anything else is
+    // where the reading stopped, and stays labelled as unread.
+    const title = isContour(restText) ? restText : `unread ${restText}`;
     regions.push({
       id: `${path}:rest`,
-      title: `unread ${slots.rest.trim()}`,
+      title,
       x: box.x + box.w * 0.08,
       y: bottom,
       width: box.w * 0.84,

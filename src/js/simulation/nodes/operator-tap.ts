@@ -29,7 +29,7 @@ const PLAY_MS = 900;
 const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 
 export function playOperatorOnce(node: FactshiftSimulationNode): void {
-  const name = BY_SIGIL.get(String(node.name ?? "").charAt(0));
+  const name = BY_SIGIL.get((node.mark ?? String(node.name ?? "")).charAt(0));
   if (!name || node.id === undefined || node.id === null) return;
   const group = document.querySelector<SVGGElement>(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`);
   if (!group) return;
@@ -44,7 +44,7 @@ const endId = (end: unknown): string => String(typeof end === "object" && end ? 
 
 /** Do what the node's operator says, once, and say what was done. */
 export function actOperatorOnce(node: FactshiftSimulationNode): void {
-  const sigil = String(node.name ?? "").charAt(0);
+  const sigil = (node.mark ?? String(node.name ?? "")).charAt(0);
   const name = BY_SIGIL.get(sigil);
   if (!name) return;
   // The receipt names the word without its mark, which the receipt leads with.
