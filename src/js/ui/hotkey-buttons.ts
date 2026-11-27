@@ -1,3 +1,4 @@
+import { getHeldLine } from "../modes/spw/held-line";
 import {toggleHotkeyMenu} from "../init/hotkeys/handlers/toggle-hotkey-menu";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
 import { getSpwashiKeystrokeOptions } from "../spwashi/ui";
@@ -62,7 +63,21 @@ let focusNext: Stop | null = null;
 let said = '';
 let saidOutput: HTMLOutputElement | null = null;
 
-/** The rows a =menu line names, in its order; every row when none is kept. */
+/**
+ * The rows that lead at this moment: the selection's verbs while there is
+ * one, then, while a line is held, how the canvas reads it. Every other row
+ * keeps its written place, so the menu stays learnable and only the head moves.
+ */
+export function momentLead(hasHeldLine: boolean): string[] {
+  return ['selection', ...(hasHeldLine ? ['reading'] : [])];
+}
+function byMoment<T>(entries: Array<[string, T]>): Array<[string, T]> {
+  const lead = momentLead(Boolean(getHeldLine()));
+  const rank = (name: string) => (lead.includes(name) ? lead.indexOf(name) : lead.length);
+  return [...entries].sort(([a], [b]) => rank(a) - rank(b));
+}
+
+/** The rows a =menu line names, in its order; every row, led by the moment, when none is kept. */
 export const MENU_ROWS_KEY = 'factshift.menu.rows';
 function ordered<T>(families: Map<string, T>): Array<[string, T]> {
   let names: string[] = [];
@@ -72,7 +87,7 @@ function ordered<T>(families: Map<string, T>): Array<[string, T]> {
   } catch {
     // Nothing kept, or unreadable: every row, as written.
   }
-  if (!names.length) return [...families];
+  if (!names.length) return byMoment([...families]);
   return names.filter(name => families.has(name)).map(name => [name, families.get(name)!] as [string, T]);
 }
 

@@ -1,4 +1,5 @@
 import { removeAllNodes, removeAllLinks } from "../../simulation/nodes/data/set";
+import { referenceTimingWords, stepReferenceTiming } from "../../ui/reference-timing";
 import { duplicateNode } from "../../modes/direct/mode-direct";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getAllLinks } from "../../simulation/edges/data/select";
@@ -30,7 +31,7 @@ import { gestureProgress } from "../../ui/gesture-found";
 import { clearSelection, getSelectedNodes, setSelection } from "../../simulation/selection";
 import { openInSpw } from "../../ui/held-expressions";
 import { isStageMoved, resetStageView } from "../../simulation/pinch";
-import { applyNodeVerb, linkInARow } from "../../simulation/nodes/handling/circle";
+import { applyNodeVerb, armLink, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
 import { openNameEditor } from "../../simulation/editable-node";
 import { selectionAsLine } from "../../simulation/selection-line";
@@ -222,7 +223,9 @@ const forceRow = (name: Parameters<typeof toggleForce>[0], noun: string) => () =
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
 
   // ── the selection: its verbs, while there is one ──
-  { family: 'selection', spw: '&row', categories: selectedCount, title: 'linked in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
+  // One node in hand: the link starts here, and the next node tapped ends it (circle.ts armLink).
+  { family: 'selection', spw: '&to', categories: selectedCount, title: 'link to the next node tapped', when: () => selection().length === 1, callback: () => armLink(selection()[0]) },
+  { family: 'selection', spw: '&row', categories: selectedCount, title: 'link in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
   { family: 'selection', spw: '&mesh', categories: selectedCount, title: 'linked to each other', when: () => selection().length > 2, callback: () => linkEachOther(selection()) },
   { family: 'selection', spw: '#>spw', categories: selectedCount, title: 'as a line',       when: hasSelection, callback: () => openInSpw(selectionAsLine()) },
   { family: 'selection', spw: '^+ties', categories: selectedCount, title: 'with neighbors',  when: hasSelection, callback: () => setSelection(withNeighbors(selection())) },
@@ -259,12 +262,12 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'store', spw: '!reset', shortcut: '\\', categories: ['nodes'], title: 'fresh interface',  callback: askFirst('Reset the interface and clear what this browser stored?', resetInterface) },
 
   // ── transport and position: potential ↔ materialized (~ ↔ *) ──
-  { family: 'transport', spw: '~yoink', shortcut: 'y', categories: ['this'], title: 'yoink',           when: hasNodes, callback: handleYoink },
   // The mark where loose nodes rest, for a hand with no pointer: step it through the nine, or give it back.
   { family: 'transport', spw: '@mark', categories: ['this'], title: 'stage mark', state: () => stageMarkNow().name, callback: stepStageMark },
   { family: 'transport', spw: '.mark', categories: ['this'], title: 'stage mark given back', when: markWasMoved, callback: () => { releaseMark(); sayNearHandle(`the mark · ${stageMarkNow().name}`); reheatForThrow(getAllNodes()); } },
   { family: 'transport', spw: '~loose', shortcut: ',', categories: ['this'], title: 'loose positions', when: hasNodes, callback: clearFixedPositions },
   { family: 'transport', spw: '=fixed', shortcut: '.', categories: ['this'], title: 'fixed positions', when: hasNodes, callback: fixPositions },
+  { family: 'transport', spw: '~yoink', shortcut: 'y', categories: ['this'], title: 'yoink',           when: hasNodes, callback: handleYoink },
 
   // ── interface: signal dimension (honk) — container pairs [ ] ──
   { family: 'interface', spw: '.stage', categories: ['this'], title: 'whole stage', when: isStageMoved, callback: resetStageView },
@@ -273,6 +276,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'interface', spw: '@lens', categories: ['this'], title: () => (isLensShown() ? 'lens hidden' : 'lens shown'), callback: () => toggleLens() },
   // Found by playing: tap, hold and swipe the handle, the lens and the nodes; the count is this browser's.
   { family: 'interface', spw: '?gestures', categories: ['this'], title: 'gestures', state: () => { const { found, total } = gestureProgress(); return `${found}/${total} found`; }, callback: () => { teachFocalGestures(); showGestureMap(); } },
+  // How long a still hand rests before the canvas's ring or the frame's edge answers it (reference-timing.ts).
+  { family: 'interface', spw: '%hold', categories: ['this'], title: 'hold time', state: () => referenceTimingWords(), callback: () => { stepReferenceTiming(); sayNearHandle(`a hold takes ${referenceTimingWords()}`); } },
   // Keyboard only: listed, it would only close the menu it is listed in.
   { family: 'interface', spw: '?keys', shortcut: '/', categories: ['this'], title: 'shortcuts', when: () => false, callback: toggleHotkeyMenu },
 
@@ -298,5 +303,5 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'forces', spw: '%decay', shortcut: ';', categories: ['forces'], title: () => `velocity decay ${nextVelocityDecay()}`, callback: bonkVelocityDecay },
 
   // ── the menu: last, a row of its own ──
-  { family: 'menu', spw: '#>tools', shortcut: '[', categories: ['this'], title: 'tool menu', callback: toggleMainMenu },
+  { family: 'menu', spw: '#>tools', shortcut: '[', categories: ['tools'], title: 'tool menu', callback: toggleMainMenu },
 ];

@@ -48,6 +48,13 @@ export function stepStratum(path: string, word: string, by: 1 | -1): Stratum | "
   return next;
 }
 
+/** Read a body at a stratum (the right rail's how). A question's body is not set as written: returns false. */
+export function setStratum(path: string, word: string, stratum: Stratum): boolean {
+  if (stratum === 0 && !foldsAway(word)) return false;
+  strata.set(keyOf(path, word), stratum);
+  return true;
+}
+
 /** Fold or open the body at `path` as told; a question's body stays open. */
 export function setFold(path: string, word: string, folded: boolean): void {
   if (folded && foldsAway(word)) strata.set(keyOf(path, word), 0);

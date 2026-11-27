@@ -7,7 +7,10 @@
   left: auto;
   z-index: 15;
   display: grid;
-  width: min(26rem, calc(100vw - 7rem));
+  /* Clear of the lens (and the nub) at the handle's corner, so the strip never
+     slides under them: the lens reaches 5rem past the handle's center. Carried
+     far to the right, the handle leaves the strip at least 16rem. */
+  width: min(26rem, calc(100vw - 7rem), max(16rem, calc(100vw - var(--focal-x, 0px) - 5.5rem)));
   max-height: min(65vh, 26rem);
   touch-action: pan-y;
   background: rgba(30, 30, 34, 0.9);
@@ -247,4 +250,9 @@ h1[data-expression] {
     margin-top: .15rem;
     opacity: .85;
   }
+}
+
+// The shortcuts list and the expression drawer share the right-hand corner.
+@media (max-width: 40rem) {
+  body[data-interface-depth="hotkey-menu"] #held-expressions { display: none; }
 }

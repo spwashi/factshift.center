@@ -212,8 +212,10 @@ test('the document, its tree and its thread are places, so they ride the left ed
     bodyRegions: [{ id: 'anatomy:1', label: 'garden' }],
     docThread: [{ index: 0, label: 'seed{water}', active: true }],
   };
-  // One line held: the tree is the nearest place with somewhere else to go.
-  const treeLeft = resolveEdgeScrub(doc, 'left');
+  // One line held with bodies: its layers come first (layerRail), so a scrub moves the camera
+  // and never swaps the line for a file. A line with no bodies leaves the edge to the tree.
+  assert.equal(resolveEdgeScrub(doc, 'left').plane, 'where · {layer} · layers');
+  const treeLeft = resolveEdgeScrub({ ...doc, bodyRegions: [] }, 'left');
   assert.equal(treeLeft.plane, 'where · .spw · tree');
   assert.equal(treeLeft.stops.length, 2);
   assert.equal(treeLeft.stops[0].action.kind, 'open-spw-node');
@@ -270,4 +272,41 @@ test('the left edge is always where and the right always how, whatever is open',
   const sel = resolveEdgeScrub(snapshots[1], 'left');
   assert.equal(sel.plane, 'where · @sel[2] · focus');
   assert.ok(!resolveEdgeScrub(snapshots[1], 'right').stops.some((stop) => stop.action.kind === 'cycle-selection' || stop.action.kind === 'concept-step'));
+});
+
+// One line held, nothing open: the two edges read across layers. The left
+// walks out to the stage and in body by body; the right reads the layer in hand.
+const layered = (framed = '') => ({
+  activeMenu: 'none',
+  openMode: '',
+  modeOrder: baseModes,
+  docThread: [{ index: 0, label: 'garden[care]{seed, water[deep]{roots}, sun}', active: true }],
+  // A fresh visit has the site's .spw files listed; the line in hand still comes first.
+  spwTreeItems: [{ path: '/.spw/index.spw', label: 'index.spw', kind: 'file' }],
+  bodyRegions: [
+    { id: 'anatomy:part1:definition', label: 'water', depth: 1, stratum: 1, active: framed === 'water' },
+    { id: 'anatomy:definition', label: 'garden', depth: 0, stratum: 2, active: framed === 'garden' },
+    { id: 'anatomy:part0:definition', label: '?soil', depth: 1, stratum: 1, question: true, active: framed === '?soil' },
+  ],
+});
+
+test('with one line held, the left edge walks its layers: the stage first, then bodies from the outside in', () => {
+  const plan = resolveEdgeScrub(layered(), 'left');
+  assert.equal(plan.plane, 'where · {layer} · layers');
+  assert.deepEqual(plan.stops.map((stop) => stop.spw), ['.stage', '{garden}', '·{water}', '·{?soil}']);
+  assert.equal(plan.stops[plan.anchorIndex].id, 'layer:stage', 'nothing framed: the hand starts at the stage');
+  assert.deepEqual(plan.stops[0].action, { kind: 'frame-stage' });
+  assert.deepEqual(plan.stops[1].action, { kind: 'jump-body', regionId: 'anatomy:definition' });
+  const inWater = resolveEdgeScrub(layered('water'), 'left');
+  assert.equal(inWater.stops[inWater.anchorIndex].spw, '·{water}', 'a framed body is where the hand starts');
+});
+
+test('the right edge reads the layer in hand: as written, by its parts, as particles, and a question stays open', () => {
+  const outer = resolveEdgeScrub(layered(), 'right');
+  assert.equal(outer.plane, 'how · {garden} · strata', 'nothing framed: the line\'s own body');
+  assert.deepEqual(outer.stops.map((stop) => stop.label), ['as written', 'by its parts', 'as particles']);
+  assert.equal(outer.stops[outer.anchorIndex].label, 'as particles');
+  assert.deepEqual(outer.stops[0].action, { kind: 'set-stratum', regionId: 'anatomy:definition', stratum: 0 });
+  const question = resolveEdgeScrub(layered('?soil'), 'right');
+  assert.deepEqual(question.stops.map((stop) => stop.label), ['by its parts', 'as particles'], 'no "as written" for a question');
 });

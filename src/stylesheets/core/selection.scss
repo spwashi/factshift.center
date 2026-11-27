@@ -46,6 +46,14 @@ g.node-group.selected {
   }
 }
 
+// ── a link in two taps, armed (circle.ts armLink) ────────────────
+// The node it starts from wears the "will connect" dash; every other node
+// takes a crosshair, since the next one tapped ends the link.
+body[data-linking] g.node-group > g.node-shape circle { cursor: crosshair; }
+body[data-linking] g.node-group.selected > g.node-shape circle[data-selected] {
+  stroke-dasharray: 5 4;
+}
+
 // ── a node a dragged node would link to ─────────────────────────
 // Dashed, so it reads as "will connect" and not as selected.
 g.node-group[data-link-target="unlink"] circle {

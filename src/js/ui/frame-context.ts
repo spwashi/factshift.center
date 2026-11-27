@@ -321,8 +321,8 @@ export function resolveFrameContext(s: FrameContextSnapshot): ResolvedFrameConte
     badge: s.openMode ? `@${s.openMode}` : '@concept',
     surfaceLabel: s.openMode ? `frame · @${s.openMode}` : 'frame · @concept',
     actions: {
-      right: s.canConceptBack ? act('concept:back', s.conceptBackLabel || 'back') : quiet(),
-      left: s.canConceptForward ? act('concept:forward', s.conceptForwardLabel || 'forward') : quiet(),
+      right: s.canConceptBack ? act('concept:back', s.conceptBackLabel || 'back') : s.canvasNodeCount ? act('sel:prev-node', 'previous node') : quiet(),
+      left: s.canConceptForward ? act('concept:forward', s.conceptForwardLabel || 'forward') : s.canvasNodeCount ? act('sel:next-node', 'next node') : quiet(),
       up: upConceptual,
       down: s.openMode
         ? act('mode:close-open', `close @${s.openMode}`)

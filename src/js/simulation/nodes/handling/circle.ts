@@ -144,9 +144,43 @@ export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): vo
 }
 
 /**
+ * A link in two taps: the node it starts from is armed (by the ring's link or
+ * the menu's "link to…"), and the next node tapped is linked to it. Tapping
+ * the same node, or empty canvas, lets it go. While armed, the body carries
+ * data-linking, so the stage shows the next tap will link.
+ */
+let linkFrom: unknown = null;
+export const isLinkArmed = (): boolean => linkFrom !== null;
+export function armLink(node: FactshiftSimulationNode): void {
+  linkFrom = node.id;
+  document.body.dataset.linking = String(node.name ?? '');
+  if (!isNodeSelected(node)) toggleNodeSelection(node);
+  sayNearHandle(`tap a node to link ${node.name ?? 'this'} to it`);
+}
+export function disarmLink(say = false): void {
+  if (linkFrom === null) return;
+  linkFrom = null;
+  delete document.body.dataset.linking;
+  if (say) sayNearHandle('link let go');
+}
+/** The second tap of a link: true when the tap was the link's (made, or let go). */
+function finishLink(node: FactshiftSimulationNode): boolean {
+  if (linkFrom === null) return false;
+  const from = getAllNodes().find(candidate => candidate.id === linkFrom);
+  disarmLink();
+  if (!from || from.id === node.id) {
+    sayNearHandle('link let go');
+    return true;
+  }
+  linkInARow([from, node]);
+  sayNearHandle(`linked ${from.name ?? 'it'} to ${node.name ?? 'this'}`);
+  return true;
+}
+
+/**
  * The ring's link: a node of the selection links the selection in a row, in
- * the order it was selected; a node alone is selected, to link with the next
- * ones chosen.
+ * the order it was selected; a node alone is armed, and the next node tapped
+ * is linked to it.
  */
 function linkFromRing(node: FactshiftSimulationNode): void {
   const selection = getSelectedNodes();
@@ -155,8 +189,7 @@ function linkFromRing(node: FactshiftSimulationNode): void {
     sayNearHandle(`linked ${selection.length} in a row`);
     return;
   }
-  if (!isNodeSelected(node)) toggleNodeSelection(node);
-  sayNearHandle('select more, then link');
+  armLink(node);
 }
 
 /**
@@ -286,6 +319,12 @@ export function handleCircleInteraction(
   if (!isKeyboardEvent(event) && pinchAteClick()) {
     cancelRuntimeCard();
     closeRuntimeCard();
+    return;
+  }
+
+  // The second tap of a link in two taps.
+  if ((!isKeyboardEvent(event) || event.key === ' ') && finishLink(node)) {
+    refreshKeystrokeStates();
     return;
   }
 

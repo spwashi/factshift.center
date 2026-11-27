@@ -1,5 +1,8 @@
+import { disarmLink } from "./nodes/handling/circle";
+import { frameOwnsPointer } from "../ui/frame-refresh";
 import { initStagePinch, pinchAteClick } from "./pinch";
-import { openVerbRing, releaseVerbRing, trackVerbRing } from "./nodes/verb-ring";
+import { referenceHoldMs } from "../ui/reference-timing";
+import { closeVerbRing, openVerbRing, releaseVerbRing, trackVerbRing } from "./nodes/verb-ring";
 import { addEditableNode, openNameEditor, PLACEHOLDER, writeSlot } from "./editable-node";
 import { getHeldLine, setHeldLine } from "../modes/spw/held-line";
 import { compoundOf, editLine } from "../modes/spw/line-anatomy";
@@ -37,7 +40,7 @@ const nodeG_transform = {x: 0, y: 0};
 // to bottom (line-anatomy.ts): { } body below and to the right, ( ) below and
 // to the left, < > concept straight below at the end, [ ] mode above, and a
 // loose node up and to the right.
-const CANVAS_PRESS_MS = 450;
+
 const CANVAS_VERBS = [
   { verb: 'mode', label: '[ ]', angle: -90 },
   { verb: 'node', label: 'node', angle: -45 },
@@ -119,8 +122,8 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
       stopPress();
       return;
     }
-    // Anywhere but a node: the regions cover most of the stage.
-    if ((e.target as Element).closest('g.node-group')) return;
+    // The frame and drawn objects own their own holds.
+    if ((e.target as Element).closest('g.node-group, g.region-group, line, #stage-mark') || frameOwnsPointer(e.pointerId)) return;
     pressAt = { x: e.clientX, y: e.clientY };
     stopPress();
     pressTimer = setTimeout(() => {
@@ -129,21 +132,28 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
       openVerbRing('canvas', pressAt, (verb: string) => spawnInLine(verb, pressAt), 'the canvas', { list: CANVAS_VERBS });
       // The same touch may slide to a brace and let go there.
       const follow = (moved: PointerEvent) => trackVerbRing(moved.clientX, moved.clientY);
-      const release = () => {
+      const release = (event: Event) => {
+        if (event instanceof PointerEvent && event.pointerId !== e.pointerId) return;
+        window.removeEventListener('blur', release);
+        window.removeEventListener('pointercancel', release, true);
         document.removeEventListener('pointermove', follow);
-        document.removeEventListener('pointerup', release);
-        const verb = releaseVerbRing();
+        window.removeEventListener('pointerup', release, true);
+        const verb = event.type === 'pointerup' && releaseVerbRing();
+        closeVerbRing();
         if (verb) spawnInLine(verb, pressAt);
       };
       document.addEventListener('pointermove', follow);
-      document.addEventListener('pointerup', release);
-    }, CANVAS_PRESS_MS);
+      window.addEventListener('pointerup', release, true);
+      window.addEventListener('pointercancel', release, true);
+      window.addEventListener('blur', release);
+    }, referenceHoldMs());
   }, true);
   // Capture, so a handler inside the stage that stops the event cannot hide
   // the press from the stage.
   svgEl.addEventListener('pointermove', (e: PointerEvent) => {
     if (pressTimer && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 8) stopPress();
   }, true);
+  window.addEventListener('blur', stopPress);
   window.addEventListener('pointerup', stopPress, true);
   window.addEventListener('pointercancel', stopPress, true);
   svgEl.addEventListener('contextmenu', (e: MouseEvent) => {
@@ -159,6 +169,7 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
     if (e.altKey || pinchAteClick()) return;
     const target = e.target as Element;
     if (target.closest('g.node-group, g.region-group')) return;
+    disarmLink(true);
     if (getSelectedNodes().length) clearSelection();
   });
 

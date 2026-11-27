@@ -6,8 +6,11 @@
 //
 // `frame-context.ts` owns the pure resolution tree so the frame compass, side
 // pull bands, and Node unit tests agree on every direction (`← → ↑ ↓`).
+import { bodyPathOf, depthOfPath, foldsAway, setStratum, stratumOf } from "../modes/spw/brace-folds";
+import { redrawHeldLine } from "../modes/spw/held-line";
 import { attachGestures, gestureKinds, SWIPE_COMMIT, type GestureMap } from './gestures';
-import { handOn } from './hand-on';
+import { referenceHoldMs } from './reference-timing';
+import { handOff, handOn } from './hand-on';
 import { registerGestureKinds } from './gesture-found';
 import { saveStatus } from './save-state';
 import { canStepLines, keptFrameCount, peekLine, stepKeptFrames, stepLines } from './hash-gestures';
@@ -400,6 +403,7 @@ let scrubRail: HTMLElement | null = null;
  * (closing the tool, clearing the selection, or refreshing).
  */
 let claimedPointer: number | null = null;
+export const frameOwnsPointer = (id: number) => id === claimedPointer;
 
 function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
   const activeMenu = currentActiveMenu();
@@ -462,11 +466,18 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
   // A scene or an empty slot is not a body to stop at.
   const bodyRegions = (ensureSpwashiInterface().regions ?? [])
     .filter(r => r.id.startsWith('anatomy') && r.fold && !r.empty)
-    .map(r => ({
-      id: r.id,
-      label: String(r.fold?.word || r.title),
-      active: r.id === currentRegionId,
-    }));
+    .map(r => {
+      const path = bodyPathOf(r.id) ?? '';
+      const word = String(r.fold?.word ?? '');
+      return {
+        id: r.id,
+        label: String(r.fold?.word || r.title),
+        active: r.id === currentRegionId,
+        depth: depthOfPath(path),
+        stratum: stratumOf(path, word),
+        question: !foldsAway(word),
+      };
+    });
 
   const currentSpwFile = getCurrentSpwPath();
   const spwTreeItems = listSpwChildren(getCurrentSpwDir()).slice(0, 10).map(item => ({
@@ -656,6 +667,23 @@ function executeScrubStop(stop: ScrubStop): void {
       }
       return;
     }
+    case 'frame-stage':
+      resetStageView();
+      sayNearHandle('the whole stage');
+      return;
+    case 'set-stratum': {
+      const region = (ensureSpwashiInterface().regions ?? []).find(r => r.id === action.regionId);
+      const path = region ? bodyPathOf(region.id) : null;
+      const word = String(region?.fold?.word ?? '');
+      if (!region || !path) return;
+      if (!setStratum(path, word, action.stratum)) {
+        sayNearHandle(`${word}{…} stays open: a question closes when the line answers it`);
+        return;
+      }
+      redrawHeldLine();
+      sayNearHandle(`{${word || stop.label}} · ${['as written', 'by its parts', 'as particles'][action.stratum]}`, { at: regionLandmark(region.id), kind: 'body' });
+      return;
+    }
     case 'open-spw-node':
       void openSpwTreePath(action.path);
       return;
@@ -688,7 +716,11 @@ function initSidePull(): void {
   // -1 back (rightward), +1 forward (leftward), 0 not a sideways step.
   let across: -1 | 1 | 0 = 0;
 
+  let frameTimer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
+    clearTimeout(frameTimer);
+    claimedPointer = null;
+    if (document.body.dataset.handOn === 'frame') handOff();
     if (pulling) show(null);
     if (scrubPlan) renderScrubRail(null, -1);
     if (across) showStepCue(across, null);
@@ -731,6 +763,7 @@ function initSidePull(): void {
     // controls, or a band along the stage's top edge between the side rails.
     const onControl = Boolean(target?.closest('button, a[href], input, select, textarea, form, [contenteditable]'));
     const inHeader = event.clientY < stage.top && Boolean(target?.closest('header[data-region="header"]'));
+    if (onControl || target?.closest('nav, #held-expressions, #gesture-map, #verb-ring')) return;
     if (inHeader && isMouse) return;
     const inTopBand = !side && event.clientY >= stage.top && event.clientY <= stage.top + TOP_BAND
       && Boolean(target?.closest('svg')) && !target?.closest('g.node-group, .region-resize');
@@ -744,12 +777,13 @@ function initSidePull(): void {
         pull = true;
       } else {
         if (!target?.closest('svg') || target.closest('g.node-group, .region-resize, button, input, textarea')) return;
-        if (event.clientX > stage.left + STEP_BAND && event.clientX < stage.right - STEP_BAND) return;
+        const interior = event.clientX > stage.left + STEP_BAND && event.clientX < stage.right - STEP_BAND;
+        if (interior && (target.closest('g.region-group, line, #stage-mark') || ensureSpwashiInterface().parameters.canpan)) return;
       }
     }
     start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title), side, mouse: isMouse };
     claimedPointer = pull ? event.pointerId : null;
-    if (!title && !isMouse) handOn('frame', { x: event.clientX, y: event.clientY });
+    if (!title && side) frameTimer = setTimeout(() => handOn('frame', { x: event.clientX, y: event.clientY }), referenceHoldMs());
     pulling = null;
     pullIntent = null;
     scrubPlan = null;
@@ -771,6 +805,7 @@ function initSidePull(): void {
     if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
+    if (Math.hypot(dx, dy) > 8) clearTimeout(frameTimer);
     if (!pulling && !across && !scrubPlan) {
       if (start.pull && !start.title && start.side && Math.abs(dy) > CLAIM && Math.abs(dy) > Math.abs(dx) * 1.5) {
         scrubPlan = resolveEdgeScrub(buildEdgeScrubSnapshot(), start.side);
@@ -781,7 +816,7 @@ function initSidePull(): void {
       } else if (!start.title && !start.mouse && Math.abs(dx) > CLAIM && Math.abs(dx) > Math.abs(dy) * 2) {
         across = dx > 0 ? -1 : 1;
       } else if (Math.abs(dx) > CLAIM || Math.abs(dy) > CLAIM) {
-        start = null;
+        stop();
         return;
       } else {
         return;
@@ -831,6 +866,7 @@ function initSidePull(): void {
     else if (runPull) executeFrameAction(runPull);
   }, true);
 
+  window.addEventListener('blur', stop);
   window.addEventListener('pointercancel', (event) => {
     if (start && event.pointerId === start.id) stop();
   }, true);
@@ -870,6 +906,7 @@ export function initFrameRefresh(): void {
   const frame = document.documentElement;
   const map: GestureMap = {
     surface: 'frame',
+    holdMs: referenceHoldMs,
     surfaceLabel: () => resolveCurrentFrame().surfaceLabel,
     accept: (event) => {
       if (event.target !== frame) return false;

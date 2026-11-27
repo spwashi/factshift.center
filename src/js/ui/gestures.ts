@@ -38,6 +38,7 @@ export interface GestureMap {
   tap?: () => string;
   /** A body to move, not a handle to flick: any drag carries it at once. */
   dragImmediately?: boolean;
+  holdMs?: () => number;
   /** Whether a touch here is this map's (a slot answers only when empty). */
   accept?: (event: Event) => boolean;
   /** Held: the surface shows it is gripped, until it is let go. */
@@ -122,7 +123,7 @@ export function attachGestures(element: HTMLElement, map: GestureMap): void {
       markGestureFound(`${map.surface}:hold`);
       map.grip?.start();
       if (map.swipe || map.tap) showCompass(element, map, 2800);
-    }, HOLD_MS);
+    }, map.holdMs?.() ?? HOLD_MS);
   });
 
   element.addEventListener("pointermove", (event) => {

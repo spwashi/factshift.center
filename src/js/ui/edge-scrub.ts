@@ -67,6 +67,12 @@ export interface ScrubBodyItem {
   id: string;
   label: string;
   active?: boolean;
+  /** How deep it sits: the line's own body at 0, a body in one of its parts at 1 (brace-folds.ts depthOfPath). */
+  depth?: number;
+  /** How it is read: 0 as written, 1 by its parts, 2 as particles. */
+  stratum?: 0 | 1 | 2;
+  /** A question's body stays open: it is never set as written. */
+  question?: boolean;
 }
 
 export interface ScrubTreeItem {
@@ -119,6 +125,8 @@ export type ScrubCommitAction =
   | { kind: 'activate-entry'; entry: ActivationEntry }
   | { kind: 'jump-thread'; index: number }
   | { kind: 'jump-body'; regionId: string }
+  | { kind: 'frame-stage' }
+  | { kind: 'set-stratum'; regionId: string; stratum: 0 | 1 | 2 }
   | { kind: 'open-spw-node'; path: string }
   | { kind: 'cycle-selection'; index: number }
   | { kind: 'concept-step'; delta: -1 | 1 }
@@ -294,11 +302,64 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
     return { plane: '.spw · tree', badge: '.spw tree', anchorIndex: anchorOf(stops), stops };
   };
   if (thread.length > 1) return threadRail();
+  // One line held with bodies: the left edge walks its layers, out to the whole stage and in
+  // body by body. The line in hand comes before the files around it: a scrub that lands moves
+  // the camera, and never swaps the held line for another file.
+  if (bodies.length > 0) return layerRail(bodies);
   if (bodies.some(body => body.active)) return bodyRail();
   if (tree.length > 0) return treeRail();
   if (bodies.length > 0) return bodyRail();
   if (thread.length > 0) return threadRail();
   return null;
+}
+
+/**
+ * The layers of the one line held, as the left edge walks them: the whole
+ * stage at the top, then each body from the outside in (depth, then reading
+ * order), so a scrub down goes in, as depth does on the reading plane
+ * (compass.ts), and a scrub up comes back out to the stage. Landing frames
+ * the layer; the stage stop gives the whole stage back.
+ */
+export function layerRail(bodies: ScrubBodyItem[]): RailPlan {
+  const ordered = bodies
+    .map((body, index) => ({ body, index }))
+    .sort((a, b) => (a.body.depth ?? 0) - (b.body.depth ?? 0) || a.index - b.index)
+    .map(({ body }) => body);
+  const framed = ordered.some(body => body.active);
+  const stops: ScrubStop[] = [
+    { id: 'layer:stage', label: 'the whole stage', spw: '.stage', badge: 'stage', current: !framed, action: { kind: 'frame-stage' } },
+    ...ordered.map((body): ScrubStop => ({
+      id: `layer:${body.id}`,
+      label: '',
+      spw: `${'·'.repeat(body.depth ?? 0)}{${short(body.label, 24)}}`,
+      badge: `depth ${body.depth ?? 0}`,
+      current: Boolean(body.active),
+      action: { kind: 'jump-body', regionId: body.id },
+    })),
+  ];
+  return { plane: '{layer} · layers', badge: '{layers}', anchorIndex: anchorOf(stops), stops };
+}
+
+/**
+ * How the layer in hand is read, as the right edge walks it: as written, by
+ * its parts, as particles (brace-folds.ts). The layer is the framed body, else
+ * the line's own. A question's body has no "as written": it stays open.
+ */
+export function strataRail(bodies: ScrubBodyItem[]): RailPlan | null {
+  const body = bodies.find(item => item.active) ?? [...bodies].sort((a, b) => (a.depth ?? 0) - (b.depth ?? 0))[0];
+  if (!body) return null;
+  const names = ['as written', 'by its parts', 'as particles'] as const;
+  const stops = ([0, 1, 2] as const)
+    .filter(stratum => !(stratum === 0 && body.question))
+    .map((stratum): ScrubStop => ({
+      id: `stratum:${body.id}:${stratum}`,
+      label: names[stratum],
+      spw: `{${short(body.label, 18)}} · ${names[stratum]}`,
+      badge: `stratum ${stratum}`,
+      current: (body.stratum ?? 1) === stratum,
+      action: { kind: 'set-stratum', regionId: body.id, stratum },
+    }));
+  return { plane: `{${short(body.label, 14)}} · strata`, badge: '{strata}', anchorIndex: anchorOf(stops), stops };
 }
 
 /**
@@ -507,6 +568,11 @@ function howRail(s: EdgeScrubSnapshot): RailPlan {
   if (documentIsTheSubject) {
     const parts = linePartsRail(s);
     if (parts) return parts;
+    // One line held, nothing else asked: the right edge reads the layer in hand, as the left walks the layers.
+    if ((s.docThread?.length ?? 0) <= 1 && (s.bodyRegions?.length ?? 0) > 0) {
+      const strata = strataRail(s.bodyRegions!);
+      if (strata) return strata;
+    }
   }
 
   if (s.activeMenu === 'none') {
