@@ -21,7 +21,7 @@ import { deriveMass } from "./data/normalize";
 import { reheatSimulationForInteraction } from "../forces";
 import { stageOrigin } from "../../../ts/simulation/forces";
 import { saveFrame } from "../../../ts/stage/frame";
-import { sayNearHandle } from "../../ui/handle-said";
+import { nodeLandmark, sayNearHandle } from "../../ui/handle-said";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 const BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
@@ -49,6 +49,8 @@ export function actOperatorOnce(node: FactshiftSimulationNode): void {
   if (!name) return;
   // The receipt names the word without its mark, which the receipt leads with.
   const word = String(node.name).replace(/^[~?!*.^#@&=%$]+/, "") || String(node.name);
+  // The node acts where it is seen, so it is the landmark that answers (handle-said.ts).
+  const here = { at: nodeLandmark(node.id), kind: "node" };
   const ties = getLinkCollection().filter(link => endId(link.source) === String(node.id) || endId(link.target) === String(node.id));
   switch (sigil) {
     case ".":
@@ -56,13 +58,13 @@ export function actOperatorOnce(node: FactshiftSimulationNode): void {
       node.fx = undefined;
       node.fy = undefined;
       reheatSimulationForInteraction();
-      sayNearHandle(`. ${word} back to ground`);
+      sayNearHandle(`. ${word} back to ground`, here);
       break;
     case "=":
       node.placed = !node.placed;
       node.fx = node.placed ? node.x : undefined;
       node.fy = node.placed ? node.y : undefined;
-      sayNearHandle(`= ${word} ${node.placed ? "kept here" : "let loose"}`);
+      sayNearHandle(`= ${word} ${node.placed ? "kept here" : "let loose"}`, here);
       break;
     case "@": {
       const [x, y] = stageOrigin();
@@ -70,43 +72,43 @@ export function actOperatorOnce(node: FactshiftSimulationNode): void {
       node.fx = x;
       node.fy = y;
       reheatSimulationForInteraction();
-      sayNearHandle(`@ ${word} at the center`);
+      sayNearHandle(`@ ${word} at the center`, here);
       break;
     }
     case "*":
       node.r = Math.min(160, (node.r ?? 20) * 1.15);
       node.mass = deriveMass(node.r);
       reheatSimulationForInteraction();
-      sayNearHandle(`* ${word} heavier · r ${Math.round(node.r)}`);
+      sayNearHandle(`* ${word} heavier · r ${Math.round(node.r)}`, here);
       break;
     case "#":
       saveFrame(word);
-      sayNearHandle(`# kept as ${word}`);
+      sayNearHandle(`# kept as ${word}`, here);
       break;
     case "&": {
       const tied = ties.map(link => endId(link.source) === String(node.id) ? link.target : link.source)
         .filter((end): end is FactshiftSimulationNode => typeof end === "object" && end !== null);
       for (const each of [node, ...tied]) if (!isNodeSelected(each)) toggleNodeSelection(each);
-      sayNearHandle(`& ${word} with ${tied.length} tied`);
+      sayNearHandle(`& ${word} with ${tied.length} tied`, here);
       break;
     }
     case "%":
-      sayNearHandle(`% ${word} · r ${Math.round(node.r ?? 0)} · ${ties.length} tie${ties.length === 1 ? "" : "s"} · charge ${Math.round(Number(node.charge ?? 0))}`);
+      sayNearHandle(`% ${word} · r ${Math.round(node.r ?? 0)} · ${ties.length} tie${ties.length === 1 ? "" : "s"} · charge ${Math.round(Number(node.charge ?? 0))}`, here);
       break;
     case "$":
-      sayNearHandle(`$ ${word} · ${String(node.kind ?? "a node")} · ${String(node.id)}`);
+      sayNearHandle(`$ ${word} · ${String(node.kind ?? "a node")} · ${String(node.id)}`, here);
       break;
     case "~":
       node.placed = false;
       node.fx = undefined;
       node.fy = undefined;
       reheatSimulationForInteraction();
-      sayNearHandle(`~ ${word}`);
+      sayNearHandle(`~ ${word}`, here);
       break;
     case "?": {
       const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();
       if (box) openRuntimeCard(node, { x: box.left + box.width / 2, y: box.top });
-      sayNearHandle(`? ${word}`);
+      sayNearHandle(`? ${word}`, here);
       break;
     }
     case "!":
@@ -114,11 +116,11 @@ export function actOperatorOnce(node: FactshiftSimulationNode): void {
         node.placed = true;
         node.fx = node.x;
         node.fy = node.y;
-        sayNearHandle(`! ${word}`);
+        sayNearHandle(`! ${word}`, here);
       }
       break;
     case "^":
-      if (!liftPending(node)) sayNearHandle(`^ ${word}`);
+      if (!liftPending(node)) sayNearHandle(`^ ${word}`, here);
       break;
     default:
       break;

@@ -26,7 +26,7 @@
 // rewrites the line; ↘'s editor writes it only when the reader settles it.
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
-import { sayNearHandle } from "../../ui/handle-said";
+import { nodeLandmark, regionLandmark, sayNearHandle } from "../../ui/handle-said";
 import { resetStageView, zoomToBox } from "../../simulation/pinch";
 import { setSelection } from "../../simulation/selection";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
@@ -101,7 +101,7 @@ function frame(region: FactshiftRegion | undefined, said: string): void {
   }
   zoomToBox(region);
   const law = lawOf(region);
-  sayNearHandle(`${nameOf(region)} · ${said}${law ? ` · ${law}` : ""}`);
+  sayNearHandle(`${nameOf(region)} · ${said}${law ? ` · ${law}` : ""}`, { at: regionLandmark(region.id), kind: "body" });
 }
 
 /** The sibling body before (−1) or after (+1) this one, at its depth. */
@@ -139,7 +139,7 @@ function stepPart(region: FactshiftRegion, by: 1 | -1): void {
   const next = at === undefined ? (by > 0 ? 0 : members.length - 1) : Math.max(0, Math.min(members.length - 1, at + by));
   stepped.set(region.id, next);
   setSelection([members[next]]);
-  sayNearHandle(`${nameOf(region)} · ${members[next].name ?? "·"} (${next + 1} of ${members.length})`);
+  sayNearHandle(`${nameOf(region)} · ${members[next].name ?? "·"} (${next + 1} of ${members.length})`, { at: nodeLandmark(members[next].id), kind: "part" });
 }
 
 function stepStrata(region: FactshiftRegion, by: 1 | -1): void {
@@ -147,7 +147,7 @@ function stepStrata(region: FactshiftRegion, by: 1 | -1): void {
   const now = stepStratum(pathOf(region), word, by);
   if (now === "question") return sayNearHandle(`${word}{…} stays open: a question closes when the line answers it`);
   redrawHeldLine();
-  sayNearHandle(`${nameOf(region)} · ${["as written", "by its parts", "as particles"][now]}`);
+  sayNearHandle(`${nameOf(region)} · ${["as written", "by its parts", "as particles"][now]}`, { at: regionLandmark(region.id), kind: "body" });
 }
 
 /** Which of the framed body's members the keys are on. */
@@ -163,7 +163,7 @@ function selectPart(region: FactshiftRegion, members: FactshiftSimulationNode[],
   walkedPart = at;
   setSelection([members[at]]);
   const more = bodyOfMember(members[at]) ? " · holds more" : "";
-  sayNearHandle(`${said ? `${said} · ` : ""}${members[at].name ?? "·"} (${at + 1} of ${members.length})${more}`);
+  sayNearHandle(`${said ? `${said} · ` : ""}${members[at].name ?? "·"} (${at + 1} of ${members.length})${more}`, { at: nodeLandmark(members[at].id), kind: "part" });
 }
 
 /** Frame a body and stand on one of its members. */
@@ -242,7 +242,7 @@ export function flickBody(region: FactshiftRegion, zone: Zone, dx: number, dy: n
     case "select-parts": {
       const members = membersOf(region);
       setSelection(members);
-      return sayNearHandle(`${nameOf(region)} · ${members.length} selected`);
+      return sayNearHandle(`${nameOf(region)} · ${members.length} selected`, { at: regionLandmark(region.id), kind: "body" });
     }
     case "edit-written": {
       // Once the release is done with focus, so the editor keeps it.

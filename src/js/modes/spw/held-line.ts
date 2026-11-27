@@ -8,7 +8,7 @@ import { setSpwashiItem } from "../../spwashi/storage";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setTitleText } from "../../ui/h1";
 import { writeConceptAddress } from "../../ui/concept-history";
-import { sayNearHandle } from "../../ui/handle-said";
+import { regionLandmark, sayNearHandle } from "../../ui/handle-said";
 import { bodyPathOf, clearFolds, foldsAway, setFold, toggleFold } from "./brace-folds";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { stageHref } from "./stage-address";
@@ -112,5 +112,7 @@ export function foldHeldBody(path: string, word: string): void {
   }
   projectLineAnatomy(heldLine);
   reinitSpwashi();
-  sayNearHandle(now === 'folded' ? `${word || '·'}{…} as written` : `${word || '·'}{…} drawn by its parts`);
+  // The body redrawn is the landmark; drawn on a later frame, the words say it.
+  const body = drawnBodies().find(region => bodyPathOf(region.id) === path);
+  sayNearHandle(now === 'folded' ? `${word || '·'}{…} as written` : `${word || '·'}{…} drawn by its parts`, { at: body && regionLandmark(body.id), kind: "body" });
 }

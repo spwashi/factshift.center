@@ -248,4 +248,22 @@ body[data-handle] #tool-lens {
     opacity: 1;
     transition: none;
   }
+  /* A landmark answered (handle-said.ts): the words stay in the live region. */
+  &[data-shown][data-quiet] {
+    opacity: 0;
+  }
+}
+
+/* A landmark that answered an act, lit for --ephemeral-hold in its own
+   material: the node that acted, the body the camera framed, the hash. */
+g.node-group[data-said] circle {
+  stroke: var(--accent-color-main);
+  stroke-width: 3px;
+}
+g.region-group[data-said] > rect {
+  stroke: var(--accent-color-main);
+  stroke-width: 2px;
+}
+#title-md5[data-said] {
+  color: var(--accent-color-main);
 }

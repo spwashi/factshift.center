@@ -15,6 +15,7 @@ import { currentStageHref, getHeldLine, onHeldLine, setHeldLine } from '../modes
 import { listFrames, loadFrame, saveFrame } from '../../ts/stage/frame';
 import { canStepDocument, documentPlace, peekDocument, rememberLine, stepDocument } from './document-place';
 import { expire } from './ephemeral';
+import { landmarkAnswers } from './handle-said';
 
 // Stepping restores a held line. That restoration must not move the line to
 // the end of the document cursor (document-place.ts).
@@ -23,8 +24,12 @@ let stepping = false;
 let toast: HTMLOutputElement | null = null;
 let hide: ReturnType<typeof setTimeout> | undefined;
 
-/** A short note beside the hash: what a swipe on it did. */
-function say(text: string): void {
+/**
+ * A short note beside the hash: what a swipe on it did. Given a kind, the
+ * hash itself answers once that kind is taught (handle-said.ts), and the words
+ * stay in the live region. A refusal or an edge has no kind: it always speaks.
+ */
+function say(text: string, kind?: string): void {
   if (!toast?.isConnected) {
     toast = document.body.appendChild(document.createElement('output'));
     toast.id = 'hash-said';
@@ -37,6 +42,7 @@ function say(text: string): void {
     toast.style.setProperty('--hash-y', `${Math.max(hash.top - 6, 40)}px`);
   }
   toast.textContent = text;
+  toast.toggleAttribute('data-quiet', Boolean(kind) && landmarkAnswers({ at: document.querySelector('#title-md5'), kind: kind! }));
   toast.dataset.shown = '';
   clearTimeout(hide);
   hide = expire(() => {
@@ -50,7 +56,7 @@ const hashText = () => document.querySelector('#title-md5')?.textContent?.trim()
 function copyStage(): void {
   const link = currentStageHref();
   navigator.clipboard?.writeText(link)
-    .then(() => say(`stage copied · ${hashText()}`))
+    .then(() => say(`stage copied · ${hashText()}`, 'hash-copy'))
     .catch(() => say('copy refused; the address bar has the link'));
 }
 
@@ -68,7 +74,7 @@ export function stepLines(by: number): void {
   stepping = true;
   setHeldLine(step.place.line);
   stepping = false;
-  say(`${by < 0 ? '←' : '→'} ${short(step.place.line)} · ${step.place.at + 1} of ${step.place.count}`);
+  say(`${by < 0 ? '←' : '→'} ${short(step.place.line)} · ${step.place.at + 1} of ${step.place.count}`, 'hash-step');
 }
 
 export function initHashGestures(): void {
@@ -99,7 +105,7 @@ export function initHashGestures(): void {
         act: () => {
           saveFrame(`kept ${new Date().toISOString()}`);
           const count = listFrames().length;
-          say(`kept · ${count} frame${count === 1 ? '' : 's'} under ${hashText()}`);
+          say(`kept · ${count} frame${count === 1 ? '' : 's'} under ${hashText()}`, 'hash-keep');
         },
       },
     },
@@ -130,5 +136,5 @@ export function stepKeptFrames(): void {
   frameAt = (frameAt + 1) % names.length;
   loadFrame(names[frameAt]);
   const name = names[frameAt].startsWith('kept ') ? 'kept' : names[frameAt];
-  say(`↑ ${short(name)} · frame ${frameAt + 1} of ${names.length}`);
+  say(`↑ ${short(name)} · frame ${frameAt + 1} of ${names.length}`, 'hash-frame');
 }

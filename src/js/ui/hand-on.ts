@@ -6,6 +6,7 @@
 //
 // gestureMap is the same grammar side by side, opened from the menu's gestures row.
 import { expire } from "./ephemeral";
+import { taught } from "./handle-said";
 
 export type Surface = "body" | "frame";
 
@@ -17,9 +18,9 @@ const SAYS: Record<Surface, string> = {
 let tag: HTMLOutputElement | null = null;
 let hide: ReturnType<typeof setTimeout> | undefined;
 
-// The words teach and then step aside; the light on the surface stays.
-const TAUGHT = 3;
-const said: Record<Surface, number> = { body: 0, frame: 0 };
+// The words teach and then step aside; the light on the surface stays. The
+// count is this browser's, shared with the landmarks (handle-said.ts), so a
+// new visit does not teach the same surface again.
 
 /** Light the surface, and for its first few touches say its name beside them. `name` is the body's own word. */
 export function handOn(surface: Surface, at: { x: number; y: number }, name = "", element: Element | null = null): void {
@@ -28,8 +29,7 @@ export function handOn(surface: Surface, at: { x: number; y: number }, name = ""
   element?.setAttribute("data-hand", "");
   clearTimeout(hide);
   hide = expire(handOff);
-  if (said[surface] >= TAUGHT) return;
-  said[surface] += 1;
+  if (taught(`hand-${surface}`)) return;
   if (!tag?.isConnected) {
     tag = document.body.appendChild(document.createElement("output"));
     tag.id = "hand-on";

@@ -42,7 +42,7 @@ import { isToolOpen, pressControlAt, railCards, stepToCard } from './tool-steps'
 import { scopePlaces } from '../modes/mapfilter/places';
 import { reinitSpwashi } from '../spwashi/simulation-state';
 import { getLastTool, syncFocalActions } from './focal-actions';
-import { sayNearHandle } from './handle-said';
+import { nodeLandmark, regionLandmark, sayNearHandle } from './handle-said';
 import { refreshKeystrokeStates } from './keystroke-states';
 import { setDocumentMode } from '../modes';
 import { getDocumentDataIndex } from '../modes/dataindex/util';
@@ -209,7 +209,7 @@ function stepModeMenuBy(delta: -1 | 1): void {
   if (!next) return;
   setDocumentMode(next, false, true);
   syncFocalActions();
-  sayNearHandle(`@${next}`);
+  sayNearHandle(`@${next}`, { at: document.querySelector(`[data-mode-panel="${next}"]`), kind: 'mode' });
 }
 
 export function executeFrameAction(intent: FrameDirectionIntent): void {
@@ -253,12 +253,12 @@ export function executeFrameAction(intent: FrameDirectionIntent): void {
     }
     case 'sel:prev-node': {
       const next = stepSelection(-1);
-      if (next) sayNearHandle(`← ${nodeLabel(next)}`);
+      if (next) sayNearHandle(`← ${nodeLabel(next)}`, { at: nodeLandmark(next.id), kind: 'part' });
       return;
     }
     case 'sel:next-node': {
       const next = stepSelection(1);
-      if (next) sayNearHandle(`→ ${nodeLabel(next)}`);
+      if (next) sayNearHandle(`→ ${nodeLabel(next)}`, { at: nodeLandmark(next.id), kind: 'part' });
       return;
     }
     case 'sel:enter':
@@ -380,11 +380,11 @@ function show(
   }
   const armed = abs >= threshold;
   const isRefresh = intent.id === 'frame:refresh';
-  const unsaved = isRefresh && saveStatus() === 'unsaved changes' ? ' · unsaved changes' : '';
-  const verb = isRefresh
-    ? `${armed ? 'release to refresh' : 'pull to refresh'}${unsaved}`
-    : `${armed ? 'release' : dir === 'up' ? '↑' : '↓'}: ${intent.label}`;
-  note.textContent = badge && !isRefresh ? `${badge} · ${verb}` : verb;
+  // The words hold still for the whole pull: where it lands. The armed style
+  // says that letting go would land, so the text never rewrites under the finger.
+  const unsaved = isRefresh && saveStatus() === 'unsaved changes' ? ' · unsaved' : '';
+  const text = `${dir === 'up' ? '↑' : '↓'} ${isRefresh ? 'refresh' : intent.label}${unsaved}`;
+  if (note.textContent !== text) note.textContent = text;
   note.dataset.dir = dir;
   note.style.setProperty('--pull', `${Math.min(abs, threshold * 1.25) / 2}px`);
   note.dataset.shown = '';
@@ -574,7 +574,7 @@ function executeScrubStop(stop: ScrubStop): void {
       return;
     case 'select-mode':
       setDocumentMode(action.mode, false, true);
-      sayNearHandle(`^mode @${action.mode}`);
+      sayNearHandle(`^mode @${action.mode}`, { at: document.querySelector(`[data-mode-panel="${action.mode}"]`), kind: 'mode' });
       return;
     case 'select-swatch': {
       const btn = document.querySelector<HTMLButtonElement>(`#colors button[data-dataindex$="-${action.color}"]`)
@@ -652,7 +652,7 @@ function executeScrubStop(stop: ScrubStop): void {
       const region = (ensureSpwashiInterface().regions ?? []).find(r => r.id === action.regionId);
       if (region) {
         zoomToBox(region, 40);
-        sayNearHandle(`{${region.fold?.word || region.title || stop.label}}`);
+        sayNearHandle(`{${region.fold?.word || region.title || stop.label}}`, { at: regionLandmark(region.id), kind: 'body' });
       }
       return;
     }
@@ -664,7 +664,7 @@ function executeScrubStop(stop: ScrubStop): void {
       const node = selected[action.index];
       if (node) {
         fitSelectedNodes([node]);
-        sayNearHandle(`@sel[${action.index}] · ${nodeLabel(node)}`);
+        sayNearHandle(`@sel[${action.index}] · ${nodeLabel(node)}`, { at: nodeLandmark(node.id), kind: 'part' });
       }
       return;
     }
@@ -798,7 +798,7 @@ function initSidePull(): void {
       const resolved = resolveCurrentFrame();
       const dir: FrameDirection = across < 0 ? 'right' : 'left';
       const intent = resolved.actions[dir];
-      showStepCue(across, Math.abs(dx), { label: intent.label, context: resolved.badge });
+      showStepCue(across, Math.abs(dx), { label: intent.label });
       return;
     }
     if (pulling && pullIntent) {
@@ -845,7 +845,7 @@ function trackHorizontalFrame(by: -1 | 1): (event: PointerEvent | null) => void 
     }
     const resolved = resolveCurrentFrame();
     const intent = resolved.actions[dir];
-    showStepCue(by, Math.abs(event.clientX - startX), { label: intent.label, context: resolved.badge });
+    showStepCue(by, Math.abs(event.clientX - startX), { label: intent.label });
   };
 }
 

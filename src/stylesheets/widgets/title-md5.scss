@@ -43,6 +43,8 @@ body:has(h1 > .h1-form--visible) {
   opacity: 0;
   transition: opacity .15s ease;
   &[data-shown] { opacity: 1; }
+  /* The hash answered (handle-said.ts): the words stay in the live region. */
+  &[data-shown][data-quiet] { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   #hash-said { transition: none; }
