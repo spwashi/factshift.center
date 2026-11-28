@@ -16,7 +16,10 @@
 // compares the held line with it (spw-compare.ts), so walking the thread
 // walks every line past one reference.
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
-import { editLine } from "./line-anatomy";
+import { ANATOMY_KIND, editLine } from "./line-anatomy";
+import { frameIfOverflowing } from "../../simulation/pinch";
+import { getNodeCollection } from "../../simulation/nodes/management/collection";
+import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { bindingOf, formOf, isBlockForm } from "./line-forms";
 import { compareWith, keptOf, onKept, perspectiveOf, referenceLine } from "./spw-kept";
 import { initSpwCompare } from "./spw-compare";
@@ -127,6 +130,26 @@ function add(line: string, from: string): void {
   keep();
 }
 
+/** The held line's reading as one box: its own regions (line-anatomy.ts names them under "anatomy"; empty seats are not the reading) and its nodes with their labels. */
+function frameHeldReading(): void {
+  const boxes = (ensureSpwashiInterface().regions ?? [])
+    .filter(region => region.id.startsWith(ANATOMY_KIND) && !region.empty)
+    .map(region => ({ left: region.x, top: region.y, right: region.x + region.width, bottom: region.y + region.height }));
+  for (const node of getNodeCollection()) {
+    if (!String(node.kind ?? "").split(" + ").includes(ANATOMY_KIND) || typeof node.x !== "number" || typeof node.y !== "number") continue;
+    const r = Math.max(node.r ?? 12, 12);
+    boxes.push({ left: node.x - r, top: node.y - r, right: node.x + r, bottom: node.y + r + LABEL_ROOM });
+  }
+  if (!boxes.length) return;
+  const left = Math.min(...boxes.map(box => box.left));
+  const top = Math.min(...boxes.map(box => box.top));
+  const right = Math.max(...boxes.map(box => box.right));
+  const bottom = Math.max(...boxes.map(box => box.bottom));
+  frameIfOverflowing({ x: left, y: top, width: right - left, height: bottom - top });
+}
+/** A node's name sits under its circle. */
+const LABEL_ROOM = 22;
+
 function hold(line: string): void {
   holding = true;
   // Another line of the thread is not the entered node: its frame stays behind (held-line.ts).
@@ -157,6 +180,9 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
   hold(arrival.line);
   setTrailFile(frameOf(expressions), expressions);
   sayNearHandle(`held · ${arrival.why}`);
+  // The held reading shows whole: a realistic first line reads taller than a
+  // phone's stage, so the camera steps back once it is laid out (pinch.ts).
+  requestAnimationFrame(frameHeldReading);
   const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
   if (thread) thread.open = true;
   say(`${expressions.length} from ${from}`);

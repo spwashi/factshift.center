@@ -7,6 +7,9 @@
   left: auto;
   z-index: 15;
   display: grid;
+  /* One column as wide as the strip: an auto column grew to its rows' content,
+     so a long held line pushed the count and @edit past a phone's edge. */
+  grid-template-columns: minmax(0, 1fr);
   /* Clear of the lens (and the nub) at the handle's corner, so the strip never
      slides under them: the lens reaches 5rem past the handle's center. Carried
      far to the right, the handle leaves the strip at least 16rem. */
@@ -111,6 +114,7 @@
     }
 
     .held-thread-nav {
+      flex: none;
       display: inline-flex;
       align-items: center;
       gap: .15rem;
@@ -125,7 +129,12 @@
         font-weight: 700;
         &:hover, &:focus-visible { background: color-mix(in srgb, currentColor 16%, transparent); }
       }
-      .held-thread-count { opacity: .78; padding: 0 .15rem; }
+      .held-thread-count { opacity: .78; padding: 0 .15rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+      /* A file's lines are walked from here: under a thumb each arrow is at
+         least the 24px a target needs, while the strip stays pocket chrome. */
+      @media (pointer: coarse) {
+        .held-step-btn { min-width: 1.9rem; min-height: 1.9rem; }
+      }
     }
 
     .held-edit-btn {
@@ -216,6 +225,30 @@ h1[data-expression] {
   max-width: min(36rem, 70vw);
   font-size: 1.25rem;
   overflow-wrap: anywhere;
+}
+/* A realistic line (a file's first line with a body, 80 to 200 characters)
+   wrapped to nine lines over a phone's stage and its address. On a narrow
+   screen the title keeps clear of the address, reads in a smaller face, and
+   shows three lines; a tap (focus), a drag of its edge, one-line mode or the
+   editor shows it whole. The held line under the stage carries it too. */
+@media (max-width: 40rem) {
+  h1[data-expression] {
+    max-width: calc(100vw - var(--title-inset) - 9.5rem);
+    font-size: 1rem;
+    line-height: 1.15;
+  }
+  h1[data-expression]:not([data-title-one-line], [data-title-edge], :focus, :has(> .h1-form--visible)) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    /* overflow clips at the padding edge, so a fourth line showed in the
+       bottom padding; that room is a border of the box's own colour instead. */
+    padding-bottom: 0;
+    border-bottom: var(--space-md) solid transparent;
+    /* The inset ring would draw across that border; the outline rings the box. */
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
 }
 
 #tree-trail {

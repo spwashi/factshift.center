@@ -128,15 +128,16 @@ let framing = 0;
  * when motion is reduced. The first step of fractal zoom: a file map's
  * cluster, a line's region (file-map.ts).
  */
-export function zoomToBox(target: { id?: string; x: number; y: number; width: number; height: number }, pad = 24): void {
+export function zoomToBox(target: { id?: string; x: number; y: number; width: number; height: number }, pad = 24, inset: StageInset = NO_INSET): void {
   setFramedRegion(target.id ?? "");
   const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
   if (!size || !target.width || !target.height) return;
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(size.width / (target.width + pad * 2), size.height / (target.height + pad * 2))));
+  const open = size.height - inset.top - inset.bottom;
+  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(size.width / (target.width + pad * 2), open / (target.height + pad * 2))));
   const to = {
     k,
     x: size.width / 2 - k * (target.x + target.width / 2),
-    y: size.height / 2 - k * (target.y + target.height / 2),
+    y: inset.top + open / 2 - k * (target.y + target.height / 2),
   };
   const from = { ...view };
   cancelAnimationFrame(framing);
@@ -158,6 +159,37 @@ export function zoomToBox(target: { id?: string; x: number; y: number; width: nu
     else refreshKeystrokeStates();
   };
   framing = requestAnimationFrame(step);
+}
+
+/**
+ * A file's arrival (spw-talk.ts): when the reading it lands on is larger than
+ * the stage leaves open (on a phone a realistic first line runs under the
+ * title box and the strip), the camera steps back until all of it shows in the
+ * open band. Only ever outward, and never on a stage a hand has already moved.
+ * Returns whether it framed.
+ */
+export function frameIfOverflowing(target: { x: number; y: number; width: number; height: number }, pad = 24): boolean {
+  const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
+  if (!size || !target.width || !target.height || isStageMoved()) return false;
+  const inset = chromeInset(size);
+  const k = Math.min(size.width / (target.width + pad * 2), (size.height - inset.top - inset.bottom) / (target.height + pad * 2));
+  if (k >= view.k * 0.98) return false;
+  zoomToBox(target, pad, inset);
+  return true;
+}
+
+type StageInset = { top: number; bottom: number };
+const NO_INSET: StageInset = { top: 0, bottom: 0 };
+
+/** How far the title box and the held strip reach into the stage, counted only where one spans most of its width (a phone). */
+function chromeInset(stage: DOMRect): StageInset {
+  const spans = (box: DOMRect | undefined) => Boolean(box && box.width > stage.width * 0.5 && box.height > 0);
+  const title = document.querySelector<HTMLElement>("h1")?.getBoundingClientRect();
+  const strip = document.querySelector<HTMLElement>("#held-expressions:not([hidden])")?.getBoundingClientRect();
+  return {
+    top: spans(title) ? Math.max(0, title!.bottom - stage.top) : 0,
+    bottom: spans(strip) ? Math.max(0, stage.bottom - strip!.top) : 0,
+  };
 }
 
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
