@@ -4,6 +4,7 @@ import { framedRegionId } from "../../../modes/spw/tree-place";
 import { resetStageView } from "../../../simulation/pinch";
 import {setSelection} from "../../../simulation/selection";
 import {refreshKeystrokeStates} from "../../../ui/keystroke-states";
+import { giveWayTo } from "../../../ui/menu-give-way";
 
 /**
  * A batch of new nodes arrives selected, so the selection's verbs (larger,
@@ -17,4 +18,6 @@ export function moreNodes() {
   setSelection(nodes);
   refreshKeystrokeStates();
   if (nodes.length) sayNearHandle(`sown ${nodes.length} · ${sownAt()}`);
+  // The open menu steps aside if the batch landed under it (menu-give-way.ts).
+  giveWayTo(nodes.map(node => String(node.id)));
 }

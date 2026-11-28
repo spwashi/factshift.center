@@ -134,11 +134,15 @@ export function zoomToBox(target: { id?: string; x: number; y: number; width: nu
   if (!size || !target.width || !target.height) return;
   const open = size.height - inset.top - inset.bottom;
   const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(size.width / (target.width + pad * 2), open / (target.height + pad * 2))));
-  const to = {
+  easeView({
     k,
     x: size.width / 2 - k * (target.x + target.width / 2),
     y: inset.top + open / 2 - k * (target.y + target.height / 2),
-  };
+  });
+}
+
+/** Move the camera to a view, eased in a quarter second, or at once when motion is reduced. */
+function easeView(to: { k: number; x: number; y: number }): void {
   const from = { ...view };
   cancelAnimationFrame(framing);
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -161,20 +165,37 @@ export function zoomToBox(target: { id?: string; x: number; y: number; width: nu
   framing = requestAnimationFrame(step);
 }
 
+/** The view the reading's fit last set: while the camera still stands there, no hand has moved it, and the next held line may be fitted again. */
+let readingView: { k: number; x: number; y: number } | null = null;
+const atReadingView = (): boolean => Boolean(readingView && Math.abs(view.k - readingView.k) < 1e-3 && Math.abs(view.x - readingView.x) < 0.5 && Math.abs(view.y - readingView.y) < 0.5);
+
 /**
- * A file's arrival (spw-talk.ts): when the reading it lands on is larger than
- * the stage leaves open (on a phone a realistic first line runs under the
- * title box and the strip), the camera steps back until all of it shows in the
- * open band. Only ever outward, and never on a stage a hand has already moved.
- * Returns whether it framed.
+ * The held reading shows whole (spw-talk.ts, whenever a line is held: a file's
+ * arrival, a step along its lines). When it is larger than the stage leaves
+ * open (on a phone a realistic line runs under the title box and the strip),
+ * the camera steps back until all of it shows in the open band; when the next
+ * line fits at full size, the camera comes back to it. Never closer than full
+ * size, and never on a camera a hand has moved: that view is the hand's.
+ * Returns whether it moved the camera.
  */
 export function frameIfOverflowing(target: { x: number; y: number; width: number; height: number }, pad = 24): boolean {
   const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
-  if (!size || !target.width || !target.height || isStageMoved()) return false;
+  if (!size || !target.width || !target.height) return false;
+  if (isStageMoved() && !atReadingView()) return false;
   const inset = chromeInset(size);
-  const k = Math.min(size.width / (target.width + pad * 2), (size.height - inset.top - inset.bottom) / (target.height + pad * 2));
-  if (k >= view.k * 0.98) return false;
-  zoomToBox(target, pad, inset);
+  const open = size.height - inset.top - inset.bottom;
+  const k = Math.max(MIN_ZOOM, Math.min(1, size.width / (target.width + pad * 2), open / (target.height + pad * 2)));
+  if (k >= 0.98) {
+    if (!isStageMoved()) return false;
+    // It fits at full size again: back to the open stage.
+    readingView = { k: 1, x: 0, y: 0 };
+    setFramedRegion("");
+    easeView(readingView);
+    return true;
+  }
+  readingView = { k, x: size.width / 2 - k * (target.x + target.width / 2), y: inset.top + open / 2 - k * (target.y + target.height / 2) };
+  setFramedRegion("");
+  easeView(readingView);
   return true;
 }
 

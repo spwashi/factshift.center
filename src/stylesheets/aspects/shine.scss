@@ -40,6 +40,18 @@
   }
 }
 
+// A mark's seat beside its word wears the language's colour for that mark, so
+// ? reads apart from ! and ~ apart from @ at a glance, as they do on spw.quest
+// and spwashi.com. The host carries the colours (factshift.center's shell
+// resolves --spw-op-<type> from the site's dark material); without them a
+// seat keeps its colour index. The sigil-to-type table is the language's.
+$mark-types: ("~": potential, "?": wonder, "!": action, "*": value, ".": ground, "^": integration, "#": vibration, "@": perspective, "&": subject, "=": binding, "%": normalize, "$": substrate);
+@each $sigil, $type in $mark-types {
+  g.node-group:is([data-node-kind$="+ before"], [data-node-kind$="+ after"])[data-node-name="#{$sigil}"] > g.node-shape circle {
+    fill: var(--spw-op-#{$type}, var(--node-color-5));
+  }
+}
+
 @for $i from 0 through 15 {
   [data-actionindex=spwashi-action-#{$i}] {
     background: var(--accent-color-main);

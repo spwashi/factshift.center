@@ -42,7 +42,8 @@ import {
   suggestPastedSpwPath,
 } from "./spw-tree";
 
-type Row = { line: string; from: string };
+/** A kept line, where it came from, and the file it belongs to (its frame, else its source), so a step stays in one file. Rows kept before 2026-11-28 have no file and walk together. */
+type Row = { line: string; from: string; file?: string };
 
 const KEY = "factshift.talk";
 const LIMIT = 40;
@@ -122,11 +123,11 @@ export function topLevelExpressions(text: string): string[] {
   return out;
 }
 
-function add(line: string, from: string): void {
+function add(line: string, from: string, file?: string): void {
   const text = line.trim();
   if (!text) return;
-  if (rows[rows.length - 1]?.line === text) return;
-  rows = [...rows.filter(row => row.line !== text), { line: text, from }].slice(-LIMIT);
+  if (rows[rows.length - 1]?.line === text && rows[rows.length - 1]?.file === file) return;
+  rows = [...rows.filter(row => row.line !== text), { line: text, from, ...(file ? { file } : {}) }].slice(-LIMIT);
   keep();
 }
 
@@ -156,13 +157,19 @@ function hold(line: string): void {
   setHeldLine(line, { leaveFrame: true });
   holding = false;
   render();
+  // The held reading shows whole: a realistic line can read taller than the
+  // stage leaves open, so the camera fits it once it is laid out (pinch.ts),
+  // on arrival and on every step, unless a hand has moved the camera.
+  requestAnimationFrame(frameHeldReading);
 }
 
 /** Load a .spw text: every top-level expression becomes a row, and the first is held. */
 export function loadSpwText(text: string, from: string, opts: { ingest?: boolean } = {}): number {
   const expressions = topLevelExpressions(text);
   if (!expressions.length) return 0;
-  for (const expression of [...expressions].reverse()) add(expression, from);
+  // Each line keeps the file it came from, so ↑ ↓ walk this file and stop at its edges.
+  const file = frameOf(expressions) || from;
+  for (const expression of [...expressions].reverse()) add(expression, from, file);
   if (opts.ingest !== false) {
     const targetPath = from.startsWith('/') ? from : suggestPastedSpwPath(text);
     ingestSpwDocument(targetPath, text, from === 'pasted' ? 'pasted' : 'crawled');
@@ -180,9 +187,6 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
   hold(arrival.line);
   setTrailFile(frameOf(expressions), expressions);
   sayNearHandle(`held · ${arrival.why}`);
-  // The held reading shows whole: a realistic first line reads taller than a
-  // phone's stage, so the camera steps back once it is laid out (pinch.ts).
-  requestAnimationFrame(frameHeldReading);
   const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
   if (thread) thread.open = true;
   say(`${expressions.length} from ${from}`);
@@ -233,9 +237,24 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;",
 /** The thread in the order it is shown, newest first (a file loaded reads in its own order). */
 const shownRows = (): Row[] => [...rows].reverse();
 
+/** A file as the edge says it: its frame (#>name), or a path's last part; a paste has no name to say. */
+const fileName = (file?: string): string => {
+  if (!file || file === "pasted" || file === "typed") return "";
+  if (file.includes("/")) return ` of ${file.split("/").filter(Boolean).at(-1) ?? file}`;
+  return ` of ${/^#>/.test(file) ? file : `#>${file}`}`;
+};
+
+/** The file a step walks: the held line's, else the file loaded last. */
+const fileInHand = (): string | undefined => {
+  const held = getHeldLine();
+  const row = rows.find(each => each.line === held) ?? rows[rows.length - 1];
+  return row?.file;
+};
+
 /** The lines a step lands on: what a file says, not its frame, tags or pointers. A row held by hand stays in, so a reader on one is not lost. */
 const steppableRows = (): Row[] => {
-  const all = shownRows();
+  const file = fileInHand();
+  const all = shownRows().filter(row => row.file === file);
   const content = all.filter(row => !isPlacing(row.line));
   // A thread of only frames and pointers can still be walked.
   return content.length ? all.filter(row => !isPlacing(row.line) || row.line === getHeldLine()) : all;
@@ -268,7 +287,9 @@ export function stepThread(by: -1 | 1): boolean {
   const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : at + by;
   const row = order[next];
   if (!row) {
-    sayNearHandle(by < 0 ? "the first line" : "the last line");
+    // The edge of the file in hand: another file's lines are on the hash's ← →, not past this one's last.
+    const of = fileName(fileInHand());
+    sayNearHandle(by < 0 ? `the first line${of}` : `the last line${of}`);
     return false;
   }
   hold(row.line);
