@@ -40,8 +40,12 @@
       flex: 0 0 auto;
       min-width: 2.75rem;
     }
-    /* The key for the slot the caret stands in. */
-    &[data-at] { box-shadow: inset 0 2px 0 currentColor; }
+    /* The key for the slot the caret stands in: the walk's current place. */
+    &[data-at] {
+      color: var(--spw-ink);
+      background: color-mix(in oklab, currentColor 12%, transparent);
+      box-shadow: inset 0 2px 0 currentColor;
+    }
     &[data-empty=true] {
       font-weight: 500;
       opacity: .6;

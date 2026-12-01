@@ -1,17 +1,19 @@
 /* A snippet, once the hand has taken a region (line-edit.ts). */
-/* The edit bar (line-edit.ts): under the line while it is edited, one button
-   per act that applies to the selection now. The pairs wear their slots'
-   tones, so a wrap reads as the room it makes. */
+/* The selection's moves (line-edit.ts), under the line while it is edited.
+   Grow, move, and drop follow the caret. Wrap appears only while a selection
+   can take it, and says wrap, so it is not a second copy of the joints. */
 #spw-container .spw-edit {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .25rem .5rem;
+  justify-content: flex-start;
+  align-items: center;
+  gap: .25rem .4rem;
   padding: .3rem 0 0;
   &[hidden] { display: none; }
   .spw-edit-acts, .spw-edit-pairs { display: flex; flex-wrap: wrap; gap: .25rem; }
-  .spw-edit-pairs { flex-wrap: nowrap; margin-left: auto; }
+  /* Wraps stay with the selection's other moves. The joints keep the rooms. */
+  .spw-edit-pairs { flex-wrap: nowrap; }
   button {
     padding: .2rem .55rem;
     border-color: var(--spw-rule);

@@ -8,7 +8,7 @@ import { ensureSpwashiInterface } from "../../../spwashi/interface";
 import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
 import { openSiteOnTap, sayTapToOpen } from "../site-nodes";
 import { applyLineVerb, lineVerbsFor } from "../line-verbs";
-import { getDragMode } from "../drag-mode";
+import { getDragMode, linksNodesOnDrop } from "../drag-mode";
 import { offerTie } from "../link-confirm";
 import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
 import { getTapMode } from "../tap-mode";
@@ -219,6 +219,23 @@ function openNodeRing(node: FactshiftSimulationNode, at: { x: number; y: number 
 
 // Two taps on one node within this window rename it.
 const DOUBLE_TAP_MS = 320;
+// A drag is not a tap. The click that follows a move would select or deselect.
+let skipTap: FactshiftSimulationNode | null = null;
+
+/** A touch event: the drag came from a finger, not a mouse. */
+function fromFinger(event: Event | null | undefined): boolean {
+  if (!event) return false;
+  if ("pointerType" in event && (event as PointerEvent).pointerType === "touch") return true;
+  return "changedTouches" in event;
+}
+
+/** A finger builds a selection; a mouse tap takes the node alone unless Shift or Alt is held. */
+function addsToSelection(event: MouseEvent): boolean {
+  if (event.shiftKey || event.altKey || event.metaKey) return true;
+  if ((event as PointerEvent).pointerType === 'touch') return true;
+  const caps = (event as MouseEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } }).sourceCapabilities;
+  return Boolean(caps?.firesTouchEvents);
+}
 // Node objects are rebuilt on a reinit, so the two taps are matched by id.
 let lastTap: { id: unknown; time: number } = { id: null, time: 0 };
 
@@ -321,6 +338,12 @@ export function handleCircleInteraction(
     closeRuntimeCard();
     return;
   }
+  // The click a drag leaves behind is not a tap. Any later tap is.
+  if (skipTap) {
+    const dragged = skipTap;
+    skipTap = null;
+    if (dragged === node) return;
+  }
 
   // The second tap of a link in two taps.
   if ((!isKeyboardEvent(event) || event.key === ' ') && finishLink(node)) {
@@ -336,9 +359,10 @@ export function handleCircleInteraction(
 
   let intent = superpower.intent;
 
-  // With no tool in hand, a tap selects (or deselects) the node; tapping
-  // several builds a selection, and a tap on empty canvas clears it. A hold
-  // opens the node's verbs; a tool in hand makes the tap use it.
+  // With no tool in hand, a tap takes the node. A mouse tap takes it alone
+  // (Shift, Alt, or ⌘ adds it; a tap on the one already in hand lets it go).
+  // A finger adds, since it has no shift key, and a tap on empty canvas clears.
+  // A hold opens the node's verbs; a tool in hand makes the tap use it.
   if (!superpower.name && (!isKeyboardEvent(event) || event.key === ' ')) {
     // In names (tap-mode.ts), a tap opens the node's title at once.
     if (getTapMode() === 'names') {
@@ -373,7 +397,12 @@ export function handleCircleInteraction(
       enterNode(node);
       return;
     }
-    toggleNodeSelection(node);
+    const adding = isKeyboardEvent(event)
+      ? event.shiftKey || event.altKey || event.metaKey
+      : addsToSelection(event);
+    if (adding) toggleNodeSelection(node);
+    else if (isNodeSelected(node) && getSelectedNodes().length === 1) toggleNodeSelection(node);
+    else setSelection([node]);
     // A marked node does what its operator says (operator-tap.ts); a site's node says it opens.
     actOperatorOnce(node);
     sayTapToOpen(node);
@@ -517,6 +546,8 @@ export function createCircleDragBehavior() {
         if (!moved && Math.hypot(event.x - dragStart.x, event.y - dragStart.y) > NODE_SLOP) {
           moved = true;
           clearTimeout(holdTimer);
+          // The node in hand is the selection. One already chosen brings the rest.
+          if (!isNodeSelected(node)) setSelection([node]);
           reheatSimulationForInteraction();
           if (isHandLively()) showSpikes(true);
           dragGroup?.setAttribute('data-dragging', '');
@@ -533,11 +564,11 @@ export function createCircleDragBehavior() {
         node.ondrag?.(event, node);
 
         // Near another node: it is ringed, and letting go links to it. The
-        // catch is generous (the node's radius and 16px more, nearest first),
-        // since nodes drift under charge while one is dragged toward them;
-        // nodes moving with this one (its selection) are not targets.
-        // Dragging to move (drag-mode.ts) is physics only: no node is a target.
-        const point = getDragMode() === 'links' ? clientPoint(event.sourceEvent) : null;
+        // catch is the node's own body, plus a few pixels, nearest first.
+        // A wider catch turned a move into a link. Nodes moving with this
+        // one (its selection) are not targets. A finger, until someone
+        // chooses otherwise, arranges: joining two nodes is the two-tap.
+        const point = linksNodesOnDrop(fromFinger(event.sourceEvent)) ? clientPoint(event.sourceEvent) : null;
         let under: SVGGElement | null = null;
         if (point) {
           const carried = isNodeSelected(node);
@@ -555,7 +586,7 @@ export function createCircleDragBehavior() {
             const sibling = container && /^(.*):part\d+$/.exec(g.getAttribute('data-node-id') ?? '')?.[1] === container;
             if (sibling) continue;
             const gap = Math.hypot(point.x - (circle.left + circle.width / 2), point.y - (circle.top + circle.height / 2));
-            if (gap < circle.width / 2 + 16 && gap < nearest) {
+            if (gap < circle.width / 2 + 6 && gap < nearest) {
               nearest = gap;
               under = g;
             }
@@ -572,11 +603,14 @@ export function createCircleDragBehavior() {
             // The ring says what letting go will do: link, or unlink.
             const targetNode = getAllNodes().find(each => String(each.id) === linkGroup?.getAttribute('data-node-id'));
             const sources = isNodeSelected(node) ? getSelectedNodes() : [node];
-            const unlink = targetNode && sources.filter(source => source !== targetNode).every(source => linkBetween(source, targetNode));
+            const unlink = Boolean(targetNode && sources.filter(source => source !== targetNode).every(source => linkBetween(source, targetNode)));
             linkGroup.setAttribute('data-link-target', unlink ? 'unlink' : 'link');
             // A free node over a word of the line goes into its [mode] (free-drop.ts).
             const into = freeTargetKind(node, linkGroup);
             if (into) linkGroup.setAttribute('data-link-target', into);
+            const who = sources.length > 1 ? `${sources.length} nodes` : String(node.name ?? 'it');
+            const there = String(targetNode?.name ?? 'it');
+            sayNearHandle(into ? `let go to put ${who} into the line` : unlink ? `let go to unlink ${who} from ${there}` : `let go to link ${who} to ${there}`);
           }
         }
 
@@ -615,6 +649,11 @@ export function createCircleDragBehavior() {
       })
       .on('end', (_event: CircleDragEvent, node: FactshiftSimulationNode) => {
         clearTimeout(holdTimer);
+        if (moved) {
+          skipTap = node;
+          // The click follows this mouseup. If none does, the next tap still counts.
+          setTimeout(() => { if (skipTap === node) skipTap = null; }, 0);
+        }
         leanToward(null);
         hideTether();
         clearCarried();

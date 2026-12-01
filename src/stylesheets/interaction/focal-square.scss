@@ -123,10 +123,12 @@ body[data-handle] #focal-square {
   cursor: grabbing;
 }
 
-/* A node being dragged is ringed. */
+/* A node being dragged is ringed, and the hand reads as carrying it. */
+g.node-group > g.node-shape circle { cursor: grab; }
 g.node-group[data-dragging] circle {
   stroke: var(--accent-color-main);
   stroke-width: 3px;
+  cursor: grabbing;
 }
 
 /* The lens: the tool's gesture surface, a faint light square at the handle's

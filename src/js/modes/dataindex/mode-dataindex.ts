@@ -4,17 +4,17 @@ import {
   assignSpwashiCallbacks,
 } from "../../spwashi/callbacks";
 
+import { setDocumentMode } from "../../modes";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, setSelection } from "../../simulation/selection";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { recordActivation } from "../../ui/activation-trail";
+import { sayNearHandle } from "../../ui/handle-said";
 
-// The color tool as layers (the creator, 2026-11-07: reflect on its utility,
-// and on the visual meaning a color can carry). A color is a perspective: new
-// nodes take the chosen one. Each swatch says how many nodes on the canvas
-// carry it; a tap chooses it, and the panel stays open to say what that means;
-// the chosen color can be selected whole, soloed (the rest dim, a lens, not a
-// change), or painted onto the selection.
+// The color tool as perspectives (@). A color is a layer new nodes take.
+// A swatch stands taller as more nodes wear it; the law does not: nodes of one
+// color pull, and two colors push (relations.ts). Select and solo look.
+// Paint writes. A tap chooses the layer, and the panel stays open to say so.
 const colorOf = (node: { colorindex?: unknown }): number => {
   const value = node.colorindex;
   const parsed = typeof value === "number" ? value : Number.parseInt(String(value ?? "").split("-").reverse()[0] ?? "", 10);
@@ -38,14 +38,17 @@ function renderColors(): void {
     const count = nodes.filter(node => colorOf(node) === color).length;
     button.textContent = count ? String(count) : "";
     button.dataset.count = String(count);
+    button.style.setProperty("--count", String(count));
     button.setAttribute("aria-pressed", String(color === current));
-    button.setAttribute("aria-label", `Color ${color}: ${count} on the canvas`);
+    button.setAttribute("aria-label", `@${color}: ${count} here. Same color pulls.`);
   });
   const said = document.querySelector<HTMLElement>("[data-role=color-said]");
   const held = nodes.filter(node => colorOf(node) === current).length;
-  if (said) said.textContent = `new nodes: color ${current} · ${held} on the canvas${solo !== null ? " · solo" : ""}`;
+  if (said) said.textContent = `@${current} · ${held} here · new nodes${solo !== null ? " · solo" : ""} · same color pulls`;
   const soloButton = document.querySelector<HTMLButtonElement>("[data-color-act=solo]");
   soloButton?.setAttribute("aria-pressed", String(solo !== null));
+  const select = document.querySelector<HTMLButtonElement>("[data-color-act=select]");
+  if (select) select.disabled = held === 0;
   const paint = document.querySelector<HTMLButtonElement>("[data-color-act=paint]");
   if (paint) paint.disabled = getSelectedNodes().length === 0;
 }
@@ -55,30 +58,45 @@ function colorActs(container: HTMLElement): void {
   const row = container.appendChild(document.createElement("div"));
   row.className = "color-acts";
   row.innerHTML = `<output data-role="color-said" aria-live="polite"></output>
-    <button type="button" data-color-act="select" title="Select every node of this color">select</button>
-    <button type="button" data-color-act="solo" aria-pressed="false" title="Dim every other color (a lens; nothing changes)">solo</button>
-    <button type="button" data-color-act="paint" title="Give the selection this color">paint</button>`;
+    <span class="color-look" role="group" aria-label="Look, without recoloring">
+      <button type="button" data-color-act="select" title="Select every node of this color. Nothing is recolored.">select</button>
+      <button type="button" data-color-act="solo" aria-pressed="false" title="Dim every other color. A lens: nothing is rewritten.">solo</button>
+    </span>
+    <button type="button" data-color-act="paint" title="Write this color onto the selection. One color pulls; two colors push.">paint</button>`;
   row.addEventListener("click", (event) => {
     const act = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-color-act]")?.dataset.colorAct;
     const current = getDocumentDataIndex();
+    let said = "";
     if (act === "select") {
-      setSelection(getAllNodes().filter(node => colorOf(node) === current));
+      const nodes = getAllNodes().filter(node => colorOf(node) === current);
+      setSelection(nodes);
       // The selection shows at once, not at the next redraw.
       reinitSpwashi();
       requestAnimationFrame(applySolo);
+      said = `@${current} · ${nodes.length} selected`;
     }
     else if (act === "solo") {
       solo = solo === null ? current : null;
       applySolo();
+      said = solo !== null ? `@${current} · solo · the rest dim` : "solo off";
     } else if (act === "paint") {
-      for (const node of getSelectedNodes()) {
+      const painted = getSelectedNodes();
+      for (const node of painted) {
         node.colorindex = current;
         node.color = undefined;
       }
       reinitSpwashi();
       requestAnimationFrame(applySolo);
+      said = `painted @${current} · ${painted.length}`;
     }
     renderColors();
+    // On a finger the panel covers the stage, so a look or a write hands
+    // the canvas back. The sentence stays beside the handle. A pointer
+    // keeps the panel: the stage is still in view, and the next color is one tap.
+    if (said && window.matchMedia("(pointer: coarse)").matches) {
+      setDocumentMode(null, false);
+      sayNearHandle(said);
+    }
   });
 }
 

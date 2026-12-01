@@ -73,11 +73,12 @@
   --spw-line-font: 1.15rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  /* What the line meets, the status and the keys share run's rows, so no row stands empty. */
+  /* The line, then its joints (the walk), then a kept line to compare
+     with. The status and the keys share run's rows, so no row stands empty. */
   grid-template-areas:
     "field field"
-    "compare compare"
     "operators operators"
+    "compare compare"
     "prime prime"
     "selection selection"
     "reading run"

@@ -7,9 +7,8 @@
 //   earlier  a part trades places with the one before it (Alt+↑), later with
 //   later    the one after (Alt+↓); the selection goes with it
 //   drop     a part leaves its body with its seam; a room leaves the line
-//   { } …    wraps the selection in that pair; with nothing selected, opens
-//            one at the caret with the caret inside. Typing an opener over a
-//            selection wraps it too.
+//   wrap     wraps a selection in that pair. A caret opens a room on the
+//            joints instead. Typing an opener over a selection wraps it too.
 //   close    writes the closers the line still owes (Tab, only while a line
 //            owes some; otherwise Tab moves on as it always does)
 //
@@ -114,9 +113,11 @@ const ACTS: Act[] = [
   },
   ...PAIRS.map((pair): Act => ({
     id: `wrap-${pair.name}`,
-    label: () => `${pair.open} ${pair.close}`,
-    title: `Wrap the selection as ${pair.name}, or open an empty one at the caret (type ${pair.open} over a selection)`,
-    applies: () => true,
+    // A caret opens a room on the joints (prime, then act). Wrap is the
+    // selection's own move, and only while something is selected.
+    label: () => `wrap ${pair.open}${pair.close}`,
+    title: `Wrap the selection as ${pair.name} (type ${pair.open} over a selection)`,
+    applies: (_painted, field) => (field.selectionStart ?? 0) !== (field.selectionEnd ?? 0),
     run: (_painted, field) => wrap(field, pair.open, pair.close),
   })),
   {
