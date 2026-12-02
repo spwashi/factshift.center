@@ -11,7 +11,8 @@
 // Workbench relation: harmony. The slots are read by the workbench's slot
 // reader (line-slots.ts, seed's line/); the names are the workbench's: mode,
 // definition, concept, scene, and @ as perspective.
-import { applyPins } from "./identity-pins";
+import { applyPins, carryAcrossEdit, resonateNodes } from "./identity-pins";
+import { readLine } from "../../vendor/spw-reader/reader.min.js";
 import { treeRedrawn } from "./tree-place";
 import {
   getNodeCollection,
@@ -723,8 +724,8 @@ function extentOf(anatomy: Anatomy) {
  * word is the reading's word), and an edit reaches it there; the name stays
  * as written (line-slots.ts editLine).
  */
-function bindingAnatomy(form: Binding, box: Box, path: string, depth: number): Anatomy {
-  const inner = lineAnatomy(form.value, { ...box, y: box.y + BIND_ROOM, h: Math.max(0, box.h - BIND_ROOM) }, path, depth);
+function bindingAnatomy(form: Binding, box: Box, path: string, depth: number, offset = 0): Anatomy {
+  const inner = lineAnatomy(form.value, { ...box, y: box.y + BIND_ROOM, h: Math.max(0, box.h - BIND_ROOM) }, path, depth, offset + form.head.length);
   const drawn = extentOf(inner);
   const title = `${form.marks}${form.name} ${form.op}`;
   const left = Math.max(box.x, drawn.left - OUTLINE_PAD);
@@ -753,7 +754,7 @@ function bindingAnatomy(form: Binding, box: Box, path: string, depth: number): A
  * a drop among them is physics only, and an edit to one is made as text
  * (line-slots.ts).
  */
-function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy {
+function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth: number, offset = 0): Anatomy {
   const plan = listPlan(form, box.w, depth, path);
   const kind = (role: string) => `${ANATOMY_KIND} + ${role}`;
   const nodes: FactshiftSimulationNode[] = [];
@@ -761,6 +762,17 @@ function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy
   const regions: FactshiftRegion[] = [];
   const crawl = form.kind === "path" && form.join === ".";
   const title = form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : crawl ? ". crawl" : "~> path";
+  const itemSpans: Array<{ start: number; end: number }> = [];
+  let cursor = form.kind === "set" ? Math.max(0, rawLine.indexOf("[") + 1) : 0;
+  for (const item of form.items) {
+    const start = rawLine.indexOf(item, cursor);
+    if (start >= 0) {
+      itemSpans.push({ start: offset + start, end: offset + start + item.length });
+      cursor = start + item.length;
+    } else {
+      itemSpans.push({ start: offset, end: offset + item.length });
+    }
+  }
   const region: FactshiftRegion = {
     ...place(box, "definition", `${path}:items`, "", { x: PLACES.definition.x, w: PLACES.definition.w, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) }),
     title,
@@ -774,11 +786,11 @@ function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy
     const look = plan.body.looks[seat.index];
     const id = `${path}:item${seat.index}`;
     const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
-    nodes.push({ id, identity: id, name: item, caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -60, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+    nodes.push({ id, identity: id, name: item, caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -60, colorindex: 6, x: at.x, y: at.y, span: itemSpans[seat.index], anchor: { ...at, strength: SEAT_HOLD } });
     ids[seat.index] = id;
   }
   for (const block of plan.body.blocks) {
-    const inner = lineAnatomy(form.items[block.index], { x: region.x + block.x, y: region.y + lower + squeeze.y(block.y), w: block.w, h: block.h * squeeze.factor }, `${path}:item${block.index}`, depth + 1);
+    const inner = lineAnatomy(form.items[block.index], { x: region.x + block.x, y: region.y + lower + squeeze.y(block.y), w: block.w, h: block.h * squeeze.factor }, `${path}:item${block.index}`, depth + 1, itemSpans[block.index]?.start ?? offset);
     nodes.push(...inner.nodes);
     links.push(...inner.links);
     regions.push(...inner.regions);
@@ -800,14 +812,16 @@ function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy
  * unquoted and wrapped. It is the reading's word, so it sits where a word
  * would, and a rename rewrites it whole.
  */
-function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: number): Anatomy {
+function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: number, offset = 0): Anatomy {
   const plan = valuePlan(text, form, depth);
   const id = `${path}:word`;
+  const trimmed = text.trim();
+  const start = offset + Math.max(0, text.indexOf(trimmed));
   const heart = { x: box.x + box.w / 2, y: box.y + plan.wordY };
   const node: FactshiftSimulationNode = {
     id,
     identity: id,
-    name: text.trim(),
+    name: trimmed,
     caption: captionOf(text, form),
     form: form.kind,
     wrap: VALUE_WRAP,
@@ -817,6 +831,7 @@ function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: n
     colorindex: form.kind === "reference" ? 8 : 4,
     x: heart.x,
     y: heart.y,
+    span: { start, end: start + trimmed.length },
     ...(depth ? { anchor: { ...heart, strength: SEAT_HOLD } } : { fx: heart.x, fy: heart.y }),
     text: { fontSize: plan.size },
   };
@@ -824,21 +839,21 @@ function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: n
 }
 
 /** One line's anatomy inside `box`, from its top; the outermost word is pinned at its heart. */
-export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0): Anatomy {
+export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0, offset = 0): Anatomy {
   // The outermost call decides whether the line says less of each sentence.
   if (!depth && !terse && planOf(line, box.w, depth, path).written > box.h) {
     terse = true;
     try {
-      return lineAnatomy(line, box, path, depth);
+      return lineAnatomy(line, box, path, depth, offset);
     } finally {
       terse = false;
     }
   }
   // A statement that is not a line has its own handler (line-forms.ts).
   const form = formOf(line);
-  if (form.kind === "binding") return bindingAnatomy(form, box, path, depth);
-  if (form.kind === "set" || form.kind === "path") return listAnatomy(form, box, path, depth);
-  if (isValueForm(form)) return valueAnatomy(line, form, box, path, depth);
+  if (form.kind === "binding") return bindingAnatomy(form, box, path, depth, offset);
+  if (form.kind === "set" || form.kind === "path") return listAnatomy(form, line, box, path, depth, offset);
+  if (isValueForm(form)) return valueAnatomy(line, form, box, path, depth, offset);
   const compound = compoundOf(line);
   if (compound) {
     const gap = box.w * JOIN_GAP;
@@ -848,8 +863,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const plans = [planOf(compound.left, half, depth, `${path}:a`), planOf(compound.right, half, depth, `${path}:b`)];
     const level = Math.max(...plans.map(plan => plan.wordY));
     const lowered = (index: number) => ({ y: box.y + level - plans[index].wordY, h: box.h - (level - plans[index].wordY) });
-    const left = lineAnatomy(compound.left, { ...box, ...lowered(0), w: half }, `${path}:a`, depth);
-    const right = lineAnatomy(compound.right, { ...box, ...lowered(1), x: box.x + half + gap, w: half }, `${path}:b`, depth);
+    const left = lineAnatomy(compound.left, { ...box, ...lowered(0), w: half }, `${path}:a`, depth, offset + compound.leftStart);
+    const right = lineAnatomy(compound.right, { ...box, ...lowered(1), x: box.x + half + gap, w: half }, `${path}:b`, depth, offset + compound.rightStart);
     return {
       nodes: [...left.nodes, ...right.nodes],
       links: [
@@ -864,6 +879,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     };
   }
 
+  const trimmed = line.trim();
+  const base = offset + Math.max(0, line.indexOf(trimmed));
+  const rawReading = readLine(trimmed);
+  const spanAt = (range?: { start: number; end: number }) =>
+    range ? { start: base + range.start, end: base + range.end } : undefined;
   const slots = readLineSlots(line);
   const kind = (role: string) => `${ANATOMY_KIND} + ${role}`;
   const wordId = `${path}:word`;
@@ -913,6 +933,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     frame: modeAtom ? undefined : slots.mode,
     x: heart.x,
     y: heart.y,
+    span: spanAt(rawReading.word),
     ...(depth ? { anchor: { ...heart, strength: SEAT_HOLD } } : { fx: heart.x, fy: heart.y }),
     text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE },
   }];
@@ -966,7 +987,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const size = depth ? NESTED_WORD_TITLE : PART_TITLE;
     const r = Math.max(12, (slots.mode.length * size * CHAR) / 2 + 6);
     const at = { x: heart.x + reach.r + r + 26, y: heart.y - reach.r * 0.45 };
-    nodes.push({ id, identity: id, name: slots.mode, form: "mode", kind: kind("mode"), r, charge: -60, colorindex: RELATION_COLORINDEX.modes, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD }, text: { fontSize: size, fy: onCenter(r, size) } });
+    nodes.push({ id, identity: id, name: slots.mode, form: "mode", kind: kind("mode"), r, charge: -60, colorindex: RELATION_COLORINDEX.modes, x: at.x, y: at.y, span: spanAt(rawReading.slots.mode), anchor: { ...at, strength: SEAT_HOLD }, text: { fontSize: size, fy: onCenter(r, size) } });
     hold(id, "modes", RELATIONS.modes.strength, RELATION_COLORINDEX.modes);
     const pair = bracePair(["[", "]"], [`${path}:mode-open`, `${path}:mode-close`], [{ x: at.x - r - 12, y: at.y }, { x: at.x + r + 12, y: at.y }], 1, depth, kind);
     nodes.push(...pair.nodes);
@@ -1020,18 +1041,19 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
       // A part that is text (a field, a sentence, an entry) is a lighter dot under its words.
       const said = look.form ? { form: look.form, caption: look.caption } : {};
-      nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+      nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: 6, x: at.x, y: at.y, span: spanAt(rawReading.parts[seat.index]), anchor: { ...at, strength: SEAT_HOLD } });
       members.push(id);
       childIds[seat.index] = id;
     }
     // Each nested expression is laid out in its own box, the same way.
     for (const block of body.blocks) {
+      const partSpan = spanAt(rawReading.parts[block.index]);
       const inner = lineAnatomy(parts[block.index], {
         x: region.x + block.x,
         y: region.y + lower + squeeze.y(block.y),
         w: block.w,
         h: block.h * squeeze.factor,
-      }, `${path}:part${block.index}`, depth + 1);
+      }, `${path}:part${block.index}`, depth + 1, partSpan?.start ?? base);
       nodes.push(...inner.nodes);
       links.push(...inner.links);
       regions.push(...inner.regions);
@@ -1087,7 +1109,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     regions.push(region);
     const id = `${path}:concept`;
     const at = slotSeat(region);
-    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: { ...at, strength: SEAT_HOLD } });
     // Tied once the rest of the reading is laid out (below).
   }
   // The word as drawn: its circle, its frame and the frame's label, and its
@@ -1098,7 +1120,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     regions.push(region);
     const id = `${path}:scene`;
     const at = slotSeat(region);
-    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: SCENE_R, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
+    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: SCENE_R, charge: -60, colorindex: 7, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: { ...at, strength: SEAT_HOLD } });
     // A ( ) applies to the word with its body, not to the word alone
     // (creator, 2026-10-30): it is tied to an outline of the two, and what
     // it is (a scope, an argument) is left to the line.
@@ -1189,28 +1211,14 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
   return { nodes, links, regions, root: wordId };
 }
 
-/** Words that recur in one concept echo each other: a faint link, and one colour. */
+/** Words and referents that recur in one concept echo each other across marks and walls. */
 export function resonate(nodes: FactshiftSimulationNode[]): FactshiftSimulationLink[] {
-  const byName = new Map<string, FactshiftSimulationNode[]>();
-  for (const node of nodes) {
-    const name = String(node.name ?? "").toLowerCase();
-    if (!/^[\w-]+$/.test(name)) continue;
-    if (!byName.has(name)) byName.set(name, []);
-    byName.get(name)!.push(node);
-  }
-  const links: FactshiftSimulationLink[] = [];
-  for (const echoes of byName.values()) {
-    if (echoes.length < 2) continue;
-    echoes.forEach((node, index) => {
-      node.colorindex = 9;
-      node.kind = `${node.kind} + resonant`;
-      if (index) links.push({ source: echoes[index - 1].id!, target: node.id!, strength: 0.03, colorindex: 9, kind: `${ANATOMY_KIND} + resonance` });
-    });
-  }
-  return links;
+  return resonateNodes(nodes, ANATOMY_KIND);
 }
 
 const isAnatomy = (kind: unknown): boolean => String(kind ?? "").split(" + ").includes(ANATOMY_KIND);
+
+let previousProjectedLine = "";
 
 // A line takes a column of the canvas, not all of it, so more than one
 // concept fits beside it; on a phone the column is the canvas's width. It is
@@ -1228,31 +1236,11 @@ export function projectLineAnatomy(line: string): number {
   const top = height * 0.08;
   const anatomy = lineAnatomy(line, { x: (width - w) / 2, y: top, w, h: height - top - LINE_FOOT });
   const echoes = resonate(anatomy.nodes);
-  // A node that is still there after an edit keeps where it was. It is
-  // matched by its role and name: part ids are positions (part0, part1), and
-  // an edit that moves a part shifts them, so an id would hand one word
-  // another's place.
-  const placeOf = (node: FactshiftSimulationNode) => `${String(node.kind ?? "").replace(/ \+ resonant$/, "")}|${node.name ?? ""}`;
-  const previous = new Map(getNodeCollection().filter(node => isAnatomy(node.kind)).map(node => [placeOf(node), node]));
-  const retainedNodes = getNodeCollection().filter(node => !isAnatomy(node.kind));
-  for (const node of anatomy.nodes) {
-    const before = previous.get(placeOf(node));
-    if (before && node.fx == null && typeof before.x === "number") {
-      node.x = before.x;
-      node.y = before.y;
-    }
-    // A node a hand placed stays placed.
-    if (before?.placed && before.fx != null && before.fy != null) {
-      node.placed = true;
-      node.fx = before.fx;
-      node.fy = before.fy;
-    }
-    // A node a hand resized (a pinch, the ring, a reflex) keeps its size.
-    if (before && typeof before.r === "number" && before.r !== node.r) {
-      node.r = before.r;
-      node.mass = undefined;
-    }
-  }
+  const existing = getNodeCollection();
+  const previousAnatomy = existing.filter(node => isAnatomy(node.kind));
+  const retainedNodes = existing.filter(node => !isAnatomy(node.kind));
+  carryAcrossEdit(previousAnatomy, anatomy.nodes, previousProjectedLine, line);
+  previousProjectedLine = line;
   // A pinned word holds its place in any line that says it; a line that does not gets a faint mark there (identity-pins.ts).
   anatomy.nodes.push(...applyPins(anatomy.nodes, width, height, ANATOMY_KIND, line));
   const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));

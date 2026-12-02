@@ -148,15 +148,23 @@ export { readNumberForm as lineNumberForm, outline as lineOutline, roles as line
  * joins when it is spaced alike on both sides (a@b, a @ b); one that touches
  * a single side stays with its word (a handle, @name; door~).
  */
-export function compoundOf(line: string): { left: string; mark: string; bond: string; right: string; spaced: boolean } | null {
-  const { compound, source } = readLine(line.trim());
+export function compoundOf(line: string): { left: string; mark: string; bond: string; right: string; spaced: boolean; leftStart: number; rightStart: number } | null {
+  const trimmed = line.trim();
+  const pad = Math.max(0, line.indexOf(trimmed));
+  const { compound, source } = readLine(trimmed);
   if (!compound) return null;
+  const rawLeft = source.slice(compound.left.start, compound.left.end);
+  const rawRight = source.slice(compound.right.start, compound.right.end);
+  const left = rawLeft.trim();
+  const right = rawRight.trim();
   return {
-    left: source.slice(compound.left.start, compound.left.end).trim(),
+    left,
     mark: compound.mark,
     bond: compound.bond,
-    right: source.slice(compound.right.start, compound.right.end).trim(),
+    right,
     spaced: compound.spaced,
+    leftStart: pad + compound.left.start + Math.max(0, rawLeft.indexOf(left)),
+    rightStart: pad + compound.right.start + Math.max(0, rawRight.indexOf(right)),
   };
 }
 
