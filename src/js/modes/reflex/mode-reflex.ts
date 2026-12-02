@@ -3,6 +3,7 @@ import { cycleTieMode, getTieMode } from "../../simulation/nodes/link-confirm";
 import { getTapMode, toggleTapMode } from "../../simulation/nodes/tap-mode";
 import { sayNearHandle } from "../../ui/handle-said";
 import { setLastTool } from "../../ui/focal-actions";
+import { setDocumentMode } from "../index";
 import { getSpwashiSimulation } from "../../spwashi/simulation-state";
 import { stageOrigin } from "../../../ts/simulation/forces";
 import {
@@ -700,8 +701,8 @@ export function initializeReflexMode(): void {
             if (now === 'on' || now === 'off') button.setAttribute('aria-pressed', String(now === 'on'));
           });
         }
-        // Keep the field in view while its value and receipt answer the press;
-        // the next reflex can continue the same line of thought.
+        // A press acts and the panel closes. What changed is said beside the
+        // handle, and at the panel's foot for when it opens again.
         button.onclick = () => {
           // The value that answers: the button's own (box on, decay 0.3),
           // else its card's (charge, size).
@@ -713,6 +714,10 @@ export function initializeReflexMode(): void {
           const after = read?.() ?? '';
           said.textContent = before !== after && (before || after) ? `${named} ${before} → ${after}` : `${title}: ${label}`;
           setLastTool('reflex');
+          if (document.body.dataset.mode === 'reflex') {
+            setDocumentMode(null);
+            document.querySelector<HTMLButtonElement>('#mode-selector--reflex')?.focus({ preventScroll: true });
+          }
           sayNearHandle(said.textContent);
         };
         button.dataset.actionindex = getActionIndexForNumber(i);
