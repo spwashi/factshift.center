@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formOf, isContour } from '../src/js/modes/spw/line-forms.ts';
+import { captionOf, formOf, isBlockForm, isContour } from '../src/js/modes/spw/line-forms.ts';
 
 test('plain words read as prose, punctuation and all', () => {
   assert.equal(formOf('hello there').kind, 'prose');
@@ -18,4 +18,49 @@ test('the words after an operation are its contour', () => {
   assert.ok(isContour("the bed's edge, mostly."));
   assert.ok(!isContour('{more}'));
   assert.ok(!isContour('~drift'));
+});
+
+test('top-level ~> paths admit container-bearing steps while keeping inner ~> in the line', () => {
+  assert.deepEqual(formOf('[ket] ~> [bra]'), {
+    kind: 'path',
+    items: ['[ket]', '[bra]'],
+    join: '~>',
+  });
+  assert.deepEqual(formOf('{prepare} ~> {evolve[t]} ~> {measure}'), {
+    kind: 'path',
+    items: ['{prepare}', '{evolve[t]}', '{measure}'],
+    join: '~>',
+  });
+  assert.equal(captionOf('', formOf('[ket] ~> [bra]')), '[ket] ~> [bra]');
+  assert.equal(formOf('catalyze{ a ~> b }').kind, 'line');
+});
+
+test('tight container crawls split on top-level dots without touching qualified names or charges', () => {
+  const crawl = formOf('{prepare}.{evolve[t]}.{measure}');
+  assert.deepEqual(crawl, {
+    kind: 'path',
+    items: ['{prepare}', '{evolve[t]}', '{measure}'],
+    join: '.',
+  });
+  assert.equal(captionOf('', crawl), '{prepare}.{evolve[t]}.{measure}');
+  assert.deepEqual(formOf('(manifold){ ~chart_u; ~chart_v }.<atlas>'), {
+    kind: 'path',
+    items: ['(manifold){ ~chart_u; ~chart_v }', '<atlas>'],
+    join: '.',
+  });
+  assert.equal(formOf('spw.quest{guide}').kind, 'line');
+  assert.equal(formOf('boon.bone {flux, circulation}<conservation>').kind, 'line');
+  assert.notEqual(formOf('He left (early). She stayed (late)').kind, 'path');
+});
+
+test('outer ~ compounds keep precedence over ~> paths and . crawls on their sides', () => {
+  assert.equal(formOf('{prepare} ~> {measure} ~ <outcome>').kind, 'line');
+  assert.equal(formOf('a ~ [ket] ~> [bra]').kind, 'line');
+});
+
+test('isBlockForm recognizes scene-led expressions alongside other containers', () => {
+  assert.equal(isBlockForm('(chart)patch'), true);
+  assert.equal(isBlockForm('(rehearsal)'), true);
+  assert.equal(isBlockForm('{prepare}.{measure}'), true);
+  assert.equal(isBlockForm('plain'), false);
 });

@@ -606,7 +606,8 @@ function valuePlan(text: string, form: Form, depth: number): LinePlan & { r: num
 /** A set's or a path's region of items, laid out as a body's parts are; its first row is level with a row's plain parts. */
 function listPlan(form: List, width: number, depth: number, path: string): LinePlan & { body: BodyPlan } {
   const kept = keptRegion(`${path}:items`);
-  const body = bodyPlan(form.items, form.kind === "set" ? "," : "~>", kept?.width ?? width * PLACES.definition.w, depth, path);
+  const sep = form.kind === "set" ? "," : (form.join ?? "~>");
+  const body = bodyPlan(form.items, sep, kept?.width ?? width * PLACES.definition.w, depth, path);
   const height = kept?.height ?? body.h;
   return { wordY: TITLE_ROOM + PART_R, height, written: height, body };
 }
@@ -758,7 +759,8 @@ function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy
   const nodes: FactshiftSimulationNode[] = [];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
-  const title = form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : "~> path";
+  const crawl = form.kind === "path" && form.join === ".";
+  const title = form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : crawl ? ". crawl" : "~> path";
   const region: FactshiftRegion = {
     ...place(box, "definition", `${path}:items`, "", { x: PLACES.definition.x, w: PLACES.definition.w, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) }),
     title,
@@ -782,10 +784,11 @@ function listAnatomy(form: List, box: Box, path: string, depth: number): Anatomy
     regions.push(...inner.regions);
     ids[block.index] = inner.root;
   }
-  // A path's items relay forward, distinct from a semicolon sequence.
+  // A path's items relay forward (~>), and a crawl's chain tightly (.), distinct from a semicolon sequence.
   if (form.kind === "path") {
+    const rel = crawl ? "accesses" : "relays";
     ids.forEach((id, index) => {
-      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: 0.04, colorindex: RELATION_COLORINDEX.relays, kind: kind("relays") });
+      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: RELATIONS[rel].strength, colorindex: RELATION_COLORINDEX[rel], kind: kind(rel) });
     });
   }
   return { nodes, links, regions, root: ids[0] ?? `${path}:item0` };

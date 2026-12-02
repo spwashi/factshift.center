@@ -19,6 +19,7 @@
 //
 // Workbench relation: harmony. The forms are the workbench's file dialect,
 // read at the canvas's grain: enough to draw a statement, never a second parser.
+import { readLine } from "../../vendor/spw-reader/reader.min.js";
 
 export type Form =
   | { kind: "line" }
@@ -26,7 +27,7 @@ export type Form =
   | { kind: "prose"; text: string; quoted: boolean }
   | { kind: "scalar"; text: string }
   | { kind: "set"; marks: string; items: string[]; register: string }
-  | { kind: "path"; items: string[] }
+  | { kind: "path"; items: string[]; join?: "~>" | "." }
   | { kind: "entry"; stamp: string; verb: string; text: string }
   | { kind: "reference"; mark: string; target: string }
   | { kind: "header"; name: string }
@@ -66,6 +67,30 @@ export function splitTop(text: string, sep = ","): string[] {
       items.push(text.slice(start, at));
       start = at + sep.length;
       at += sep.length - 1;
+    }
+  }
+  items.push(text.slice(start));
+  return items.map(item => item.trim()).filter(Boolean);
+}
+
+/** Stages joined by a tight top-level dot ({a}.{b}, (m){u}.<atlas>), never across whitespace. */
+function splitTightDot(text: string): string[] {
+  const items: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    if (quote) {
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "`" || char === '"') quote = char;
+    else if ("{[(<".includes(char)) depth++;
+    else if ("}])>".includes(char)) depth = Math.max(0, depth - 1);
+    else if (!depth && char === "." && at > 0 && at + 1 < text.length && !/\s/.test(text[at - 1]) && !/\s/.test(text[at + 1])) {
+      items.push(text.slice(start, at));
+      start = at + 1;
     }
   }
   items.push(text.slice(start));
@@ -112,9 +137,17 @@ export function formOf(raw: string): Form {
     // One item and no register is a mark with a mode (#[episode], ?["…"]): a line.
     if (items.length > 1 || set[3]) return { kind: "set", marks: set[1], items, register: set[3] ?? "" };
   }
-  if (text.includes("~>") && !/^[^{[(<]*[{[(<]/.test(text.split("~>")[0])) {
-    const items = splitTop(text, "~>");
-    if (items.length > 1) return { kind: "path", items };
+  if ((text.includes("~>") || text.includes(".")) && !readLine(text).compound) {
+    if (text.includes("~>")) {
+      const items = splitTop(text, "~>");
+      if (items.length > 1) return { kind: "path", items, join: "~>" };
+    }
+    if (text.includes(".")) {
+      const items = splitTightDot(text);
+      if (items.length > 1 && items.every(item => /[{[(<]/.test(item))) {
+        return { kind: "path", items, join: "." };
+      }
+    }
   }
   if (isPhrase(text)) return { kind: "prose", text, quoted: false };
   return { kind: "line" };
@@ -128,7 +161,7 @@ export function isBlockForm(text: string): boolean {
   const form = formOf(text);
   if (form.kind === "binding") return isBlockForm(form.value);
   if (form.kind === "set" || form.kind === "path") return true;
-  return form.kind === "line" && /[[{<]/.test(text);
+  return form.kind === "line" && /[[{(<]/.test(text);
 }
 
 const unquote = (text: string): string => (QUOTED.test(text.trim()) ? text.trim().slice(1, -1) : text.trim());
@@ -153,7 +186,7 @@ export function captionOf(text: string, form: Form = formOf(text)): string {
     case "entry": return `${form.stamp}\n${form.verb ? `${form.verb} — ` : ""}${form.text}`;
     case "reference": return `${form.mark}${shortTarget(form.target)}`;
     case "set": return `${form.marks}[${form.items.map(unquote).join(", ")}]`;
-    case "path": return form.items.join(" ~> ");
+    case "path": return form.items.join(form.join === "." ? "." : " ~> ");
     case "header": return `#>${form.name}`;
     case "tags": return form.tags.join(" ");
     default: return text.trim();

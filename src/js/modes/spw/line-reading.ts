@@ -7,6 +7,7 @@
 import { initEndingComparison } from "./ending-comparison";
 import { compoundOf, partsOf, readLineSlots } from "./line-anatomy";
 import { showSpwPrint } from "./line-format";
+import { formOf as statementForm } from "./line-forms";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 
 const READ_DELAY_MS = 150;
@@ -21,14 +22,18 @@ function lineAtCaret(field: Field): string {
   return text.slice(start, end === -1 ? undefined : end).trim();
 }
 
-/** Whether any slot reads the expression. */
+/** Whether any slot or top-level form reads the expression. */
 function isRead(expression: string): boolean {
+  const form = statementForm(expression);
+  if (form.kind === "path" || form.kind === "set") return true;
   const slots = readLineSlots(expression);
   return Boolean(slots.word || slots.mode || slots.body || slots.scene || slots.concept);
 }
 
 /** The bare words a line names, for matching against what the canvas holds. */
 function wordsOf(expression: string): string[] {
+  const form = statementForm(expression);
+  if (form.kind === "path" || form.kind === "set") return form.items.flatMap(wordsOf);
   const slots = readLineSlots(expression);
   return [slots.word, slots.mode, slots.scene, slots.concept, ...(slots.body ? partsOf(slots.body) : [])]
     .map(word => word.trim())

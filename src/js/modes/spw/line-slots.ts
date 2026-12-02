@@ -225,7 +225,7 @@ function editItems(line: string, form: Extract<Form, { kind: "set" | "path" }>, 
     const span = spans[changed[0]];
     return line.slice(0, span.start) + kept[changed[0]] + line.slice(span.end);
   }
-  if (form.kind === "path") return kept.join(" ~> ");
+  if (form.kind === "path") return kept.join(form.join === "." ? "." : " ~> ");
   return `${form.marks}[${kept.join(", ")}]${form.register ? `[${form.register}]` : ""}`;
 }
 
