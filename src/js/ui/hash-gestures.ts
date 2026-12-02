@@ -90,6 +90,48 @@ export function initHashGestures(): void {
     rememberLine(line);
   });
 
+  const drawer = document.querySelector<HTMLDetailsElement>('[data-role=saved-frames]');
+  const scrub = drawer?.querySelector<HTMLInputElement>('[data-role=frame-scrub]');
+  const choice = drawer?.querySelector<HTMLOutputElement>('[data-role=frame-choice]');
+  const restore = drawer?.querySelector<HTMLButtonElement>('[data-action=restore-frame]');
+  let frames: string[] = [];
+  let picked = '';
+  const showChoice = () => {
+    if (!scrub || !choice || !restore) return;
+    picked = frames[Number(scrub.value) - 1] ?? '';
+    const label = picked.startsWith('kept ') && Number.isFinite(Date.parse(picked.slice(5)))
+      ? new Date(picked.slice(5)).toLocaleString() : picked;
+    choice.textContent = picked ? `Frame ${scrub.value} of ${frames.length} · ${label}` : 'No frames kept yet';
+    scrub.setAttribute('aria-valuetext', choice.textContent);
+    restore.disabled = !picked;
+  };
+  const refreshFrames = (preferred = picked) => {
+    if (!scrub) return;
+    frames = listFrames();
+    scrub.max = String(Math.max(1, frames.length));
+    const index = frames.indexOf(preferred);
+    scrub.value = String(index < 0 ? scrub.max : index + 1);
+    scrub.disabled = frames.length < 2;
+    showChoice();
+  };
+  const keepFrame = () => {
+    const name = `kept ${new Date().toISOString()}`;
+    saveFrame(name);
+    say(`Frame kept under ${hashText()}`, 'hash-keep');
+  };
+  window.addEventListener('factshift-frame-saved', event => {
+    picked = (event as CustomEvent<string>).detail;
+    if (drawer?.open) refreshFrames(picked);
+  });
+  drawer?.addEventListener('toggle', () => { if (drawer.open) refreshFrames(); });
+  onHeldLine(() => { if (drawer?.open) refreshFrames(); });
+  scrub?.addEventListener('input', showChoice);
+  drawer?.querySelector('[data-action=keep-frame]')?.addEventListener('click', keepFrame);
+  restore?.addEventListener('click', () => {
+    if (picked && loadFrame(picked)) say(`Restored frame ${scrub?.value} of ${frames.length}`);
+    else refreshFrames();
+  });
+
   const map: GestureMap = {
     surface: 'hash',
     tap: () => 'its page',
@@ -102,11 +144,7 @@ export function initHashGestures(): void {
       },
       down: {
         name: () => 'keep frame',
-        act: () => {
-          saveFrame(`kept ${new Date().toISOString()}`);
-          const count = listFrames().length;
-          say(`kept · ${count} frame${count === 1 ? '' : 's'} under ${hashText()}`, 'hash-keep');
-        },
+        act: keepFrame,
       },
     },
   };

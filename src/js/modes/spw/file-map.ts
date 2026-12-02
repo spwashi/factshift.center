@@ -4,7 +4,7 @@
 // tap on a line goes in: its anatomy is held, slots and parts and all. The
 // thread's map button comes back out and steps through the features, then
 // off (TOOLS.md, what d3 offers here).
-import { framedRegionId } from "./tree-place";
+import { enclosingBody, framedRegionId } from "./tree-place";
 import { group } from "d3";
 import { readLineSlots } from "./line-slots";
 import { FORM_NAMES, captionOf, formOf } from "./line-forms";
@@ -234,8 +234,12 @@ export function initFileMap(): void {
     if (region && frameable) {
       event.stopImmediatePropagation();
       // A tap on the framed region again comes back out, however it came to be framed.
-      if (framedRegionId() === region.id) resetStageView();
-      else zoomToBox(region);
+      if (framedRegionId() === region.id) {
+        const regions = ensureSpwashiInterface().regions ?? [];
+        const parent = region.fold && enclosingBody(region, new Map(regions.map(each => [each.id, each])));
+        if (parent) zoomToBox(parent);
+        else resetStageView();
+      } else zoomToBox(region);
       return;
     }
     const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"], g.node-group[data-node-id^="world:"]');

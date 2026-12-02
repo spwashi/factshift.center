@@ -204,7 +204,7 @@ export function initializeDirectMode(): void {
       }
       pushNode(...missing);
       reinitSpwashi();
-      sayInNodePanel(`loaded ${missing.length}`);
+      sayInNodePanel(`Added ${missing.length} missing saved ${missing.length === 1 ? "node" : "nodes"}`);
     },
   )) {
     return;
@@ -238,7 +238,8 @@ export function initializeDirectMode(): void {
       );
       markSaved();
       // On a page entered from a node, the line is written into its parent too.
-      sayInNodePanel(saveIntoFrame() ? `↑ ${frameParentName()}` : `* ${nodes.length}`);
+      const saved = `Saved ${nodes.length} ${nodes.length === 1 ? "node" : "nodes"} in this browser`;
+      sayInNodePanel(saveIntoFrame() ? `${saved} · updated parent ${frameParentName()}` : saved);
     },
   )) {
     return;
@@ -249,8 +250,8 @@ export function initializeDirectMode(): void {
     'empty nodes button',
     () => {
       const nodes = getAllNodes();
-      if (!nodes.length) {
-        sayInNodePanel('the canvas is empty');
+      if (!nodes.length && !savedNodes().length) {
+        sayInNodePanel('The canvas and saved node list are empty');
         return;
       }
       if (!window.confirm(`Empty the canvas of its ${nodes.length} nodes, and what this browser saved of them?`)) return;
@@ -263,8 +264,9 @@ export function initializeDirectMode(): void {
         NODE_MANAGER.cacheNode(node);
       });
       nodes.length = 0;
+      setSpwashiItem('parameters.nodes-input', []);
       reinitSpwashi();
-      sayInNodePanel('emptied');
+      sayInNodePanel('Cleared the canvas and saved node list');
     },
   );
 }

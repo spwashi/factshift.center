@@ -24,7 +24,7 @@ import { keptRegion } from "./region-overrides";
 import { isFolded, isParticled } from "./brace-folds";
 import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
-import { RELATION_COLORINDEX } from "../../simulation/edges/relations";
+import { RELATIONS, RELATION_COLORINDEX } from "../../simulation/edges/relations";
 import { particlesOn } from "./reading";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
@@ -492,7 +492,7 @@ function bracePair(
     kind: kind("particle"),
     r,
     charge: -30,
-    colorindex: 5,
+    colorindex: RELATION_COLORINDEX.pairs,
     x: at[side].x,
     y: at[side].y,
     anchor: { ...at[side], strength: PARTICLE_SEAT },
@@ -501,7 +501,7 @@ function bracePair(
     particle: { pair: ids[1 - side], q: side ? -q : q, depth },
     text: { fontSize: size, fy: onCenter(r, size) },
   }));
-  return { nodes, link: { source: ids[0], target: ids[1], strength: 0, colorindex: 5, kind: kind("pairs") } };
+  return { nodes, link: { source: ids[0], target: ids[1], strength: 0, colorindex: RELATION_COLORINDEX.pairs, kind: kind("pairs") } };
 }
 
 /**
@@ -963,8 +963,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const size = depth ? NESTED_WORD_TITLE : PART_TITLE;
     const r = Math.max(12, (slots.mode.length * size * CHAR) / 2 + 6);
     const at = { x: heart.x + reach.r + r + 26, y: heart.y - reach.r * 0.45 };
-    nodes.push({ id, identity: id, name: slots.mode, form: "mode", kind: kind("mode"), r, charge: -60, colorindex: 7, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD }, text: { fontSize: size, fy: onCenter(r, size) } });
-    hold(id, "modes", 0.5, 7);
+    nodes.push({ id, identity: id, name: slots.mode, form: "mode", kind: kind("mode"), r, charge: -60, colorindex: RELATION_COLORINDEX.modes, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD }, text: { fontSize: size, fy: onCenter(r, size) } });
+    hold(id, "modes", RELATIONS.modes.strength, RELATION_COLORINDEX.modes);
     const pair = bracePair(["[", "]"], [`${path}:mode-open`, `${path}:mode-close`], [{ x: at.x - r - 12, y: at.y }, { x: at.x + r + 12, y: at.y }], 1, depth, kind);
     nodes.push(...pair.nodes);
   }
@@ -992,7 +992,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
     const lower = Math.max(0, (region.height - body.h) / 2);
     const separator = separatorOf(slots.body);
     const ordinal = isOrdinal(separator);
-    let previous: string | undefined;
+    const childIds: string[] = [];
     // Folded, the parts give way to one node: the brace and its contents, as
     // the line writes them. Read as particles, the words sit on a faint
     // bubble as wide as they are, level with the braces that close on it, so
@@ -1019,20 +1019,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       const said = look.form ? { form: look.form, caption: look.caption } : {};
       nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: 6, x: at.x, y: at.y, anchor: { ...at, strength: SEAT_HOLD } });
       members.push(id);
-      // In order, each part is linked to the next. Dots read as object access
-      // (a.b: b read on a); ; and ~> read as a sequence. A tie is drawn along
-      // a row only: where a row wraps, or a page of statements reads down,
-      // the order is the page's, and a tie back across would strike the
-      // titles it passes.
-      const before = previous ? nodes.find(each => each.id === previous) : undefined;
-      const alongRow = before && Math.abs((before.y ?? 0) - at.y) < PART_R && (before.x ?? 0) < at.x;
-      if (ordinal && previous !== undefined && (alongRow || separator === "~>")) {
-        const relation = separator === "." ? "accesses" : separator.includes("~>") ? "relays" : "follows";
-        const strength = relation === "accesses" ? 0.4 : relation === "relays" ? 0.04 : 0.08;
-        // One name holds close; a sequence keeps its row; a relay steps forward.
-        links.push({ source: previous, target: id, strength, colorindex: RELATION_COLORINDEX[relation], kind: kind(relation) });
-      }
-      previous = id;
+      childIds[seat.index] = id;
     }
     // Each nested expression is laid out in its own box, the same way.
     for (const block of body.blocks) {
@@ -1045,7 +1032,24 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0)
       nodes.push(...inner.nodes);
       links.push(...inner.links);
       regions.push(...inner.regions);
+      hold(inner.root, "holds", RELATIONS.holds.strength, RELATION_COLORINDEX.holds);
       members.push(inner.root);
+      childIds[block.index] = inner.root;
+    }
+    // Seats and nested blocks are laid out separately, but the AST joins
+    // consecutive parts in source order. A wrapped row keeps its visual gap.
+    if (ordinal && childIds.length > 1) {
+      const byId = new Map(nodes.map(node => [node.id, node]));
+      const relation = separator === "." ? "accesses" : separator === "~>" ? "relays" : "follows";
+      for (let index = 1; index < childIds.length; index++) {
+        const source = byId.get(childIds[index - 1]);
+        const target = byId.get(childIds[index]);
+        if (!source || !target) continue;
+        const alongRow = Math.abs((source.y ?? 0) - (target.y ?? 0)) < PART_R && (source.x ?? 0) < (target.x ?? 0);
+        if (alongRow || relation === "relays") {
+          links.push({ source: childIds[index - 1], target: childIds[index], strength: RELATIONS[relation].strength, colorindex: RELATION_COLORINDEX[relation], kind: kind(relation) });
+        }
+      }
     }
     fold.members = members;
     const mark = localMarkOf(slots.word);

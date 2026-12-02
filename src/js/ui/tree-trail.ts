@@ -8,7 +8,7 @@ import { ensureSpwashiInterface } from "../spwashi/interface";
 import { resetStageView, zoomToBox } from "../simulation/pinch";
 import { setDocumentMode } from "../modes";
 import { bodyPathOf, depthOfPath } from "../modes/spw/brace-folds";
-import { framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
+import { enclosingBody, framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
 import { lawOf } from "../modes/spw/body-gestures";
 import { getHeldLine } from "../modes/spw/held-line";
 
@@ -59,8 +59,8 @@ function render(): void {
   const framed = all.find(region => region.id === framedRegionId());
   const here = framed ? pathOf(framed) : "";
   const chain = framed ? all.filter(region => here === pathOf(region) || here.startsWith(`${pathOf(region)}:`)).sort((a, b) => depthOfPath(pathOf(a)) - depthOfPath(pathOf(b))) : [];
-  const depth = framed ? depthOfPath(here) + 1 : 0;
-  const inside = all.filter(region => depthOfPath(pathOf(region)) === depth && (!framed || pathOf(region).startsWith(`${here}:`)));
+  const byId = new Map(all.map(region => [region.id, region]));
+  const inside = all.filter(region => enclosingBody(region, byId) === framed);
   const places: HTMLElement[] = [];
   const inFile = Boolean(fileFrame) && fileLines.has(getHeldLine());
   if (inFile) places.push(crumb(`#>${fileFrame}`, "The file's lines", () => setDocumentMode("spw", false, true)));
@@ -70,7 +70,7 @@ function render(): void {
   nav.hidden = !worth;
   const row = document.createElement("span");
   row.className = "tree-trail-inside";
-  for (const region of inside.slice(0, 6)) row.append(crumb(labelOf(region), lawOf(region) || "In one level", () => zoomToBox(region)));
+  for (const region of inside) row.append(crumb(labelOf(region), lawOf(region) || "In one level", () => zoomToBox(region)));
   nav.replaceChildren(...places.flatMap((place, index) => (index ? [Object.assign(document.createElement("span"), { textContent: "›", ariaHidden: "true" }), place] : [place])), ...(inside.length ? [row] : []));
 }
 

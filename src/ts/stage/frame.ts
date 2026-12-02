@@ -44,6 +44,7 @@ export function saveFrame(name: string): void {
     parameters: { ...spwashi.parameters },
     nodes: spwashi.nodes.map(n => ({ ...n })),
     links: spwashi.links.map(l => ({
+      ...l,
       source: typeof l.source === 'object' ? l.source.id ?? '' : l.source,
       target: typeof l.target === 'object' ? l.target.id ?? '' : l.target,
       strength: l.strength,
@@ -52,6 +53,7 @@ export function saveFrame(name: string): void {
   }
 
   saveFrameStore(store)
+  window.dispatchEvent(new CustomEvent("factshift-frame-saved", { detail: name }))
 }
 
 export function loadFrame(name: string): boolean {
