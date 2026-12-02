@@ -6,9 +6,9 @@ import {mapNodes, pushNode}     from "../../simulation/nodes/data/operate";
 import {removeObsoleteEdges}    from "../../simulation/edges/data/set";
 import {getAllNodes}            from "../../simulation/nodes/data/selectors/multiple";
 import {filterNodeCollection}   from "../../simulation/nodes/management/mutation";
-import {getSelectedNodes, setSelection} from "../../simulation/selection";
+import {getSelectedNodes, onSelectionChange, setSelection} from "../../simulation/selection";
 import {clearAsked, isCanvasNode, setAsked} from "../../simulation/asked";
-import { getHeldLine } from "../spw/held-line";
+import { getHeldLine, onHeldLine } from "../spw/held-line";
 import {
   acknowledgeSpwashiLonging,
   assignSpwashiCallbacks,
@@ -19,8 +19,9 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import { readLineSlots } from "../spw/line-slots";
 import { holdsLine, parseSelection, touchedSlots } from "./selection-algebra";
 import { castLine, parseCast } from "./slot-cast";
-import { castHeld, lineOf, scopePlaces, writeHeld } from "./places";
+import { castHeld, castingHeld, lineOf, scopePlaces, writeHeld } from "./places";
 import { initMapLike } from "./map-like";
+import { initMapBraces } from "./map-braces";
 import type { SlotKey } from "../../vendor/spw-reader/reader.min.js";
 
 type MapFilterEditor = ReturnType<typeof ace.edit>;
@@ -98,12 +99,17 @@ function insertToken(input: HTMLInputElement, token: string, caretBack = 0): voi
 }
 
 function showCount(output: HTMLElement | null, shown: string): void {
-  if (output) output.textContent = shown;
+  if (output && output.textContent !== shown) output.textContent = shown;
 }
 
 function light(nodes: FactshiftSimulationNode[]): void {
   setAsked(nodes);
   tickSpwashi();
+}
+
+function previewSlot(line: string, slot: SlotKey): string {
+  const value = readLineSlots(line)[slot] || "empty";
+  return value.length > 20 ? `${value.slice(0, 19)}…` : value;
 }
 
 export function initializeMapFilterMode(): void {
@@ -116,6 +122,7 @@ export function initializeMapFilterMode(): void {
 
   const castField = document.querySelector<HTMLInputElement>('#map-cast');
   const castCount = document.querySelector<HTMLElement>('[data-role=map-count]');
+  const castExample = document.querySelector<HTMLElement>('[data-role=map-example]');
   const castButton = document.querySelector<HTMLButtonElement>('#submit-node-mapper');
   const undoButton = document.querySelector<HTMLButtonElement>('[data-action=map-undo]');
   const filterField = document.querySelector<HTMLInputElement>('#node-filter-query');
@@ -133,24 +140,59 @@ export function initializeMapFilterMode(): void {
   let undo: Undo | null = null;
 
   const mapPanel = document.querySelector<HTMLElement>('#map-mode-container');
+  const refreshBraces = mapPanel ? initMapBraces(mapPanel) : undefined;
   // "like this" selects the lines shaped alike; with no cast line, they stay lit.
-  const mapLike = mapPanel ? initMapLike(mapPanel, () => paintMap()) : null;
+  const mapLike = mapPanel ? initMapLike(mapPanel, () => paintMap("")) : null;
+  let pendingMapUpdate = 0;
+  let mapResult = "";
 
-  const paintMap = (): void => {
+  const paintMap = (result = mapResult): void => {
+    cancelAnimationFrame(pendingMapUpdate);
+    pendingMapUpdate = 0;
+    mapResult = result;
     const cast = parseCast(castField.value);
-    mapForm.dataset.slots = cast?.slot ?? '';
-    if (!cast) {
-      showCount(castCount, '');
-      castButton.disabled = true;
-      light(mapLike?.likedNodes() ?? []);
-      return;
-    }
     const scope = scopePlaces();
-    const hits = scope.filter(place => castLine(place.line, cast));
-    showCount(castCount, `${hits.length}/${scope.length}`);
+    const scopeName = getSelectedNodes().length ? "Selection" : "Canvas";
+    mapForm.dataset.slots = cast?.slot ?? '';
+    const hits = cast ? scope.flatMap(place => {
+      const next = castLine(place.line, cast);
+      return next === null ? [] : [{ place, next }];
+    }) : [];
+    const count = hits.length;
+    const lines = `${scope.length} editable ${scope.length === 1 ? "line" : "lines"}`;
+    const status = !scope.length ? "no editable lines"
+      : cast ? `${count} of ${scope.length} ${scope.length === 1 ? "line" : "lines"} will change`
+      : castField.value.trim() ? `${lines} · use [slot]{from ~> to}` : lines;
+    showCount(castCount, `${result ? `${result} · ` : ""}${scopeName} · ${status}`);
+    const example = hits[0];
+    if (castExample) {
+      castExample.hidden = !example;
+      castExample.textContent = cast && example
+        ? `Example · ${previewSlot(example.place.line, cast.slot)} → ${previewSlot(example.next, cast.slot)}`
+        : "";
+    }
     castButton.disabled = hits.length === 0;
-    light(hits.map(place => place.node));
+    if (document.body.dataset.mode === "map") {
+      light(cast ? hits.map(({ place }) => place.node) : mapLike?.likedNodes() ?? []);
+    }
   };
+
+  const refreshMap = (result?: string): void => {
+    refreshBraces?.();
+    mapLike?.refresh();
+    paintMap(result);
+  };
+  const queueMapUpdate = (): void => {
+    if (document.body.dataset.mode !== "map" || pendingMapUpdate) return;
+    pendingMapUpdate = requestAnimationFrame(() => {
+      pendingMapUpdate = 0;
+      if (document.body.dataset.mode === "map") refreshMap();
+    });
+  };
+  onSelectionChange(queueMapUpdate);
+  onHeldLine(() => {
+    if (!castingHeld()) queueMapUpdate();
+  });
 
   const paintFilter = (): void => {
     const selection = parseSelection(filterField.value);
@@ -199,8 +241,8 @@ export function initializeMapFilterMode(): void {
     const rewritten = inHeld.length ? castHeld(inHeld, parsed) : 0;
     if (undoButton) undoButton.disabled = false;
     setSpwashiItem('map-cast', castField.value);
-    showCount(castCount, `* ${loose.length + rewritten}`);
-    tickSpwashi();
+    const changed = loose.length + rewritten;
+    refreshMap(`Rewrote ${changed} ${changed === 1 ? "line" : "lines"}`);
   };
 
   const undoCast = (): void => {
@@ -216,7 +258,7 @@ export function initializeMapFilterMode(): void {
     if (undo.held !== null) writeHeld(undo.held);
     undo = null;
     if (undoButton) undoButton.disabled = true;
-    paintMap();
+    refreshMap("Rewrite undone");
   };
 
   const keep = (): void => {
@@ -231,7 +273,7 @@ export function initializeMapFilterMode(): void {
     tickSpwashi();
   };
 
-  castField.addEventListener('input', paintMap);
+  castField.addEventListener('input', () => paintMap(""));
   filterField.addEventListener('input', paintFilter);
   mapForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -256,8 +298,7 @@ export function initializeMapFilterMode(): void {
   assignSpwashiCallbacks({
     onMapMode: () => {
       focusField('#map-cast');
-      paintMap();
-      mapLike?.refresh();
+      refreshMap("");
     },
     onFilterMode: () => {
       focusField('#node-filter-query');
@@ -270,7 +311,7 @@ export function initializeMapFilterMode(): void {
     const mapFunction = compileEditorFunction<NodeMapper>(source, node => node, 'map function');
     hardResetNodes(mapNodes(mapFunction) as FactshiftSimulationNode[]);
     setSpwashiItem('map-nodes-fn', source);
-    showCount(castCount, '* js');
+    refreshMap("JavaScript applied");
   });
   wireScript(filterEditor, '[data-action=submit-filter-js]', () => {
     const source = filterEditor.getValue();
@@ -286,23 +327,21 @@ export function initializeMapFilterMode(): void {
 
   castButton.disabled = true;
   filterButton.disabled = true;
-  if (document.body.dataset.mode === 'map') {
-    paintMap();
-    mapLike?.refresh();
-  }
+  if (document.body.dataset.mode === 'map') refreshMap();
   else if (document.body.dataset.mode === 'filter') paintFilter();
 }
 
 function putSlot(input: HTMLInputElement, slot: SlotKey): void {
   const value = input.value.trim();
-  if (/\[[a-z]+\]/.test(value)) {
-    input.value = value.replace(/\[[a-z]+\]/, `[${slot}]`);
+  const prefix = /^(~?\s*(?:map\s*)?)\[(?:word|mode|body|scene|concept)\]/;
+  if (prefix.test(value)) {
+    input.value = value.replace(prefix, (_, lead: string) => `${lead}[${slot}]`);
   } else if (value.includes('~>')) {
     input.value = `[${slot}]{${value}}`;
   } else if (value) {
-    input.value = `[${slot}]{${value} ~> }`;
+    input.value = `[${slot}]{${value} ~> `;
   } else {
-    input.value = `[${slot}]{* ~> }`;
+    input.value = `[${slot}]{* ~> `;
   }
   input.focus();
   const caret = input.value.endsWith('}') ? input.value.length - 1 : input.value.length;

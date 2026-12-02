@@ -179,8 +179,16 @@
             <button type="button" data-action="map-like" disabled>like this</button>
         </div>
         <output data-role="map-like-said" aria-live="polite"></output>
+        <details data-role="map-braces" hidden>
+            <summary>Select by brace {}</summary>
+            <label>Body <select data-role="map-brace"></select></label>
+            <div data-role="map-acts">
+                <button type="button" data-action="map-perimeter" title="Select the expression that owns this brace">Perimeter · owner</button>
+                <button type="button" data-action="map-interior" title="Select the parts directly inside this brace">Interior · parts</button>
+            </div>
+        </details>
         <form data-role="map-cast">
-            <output data-role="map-count" aria-live="polite"></output>
+            <label for="map-cast">Rewrite a slot</label>
             <input id="map-cast"
                    data-role="map-cast-line"
                    type="text"
@@ -188,17 +196,19 @@
                    autocomplete="off"
                    autocapitalize="off"
                    placeholder="[body]{from ~> to}"
-                   aria-label="[slot]{from ~> to}">
+                   aria-describedby="map-count map-example">
             <div role="group" aria-label="slot" data-role="slot-chips">
                 <button type="button" data-slot="word">word</button>
-                <button type="button" data-slot="mode">[]</button>
-                <button type="button" data-slot="body">{}</button>
-                <button type="button" data-slot="scene">()</button>
-                <button type="button" data-slot="concept">&lt;&gt;</button>
+                <button type="button" data-slot="mode">mode []</button>
+                <button type="button" data-slot="body">body {}</button>
+                <button type="button" data-slot="scene">scene ()</button>
+                <button type="button" data-slot="concept">concept &lt;&gt;</button>
             </div>
+            <output id="map-count" data-role="map-count" aria-live="polite"></output>
+            <output id="map-example" data-role="map-example" aria-live="off" hidden></output>
             <div data-role="map-acts">
-                <button type="submit" id="submit-node-mapper" data-action="submit-mapper" data-submit>cast</button>
-                <button type="button" data-action="map-undo" disabled>undo</button>
+                <button type="submit" id="submit-node-mapper" data-action="submit-mapper" data-submit disabled>Apply rewrite</button>
+                <button type="button" data-action="map-undo" disabled>Undo rewrite</button>
             </div>
         </form>
         <details>

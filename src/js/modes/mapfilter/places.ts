@@ -47,10 +47,10 @@ export const allPlaces = (): Place[] => places(getAllNodes());
 /** The slots' own nodes, for a slot node's likeness. */
 export const slotPlaces = (): Place[] => places(getAllNodes(), true);
 
-/** What a cast reaches: the selection's lines, else every line. */
+/** What a cast reaches: the selection's editable lines, or every line when nothing is selected. */
 export function scopePlaces(): Place[] {
-  const selected = places(getSelectedNodes());
-  return selected.length ? selected : allPlaces();
+  const selected = getSelectedNodes();
+  return selected.length ? places(selected) : allPlaces();
 }
 
 /** Later places first, and deeper before the line that holds them, so each rewrite leaves the rest's places as they were. */

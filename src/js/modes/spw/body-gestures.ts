@@ -124,7 +124,7 @@ const firstChild = (region: FactshiftRegion): FactshiftRegion | undefined =>
 const memberPath = (node: FactshiftSimulationNode): string => String(node.id ?? "").replace(/:word$/, "");
 
 /** A body's members in the order the line says them. */
-const membersOf = (region: FactshiftRegion): FactshiftSimulationNode[] => {
+export const membersOf = (region: FactshiftRegion): FactshiftSimulationNode[] => {
   const ids = new Set(region.fold?.members ?? []);
   return getAllNodes().filter(node => ids.has(String(node.id))).sort((a, b) => before(memberPath(a), memberPath(b)));
 };
