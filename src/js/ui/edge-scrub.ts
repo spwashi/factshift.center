@@ -60,7 +60,6 @@ export interface ScrubSwatchItem {
 export interface ScrubThreadItem {
   index: number;
   label: string;
-  file?: string;
   active?: boolean;
 }
 
@@ -74,18 +73,6 @@ export interface ScrubBodyItem {
   stratum?: 0 | 1 | 2;
   /** A question's body stays open: it is never set as written. */
   question?: boolean;
-}
-
-export interface ScrubTreeItem {
-  path: string;
-  label: string;
-  kind: 'dir' | 'file' | 'fragment';
-  active?: boolean;
-  /** A parsed subject cue; kept separate from the relation to this stop. */
-  cue?: string;
-  relation?: '~ref';
-  /** A preview of recognized prompt effects; opening still only reads. */
-  impact?: string;
 }
 
 export interface EdgeScrubSnapshot {
@@ -110,10 +97,7 @@ export interface EdgeScrubSnapshot {
   lastControlId?: string;
   recentActivations?: ActivationEntry[];
   docThread?: ScrubThreadItem[];
-  /** The held line belongs to the open Spw document, so its tree can take the where rail. */
-  spwDocumentActive?: boolean;
   bodyRegions?: ScrubBodyItem[];
-  spwTreeItems?: ScrubTreeItem[];
   selectedLabels?: string[];
   selectedCount?: number;
   canConceptBack?: boolean;
@@ -135,7 +119,6 @@ export type ScrubCommitAction =
   | { kind: 'jump-body'; regionId: string }
   | { kind: 'frame-stage' }
   | { kind: 'set-stratum'; regionId: string; stratum: 0 | 1 | 2 }
-  | { kind: 'open-spw-node'; path: string }
   | { kind: 'cycle-selection'; index: number }
   | { kind: 'concept-step'; delta: -1 | 1 }
   | { kind: 'refresh' };
@@ -265,13 +248,12 @@ function windowAround(count: number, at: number): number[] {
  * The document's nearest dimension, one kind at a time. A file of more than
  * one line is the where, even while a body is framed: that line's parts ride
  * the right edge (`linePartsRail`) so a scrub can move through the document
- * and through the line. One line, a framed body, or the .spw tree still takes
- * the left alone. Walking two scales on one rail ran a body into a line.
+ * and through the line. One line or a framed body still takes the left alone.
+ * The .spw tree belongs to its drawer; an edge scrub should not open a repo stub.
  */
 function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
   const bodies = s.bodyRegions ?? [];
   const thread = s.docThread ?? [];
-  const tree = s.spwTreeItems ?? [];
   // A long file or a wide line keeps the stops around the one the hand is on,
   // as the card and place rails do, so the rail and the corner box agree.
   const around = <T extends { active?: boolean }>(items: T[]): T[] =>
@@ -298,27 +280,12 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
     }));
     return { plane: 'thread · lines', badge: 'thread', anchorIndex: anchorOf(stops), stops };
   };
-  const treeRail = (): RailPlan => {
-    const stops = tree.map((item): ScrubStop => ({
-      id: `tree:${item.path}`,
-      label: short(item.label, 24),
-      spw: short(item.kind === 'dir'
-        ? `^${item.path} · scope`
-        : `${item.cue ?? item.path}${item.impact ? ` · ${item.impact}` : ' · read'}`, 56),
-      badge: item.active ? 'here' : item.relation ?? item.kind,
-      current: Boolean(item.active),
-      action: { kind: 'open-spw-node', path: item.path },
-    }));
-    return { plane: '.spw · tree', badge: '.spw tree', anchorIndex: anchorOf(stops), stops };
-  };
-  if (s.spwDocumentActive && tree.length > 0) return treeRail();
   if (thread.length > 1) return threadRail();
   // One line held with bodies: the left edge walks its layers, out to the whole stage and in
-  // body by body. The line in hand comes before the files around it: a scrub that lands moves
-  // the camera, and never swaps the held line for another file.
+  // body by body. The line in hand stays in its scope: a scrub lands the camera
+  // and never swaps the held line for another document.
   if (bodies.length > 0) return layerRail(bodies);
   if (bodies.some(body => body.active)) return bodyRail();
-  if (tree.length > 0) return treeRail();
   if (bodies.length > 0) return bodyRail();
   if (thread.length > 0) return threadRail();
   return null;

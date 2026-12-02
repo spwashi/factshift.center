@@ -137,7 +137,6 @@ test('each rail walks one kind of thing', () => {
     { activeMenu: 'none', openMode: 'map', toolOpen: true, modeOrder: baseModes, places: [{ id: 'a', line: 'a' }, { id: 'b', line: 'b' }] },
     {
       activeMenu: 'none', openMode: '', modeOrder: baseModes,
-      spwTreeItems: [{ path: '/.spw/index.spw', label: 'index.spw', kind: 'file' }],
       bodyRegions: [{ id: 'anatomy:1', label: 'garden' }, { id: 'anatomy:2', label: 'beds' }],
       docThread: [{ index: 0, label: 'seed{water}' }, { index: 1, label: 'seed{sun}', active: true }],
     },
@@ -200,27 +199,21 @@ test('edge-scrub honors recent swatch and recent hotkey activations when menus c
   assert.equal(afterHotkey.stops.length, 2);
 });
 
-test('the document, its tree and its thread are places, so they ride the left edge, the nearest one at a time', () => {
+test('the edge scrub keeps line scopes; the .spw tree stays in its explicit drawer', () => {
   const doc = {
     activeMenu: 'none',
     openMode: '',
     modeOrder: baseModes,
-    spwTreeItems: [
-      { path: '/.spw/index.spw', label: 'index.spw', kind: 'file', active: true },
-      { path: '/.spw/caches', label: 'caches', kind: 'dir' },
-    ],
     bodyRegions: [{ id: 'anatomy:1', label: 'garden' }],
     docThread: [{ index: 0, label: 'seed{water}', active: true }],
   };
-  // One line held with bodies: its layers come first (layerRail), so a scrub moves the camera
-  // and never swaps the line for a file. A line with no bodies leaves the edge to the tree.
+  // One line held with bodies: its layers move the camera and never swap the line for a file.
   assert.equal(resolveEdgeScrub(doc, 'left').plane, 'where · {layer} · layers');
-  const treeLeft = resolveEdgeScrub({ ...doc, bodyRegions: [] }, 'left');
-  assert.equal(treeLeft.plane, 'where · .spw · tree');
-  assert.equal(treeLeft.stops.length, 2);
-  assert.equal(treeLeft.stops[0].action.kind, 'open-spw-node');
+  const bare = resolveEdgeScrub({ ...doc, bodyRegions: [], docThread: [] }, 'left');
+  assert.equal(bare.plane, 'where · canvas · refresh');
+  assert.equal(bare.stops[0].action.kind, 'refresh');
 
-  // A thread of lines comes before the tree. While that thread is the where,
+  // A thread of lines keeps its own cursor. While it is the where,
   // the framed line's parts take the right, so neither scrub hides the other.
   const threaded = { ...doc, docThread: [{ index: 0, label: 'seed{water}', active: true }, { index: 1, label: 'seed{sun}' }] };
   assert.equal(resolveEdgeScrub(threaded, 'left').plane, 'where · thread · lines');
@@ -281,8 +274,6 @@ const layered = (framed = '') => ({
   openMode: '',
   modeOrder: baseModes,
   docThread: [{ index: 0, label: 'garden[care]{seed, water[deep]{roots}, sun}', active: true }],
-  // A fresh visit has the site's .spw files listed; the line in hand still comes first.
-  spwTreeItems: [{ path: '/.spw/index.spw', label: 'index.spw', kind: 'file' }],
   bodyRegions: [
     { id: 'anatomy:part1:definition', label: 'water', depth: 1, stratum: 1, active: framed === 'water' },
     { id: 'anatomy:definition', label: 'garden', depth: 0, stratum: 2, active: framed === 'garden' },
