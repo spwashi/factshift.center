@@ -29,6 +29,19 @@ function headOf(line: string): string {
   return short(/^[~?!*.^#@&=%$]*$/.test(head) ? line.trim() : head, 22);
 }
 
+/** Lines with the same head are recognized by the first slot that distinguishes them. */
+function keptLabel(line: string, lines: readonly string[]): string {
+  const head = headOf(line);
+  const peers = lines.filter(other => other !== line && headOf(other) === head);
+  if (!peers.length) return head;
+  const comparisons = peers.map(other => compareLines(other, line));
+  const clue = comparisons[0].slots.find(change =>
+    change.to && change.op !== "same" && change.slot !== "line" &&
+    comparisons.every(compare => compare.slots.some(slot => slot.slot === change.slot && slot.op !== "same"))
+  );
+  return clue ? `${head} ${said(clue.slot, clue.to)}` : line;
+}
+
 /** The held line with one slot taken from the reference: the operation a row's ← makes. */
 function taken(change: SlotChange, held: string): string {
   return editLine(held, [], (_target, slots) => {
@@ -123,8 +136,13 @@ function onClick(event: MouseEvent): void {
   }
   if (target.dataset.compare === "swap" && reference && held) {
     // The reference is held, and the line that was held becomes the reference.
+    const wasOpen = document.querySelector<HTMLDetailsElement>(".spw-compare-ends")?.open;
+    const hadFocus = document.activeElement === target;
     compareWith(held);
     setHeldLine(reference);
+    const ends = document.querySelector<HTMLDetailsElement>(".spw-compare-ends");
+    if (wasOpen && ends) ends.open = true;
+    if (hadFocus) document.querySelector<HTMLButtonElement>('#spw-compare [data-compare="swap"]')?.focus({ preventScroll: true });
     say(`holding ${headOf(reference)} · compared with ${headOf(held)}`);
     return;
   }
@@ -176,13 +194,13 @@ function renderPanel(held: string, reference: string): string {
       ? `<span class="spw-op-parts">${compare.parts!.join[0] !== compare.parts!.join[1] ? `join ${escape(compare.parts!.join[0] || "·")} → ${escape(compare.parts!.join[1] || "·")} · ` : ""}${compare.parts!.kept.length} kept${compare.parts!.added.length ? ` · +${compare.parts!.added.length}` : ""}${compare.parts!.removed.length ? ` · −${compare.parts!.removed.length}` : ""}${compare.parts!.moved ? " · moved" : ""}</span>`
       : "";
     const take = canTake(change)
-      ? `<button type="button" data-take="${index}" aria-label="take ${escape(SLOT_SIGN[change.slot])} from ${escape(headOf(reference))}: ${escape(short(taken(change, held), 120))}" title="${escape(taken(change, held))}">←</button>`
+      ? `<button type="button" data-take="${index}" aria-label="take ${escape(SLOT_SIGN[change.slot])} from ${escape(headOf(reference))}: ${escape(short(taken(change, held), 120))}" title="Use the reference value · ${escape(taken(change, held))}">Use</button>`
       : "";
     const sign = change.op === "added" ? "+" : change.op === "removed" ? "−" : "→";
     return `<li data-slot="${change.slot}" data-op="${change.op}" tabindex="0"><span class="spw-op-slot">${escape(SLOT_SIGN[change.slot])}</span><span class="spw-op-from">${escape(short(said(change.slot, change.from) || "—", 40))}</span><span class="spw-op-sign" aria-label="${change.op}">${sign}</span><span class="spw-op-to">${escape(short(said(change.slot, change.to) || "—", 40))}</span>${take}${detail}</li>`;
   }).join("");
   return `<div class="spw-compare-panel" style="--perspective: ${color}">
-    <header><span class="spw-compare-ends"><span class="spw-persp" title="${escape(reference)}">${escape(headOf(reference))}</span><span aria-hidden="true">→</span><span class="spw-held" title="${escape(held)}">${escape(headOf(held))}</span></span><button type="button" data-compare="swap" title="Hold ${escape(headOf(reference))}, and compare it with ${escape(headOf(held))}" aria-label="Swap: hold the reference">⇄</button><button type="button" data-compare="off" title="Stop comparing" aria-label="Stop comparing">×</button></header>
+    <header><details class="spw-compare-ends"><summary>Reference → Canvas</summary><dl><dt>Reference</dt><dd class="spw-persp">${escape(reference)}</dd><dt>Canvas</dt><dd class="spw-held">${escape(held)}</dd></dl></details><button type="button" data-compare="swap" title="Hold ${escape(headOf(reference))}, and compare it with ${escape(headOf(held))}" aria-label="Swap: hold the reference">⇄</button><button type="button" data-compare="off" title="Stop comparing" aria-label="Stop comparing">×</button></header>
     <p class="spw-compare-say">${escape(sayCompare(compare))}</p>
     ${rows ? `<ol class="spw-ops">${rows}</ol>` : ""}
     ${same.length ? `<p class="spw-same">same <span>${same.map(change => escape(short(said(change.slot, change.from), 24))).join(" ")}</span></p>` : ""}
@@ -191,7 +209,8 @@ function renderPanel(held: string, reference: string): string {
 
 function renderKept(held: string, reference: string): string {
   const kept = keptLines();
-  const chips = kept.map((each, index) => `<span class="spw-kept-line" style="--perspective: ${perspectiveOf(each.color)}"><button type="button" data-ref="${index}" aria-pressed="${each.line === reference}" title="${escape(each.line)}">${escape(headOf(each.line))}</button><button type="button" data-forget="${index}" aria-label="Let ${escape(headOf(each.line))} go" title="Let it go">×</button></span>`).join("");
+  const lines = kept.map(each => each.line);
+  const chips = kept.map((each, index) => `<span class="spw-kept-line" style="--perspective: ${perspectiveOf(each.color)}"><button type="button" data-ref="${index}" aria-pressed="${each.line === reference}" aria-label="Reference · ${escape(each.line)}" title="${escape(each.line)}">${each.line === reference ? '<span class="spw-ref-label">ref </span>' : ""}${escape(keptLabel(each.line, lines))}</button><button type="button" data-forget="${index}" aria-label="Forget ${escape(each.line)}" title="Let it go">×</button></span>`).join("");
   const keepable = Boolean(held) && !keptOf(held);
   return `<div class="spw-kept" role="group" aria-label="Kept lines"><span class="spw-kept-name">kept${kept.length ? ` · ${kept.length}` : ""}</span>${chips}${keepable ? `<button type="button" data-keep title="Keep the held line, to compare others with it">+ keep</button>` : ""}${kept.length ? `<button type="button" data-kept-clear title="Let every kept line go">clear</button>` : ""}</div>`;
 }
@@ -204,7 +223,19 @@ export function renderCompare(): void {
   // A reference compared with itself says nothing: the panel waits for another line.
   const panel = reference && reference !== held ? renderPanel(held, reference) : "";
   const focused = (document.activeElement as HTMLElement | null)?.closest?.("#spw-compare li[data-slot]")?.getAttribute("data-slot");
+  const ends = element.querySelector<HTMLDetailsElement>(".spw-compare-ends");
+  const wasOpen = ends?.open;
+  const summaryFocused = ends?.querySelector("summary") === document.activeElement;
+  const refButton = element.querySelector<HTMLButtonElement>("button[data-ref]:focus");
+  const focusedRef = refButton?.getAttribute("aria-label");
   element.innerHTML = `${panel}${renderKept(held, reference)}`;
+  const nextEnds = element.querySelector<HTMLDetailsElement>(".spw-compare-ends");
+  if (wasOpen && nextEnds) nextEnds.open = true;
+  if (summaryFocused) nextEnds?.querySelector("summary")?.focus({ preventScroll: true });
+  if (focusedRef) {
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>("button[data-ref]")];
+    buttons.find(button => button.getAttribute("aria-label") === focusedRef)?.focus({ preventScroll: true });
+  }
   element.dataset.comparing = panel ? "true" : "false";
   element.dataset.waiting = reference && reference === held ? "true" : "false";
   // Keep the chain lit on the slot that was in focus, if it still differs.

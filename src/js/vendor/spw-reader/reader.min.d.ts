@@ -163,6 +163,21 @@ export interface AnchorEntry {
 /**
  * The workbench's parse, the one spw-workbench/parser resolves to.
  */
+/** The sequence fields used by the expression comparison. */
+export interface ParsedTerm {
+  type: string;
+  token?: ParseToken;
+  operator?: ParseToken;
+  operatorLabel?: ParseToken;
+}
+export interface ReaderParseResult extends ParseResult {
+  ast?: { expression?: {
+    expressions?: { type: string; terms?: ParsedTerm[] }[];
+    separators?: (ParseToken | null)[];
+    trailing?: ParseToken;
+  } };
+}
+
 export interface ParseResult {
   success: boolean;
   tokens: readonly ParseToken[];
@@ -184,7 +199,7 @@ export interface ParseOptions {
   eventPolicy?: 'trace' | 'diagnostics' | 'none';
 }
 
-export function parse(source: string, options?: ParseOptions): ParseResult;
+export function parse(source: string, options?: ParseOptions): ReaderParseResult;
 
 export function readLine(text: string): SlotReading;
 export function readAt(text: string, path: ReadonlyArray<'a' | 'b' | number>): SlotReading | null;

@@ -28,10 +28,10 @@
   .spw-compare-ends {
     flex: 1;
     min-width: 0;
-    display: flex;
-    gap: .6ch;
-    overflow: hidden;
-    white-space: nowrap;
+    summary { cursor: pointer; }
+    dl { margin: .35em 0; }
+    dt { color: var(--spw-muted); }
+    dd { margin: 0 0 .35em; white-space: pre-wrap; overflow-wrap: anywhere; }
   }
   .spw-persp {
     text-decoration: underline 2px var(--perspective);
@@ -88,14 +88,16 @@
   }
   .spw-kept-name { color: var(--spw-muted); }
   .spw-kept-line {
+    max-width: 100%;
     display: inline-flex;
     border: thin solid var(--spw-rule);
     border-left: 3px solid var(--perspective);
     button { border: none; }
-    [data-ref] { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-ref] { min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: start; }
     [data-ref][aria-pressed=true] { background: color-mix(in srgb, var(--perspective) 40%, transparent); color: var(--spw-ink); }
     [data-forget] { color: var(--spw-muted); }
   }
+  .spw-ref-label { font-weight: 700; }
   [data-keep] { border-style: dashed; }
 }
 @media (pointer: coarse) {

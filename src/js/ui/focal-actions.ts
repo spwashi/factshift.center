@@ -80,7 +80,7 @@ export function syncFocalActions(): void {
   }
   const keys = document.querySelector<HTMLButtonElement>('#hotkey-menu-toggle');
   if (keys) {
-    setPressed(keys, depth === HOTKEY_OPTION, 'Primary menu', '[...]');
+    setPressed(keys, depth === HOTKEY_OPTION, 'Action menu', '[...]');
   }
 
   const openMode = document.body.dataset.mode ?? '';

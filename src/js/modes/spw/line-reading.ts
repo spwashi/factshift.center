@@ -4,6 +4,7 @@
 // slot reads it. The slots themselves are on the canvas and in the heading's
 // form; repeating them here was noise. It uses the slot reader the canvas
 // lays out (line-anatomy.ts), so the prompt and the canvas agree.
+import { initEndingComparison } from "./ending-comparison";
 import { compoundOf, partsOf, readLineSlots } from "./line-anatomy";
 import { showSpwPrint } from "./line-format";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
@@ -110,10 +111,12 @@ export function renderLineReading(field: Field): void {
 export function initLineReading(field: Field): void {
   if (field.dataset.readingWired) return;
   field.dataset.readingWired = "true";
+  const updateEndings = initEndingComparison(() => lineAtCaret(field));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const schedule = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      updateEndings();
       renderLineReading(field);
       if (!field.closest(".spw-line")?.hasAttribute("data-editing")) showSpwPrint();
     }, READ_DELAY_MS);

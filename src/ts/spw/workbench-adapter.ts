@@ -1,4 +1,4 @@
-import { parse } from 'spw-workbench/parser'
+import { parse, type ParseResult } from 'spw-workbench/parser'
 import {
   collectPrecipitates,
   projectionToSpw,
@@ -14,7 +14,7 @@ import type {
 import type { RunSpwOptions } from 'spw-workbench/runtime'
 
 function diagnosticsFromParse(
-  result: ReturnType<typeof parse>,
+  result: ParseResult,
 ): WorkbenchDiagnostics {
   return {
     success: result.success,

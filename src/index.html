@@ -138,6 +138,11 @@
                         <span data-role="spw-operator-said" aria-live="polite"></span>
                     </button>
                 </div>
+                <details id="spw-endings" hidden>
+                    <summary>Compare endings</summary>
+                    <label>Continue with <input type="text" placeholder="bar" maxlength="64" spellcheck="false"></label>
+                    <dl aria-live="polite" aria-atomic="true"></dl>
+                </details>
             </div>
             <p id="spw-reading" data-role="spw-reading" aria-label="What the line meets"></p>
             <!-- The joints of the held line. A joint primes; the primed joint acts. -->
@@ -411,17 +416,17 @@
 <aside id="held-expressions" aria-label="Expressions on the canvas" hidden><ol></ol></aside>
 <button id="hotkey-menu-toggle"
         type="button"
-        aria-label="Open shortcuts"
+        aria-label="Open action menu"
         aria-expanded="false"
         data-action="toggle-hotkeys"
         data-spw-feature="mode-navigation">[...]</button>
 <nav id="hotkey-container"
      role="navigation"
-     aria-label="Keyboard shortcuts"
+     aria-label="Action menu"
      data-interface-element="hotkey-menu"
      data-region="hotkeys"
      data-spw-feature="mode-navigation">
-    <ul id="keystroke-options" role="list" aria-label="Available shortcuts"></ul>
+    <ul id="keystroke-options" role="list" aria-label="Available actions"></ul>
 </nav>
 </body>
 </html>

@@ -12,8 +12,8 @@
 //
 // A tool that is not open says what it did beside the handle, and the tool
 // that is open stays open (a run sets the mode its line names, none for most).
-// Reflex is the exception: its press puts its panel away, so after one taken
-// this way it opens, to show what changed.
+// Reflex opens after a primed press so its live state and neighboring actions
+// can answer what changed.
 import { setDocumentMode } from '../modes';
 import { getHeldLine } from '../modes/spw/held-line';
 import { selectionAsLine } from '../simulation/selection-line';
@@ -24,7 +24,7 @@ import { recordActivation } from './activation-trail';
 type Primed = { name: string; act: () => void; said?: string };
 
 const lastPressed = new Map<string, HTMLElement>();
-// Tools that open after their primed action, as their own press closes them.
+// Tools that open after a primed action so its result is in view.
 const OPENS_AFTER = new Set(['reflex']);
 
 /** Keep the control last pressed in each tool's panel. */
@@ -105,7 +105,7 @@ export function performPrimed(mode: string): void {
   const holder = document.activeElement;
   if (open !== mode && !opens && !OPENS_AFTER.has(mode)) sayNearHandle(`${mode} · ${primed.said ?? primed.name}`);
   primed.act();
-  if (OPENS_AFTER.has(mode) && !opens) showTool(mode);
+  if (OPENS_AFTER.has(mode) && !opens && document.body.dataset.mode !== mode) showTool(mode);
   else if (open && open !== mode && !document.body.dataset.mode) setDocumentMode(open, false);
   // A press may take focus (reflex's moves it to its tile); the lens or the
   // handle that held it keeps it.
