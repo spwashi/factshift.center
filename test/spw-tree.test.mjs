@@ -6,11 +6,14 @@ import {
   extractSpwReferences,
   getCurrentSpwDir,
   getSpwNode,
+  hasSpwTreeDocs,
   ingestSpwDocument,
   listSpwChildren,
+  loadSampleSpwDoc,
   parseSpwExpressions,
   resetSpwTree,
   resolveSpwPath,
+  SAMPLE_SPW_PATH,
   stripSpwInlineComment,
 } from '../src/js/modes/spw/spw-tree.ts';
 
@@ -65,16 +68,23 @@ test('resolveSpwPath handles relative ./ and ../ directory navigation cleanly', 
   );
 });
 
-test('ingestSpwDocument and crawlSpwPath expand linked concepts into local Spw memory', async () => {
+test('spw-tree starts empty by default, supports opt-in sample, and expands linked concepts on ingest/crawl', async () => {
   resetSpwTree();
-  assert.equal(getCurrentSpwDir(), '/.spw');
-  const rootChildren = listSpwChildren('/.spw');
-  assert.ok(rootChildren.some(n => n.kind === 'dir' && n.name === 'caches'));
+  assert.equal(hasSpwTreeDocs(), false);
+  assert.equal(getCurrentSpwDir(), '/');
+  assert.deepEqual(listSpwChildren('/'), []);
 
+  // Explicit opt-in sample loads cleanly without automatic repo-plumbing seeds.
+  const sample = loadSampleSpwDoc();
+  assert.equal(sample.node.path, SAMPLE_SPW_PATH);
+  assert.equal(hasSpwTreeDocs(), true);
+
+  resetSpwTree();
   ingestSpwDocument('/.spw/pasted/quest.spw', `#>quest_entry
 @companion: ~"../conventions/new-lens.spw#focus"  # unvisited link
 `, 'pasted');
 
+  assert.equal(getCurrentSpwDir(), '/.spw/pasted');
   const stub = getSpwNode('/.spw/conventions/new-lens.spw');
   assert.ok(stub);
   assert.equal(stub.origin, 'linked');

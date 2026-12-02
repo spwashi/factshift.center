@@ -1,12 +1,10 @@
 import {getDataIndexForNumber, getDocumentDataIndex, setDocumentDataIndex} from "./util";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
-
-import { setDocumentMode } from "../../modes";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, onSelectionChange, setSelection } from "../../simulation/selection";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { recordActivation } from "../../ui/activation-trail";
-import { sayNearHandle } from "../../ui/handle-said";
+import { yieldToFlow } from "../../ui/flow-yield";
 
 // The color tool as perspectives (@). A color is a layer new nodes take.
 // A swatch stands taller as more nodes wear it; the law does not: nodes of one
@@ -96,15 +94,16 @@ function colorActs(container: HTMLElement): void {
     } else {
       return;
     }
-    // On a finger the panel covers the stage, so a look or a write hands
-    // the canvas back. The sentence stays beside the handle. A pointer
-    // keeps the panel: the stage is still in view, and the next color is one tap.
-    const handsBackCanvas = window.matchMedia("(pointer: coarse)").matches;
-    renderColors(handsBackCanvas ? "" : said);
-    if (handsBackCanvas) {
-      setDocumentMode(null, false);
-      sayNearHandle(said);
-    }
+    // Paint commits a visible transform on stage and yields immediately unless
+    // Shift is held; select and solo stay iterative on wide fine-pointer viewports
+    // while yielding on coarse/occluding screens.
+    const decision = yieldToFlow({
+      consequence: "stage-handoff",
+      receipt: said,
+      holdOpen: event.shiftKey,
+      iterative: act !== "paint",
+    });
+    renderColors(decision.closeTool ? "" : said);
   });
 }
 

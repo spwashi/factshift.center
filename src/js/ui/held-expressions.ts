@@ -11,7 +11,9 @@ import {
   classifySpwInput,
   getCurrentSpwDir,
   getCurrentSpwPath,
+  hasSpwTreeDocs,
   listSpwChildren,
+  loadSampleSpwDoc,
   onSpwTree,
   parentDirOf,
   setCurrentSpwPath,
@@ -121,6 +123,7 @@ export function showHeldExpressions(lines: string[]): void {
   const planeBar = document.createElement("div");
   planeBar.className = "held-plane-bar";
 
+  const hasDocs = hasSpwTreeDocs();
   if (up) {
     // The parent line's word: framedBy() is the address, which printed as [object Object].
     const parent = frameParentName() || "root";
@@ -131,10 +134,12 @@ export function showHeldExpressions(lines: string[]): void {
     back.title = `Back to ${parent}`;
     planeBar.append(back);
   } else {
-    const dir = getCurrentSpwDir();
-    const shortDir = dir === "/" ? "/.spw" : dir.split("/").slice(-2).join("/");
+    const curFile = getCurrentSpwPath();
+    const fileLabel = hasDocs && curFile
+      ? curFile.split("/").filter(Boolean).slice(-1)[0] || "docs"
+      : "plane";
     planeBar.append(
-      makeButton("held-dir-chip", `^ ${shortDir}`, `Browse ${dir} in Spw tree drawer`, () => {
+      makeButton("held-dir-chip", `^ ${fileLabel}`, hasDocs ? `Browse local documents (${curFile})` : "Toggle frame & document drawer", () => {
         drawerOpen = !drawerOpen;
         showHeldExpressions(lastLines);
       }),
@@ -156,15 +161,17 @@ export function showHeldExpressions(lines: string[]): void {
   planeBar.append(scaleChip);
 
   const primaryLine = lines[0] ?? "";
-  const inspected = primaryLine ? classifySpwInput(primaryLine, getCurrentSpwPath()) : null;
-  const children = listSpwChildren(getCurrentSpwDir());
+  const inspected = primaryLine ? classifySpwInput(primaryLine, getCurrentSpwPath() || "/.spw/pasted.spw") : null;
+  const children = hasDocs ? listSpwChildren(getCurrentSpwDir()) : [];
   const toggleBadge = inspected && inspected.references.length > 0
     ? `~${inspected.references.length}`
-    : `${children.length}n`;
+    : hasDocs
+      ? `${children.length}d`
+      : `planes`;
   const drawerToggle = makeButton(
     "held-drawer-toggle",
     drawerOpen ? `▾ ${toggleBadge}` : `▸ ${toggleBadge}`,
-    drawerOpen ? "Collapse frame & .spw tree planes" : "Expand frame, .spw tree, and ~refs",
+    drawerOpen ? "Collapse frame & document planes" : "Expand frame & local documents",
     () => {
       drawerOpen = !drawerOpen;
       showHeldExpressions(lastLines);
@@ -223,7 +230,7 @@ export function showHeldExpressions(lines: string[]): void {
   drawer.hidden = !drawerOpen;
 
   if (drawerOpen) {
-    // .spw Directory & Memory Tree
+    // Local user-owned documents (zero-default; opt-in sample behind button)
     const treeSection = document.createElement("section");
     treeSection.className = "held-spw-tree";
     const curDir = getCurrentSpwDir();
@@ -232,9 +239,9 @@ export function showHeldExpressions(lines: string[]): void {
     const treeHeader = document.createElement("div");
     treeHeader.className = "held-section-head";
     const dirLabel = document.createElement("span");
-    dirLabel.textContent = `^tree · ${curDir}`;
+    dirLabel.textContent = hasDocs ? `^docs · ${curDir} · read only` : `^docs · empty`;
     treeHeader.append(dirLabel);
-    if (curDir !== "/") {
+    if (hasDocs && curDir !== "/") {
       const upDir = parentDirOf(curDir);
       treeHeader.append(
         makeButton("held-mini-chip", "..", `Go up to ${upDir}`, () => {
@@ -246,22 +253,36 @@ export function showHeldExpressions(lines: string[]): void {
 
     const treeList = document.createElement("div");
     treeList.className = "held-chip-list";
-    for (const node of children.slice(0, 12)) {
-      const isDir = node.kind === "dir";
-      const isStub = node.kind === "file" && !node.source.trim();
-      const label = isDir ? `${node.name}/` : isStub ? `~${node.name}` : node.name;
-      const chip = makeButton(
-        "held-tree-chip",
-        label,
-        isDir ? `Open directory ${node.path}` : isStub ? `Crawl or inspect ${node.path}` : `Load ${node.path}`,
-        () => {
-          void openSpwTreePath(node.path);
-        },
+    if (!hasDocs) {
+      treeList.append(
+        makeButton(
+          "held-tree-chip",
+          "+ load sample",
+          "Load a small spatial sketch into local memory (read only)",
+          () => {
+            const { node } = loadSampleSpwDoc();
+            void openSpwTreePath(node.path);
+          },
+        ),
       );
-      chip.toggleAttribute("data-current", node.path === curFile);
-      chip.toggleAttribute("data-dir", isDir);
-      chip.toggleAttribute("data-stub", isStub);
-      treeList.append(chip);
+    } else {
+      for (const node of children.slice(0, 12)) {
+        const isDir = node.kind === "dir";
+        const isStub = node.kind === "file" && !node.source.trim();
+        const label = isDir ? `${node.name}/` : isStub ? `~${node.name}` : node.name;
+        const chip = makeButton(
+          "held-tree-chip",
+          label,
+          isDir ? `Open directory ${node.path}` : isStub ? `Inspect or crawl ${node.path} (read only)` : `Read ${node.path} on canvas (does not run)`,
+          () => {
+            void openSpwTreePath(node.path);
+          },
+        );
+        chip.toggleAttribute("data-current", node.path === curFile);
+        chip.toggleAttribute("data-dir", isDir);
+        chip.toggleAttribute("data-stub", isStub);
+        treeList.append(chip);
+      }
     }
     treeSection.append(treeList);
     drawer.append(treeSection);

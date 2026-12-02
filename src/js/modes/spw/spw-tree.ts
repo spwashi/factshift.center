@@ -1,10 +1,10 @@
-// Local Spw directory tree, paste classifier, inline-comment-safe parser,
+// Local Spw document tree, paste classifier, inline-comment-safe parser,
 // and on-demand reference crawler for factshift.center.
 //
-// Keeps a lightweight browser-local tree (`factshift.spw-tree`) seeded with the
-// structural hubs of spwashi.com/.spw so pasted spw.quest snippets, .spw files,
-// and `~"..."` links resolve relative directories, expand linked concepts into
-// memory, and remain inspectable from both the corner plane and edge scrubs.
+// Starts empty by default so the canvas never traps passive gestures in stale
+// repository stubs. Only files the person pastes, drops, carries from
+// spw.quest/#spw64=, or explicitly loads via the drawer sample enter local
+// browser memory (`factshift.spw-tree.v1`).
 
 import { parse } from '../../vendor/spw-reader/reader.min.js';
 
@@ -300,64 +300,22 @@ export function classifySpwInput(raw: string, basePath = `${DEFAULT_DIR}/pasted.
   return { kind: 'prose-or-prompt', expressions, frames, tags, references };
 }
 
-// --- Seeded Spw Tree Memory ---
+// --- Opt-in Sample & Local Spw Tree Memory (zero-default) ---
 
-const SEED_DOCS: Record<string, string> = {
-  '/.spw/index.spw': `# spwashi.com registry
-#>spw_index
-#:workspace #manifest
-@surfaces: ~"./surfaces.spw"
-@domains: ~"./domains.spw"
-@conventions: ~"./conventions/index.spw"
-@caches: ~"./caches/index.spw"
-@factshift_surface: ~"./surfaces/factshift-center.spw"
-`,
-  '/.spw/surfaces.spw': `# surface declarations
-#>spw_surfaces
-@factshift: ~"./surfaces/factshift-center.spw"
-`,
-  '/.spw/domains.spw': `# domains on this workbench
-#>spw_domains
-domain[spwashi]{ role[studio], host["spwashi.com"] }
-domain[factshift]{ role[spatial-spw], host["factshift.center"] }
-domain[spw_quest]{ role[quests-and-scripts], host["spw.quest"] }
-`,
-  '/.spw/conventions/index.spw': `# conventions
-#>spw_conventions
-@css: ~"./css-instruction.spw"
-@copy: ~"./copy-accessor.spw"
-@wonder: ~"./wonder-architecture.spw"
-`,
-  '/.spw/caches/index.spw': `# active concept caches
-#>spw_caches
-@paste_grounding: ~"./factshift-paste-grounding-2026-11.spw"
-@theory_of_mind: ~"./factshift-theory-of-mind-2026-11.spw"
-@substrate_frames: ~"./factshift-substrate-frames-2026-11.spw"
-`,
-  '/.spw/surfaces/factshift-center.spw': `# factshift.center surface
-#>factshift_center
-#:canvas #substrate
-mode[spw]{ lens[line, anatomy, file-map] }
-plane[stage]{ scale, enter[#>frame], fold[~brace], up[^parent] }
-`,
-  '/.spw/caches/factshift-paste-grounding-2026-11.spw': `# paste grounding
-#>paste_grounding
-@handle: ~"../surfaces/factshift-center.spw"
-route[spw_quest]{ paste -> classify -> project_tree }
-`,
-  '/.spw/caches/factshift-theory-of-mind-2026-11.spw': `# theory of mind
-#>theory_of_mind
-principle[scrub]{ edges[left: recent, right: context] }
-principle[scale]{ cognitive_plane[@node, @sel, {body}, @stage] }
-`,
-  '/.spw/caches/factshift-substrate-frames-2026-11.spw': `# substrate frames
-#>substrate_frames
-tier[tree]{ root["/.spw"], crawl[ref], cache[local_memory] }
-`,
-};
+export const SAMPLE_SPW_PATH = '/.spw/sample/garden.spw';
+
+const SAMPLE_SPW_SOURCE = `# spatial sketch — opt-in sample
+#>garden_sketch
+#:spatial #sample
+garden[season]{
+  soil[loam]{ moisture, warmth },
+  canopy[light]{ shade, breeze },
+}
+?["What changes when warmth meets breeze?"]
+`;
 
 let nodes = new Map<string, SpwTreeNode>();
-let currentPath = '/.spw/index.spw';
+let currentPath = '';
 const listeners = new Set<() => void>();
 
 const nameOfPath = (path: string): string => {
@@ -430,15 +388,13 @@ function ingestInternal(path: string, text: string, origin: SpwTreeNode['origin'
   return { node, addedRefs };
 }
 
-function seedTree(): void {
+function clearTree(): void {
   nodes = new Map();
-  for (const [path, source] of Object.entries(SEED_DOCS)) {
-    ingestInternal(path, source, 'seed');
-  }
+  currentPath = '';
 }
 
 function loadStorage(): void {
-  seedTree();
+  clearTree();
   if (typeof localStorage === 'undefined') return;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -446,7 +402,7 @@ function loadStorage(): void {
     const parsed = JSON.parse(raw) as { currentPath?: string; nodes?: SpwTreeNode[] };
     if (Array.isArray(parsed.nodes)) {
       for (const item of parsed.nodes) {
-        if (item && typeof item.path === 'string' && typeof item.kind === 'string') {
+        if (item && typeof item.path === 'string' && typeof item.kind === 'string' && item.origin !== 'seed') {
           nodes.set(item.path, item);
         }
       }
@@ -455,17 +411,17 @@ function loadStorage(): void {
       currentPath = parsed.currentPath;
     }
   } catch {
-    // Ignore corrupt local tree state; seed stays intact.
+    // Ignore corrupt local tree state; tree stays empty.
   }
 }
 
 function saveStorage(): void {
   if (typeof localStorage === 'undefined') return;
   try {
-    const nonSeed = Array.from(nodes.values())
+    const kept = Array.from(nodes.values())
       .filter(n => n.origin !== 'seed')
       .slice(-MAX_NODES);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ currentPath, nodes: nonSeed }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ currentPath, nodes: kept }));
   } catch {
     // Private browsing or quota full: keep in-memory tree for this session.
   }
@@ -484,9 +440,16 @@ export function onSpwTree(listener: () => void): () => void {
 }
 
 export const getCurrentSpwPath = (): string => currentPath;
-export const getCurrentSpwDir = (): string => dirOfSpwPath(currentPath);
+export const getCurrentSpwDir = (): string => (currentPath ? dirOfSpwPath(currentPath) : '/');
 export const getSpwNode = (path: string): SpwTreeNode | undefined => nodes.get(normalizeSpwPath(path));
 export const listAllSpwNodes = (): SpwTreeNode[] => Array.from(nodes.values());
+export const hasSpwTreeDocs = (): boolean =>
+  Array.from(nodes.values()).some(node => node.kind === 'file');
+
+/** Explicitly load one small spatial sample document when the person asks for it. */
+export function loadSampleSpwDoc(): { node: SpwTreeNode; addedRefs: number } {
+  return ingestSpwDocument(SAMPLE_SPW_PATH, SAMPLE_SPW_SOURCE, 'pasted');
+}
 
 export function setCurrentSpwPath(path: string): SpwTreeNode | undefined {
   const norm = normalizeSpwPath(path);
@@ -533,8 +496,7 @@ export function suggestPastedSpwPath(text: string): string {
 }
 
 export function resetSpwTree(): void {
-  seedTree();
-  currentPath = '/.spw/index.spw';
+  clearTree();
   if (typeof localStorage !== 'undefined') {
     try { localStorage.removeItem(STORAGE_KEY); } catch { /* noop */ }
   }
@@ -554,7 +516,7 @@ export async function crawlSpwPath(
   targetRef: string,
   fetcher?: SpwFetchLike,
 ): Promise<SpwCrawlResult> {
-  const { path } = resolveSpwPath(currentPath, targetRef);
+  const { path } = resolveSpwPath(currentPath || `${DEFAULT_DIR}/pasted.spw`, targetRef);
   const existing = nodes.get(path);
   if (existing && existing.kind === 'file' && existing.source.trim().length > 0) {
     currentPath = existing.path;

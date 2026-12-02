@@ -10,6 +10,7 @@ import {
 } from "../../spwashi/node-input";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSelection } from "../../simulation/selection";
+import { yieldToFlow } from "../../ui/flow-yield";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import { sayInNodePanel } from "../../ui/node-panel";
 import { markSaved } from "../../ui/save-state";
@@ -56,7 +57,7 @@ function getRequiredButton(
 function bindNodeInputButton(
   selector: string,
   label: string,
-  handler: () => void,
+  handler: (event: MouseEvent) => void,
 ): boolean {
   const button = getRequiredButton(selector, label);
   if (!button) {
@@ -162,14 +163,14 @@ export function initializeDirectMode(): void {
     return;
   }
 
-  // Enter adds.
+  // Enter adds (Shift+Enter holds the panel open for chaining).
   nodesInput.onkeydown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    readNodeInputs(true);
+    readNodeInputs(true, event.shiftKey);
   };
 
-  const readNodeInputs = (append = true): void => {
+  const readNodeInputs = (append = true, holdOpen = false): void => {
     const nodes = readSpwashiNodeInputs().nodes;
     if (!nodes.length) {
       sayInNodePanel('type names first');
@@ -189,7 +190,13 @@ export function initializeDirectMode(): void {
     refreshKeystrokeStates();
     nodesInput.value = '';
     const names = added.map(node => String(node.name ?? '')).filter(Boolean);
-    sayInNodePanel(`${append ? 'added' : 'replaced with'} ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}`);
+    const summary = `${append ? 'added' : 'replaced with'} ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}`;
+    sayInNodePanel(summary);
+    yieldToFlow({
+      consequence: 'stage-handoff',
+      receipt: `@node · ${summary}`,
+      holdOpen,
+    });
   };
 
   if (!bindNodeInputButton(
@@ -213,7 +220,7 @@ export function initializeDirectMode(): void {
   if (!bindNodeInputButton(
     '#node-input-container button.add',
     'add nodes button',
-    () => readNodeInputs(true),
+    (event) => readNodeInputs(true, event.shiftKey),
   )) {
     return;
   }
@@ -221,7 +228,7 @@ export function initializeDirectMode(): void {
   if (!bindNodeInputButton(
     '#node-input-container button.replace',
     'replace nodes button',
-    () => readNodeInputs(false),
+    (event) => readNodeInputs(false, event.shiftKey),
   )) {
     return;
   }

@@ -424,10 +424,13 @@ function placeRail(mode: string, places: ScrubPlaceItem[]): RailPlan | null {
 }
 
 /**
- * The left rail reads where you are: which row of an open menu, which tool;
- * inside an open tool, which of its cards (or, for map and filter, which line
- * it reaches); with menus closed, the document's lines (or, for one line, its
- * bodies or the .spw tree), then the selection, then the concept history.
+ * The left rail reads where you are in strict containment precedence (matching
+ * `frame-context.ts`):
+ *   1. active overlay menu (`[…]` families or `@modes`)
+ *   2. open tool's cards (or `@map`/`@filter` graph nodes)
+ *   3. active stage multi-selection (`@sel[n]`)
+ *   4. held expression's layers/bodies or multi-line thread
+ *   5. concept history, then canvas refresh
  */
 function whereRail(s: EdgeScrubSnapshot): RailPlan {
   if (s.activeMenu === 'hotkey') {
@@ -462,16 +465,14 @@ function whereRail(s: EdgeScrubSnapshot): RailPlan {
       const places = placeRail(s.openMode, s.places ?? []);
       if (places) return places;
     }
-    // Spw's places are the document's; any other one-card tool stands among the tools.
+    // Spw's places are selection/document; any other one-card tool stands among the tools.
     if (s.openMode !== 'spw') {
       const stops = modeStops(s.modeOrder, s.openMode, s.lastMode ?? '');
       return { plane: '@modes · tools', badge: '@modes', anchorIndex: anchorOf(stops), stops };
     }
   }
 
-  const inDocument = documentRail(s);
-  if (inDocument) return inDocument;
-
+  // Active stage selection outranks background document lines, matching frame-context.ts.
   if ((s.selectedCount ?? 0) > 1 && (s.selectedLabels?.length ?? 0) > 1) {
     return {
       plane: `@sel[${s.selectedCount}] · focus`,
@@ -487,6 +488,9 @@ function whereRail(s: EdgeScrubSnapshot): RailPlan {
       })),
     };
   }
+
+  const inDocument = documentRail(s);
+  if (inDocument) return inDocument;
 
   const concept: ScrubStop[] = [];
   if (s.canConceptBack) {

@@ -17,6 +17,7 @@ import {reinitSpwashi, tickSpwashi} from "../../spwashi/simulation-state";
 import {getSpwashiItem, setSpwashiItem} from "../../spwashi/storage";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import { readLineSlots } from "../spw/line-slots";
+import { yieldToFlow } from "../../ui/flow-yield";
 import { holdsLine, parseSelection, touchedSlots } from "./selection-algebra";
 import { castLine, parseCast } from "./slot-cast";
 import { castHeld, castingHeld, lineOf, scopePlaces, writeHeld } from "./places";
@@ -213,7 +214,8 @@ export function initializeMapFilterMode(): void {
     light(hits);
   };
 
-  const cast = (): void => {
+  let holdOpenNext = false;
+  const cast = (holdOpen = false): void => {
     const parsed = parseCast(castField.value);
     if (!parsed) return;
     const hits = scopePlaces().filter(place => castLine(place.line, parsed));
@@ -242,7 +244,13 @@ export function initializeMapFilterMode(): void {
     if (undoButton) undoButton.disabled = false;
     setSpwashiItem('map-cast', castField.value);
     const changed = loose.length + rewritten;
-    refreshMap(`Rewrote ${changed} ${changed === 1 ? "line" : "lines"}`);
+    const summary = `Rewrote ${changed} ${changed === 1 ? "line" : "lines"}`;
+    refreshMap(summary);
+    yieldToFlow({
+      consequence: 'stage-handoff',
+      receipt: `@map · ${summary.toLowerCase()}`,
+      holdOpen,
+    });
   };
 
   const undoCast = (): void => {
@@ -261,7 +269,7 @@ export function initializeMapFilterMode(): void {
     refreshMap("Rewrite undone");
   };
 
-  const keep = (): void => {
+  const keep = (holdOpen = false): void => {
     const selection = parseSelection(filterField.value);
     if (!selection) return;
     const held = new Set(getSelectedNodes().map(node => String(node.id ?? '')));
@@ -271,17 +279,30 @@ export function initializeMapFilterMode(): void {
     clearAsked();
     showCount(filterCount, `* ${kept.length}`);
     tickSpwashi();
+    yieldToFlow({
+      consequence: 'stage-handoff',
+      receipt: `@filter · kept ${kept.length}`,
+      holdOpen,
+    });
   };
 
   castField.addEventListener('input', () => paintMap(""));
   filterField.addEventListener('input', paintFilter);
+  castButton.addEventListener('click', (event) => { holdOpenNext = event.shiftKey; });
+  filterButton.addEventListener('click', (event) => { holdOpenNext = event.shiftKey; });
+  castField.addEventListener('keydown', (event) => { if (event.key === 'Enter') holdOpenNext = event.shiftKey; });
+  filterField.addEventListener('keydown', (event) => { if (event.key === 'Enter') holdOpenNext = event.shiftKey; });
   mapForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    cast();
+    const hold = holdOpenNext;
+    holdOpenNext = false;
+    cast(hold);
   });
   filterForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    keep();
+    const hold = holdOpenNext;
+    holdOpenNext = false;
+    keep(hold);
   });
   undoButton?.addEventListener('click', undoCast);
   mapForm.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(button => {

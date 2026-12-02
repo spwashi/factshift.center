@@ -21,6 +21,7 @@ import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, onSelectionChange, setSelection } from "../simulation/selection";
 import { widerRegion, withNeighbors } from "../simulation/selection-grow";
 import { getSpwashiSimulation, getSpwashiSimulationState } from "../spwashi/simulation-state";
+import { yieldToFlow } from "./flow-yield";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { followNodePanel, isMotionPaused, sayInNodePanel } from "./node-panel";
 
@@ -227,6 +228,21 @@ export function initNodeSelectArrange(): void {
     if (!act) return;
     act();
     syncSelectArrange();
+    const receipt = root.querySelector<HTMLOutputElement>("[data-role=node-said]")?.textContent?.trim() ?? "";
+    if (action in ARRANGE) {
+      yieldToFlow({
+        consequence: "stage-handoff",
+        receipt: receipt ? `@node · ${receipt}` : `@node · ${action}`,
+        holdOpen: event.shiftKey,
+      });
+    } else if (action in SELECT) {
+      yieldToFlow({
+        consequence: "stage-handoff",
+        receipt: receipt ? `@node · ${receipt}` : `@node · ${action}`,
+        holdOpen: event.shiftKey,
+        iterative: true,
+      });
+    }
   });
   onSelectionChange(syncSoon);
   followNodePanel(syncSelectArrange);

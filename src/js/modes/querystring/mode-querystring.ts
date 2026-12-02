@@ -1,5 +1,6 @@
 import { loadParameters } from "../../init/parameters/read";
 import { acknowledgeSpwashiLonging, assignSpwashiCallbacks } from "../../spwashi/callbacks";
+import { yieldToFlow } from "../../ui/flow-yield";
 import { getHeldLine, setHeldLine } from "../spw/held-line";
 
 function queryFieldElement(): HTMLTextAreaElement | null {
@@ -60,5 +61,9 @@ export function initializeQuerystringMode(): void {
       history.replaceState(history.state, '', url);
     }
     syncQuerystringMode();
+    yieldToFlow({
+      consequence: 'stage-handoff',
+      receipt: nextSpw ? `@query · ${nextSpw.slice(0, 26)}` : '@query · applied',
+    });
   };
 }

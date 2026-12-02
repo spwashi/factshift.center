@@ -114,7 +114,7 @@ test('a map or a filter walks the lines it reaches on the left', () => {
     ],
   };
   const left = resolveEdgeScrub(snap, 'left');
-  assert.equal(left.plane, 'where · @map · lines it reaches');
+  assert.equal(left.plane, 'where · @map · graph nodes');
   assert.equal(left.anchorIndex, 1);
   assert.equal(left.stops[1].spw, 'garden[weekly]{beds}');
   assert.deepEqual(left.stops[0].action, { kind: 'focus-place', id: 'n1' });
@@ -217,6 +217,14 @@ test('the edge scrub keeps line scopes; the .spw tree stays in its explicit draw
   // the framed line's parts take the right, so neither scrub hides the other.
   const threaded = { ...doc, docThread: [{ index: 0, label: 'seed{water}', active: true }, { index: 1, label: 'seed{sun}' }] };
   assert.equal(resolveEdgeScrub(threaded, 'left').plane, 'where · thread · lines');
+
+  // Active stage multi-selection outranks a background document thread (matching frame-context.ts).
+  const selectedOverThread = {
+    ...threaded,
+    selectedCount: 2,
+    selectedLabels: ['alpha', 'beta'],
+  };
+  assert.equal(resolveEdgeScrub(selectedOverThread, 'left').plane, 'where · @sel[2] · focus');
   const framed = { ...threaded, bodyRegions: [{ id: 'anatomy:1', label: 'garden', active: true }, { id: 'anatomy:2', label: 'beds' }] };
   assert.equal(resolveEdgeScrub(framed, 'left').plane, 'where · thread · lines');
   const parts = resolveEdgeScrub(framed, 'right');
