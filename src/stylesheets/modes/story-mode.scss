@@ -24,9 +24,33 @@
       }
     }
   }
+  .story-choice {
+    flex: 1 1 16rem;
+    min-width: min(100%, 16rem);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .25rem;
+    p {
+      margin: 0;
+      font-size: .85rem;
+      overflow-wrap: anywhere;
+    }
+  }
+  > button {
+    align-self: flex-start;
+    margin-top: .35rem;
+    padding: .6rem .9rem;
+    font-family: monospace;
+    cursor: pointer;
+    border: thin solid var(--standard-outline);
+    background: var(--mainmenu-background);
+    color: var(--mainmenu-text-color);
+  }
 }
 @media (pointer: coarse) {
-  #story-mode-container .action-group button { min-height: 44px; }
+  #story-mode-container .action-group button,
+  #story-mode-container > button { min-height: 44px; }
 }
 [data-mode=story] {
   #story-mode-container {
