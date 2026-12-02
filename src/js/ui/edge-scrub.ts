@@ -60,6 +60,7 @@ export interface ScrubSwatchItem {
 export interface ScrubThreadItem {
   index: number;
   label: string;
+  file?: string;
   active?: boolean;
 }
 
@@ -80,6 +81,11 @@ export interface ScrubTreeItem {
   label: string;
   kind: 'dir' | 'file' | 'fragment';
   active?: boolean;
+  /** A parsed subject cue; kept separate from the relation to this stop. */
+  cue?: string;
+  relation?: '~ref';
+  /** A preview of recognized prompt effects; opening still only reads. */
+  impact?: string;
 }
 
 export interface EdgeScrubSnapshot {
@@ -104,6 +110,8 @@ export interface EdgeScrubSnapshot {
   lastControlId?: string;
   recentActivations?: ActivationEntry[];
   docThread?: ScrubThreadItem[];
+  /** The held line belongs to the open Spw document, so its tree can take the where rail. */
+  spwDocumentActive?: boolean;
   bodyRegions?: ScrubBodyItem[];
   spwTreeItems?: ScrubTreeItem[];
   selectedLabels?: string[];
@@ -294,13 +302,16 @@ function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
     const stops = tree.map((item): ScrubStop => ({
       id: `tree:${item.path}`,
       label: short(item.label, 24),
-      spw: short(item.kind === 'dir' ? `${item.path}/` : item.path, 30),
-      badge: item.kind,
+      spw: short(item.kind === 'dir'
+        ? `^${item.path} · scope`
+        : `${item.cue ?? item.path}${item.impact ? ` · ${item.impact}` : ' · read'}`, 56),
+      badge: item.active ? 'here' : item.relation ?? item.kind,
       current: Boolean(item.active),
       action: { kind: 'open-spw-node', path: item.path },
     }));
     return { plane: '.spw · tree', badge: '.spw tree', anchorIndex: anchorOf(stops), stops };
   };
+  if (s.spwDocumentActive && tree.length > 0) return treeRail();
   if (thread.length > 1) return threadRail();
   // One line held with bodies: the left edge walks its layers, out to the whole stage and in
   // body by body. The line in hand comes before the files around it: a scrub that lands moves
@@ -442,7 +453,7 @@ function placeRail(mode: string, places: ScrubPlaceItem[]): RailPlan | null {
     current: index === lead,
     action: { kind: 'focus-place', id: places[index].id },
   }));
-  return { plane: `@${mode} · lines it reaches`, badge: `@${mode}`, anchorIndex: startOf(stops), stops };
+  return { plane: `@${mode} · graph nodes`, badge: `@${mode}`, anchorIndex: startOf(stops), stops };
 }
 
 /**

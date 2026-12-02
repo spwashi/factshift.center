@@ -309,9 +309,9 @@ export function threadPlace(): { at: number; of: number } {
   return threadPosition();
 }
 
-export function threadLines(): Array<{ line: string; from: string; active: boolean }> {
+export function threadLines(): Array<{ line: string; from: string; file?: string; active: boolean }> {
   const held = getHeldLine();
-  return steppableRows().map(row => ({ line: row.line, from: row.from, active: row.line === held }));
+  return steppableRows().map(row => ({ line: row.line, from: row.from, file: row.file, active: row.line === held }));
 }
 
 export function holdThreadIndex(index: number): boolean {

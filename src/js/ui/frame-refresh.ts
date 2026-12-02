@@ -73,7 +73,8 @@ import { canEnter, enterNode, frameParentName } from '../modes/spw/frame-page';
 import { swallowsTap } from './gesture-claim';
 import { framedBy } from '../modes/spw/frame-address';
 import { canStepThread, holdThreadIndex, openSpwTreePath, stepThread, threadLines, threadPlace } from '../modes/spw/spw-talk';
-import { getCurrentSpwDir, getCurrentSpwPath, listSpwChildren } from '../modes/spw/spw-tree';
+import { classifySpwInput, getCurrentSpwDir, getCurrentSpwPath, getSpwNode, listSpwChildren } from '../modes/spw/spw-tree';
+import { interpretLine } from '../modes/spw/spw-interpret';
 import { framedBodyState, walkBodies } from '../modes/spw/body-gestures';
 import { framedRegionId } from '../modes/spw/tree-place';
 import type { FactshiftSimulationNode } from '../../ts/types/global';
@@ -458,6 +459,7 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
   const docThread = threadLines().map((row, index) => ({
     index,
     label: row.line,
+    file: row.file,
     active: row.active,
   }));
 
@@ -480,11 +482,39 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
     });
 
   const currentSpwFile = getCurrentSpwPath();
-  const spwTreeItems = listSpwChildren(getCurrentSpwDir()).slice(0, 10).map(item => ({
+  const currentSpwNode = getSpwNode(currentSpwFile);
+  const heldSpwFrame = docThread.find(row => row.active)?.file;
+  const spwDocumentActive = Boolean(currentSpwNode?.kind === 'file' && heldSpwFrame
+    && (heldSpwFrame === currentSpwNode.path || currentSpwNode.frames.includes(heldSpwFrame)));
+  const children = listSpwChildren(getCurrentSpwDir());
+  const linkedPaths = new Set(currentSpwNode?.refs ?? []);
+  const linkedDocs = Array.from(linkedPaths)
+    .map(path => getSpwNode(path))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const treeNodes = [
+    ...children.filter(item => item.path === currentSpwFile),
+    ...linkedDocs,
+    ...children.filter(item => item.path !== currentSpwFile),
+  ].filter((item, index, all) => all.findIndex(candidate => candidate.path === item.path) === index)
+    .slice(0, 12);
+  const spwTreeItems = treeNodes.map(item => ({
     path: item.path,
     label: item.name,
     kind: item.kind,
     active: item.path === currentSpwFile,
+    relation: linkedPaths.has(item.path) ? '~ref' as const : undefined,
+    cue: item.frames[0] ? `#>${item.frames[0]}` : undefined,
+    impact: item.kind === 'dir' ? undefined : (() => {
+      const expressions = classifySpwInput(item.source, item.path).expressions;
+      const effects = expressions.flatMap(expression => {
+        const reading = interpretLine(expression);
+        if (!reading || reading.kind === 'line') return [];
+        const setting = /^sets ([^\s]+) to (.+)$/.exec(reading.says);
+        if (setting) return [`${setting[1]}=${setting[2]}`];
+        return [reading.says.replace(/^the command |^takes up the superpower /, '')];
+      });
+      return effects.length ? `read · Run ${effects.slice(0, 2).join(', ')}` : 'read';
+    })(),
   }));
 
   const selected = getSelectedNodes();
@@ -509,6 +539,7 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
     lastControlId: activation.lastControlId,
     recentActivations: activation.recentActivations,
     docThread,
+    spwDocumentActive,
     bodyRegions,
     spwTreeItems,
     selectedLabels,

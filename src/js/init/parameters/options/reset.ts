@@ -1,6 +1,8 @@
+import { clearInterfacePreferences } from "../../hotkeys/handlers/reset-interface";
+
 export function reset(searchParameters: URLSearchParams) {
   if (searchParameters.has('reset')) {
-    window.localStorage.clear();
+    clearInterfacePreferences();
   }
   return ['reset', false]
 }

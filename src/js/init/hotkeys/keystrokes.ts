@@ -14,7 +14,7 @@ import { lessNodes } from "./handlers/less-nodes";
 import { bonkVelocityDecay, nextVelocityDecay } from "./handlers/bonk-velocity-decay";
 import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
 import { moreNodes } from "./handlers/more-nodes";
-import { resetInterface } from "./handlers/reset-interface";
+import { clearCachedDocuments, resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
 import { containerLabelsShown, nextNestedWord, particlesOn, stepNested, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
@@ -259,7 +259,8 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'store', spw: '.pins', categories: ['nodes'], title: 'pinned words let go', when: () => pinnedWords().length > 0, callback: () => { clearPins(); redrawHeldLine(); sayNearHandle('every pinned word let go'); } },
   { family: 'store', spw: '!empty', shortcut: 'k',  categories: ['nodes'], title: 'empty canvas',     when: hasNodes, callback: clearActiveNodes },
   { family: 'store', spw: '!clear', shortcut: '-',  categories: ['nodes'], title: 'empty node cache', callback: askFirst('Clear the nodes this browser saved?', clearCachedNodes) },
-  { family: 'store', spw: '!reset', shortcut: '\\', categories: ['nodes'], title: 'fresh interface',  callback: askFirst('Reset the interface and clear what this browser stored?', resetInterface) },
+  { family: 'store', spw: '!clear-docs', categories: ['nodes'], title: 'clear document memory', callback: askFirst('Clear the .spw tree, document thread, kept expressions, and recent lines? Saved graph frames and the node cache stay.', clearCachedDocuments) },
+  { family: 'store', spw: '!reset', shortcut: '\\', categories: ['nodes'], title: 'reset interface',  callback: resetInterface },
 
   // ── transport and position: potential ↔ materialized (~ ↔ *) ──
   // The mark where loose nodes rest, for a hand with no pointer: step it through the nine, or give it back.
