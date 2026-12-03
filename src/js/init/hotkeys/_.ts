@@ -28,7 +28,10 @@ import { reorientFocalPoint } from "../../ui/focal-point";
 import { refreshKeystrokeStates } from "../../ui/keystroke-states";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { toggleHotkeyMenu } from "./handlers/toggle-hotkey-menu";
-import { HOTKEY_OPTION } from "../../util/toggle-interface-depth";
+import { HOTKEY_OPTION, MAIN_MENU_OPTION } from "../../util/toggle-interface-depth";
+import { resolveEscapeStep } from "../../ui/flow-yield-policy";
+import { setLastTool, syncFocalActions } from "../../ui/focal-actions";
+import { sayNearHandle } from "../../ui/handle-said";
 import { primeSpwPromptByShortcut } from "../../modes/spw/prime";
 import { stepThread, stepThreadToEdge } from "../../modes/spw/spw-talk";
 import { canStepConcept, stepConcept } from "../../ui/concept-history";
@@ -246,20 +249,40 @@ export function initKeystrokes() {
     const key = event.key;
 
     // ── Escape: discharge from innermost context outward ──
-    // selection → mode → nothing (mirrors right-brace discharge)
+    // text field → overlay menu ([...] or @modes) → selection → open tool → node focus
     if (key === 'Escape') {
-      if (isTextInputTarget(document.activeElement)) {
-        (document.activeElement as HTMLElement).blur();
-      } else if (document.body.dataset.interfaceDepth === HOTKEY_OPTION) {
-        // The [...] menu is the innermost context while it is open.
-        toggleHotkeyMenu();
-      } else if (getSelectedNodes().length > 0) {
-        clearSelection();
-        clearNodeFocus();
-      } else if (getDocumentMode()) {
-        setDocumentMode(null);
-      } else {
-        clearNodeFocus();
+      const depth = document.body.dataset.interfaceDepth;
+      const activeMenu = depth === HOTKEY_OPTION ? 'hotkey' : depth === MAIN_MENU_OPTION ? 'mode' : 'none';
+      const openMode = getDocumentMode() || '';
+      const step = resolveEscapeStep({
+        isTextInput: isTextInputTarget(document.activeElement),
+        activeMenu,
+        selectedCount: getSelectedNodes().length,
+        openMode,
+        hasFocusedNode: true,
+      });
+      switch (step) {
+        case 'blur-input':
+          (document.activeElement as HTMLElement).blur();
+          break;
+        case 'close-menu':
+          if (activeMenu === 'hotkey') toggleHotkeyMenu();
+          else toggleMainMenu();
+          syncFocalActions();
+          break;
+        case 'clear-selection':
+          clearSelection();
+          clearNodeFocus();
+          break;
+        case 'close-tool':
+          setLastTool(openMode);
+          setDocumentMode(null);
+          syncFocalActions();
+          sayNearHandle(`~@${openMode} · tucked`);
+          break;
+        case 'clear-focus':
+          clearNodeFocus();
+          break;
       }
       return;
     }

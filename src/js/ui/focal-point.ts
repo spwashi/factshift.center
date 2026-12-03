@@ -592,15 +592,6 @@ export function initFocalSquare(): void {
           event.preventDefault();
           focalPoint.queuedAction();
           return;
-        case "Escape": {
-          const spwInput = document.querySelector<HTMLTextAreaElement>('#spw-parse-field');
-          if (!spwInput) {
-            return;
-          }
-          event.preventDefault();
-          spwInput.focus({ preventScroll: true });
-          return;
-        }
       }
     };
   }

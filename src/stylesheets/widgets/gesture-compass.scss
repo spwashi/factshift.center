@@ -1,12 +1,16 @@
-// The gesture compass: a held surface's legend, and a swipe's landing.
+// The gesture compass: a held surface's legend, and a swipe's live landing preview.
 #gesture-card,
 #gesture-landing {
   position: fixed;
-  z-index: 20;
+  z-index: 1020;
   pointer-events: none;
-  background: #222;
+  background: rgba(24, 24, 26, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: var(--accent-color-main);
   border: thin solid var(--standard-outline);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   font-family: monospace;
   font-size: .75rem;
   &[hidden] {
@@ -36,8 +40,12 @@
   }
 }
 #gesture-landing {
-  padding: .2rem .45rem;
-  font-size: .85rem;
+  padding: .22rem .55rem;
+  font-size: .8rem;
+  white-space: nowrap;
+  &[data-preview] {
+    border-color: var(--accent-color-main);
+  }
 }
 
 // ↑ from the handle: the new node's name, typed where the node appeared.

@@ -72,10 +72,30 @@ export function showCompass(element: Element, map: GestureMap, autoHideMs = 0): 
 
 export function hideCompass(delay = 0): void {
   clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => {
+  const clear = () => {
     if (card) card.hidden = true;
-    if (landing) landing.hidden = true;
-  }, delay);
+    if (landing) {
+      landing.hidden = true;
+      delete landing.dataset.preview;
+    }
+  };
+  if (delay <= 0) clear();
+  else hideTimer = setTimeout(clear, delay);
+}
+
+/** Live swipe-lock preview above the surface while the finger is still down. */
+export function previewCompass(element: Element, direction: Direction, name: string): void {
+  if (!name) return;
+  clearTimeout(hideTimer);
+  const { card, landing } = ensure();
+  card.hidden = true;
+  landing.textContent = `${directionSigil(direction)} ${GLYPH[direction]} ${name}`;
+  landing.dataset.preview = direction;
+  landing.hidden = false;
+  const rect = element.getBoundingClientRect();
+  const { width, height } = landing.getBoundingClientRect();
+  const above = rect.top - GAP - height;
+  clampInto(landing, rect.left + rect.width / 2 - width / 2, above >= EDGE ? above : rect.bottom + GAP);
 }
 
 /** A gesture that landed answers with its name, briefly, above the surface. */
@@ -83,6 +103,7 @@ export function flashCompass(element: Element, name: string): void {
   clearTimeout(hideTimer);
   const { card, landing } = ensure();
   card.hidden = true;
+  delete landing.dataset.preview;
   landing.textContent = name;
   landing.hidden = false;
   const rect = element.getBoundingClientRect();

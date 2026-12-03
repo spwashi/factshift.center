@@ -160,6 +160,23 @@ g.node-group[data-dragging] circle {
   &[hidden] {
     display: none;
   }
+  &::after {
+    content: attr(data-last-sigil) " " attr(data-last-tool);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 0.25rem;
+    font: 600 0.66rem/1.1 monospace;
+    letter-spacing: 0.03em;
+    color: rgba(245, 222, 179, 0.52);
+    text-align: center;
+    pointer-events: none;
+    transition: color var(--transition-fast), opacity var(--transition-fast);
+  }
+  &:is(:hover, :focus-visible)::after {
+    color: var(--accent-color-main);
+  }
 }
 /* With a window open, the lens becomes a nub, like the red point at the
    center of a ThinkPad's keys: a small solid dot centered on the window's
@@ -176,6 +193,9 @@ body[data-tool-window] #tool-lens {
   left: calc(var(--focal-x) + var(--window-sx, 1) * var(--nub) - var(--nub) / 2);
   /* Centered in the window's bezel (modes.scss, 1.5rem). */
   top: calc(var(--focal-y) + var(--window-sy, -1) * .75rem - var(--nub) / 2);
+  &::after {
+    content: none;
+  }
   &::before {
     content: "";
     position: absolute;
@@ -232,7 +252,7 @@ body[data-handle] #tool-lens {
    The note leaves after --ephemeral-hold (ephemeral.ts). */
 #handle-said {
   position: fixed;
-  z-index: 950;
+  z-index: 1010;
   left: var(--focal-x);
   top: calc(var(--focal-y) + var(--lens-sy, -1) * 5.5rem);
   translate: calc((var(--lens-sx, 1) - 1) * 50%) calc((var(--lens-sy, -1) - 1) * 50%);

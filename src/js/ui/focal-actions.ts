@@ -62,8 +62,11 @@ export function syncFocalActions(): void {
     focal.setAttribute('aria-label', `Handle${where}: tap, ${handleTapLabel()}. Drag carries the tool.`);
     focal.title = `handle: ${handleTapLabel()}`;
     focal.dataset.focalNext = verb;
+    focal.dataset.lastTool = lastTool;
     if (lens) {
       const stepExpr = lens.dataset.stepExpr;
+      lens.dataset.lastTool = lastTool;
+      lens.dataset.lastSigil = MODE_SIGILS[lastTool] || '@';
       lens.setAttribute(
         'aria-label',
         stepExpr

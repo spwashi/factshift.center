@@ -15,7 +15,7 @@
 // meets the reader with the same state and shows the card, what could be
 // next from here. A swipe taken back is the reader's own decision and stays
 // quiet.
-import { hideCompass, showCompass } from "./gesture-compass";
+import { hideCompass, previewCompass, showCompass } from "./gesture-compass";
 import { markGestureFound } from "./gesture-found";
 
 export type Direction = "left" | "right" | "up" | "down";
@@ -161,6 +161,7 @@ export function attachGestures(element: HTMLElement, map: GestureMap): void {
         locked = null;
         pastLine = false;
         delete element.dataset.gestureLanding;
+        hideCompass(0);
         return;
       }
       // Locked: the landing action follows the finger anywhere (a slide).
@@ -170,15 +171,17 @@ export function attachGestures(element: HTMLElement, map: GestureMap): void {
     if (distance < SWIPE_COMMIT) return;
 
     // Past the line: the direction locks. A direction that leads somewhere
-    // lights the edge on its side; one that leads nowhere is still locked, so
-    // it cannot drift into its neighbor, and letting go shows the card.
+    // lights the edge on its side and previews where release will land; one
+    // that leads nowhere stays locked so it cannot drift into its neighbor.
     const direction = directionOf(dx, dy);
     const action = map.swipe?.[direction];
+    const targetName = action?.name() ?? "";
     pastLine = true;
     locked = direction;
-    landing = action && action.name() ? { direction, action } : null;
+    landing = action && targetName ? { direction, action } : null;
     if (landing) {
       element.dataset.gestureLanding = direction;
+      previewCompass(element, direction, targetName);
       landing.action.track?.(event);
     }
   });
@@ -189,6 +192,7 @@ export function attachGestures(element: HTMLElement, map: GestureMap): void {
     if (phase === "swiping") {
       suppressClick();
       if (landing) {
+        hideCompass(0);
         landing.action.act(event);
         buzz();
         markGestureFound(`${map.surface}:${landing.direction}`);

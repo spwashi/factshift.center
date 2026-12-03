@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveFlowYield } from '../src/js/ui/flow-yield-policy.ts';
+import { resolveEscapeStep, resolveFlowYield } from '../src/js/ui/flow-yield-policy.ts';
 
 test('committed stage-handoff yields tool window immediately, remembers lastTool, and surfaces receipt', () => {
   const decision = resolveFlowYield({
@@ -95,4 +95,14 @@ test('inspect and guarded-clear never yield unexpectedly', () => {
     assert.equal(decision.closeTool, false);
     assert.equal(decision.rememberTool, null);
   }
+});
+
+test('resolveEscapeStep discharges innermost context outward: input -> menu ([...] or @modes) -> selection -> tool -> focus', () => {
+  assert.equal(resolveEscapeStep({ isTextInput: true, activeMenu: 'hotkey', selectedCount: 2, openMode: 'spw', hasFocusedNode: true }), 'blur-input');
+  assert.equal(resolveEscapeStep({ isTextInput: false, activeMenu: 'hotkey', selectedCount: 2, openMode: 'spw', hasFocusedNode: true }), 'close-menu');
+  assert.equal(resolveEscapeStep({ isTextInput: false, activeMenu: 'mode', selectedCount: 2, openMode: 'spw', hasFocusedNode: true }), 'close-menu');
+  assert.equal(resolveEscapeStep({ isTextInput: false, activeMenu: 'none', selectedCount: 2, openMode: 'spw', hasFocusedNode: true }), 'clear-selection');
+  assert.equal(resolveEscapeStep({ isTextInput: false, activeMenu: 'none', selectedCount: 0, openMode: 'map', hasFocusedNode: true }), 'close-tool');
+  assert.equal(resolveEscapeStep({ isTextInput: false, activeMenu: 'none', selectedCount: 0, openMode: '', hasFocusedNode: true }), 'clear-focus');
+  assert.equal(resolveEscapeStep({ isTextInput: false, activeMenu: 'none', selectedCount: 0, openMode: '', hasFocusedNode: false }), 'none');
 });

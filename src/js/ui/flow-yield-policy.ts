@@ -119,3 +119,32 @@ export function resolveFlowYield(input: FlowYieldInput): FlowYieldDecision {
         : 'already at ground stage',
   };
 }
+
+export type EscapeStep =
+  | 'blur-input'
+  | 'close-menu'
+  | 'clear-selection'
+  | 'close-tool'
+  | 'clear-focus'
+  | 'none';
+
+export interface EscapeStepInput {
+  isTextInput: boolean;
+  activeMenu: ActiveMenu;
+  selectedCount: number;
+  openMode: string;
+  hasFocusedNode?: boolean;
+}
+
+/**
+ * Resolve Escape from innermost context outward (mirrors right-brace discharge):
+ * text field → overlay menu ([...] or @modes) → selection → open tool → node focus.
+ */
+export function resolveEscapeStep(input: EscapeStepInput): EscapeStep {
+  if (input.isTextInput) return 'blur-input';
+  if (input.activeMenu !== 'none') return 'close-menu';
+  if (input.selectedCount > 0) return 'clear-selection';
+  if (input.openMode) return 'close-tool';
+  if (input.hasFocusedNode) return 'clear-focus';
+  return 'none';
+}

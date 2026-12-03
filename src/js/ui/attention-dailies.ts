@@ -24,6 +24,8 @@ export interface SentShot {
 /** attention.productions' lights by their key colour (its src/vocabulary.js SHAPES.light; a test there holds this to it). */
 export const LIGHT_KEYS: Readonly<Record<string, string>> = Object.freeze({
   "golden hour": "#f4b45c",
+  "raking dawn": "#ffc4a0",
+  noon: "#fffbef",
   overcast: "#c9d0d8",
   lamplight: "#ffb36b",
   "window light": "#f2efe6",
