@@ -14,6 +14,16 @@
 //   =  configuration  reinforces the node's anchor seat
 //   %  measure        aligns vertically toward the measured baseline
 //   $  substrate      heavy grounding mass + downward floor bias
+//
+// A particle is one bound state, the # nucleus with an aim, never # and a
+// stray mark (glyph physics ^["particles"]): #>here is an anchor, not a
+// vibration before >here. Acts written before a particle still act; none
+// after it does. Each particle moves by what it is for:
+//   #>  anchor   is where: it keeps its seat and the field's heat barely
+//                moves it, so the rest are seen against it
+//   #!  focus    pulls the eye: it leans toward the middle and keeps room
+//   #:  lens     marks a passage without changing it: no force
+//   ~#  stance   a gloss laid beside its noun: no force
 import type { FactshiftSimulationNode } from '../types/global'
 import type { SceneTune } from './scene-tune'
 import { glyphsOfClass } from '../../js/vendor/spw-reader/reader.min.js'
@@ -37,15 +47,39 @@ const CROWD_LIMIT = 300
 const MAX_ACTS = 3
 // A mark only acts here when it leads the word; the same glyph can be a join elsewhere.
 const ACTS = new Set<string>(glyphsOfClass('act'))
+/** The workbench's particles: #> #: #! ~#, each two glyphs read as one. */
+const PARTICLES = glyphsOfClass('particle')
+/** An anchor keeps its seat this firmly, and its drift is damped like this. */
+const ANCHOR_HOLD = 1.5
+const ANCHOR_MASS = 0.7
+/** A focus leans toward the middle twice as an @ does, and keeps this much room. */
+const FOCUS_LEAN = 2 * LEAN
+const FOCUS_ROOM = 0.5
 
-/** The acts that lead a node: its marks, else the marks its name starts with. */
-export function leadingActs(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string[] {
+const leadOf = (node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string => node.mark ?? String(node.name ?? '')
+const particleAt = (text: string, at: number): string | undefined => PARTICLES.find(p => text.startsWith(p, at))
+
+/** The leading run of a node's marks, read in glyph positions: its acts, then the particle they end on, if any. */
+function readLead(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): { acts: string[]; particle?: string } {
+  const text = leadOf(node)
   const acts: string[] = []
-  for (const glyph of node.mark ?? String(node.name ?? '')) {
-    if (!ACTS.has(glyph) || acts.length === MAX_ACTS) break
-    acts.push(glyph)
+  for (let at = 0; at < text.length; at++) {
+    const particle = particleAt(text, at)
+    if (particle) return { acts, particle }
+    if (!ACTS.has(text[at]!) || acts.length === MAX_ACTS) break
+    acts.push(text[at]!)
   }
-  return acts
+  return { acts }
+}
+
+/** The acts that lead a node: its marks, else the marks its name starts with, up to a particle. */
+export function leadingActs(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string[] {
+  return readLead(node).acts
+}
+
+/** The particle a node's leading acts end on (#> #: #! ~#), if one does. */
+export function leadingParticle(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string | undefined {
+  return readLead(node).particle
 }
 
 function applyAnchorShare(node: FactshiftSimulationNode, alpha: number, share: number): void {
@@ -127,9 +161,25 @@ export function operatorForce(
   const heavy = damp(HEAVY, tune.heavy)
   const mass = damp(0.82, tune.heavy)
 
+  const focused: FactshiftSimulationNode[] = []
+  const anchorMass = damp(ANCHOR_MASS, tune.heavy)
+
   for (const node of nodes) {
     if (node.fx != null || node.fy != null) continue
-    for (const act of leadingActs(node)) switch (act) {
+    const { acts, particle } = readLead(node)
+    switch (particle) {
+      case '#>':
+        applyAnchorShare(node, alpha, ANCHOR_HOLD)
+        node.vx = (node.vx ?? 0) * anchorMass
+        node.vy = (node.vy ?? 0) * anchorMass
+        break
+      case '#!':
+        applyCenterPull(node, center, alpha, FOCUS_LEAN)
+        focused.push(node)
+        break
+      default: break
+    }
+    for (const act of acts) switch (act) {
       case '.': node.vy = (node.vy ?? 0) + settle * alpha; break
       case '^': node.vy = (node.vy ?? 0) - lift * alpha; break
       case '*':
@@ -155,4 +205,5 @@ export function operatorForce(
   applyCentroidCohesion(subjects, alpha, tune.cohesion)
   applyBaselineLevel(measured, alpha, tune.settle)
   applyActionRoom(pushers, nodes, alpha, tune.push)
+  applyActionRoom(focused, nodes, alpha, tune.push * FOCUS_ROOM)
 }
