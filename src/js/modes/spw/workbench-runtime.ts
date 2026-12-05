@@ -16,7 +16,7 @@ import type {
 import type { RegisterId } from '@spwashi/spw-seed';
 import { keptRegisters } from '../../../ts/spw/register-memory';
 
-import { paintMemory } from "../remember/mode-remember";
+import { paintDebug } from "../debug/mode-debug";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import {
   getNodeCollection,
@@ -1389,7 +1389,7 @@ export function renderWorkbenchRuntime(
   run: FactshiftWorkbenchRun,
 ): void {
   writeWorkbenchOutput(summarizeRuntimeRun(run));
-  paintMemory();
+  paintDebug();
   // The run's steps, beside the line in the Spw window (workbench-steps.ts).
   showRunSteps(run);
 }

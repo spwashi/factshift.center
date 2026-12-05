@@ -3,7 +3,6 @@ import { acknowledgeSpwashiLonging, assignSpwashiCallbacks } from "../../spwashi
 import { yieldToFlow } from "../../ui/flow-yield";
 import { getHeldLine, setHeldLine } from "../spw/held-line";
 import { feelWordFor } from "../../ui/physics-params";
-import { MODE_LABELS } from "../sigils";
 import { addressRows } from "./address-words";
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
@@ -14,7 +13,7 @@ function paintAddress(): void {
   if (!rows) return;
   const read = addressRows(new URLSearchParams(window.location.search).entries(), {
     feel: feelWordFor,
-    tool: mode => MODE_LABELS[mode] ?? mode,
+    tool: mode => mode,
   });
   rows.innerHTML = read.length
     ? read.map(row => `<div><dt>${escape(row.name)}</dt><dd title="${escape(`${row.key}=${row.raw}`)}">${escape(row.said)}</dd></div>`).join('')

@@ -15,6 +15,7 @@ import { setLastTool, syncFocalActions } from "./focal-actions";
 import type { ActiveMenu } from "./frame-context";
 import { sayNearHandle } from "./handle-said";
 import { refreshKeystrokeStates } from "./keystroke-states";
+import { recordEffect } from "./effect-ledger";
 import {
   resolveFlowYield,
   type ConsequenceClass,
@@ -79,6 +80,8 @@ export interface YieldOptions {
 export function yieldToFlow(options: YieldOptions): FlowYieldDecision {
   const activeMenu = activeMenuNow();
   const openMode = document.body.dataset.mode || '';
+  // A receipt is what a tool did: the ledger keeps it, said or not.
+  if (options.receipt) recordEffect(openMode, options.receipt.replace(/^@[\w-]+ · /, ''));
   const decision = resolveFlowYield({
     consequence: options.consequence,
     activeMenu,

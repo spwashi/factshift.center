@@ -20,6 +20,7 @@ import { markSaved } from "../../ui/save-state";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 import { getSpwashiItem, setSpwashiItem } from "../../spwashi/storage";
 import { pressedTwice } from "../../ui/press-twice";
+import { recordEffect } from "../../ui/effect-ledger";
 import type {
   FactshiftNodeInputSurface,
   FactshiftSimulationNode,
@@ -216,6 +217,7 @@ export function initializeDirectMode(): void {
       pushNode(...missing);
       reinitSpwashi();
       sayInNodePanel(`brought back ${missing.length} missing ${missing.length === 1 ? "node" : "nodes"}`);
+      recordEffect('node', `brought back ${missing.length} kept ${missing.length === 1 ? "node" : "nodes"}`);
     },
   )) {
     return;
@@ -251,6 +253,7 @@ export function initializeDirectMode(): void {
       // On a page entered from a node, the line is written into its parent too.
       const saved = `kept ${nodes.length} ${nodes.length === 1 ? "node" : "nodes"} for this page`;
       sayInNodePanel(saveIntoFrame() ? `${saved} · updated parent ${frameParentName()}` : saved);
+      recordEffect('node', saved);
     },
   )) {
     return;
@@ -288,6 +291,7 @@ export function initializeDirectMode(): void {
       setSpwashiItem('parameters.nodes-input', []);
       reinitSpwashi();
       sayInNodePanel('emptied the canvas and forgot the nodes this page kept');
+      recordEffect('node', `emptied ${nodes.length} ${nodes.length === 1 ? 'node' : 'nodes'} and forgot what this page kept`);
     },
   );
 }

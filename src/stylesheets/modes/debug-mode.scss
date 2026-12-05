@@ -1,5 +1,5 @@
-// The remember tool (mode id `debug`): what this canvas keeps, by reach
-// (modes/remember/mode-remember.ts). The canvas stays as it is beside it.
+// The debug tool: what happened and what is kept, two faces on one switch
+// (modes/debug/). The canvas stays as it is beside it.
 #debug-mode-container {
   display: none;
   border: thin solid var(--standard-outline);
@@ -16,16 +16,40 @@
   padding: .75rem;
 }
 #debug-mode-container {
-  [data-role=memory] { display: grid; gap: .7rem; }
-  .memory-reach h3 {
+  [data-role=memory]:not([hidden]), [data-role=happened]:not([hidden]) { display: grid; gap: .7rem; }
+  // The switch between faces, as the Spw window's line | steps.
+  .debug-faces { display: flex; gap: .25rem; }
+  .debug-faces button[aria-pressed=true] { border-color: var(--accent-color-main, #f5deb3); color: var(--accent-color-main, #f5deb3); }
+  .debug-run, .debug-visit { display: grid; gap: .4rem; }
+  .debug-line { font: .9rem/1.35 monospace; overflow-wrap: anywhere; }
+  .debug-stages { display: flex; flex-wrap: wrap; gap: .25rem; }
+  .debug-stages button[aria-pressed=true] { box-shadow: inset 0 -2px 0 var(--accent-color-main, #f5deb3); }
+  .debug-delta, .debug-depth, .debug-none { margin: 0; font-size: .85rem; opacity: .8; }
+  pre {
+    margin: 0;
+    max-height: 12rem;
+    overflow: auto;
+    padding: .4rem .5rem;
+    background: var(--mainmenu-background);
+    font: .75rem/1.35 monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  details > summary { cursor: pointer; }
+  .debug-ledger { display: grid; gap: .2rem; margin: 0; padding: 0; list-style: none; font-size: .85rem; }
+  .debug-ledger li > :is(span, details > summary) { vertical-align: baseline; }
+  .debug-when { display: inline-block; min-width: 3.5em; opacity: .6; font-variant-numeric: tabular-nums; }
+  .debug-tool { margin-inline-end: .5em; color: var(--accent-color-main, #f5deb3); font-family: monospace; }
+  .debug-entry-stages { margin: .2rem 0 .2rem 3.5em; padding: 0; list-style: none; opacity: .85; }
+  .memory-reach h3, .debug-run h3, .debug-visit h3 {
     margin: 0 0 .25rem;
     font: 600 .72rem/1.3 monospace;
     letter-spacing: .08em;
     text-transform: uppercase;
     color: color-mix(in oklab, var(--mainmenu-text-color) 70%, transparent);
   }
-  ul { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
-  li {
+  [data-role=memory] ul { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
+  [data-role=memory] li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;

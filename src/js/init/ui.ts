@@ -30,8 +30,8 @@ export function initUi(mode: string | null = null): void {
     .then(({initializeMapFilterMode}) => {
       initializeMapFilterMode();
     })
-  import("../modes/remember/mode-remember")
-    .then(({initializeRememberMode}) => {
-      initializeRememberMode();
+  import("../modes/debug/mode-debug")
+    .then(({initializeDebugMode}) => {
+      initializeDebugMode();
     })
 }

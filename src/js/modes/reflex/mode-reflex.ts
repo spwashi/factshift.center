@@ -1,4 +1,5 @@
 import { getDragMode, toggleDragMode } from "../../simulation/nodes/drag-mode";
+import { recordEffect } from "../../ui/effect-ledger";
 import { cycleTieMode, getTieMode } from "../../simulation/nodes/link-confirm";
 import { getTapMode, toggleTapMode } from "../../simulation/nodes/tap-mode";
 import { sayNearHandle } from "../../ui/handle-said";
@@ -713,6 +714,7 @@ export function initializeReflexMode(): void {
           refresh();
           const after = read?.() ?? '';
           said.textContent = before !== after && (before || after) ? `${named} ${before} → ${after}` : `${title}: ${label}`;
+          recordEffect('reflex', said.textContent);
           setLastTool('reflex');
           if (document.body.dataset.mode === 'reflex') {
             setDocumentMode(null);

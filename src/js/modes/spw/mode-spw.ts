@@ -43,6 +43,7 @@ import type { SpwInputResult } from "./types";
 import { setHeldLine } from "./held-line";
 import { initSpwOperatorField } from "./operator-field";
 import { submitDomainNovelty } from "../../ui/domain-enhancements";
+import { recordRun } from "../../ui/effect-ledger";
 
 // Whether a run shows the runtime's trace on the canvas in place of the line.
 const TRACE_KEY = 'factshift.spw-trace';
@@ -271,6 +272,7 @@ export function initializeSpwParseField(): void {
         const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
         const run = workbench.runSession(trimmedSource, { registers });
         settleSessionRegisters();
+        recordRun(run, traceShown);
         renderWorkbenchRuntime(run);
         // A clean run says nothing more; issues are counted.
         if (!run.result.success) status += ` · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
@@ -286,6 +288,7 @@ export function initializeSpwParseField(): void {
       const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
       const run = workbench.runSession(trimmedSource, { registers });
       settleSessionRegisters();
+      recordRun(run, traceShown);
       renderWorkbenchRuntime(run);
 
       if (run.result.success) {

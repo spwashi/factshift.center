@@ -7,7 +7,7 @@ import {
 import { acknowledgeSpwashiLonging } from "../spwashi/callbacks";
 import { attachToolTile } from "../ui/tool-tiles";
 import { recordActivation } from "../ui/activation-trail";
-import { MODE_LABELS, MODE_SIGILS } from "./sigils";
+import { MODE_SIGILS } from "./sigils";
 
 const MODE_NAVIGATION_FEATURE = 'mode-navigation';
 
@@ -29,7 +29,7 @@ export function setDocumentMode(
       kind: 'mode',
       id: nextMode,
       family: nextMode,
-      label: `@${MODE_LABELS[nextMode] ?? nextMode}`,
+      label: `@${nextMode}`,
       spw: `^mode @${nextMode}`,
     });
   }
@@ -48,9 +48,8 @@ function createModeSelectionItem(mode: string): HTMLLIElement {
   button.id = `mode-selector--${mode}`;
   button.dataset.modeSigil = sigil;
   button.dataset.spwFeature = MODE_NAVIGATION_FEATURE;
-  const label = MODE_LABELS[mode] ?? mode;
-  button.setAttribute('aria-label', label);
-  button.title = sigil ? `${sigil} ${label}` : label;
+  button.setAttribute('aria-label', mode);
+  button.title = sigil ? `${sigil} ${mode}` : mode;
 
   if (sigil) {
     const sigilEl = document.createElement('span');
@@ -62,7 +61,7 @@ function createModeSelectionItem(mode: string): HTMLLIElement {
 
   const labelEl = document.createElement('span');
   labelEl.className = 'mode-label';
-  labelEl.textContent = label;
+  labelEl.textContent = mode;
   button.appendChild(labelEl);
 
   li.appendChild(button);

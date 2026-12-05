@@ -411,10 +411,15 @@
         <div id="reflexes" role="group" aria-label="Reflex actions"></div>
     </section>
     <section id="debug-mode-container" data-mode-panel="debug">
-        <!-- What this canvas keeps, by how far it reaches: this visit, this
-             page, this browser. Each row says how much it holds; forget lets
-             it go on a second press (mode-remember.ts, ts/memory/catalog.ts). -->
-        <div data-role="memory" aria-label="What this canvas keeps"></div>
+        <!-- Behavior, and what it leaves: what happened (the last run in
+             full, then this visit's effects, newest first) and what is kept,
+             by reach, with forget on a second press (modes/debug/). -->
+        <div class="debug-faces" role="group" aria-label="What debug shows">
+            <button type="button" data-action="debug-face" data-face="happened" aria-pressed="true">happened</button>
+            <button type="button" data-action="debug-face" data-face="kept" aria-pressed="false">kept</button>
+        </div>
+        <div data-role="happened" aria-label="What happened"></div>
+        <div data-role="memory" aria-label="What this canvas keeps" hidden></div>
         <output data-role="memory-said" aria-live="polite"></output>
     </section>
 </aside>

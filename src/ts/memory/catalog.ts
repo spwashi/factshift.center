@@ -1,6 +1,6 @@
 // What the canvas keeps in this browser, said in the reader's words. Each kind
 // names the key a module writes and what it holds; the remember panel
-// (modes/remember/mode-remember.ts) lists what is there, by reach, and can
+// (debug's kept face, modes/debug/kept.ts) lists what is there, by reach, and can
 // forget it. A key the catalog does not name is still listed, by its key, so
 // the panel never hides what the browser holds.
 //
