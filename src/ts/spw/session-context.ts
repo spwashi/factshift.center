@@ -2,6 +2,7 @@ import {
   descriptorForKey,
   RegisterBank,
 } from 'spw-workbench/runtime'
+import { $register } from '@spwashi/spw-seed'
 import type {
   RegisterDescriptor,
   RegisterWriteOptions,
@@ -232,7 +233,7 @@ function seedSelectionRegisters(
   selectedNodes: FactshiftSimulationNode[],
 ): void {
   registers.set(
-    'subject',
+    $register`subject`,
     selectionPacket(selectedNodes),
     selectionWriteOptions('subject-selection', SUBJECT_DESCRIPTOR, {
       count: selectedNodes.length,
@@ -241,7 +242,7 @@ function seedSelectionRegisters(
 
   selectedNodes.forEach((node, index) => {
     registers.set(
-      `subject:${index}`,
+      $register`subject:${index}`,
       nodePacket(node, index),
       selectionWriteOptions('selected-node', SUBJECT_NODE_DESCRIPTOR, {
         index,
@@ -254,16 +255,16 @@ function seedSelectionRegisters(
   const focusedNode = selectedNodes[0]
   if (focusedNode) {
     registers.set(
-      'subject:focus',
+      $register`subject:focus`,
       nodePacket(focusedNode, 0),
       selectionWriteOptions('focus-subject', SUBJECT_FOCUS_DESCRIPTOR, {
         nodeId: String(focusedNode.id ?? ''),
         identity: focusedNode.identity ?? undefined,
       }),
     )
-    registers.focus('subject:focus')
+    registers.focus($register`subject:focus`)
   } else {
-    registers.focus('subject')
+    registers.focus($register`subject`)
   }
 }
 
@@ -273,14 +274,14 @@ function seedPrimeRegisters(
   selectedNodes: FactshiftSimulationNode[],
 ): void {
   registers.set(
-    'spell',
+    $register`spell`,
     primePacket(prime, selectedNodes),
     primeWriteOptions(prime, 'spell-prime', {
       selectedCount: selectedNodes.length,
     }),
   )
   registers.set(
-    'spell:operator',
+    $register`spell:operator`,
     prime.operator,
     primeWriteOptions(prime, 'spell-operator', {
       selectedCount: selectedNodes.length,
@@ -288,7 +289,7 @@ function seedPrimeRegisters(
   )
   if (prime.valence && prime.valence.length > 0) {
     registers.set(
-      'spell:valence',
+      $register`spell:valence`,
       [...prime.valence],
       primeWriteOptions(prime, 'spell-valence', {
         selectedCount: selectedNodes.length,
@@ -296,7 +297,7 @@ function seedPrimeRegisters(
     )
   }
   if (selectedNodes.length === 0) {
-    registers.focus('spell')
+    registers.focus($register`spell`)
   }
 }
 

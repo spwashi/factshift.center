@@ -10,6 +10,7 @@ import type {
   RuntimeValence,
   RuntimeValue,
 } from 'spw-workbench/runtime';
+import type { RegisterId } from '@spwashi/spw-seed';
 
 import { paintDebug } from "../debug/mode-debug";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
@@ -42,6 +43,7 @@ const AFFINITY_ORDER: ContainerAffinity[] = [
   'conditional',
   'stream',
   'capsule',
+  'relation',
   'value',
   'merge',
   'meta',
@@ -54,7 +56,7 @@ const AFFINITY_ORDER: ContainerAffinity[] = [
 type RuntimeSemantics = {
   valenceCounts: Record<RuntimeValence, number>;
   valenceByAffinity: Record<ContainerAffinity, Partial<Record<RuntimeValence, number>>>;
-  containerKeys: Record<ContainerAffinity, string[]>;
+  containerKeys: Record<ContainerAffinity, RegisterId[]>;
   keysByValence: Record<RuntimeValence, string[]>;
 };
 
@@ -68,7 +70,7 @@ type ContainerAnchor = {
 
 type RegisterPlacement = {
   id: string;
-  key: string;
+  key: RegisterId;
   x: number;
   y: number;
   affinity: ContainerAffinity;
@@ -145,9 +147,12 @@ const CONTAINER_META: Record<ContainerAffinity, {
     colorindex: 12,
     dimensions: { entropy: 0.6, structure: 0.5 },
   },
+  // The runtime reads ? as conditional, < > as capsule and the <> operator as
+  // relation (until the workbench's 2026 runtime, < > was conditional too and
+  // <> was capsule). Each keeps the colour it had, so a line paints as before.
   conditional: {
-    label: 'Concept',
-    symbol: '<>',
+    label: 'Wonder',
+    symbol: '?',
     colorindex: 8,
     dimensions: { signal: 0.7, force: 0.2 },
   },
@@ -200,8 +205,14 @@ const CONTAINER_META: Record<ContainerAffinity, {
     dimensions: { force: 0.4, signal: 0.6 },
   },
   capsule: {
-    label: 'Capsule',
-    symbol: '<< >>',
+    label: 'Concept',
+    symbol: '< >',
+    colorindex: 8,
+    dimensions: { signal: 0.7, force: 0.2 },
+  },
+  relation: {
+    label: 'Coupling',
+    symbol: '<>',
     colorindex: 5,
     dimensions: { absorption: 0.6, narrative: 0.5 },
   },
@@ -318,7 +329,8 @@ function collectRuntimeSemantics(run: FactshiftWorkbenchRun): RuntimeSemantics {
   };
 
   if (run.result.success) {
-    for (const [key, entry] of Object.entries(run.result.runtime.registers.entries)) {
+    // Object.entries drops the brand on the runtime's own keys.
+    for (const [key, entry] of Object.entries(run.result.runtime.registers.entries) as [RegisterId, RegisterEntry][]) {
       const affinity = entry.meta.descriptor.containerAffinity;
       semantics.containerKeys[affinity].push(key);
 
@@ -476,7 +488,7 @@ function summarizeRuntimeRun(
 }
 
 function relatedResonances(
-  key: string,
+  key: RegisterId,
   run: FactshiftWorkbenchRun,
 ): Resonance[] {
   return run.resonances.filter(resonance => resonance.keys.includes(key));
@@ -507,7 +519,7 @@ function explicitCouplings(
 }
 
 function formatRegisterDetail(
-  key: string,
+  key: RegisterId,
   run: FactshiftWorkbenchRun,
   semantics: RuntimeSemantics,
 ): string {
@@ -869,7 +881,7 @@ function registerPlacements(
     return [];
   }
 
-  const entries = Object.entries(run.result.runtime.registers.entries)
+  const entries = (Object.entries(run.result.runtime.registers.entries) as [RegisterId, RegisterEntry][])
     .slice(0, MAX_REGISTER_NODES);
 
   const placements: RegisterPlacement[] = [];
@@ -1280,7 +1292,7 @@ function resonanceLinks(
   run: FactshiftWorkbenchRun,
   placements: RegisterPlacement[],
 ): FactshiftSimulationLink[] {
-  const idsByKey = new Map(placements.map(placement => [placement.key, placement.id]));
+  const idsByKey = new Map<string, string>(placements.map(placement => [placement.key, placement.id]));
   const links: FactshiftSimulationLink[] = [];
 
   explicitCouplings(run).forEach(pair => {

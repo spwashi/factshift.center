@@ -7,6 +7,7 @@
     "baseUrl": ".",
     "paths": {
       "spw-workbench/runtime": [".spw/_workbench/src/runtime/index.ts"],
+      "@spwashi/spw-seed": [".spw/_workbench/packages/spw-seed/src/index.ts"],
       "spw-workbench/parser": ["src/js/vendor/spw-reader/reader.min"]
     },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
@@ -18,7 +19,7 @@
     "isolatedModules": true,
     "allowSyntheticDefaultImports": true,
     "resolveJsonModule": true,
-    "types": ["vite/client"]
+    "types": ["vite/client", "node"]
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/js/**/*.js"],
   "exclude": ["dist", "node_modules", "spw-workbench"]
