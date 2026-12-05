@@ -2,8 +2,11 @@
 // expression of a .spw file loaded, each script a link carried here, newest
 // first. Folded to one row ("lines · n") until opened. A row's verbs build on
 // the context: a tap holds that line again; + adds it into the held line's
-// body, so what was said becomes part of what is said next; ↗ opens it in
-// spw.quest's editor. A .spw file comes in by the load button or by a drop
+// body, so what was said becomes part of what is said next. The held line
+// names the line above and the line below (the same order ↑ ↓ walks). It
+// opens that line on spw.quest when the room can take it: pivot and rest
+// only to 200 characters, rest only with a { } body, edit by #spw64, and
+// read in the parser. Arcs names the season. A .spw file comes in by the load button or by a drop
 // anywhere on the page, a script by a link's #spw64= fragment (base64url, so
 // it never reaches a server); each top-level expression becomes a row, and
 // the first is held. The thread is kept in this browser, and clear lets
@@ -47,8 +50,10 @@ type Row = { line: string; from: string; file?: string };
 
 const KEY = "factshift.talk";
 const LIMIT = 40;
-const QUEST = "https://spw.quest/build";
+const QUEST = "https://spw.quest";
 const SITE_PARSER = "https://spwashi.com/tools/spw-parser/";
+/** Pivot and physics both stop at 200 characters (pivot.js, physics.js). Edit carries the whole line. */
+const OPEN_LIMIT = 200;
 
 let rows: Row[] = (() => {
   try {
@@ -337,11 +342,39 @@ export function stepThreadToEdge(direction: -1 | 1): boolean {
 
 /** A row's line with its head first: a binding's name and its value's word, else the marked word. */
 function rowCode(line: string): string {
+  const { cut } = lineHead(line);
+  return `<b>${escape(line.slice(0, cut))}</b>${escape(line.slice(cut))}`;
+}
+
+/** The marked word a neighbor is known by, short enough for the arc. */
+function lineHead(line: string): { cut: number; label: string } {
   const binding = bindingOf(line);
   const from = binding ? binding.head.length : 0;
   const word = /^\s*[~?!*.^#@&=%$]*[^\s[{(<]*/.exec(line.slice(from))?.[0] ?? "";
   const cut = from + word.length;
-  return `<b>${escape(line.slice(0, cut))}</b>${escape(line.slice(cut))}`;
+  const raw = (line.slice(0, cut).trim() || line).replace(/\s+/g, " ");
+  return { cut, label: raw.length > 22 ? `${raw.slice(0, 21)}…` : raw };
+}
+
+/** The held line's neighbors in the order ↑ ↓ walks, and the doors that open that line. */
+function heldArc(line: string): string {
+  const order = steppableRows();
+  const at = order.findIndex(row => row.line === line);
+  const neighbor = (row: Row | undefined, dir: "↑" | "↓") => {
+    const way = dir === "↑" ? "above" : "below";
+    const end = dir === "↑" ? "first" : "last";
+    if (!row) return `<span class="spw-arc-edge">${dir} ${end}</span>`;
+    return `<button type="button" data-hold="${rows.indexOf(row)}" title="Hold the line ${way}: ${escape(row.line)}">${dir} ${escape(lineHead(row.line).label)}</button>`;
+  };
+  const arc = at < 0 || order.length < 2 ? "" : `<nav class="spw-arc" aria-label="This line among the thread">${neighbor(order[at - 1], "↑")}<span class="spw-arc-here">held</span>${neighbor(order[at + 1], "↓")}</nav>`;
+  const open = line.length <= OPEN_LIMIT;
+  const pivot = open ? `<a href="${QUEST}/pivot?line=${encodeURIComponent(line)}" target="_blank" rel="noopener" title="Turn one slot of this line on spw.quest">pivot</a>` : "";
+  // The floor lays out one expression with a { } body; it says why it refuses any other.
+  const rest = open && line.includes("{") ? `<a href="${QUEST}/physics?line=${encodeURIComponent(line)}" target="_blank" rel="noopener" title="Feel this line at rest on spw.quest">rest</a>` : "";
+  const edit = `<a href="${QUEST}/build#spw64=${toSpw64(line)}" target="_blank" rel="noopener" title="Edit this line on spw.quest">edit</a>`;
+  const read = `<a href="${SITE_PARSER}?spw_source=${encodeURIComponent(line)}#literal-parser" target="_blank" rel="noopener" title="Read this line in the parser on spwashi.com">read</a>`;
+  const doors = `<nav class="spw-quest" aria-label="Open this line">${pivot}${rest}${edit}<span class="spw-open-where">site</span>${read}</nav>`;
+  return `${arc}${doors}`;
 }
 
 /** Where the prompt's caret is, for the hint and for ↑ ↓. */
@@ -413,7 +446,8 @@ function thread(): HTMLDetailsElement | null {
   element.id = "spw-talk";
   container.append(element);
   element.addEventListener("click", (event) => {
-    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-quest], [data-site], [data-load], [data-map], [data-compare], [data-clear-thread]");
+    if ((event.target as Element | null)?.closest("a")) return;
+    const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-load], [data-map], [data-compare], [data-clear-thread]");
     if (!target) return;
     if (target.dataset.clearThread !== undefined) {
       // Clear lets the thread go but the held line, which is what the canvas shows.
@@ -440,7 +474,7 @@ function thread(): HTMLDetailsElement | null {
       element?.querySelector<HTMLInputElement>("input[type=file]")?.click();
       return;
     }
-    const row = rows[Number(target.dataset.hold ?? target.dataset.add ?? target.dataset.quest ?? target.dataset.site ?? target.dataset.compare)];
+    const row = rows[Number(target.dataset.hold ?? target.dataset.add ?? target.dataset.compare)];
     if (!row) return;
     if (target.dataset.compare !== undefined) {
       // ⇆ compares the held line with this row's (it is kept to compare with); again stops.
@@ -450,9 +484,7 @@ function thread(): HTMLDetailsElement | null {
       return;
     }
     if (target.dataset.hold !== undefined) hold(row.line);
-    else if (target.dataset.add !== undefined) addToHeld(row.line);
-    else if (target.dataset.site !== undefined) window.open(`${SITE_PARSER}?spw_source=${encodeURIComponent(row.line)}#literal-parser`, "_blank", "noopener");
-    else window.open(`${QUEST}#spw64=${toSpw64(row.line)}`, "_blank", "noopener");
+    else addToHeld(row.line);
   });
   element.addEventListener("change", (event) => {
     const input = event.target as HTMLInputElement;
@@ -476,13 +508,14 @@ function render(): void {
   // The list keeps its scroll through a render, and then the held row is brought into view.
   const scrolled = element.querySelector("ol")?.scrollTop ?? 0;
   const full = rows.length >= LIMIT ? " · full" : "";
-  element.innerHTML = `<summary><span>lines · ${rows.length}${full}</span><span class="spw-talk-acts">${rows.length > 1 ? `<button type="button" data-clear-thread title="Let every line go but the held one">clear</button>` : ""}<button type="button" data-map aria-pressed="${map !== null}" title="Draw the thread whole, gathered by a feature; again for the next">${map ? `map: ${map}` : "map"}</button><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button></span><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
+  element.innerHTML = `<summary><span>lines · ${rows.length}${full}</span><span class="spw-talk-acts"><a href="${QUEST}/arcs/" target="_blank" rel="noopener" title="Which shapes of Spw are in season">arcs</a>${rows.length > 1 ? `<button type="button" data-clear-thread title="Let every line go but the held one">clear</button>` : ""}<button type="button" data-map aria-pressed="${map !== null}" title="Draw the thread whole, gathered by a feature; again for the next">${map ? `map: ${map}` : "map"}</button><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button></span><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
     <ol>${shown.map(({ row, index }, at) => {
       // A row says where it came from once, where a run from one place begins.
       const from = row.from !== "typed" && shown[at - 1]?.row.from !== row.from ? `<span>${escape(row.from)}</span>` : "";
       const kept = keptOf(row.line);
       const compared = row.line === reference;
-      return `<li${row.line === held ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${stepAt(row)}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button><button type="button" data-quest="${index}" title="Open it in spw.quest's editor" aria-label="Open in spw.quest">↗</button><button type="button" data-site="${index}" title="Read it in spwashi.com's parser" aria-label="Read on spwashi.com">⌂</button></li>`;
+      const current = row.line === held;
+      return `<li${current ? ' aria-current="true"' : ""}${kept ? ` data-kept style="--perspective: ${perspectiveOf(kept.color)}"` : ""}><button type="button" data-hold="${index}" title="Hold line ${at + 1}: ${escape(row.line)}"><span class="spw-row-idx">${stepAt(row)}</span><code>${rowCode(row.line)}</code>${from}</button><button type="button" data-compare="${index}" aria-pressed="${compared}" title="${compared ? "Stop comparing with this line" : "Compare the held line with this one"}" aria-label="${compared ? "Stop comparing" : "Compare with this line"}">⇆</button><button type="button" data-add="${index}" title="Add it to the held line's body" aria-label="Add to the held line">+</button>${current ? heldArc(row.line) : ""}</li>`;
     }).join("")}</ol>`;
   const list = element.querySelector("ol");
   const current = list?.querySelector<HTMLElement>("li[aria-current]");
