@@ -224,26 +224,29 @@
     </section>
     <section id="filter-mode-container" data-mode-panel="filter">
         <form data-role="filter-query">
-            <output data-role="filter-count" aria-live="polite"></output>
+            <output id="filter-said" data-role="filter-count" aria-live="polite">keep the nodes whose lines match: type a word, or tap a piece below</output>
             <input id="node-filter-query"
                    data-role="filter-line"
                    type="text"
                    spellcheck="false"
                    autocomplete="off"
                    autocapitalize="off"
-                   placeholder="· &amp; &lt;&gt; | ~{}"
-                   aria-label="· &amp; &lt;&gt; | ~{}">
-            <div role="group" aria-label="algebra" data-role="algebra-chips">
-                <button type="button" data-insert="&amp;">&amp;</button>
-                <button type="button" data-insert="|">|</button>
-                <button type="button" data-insert="\">\</button>
-                <button type="button" data-insert="~">~</button>
-                <button type="button" data-insert="·">·</button>
-                <button type="button" data-insert="*">*</button>
-                <button type="button" data-slot="concept" data-insert="&lt;&gt;" data-caret="1">&lt;&gt;</button>
-                <button type="button" data-slot="scene" data-insert="()" data-caret="1">()</button>
-                <button type="button" data-slot="mode" data-insert="[]" data-caret="1">[]</button>
-                <button type="button" data-slot="body" data-insert="{}" data-caret="1">{}</button>
+                   placeholder="cut{rough} & ~·"
+                   aria-label="Filter: which nodes to keep"
+                   aria-describedby="filter-said">
+            <!-- Each piece by its word and its mark; the line above says the
+                 whole filter back in words (selection-words.ts). -->
+            <div role="group" aria-label="pieces of a filter" data-role="algebra-chips">
+                <button type="button" data-insert="·" title="the nodes selected now">selected <code>·</code></button>
+                <button type="button" data-insert="*" title="every node">all <code>*</code></button>
+                <button type="button" data-insert="&amp;" title="in both">and <code>&amp;</code></button>
+                <button type="button" data-insert="|" title="in either">or <code>|</code></button>
+                <button type="button" data-insert="\" title="in the first and not the second">without <code>\</code></button>
+                <button type="button" data-insert="~" title="everything else">not <code>~</code></button>
+                <button type="button" data-slot="concept" data-insert="&lt;&gt;" data-caret="1" title="lines with a concept; type inside to name it">concept <code>&lt;&gt;</code></button>
+                <button type="button" data-slot="scene" data-insert="()" data-caret="1" title="lines with a scene; type inside to name it">scene <code>()</code></button>
+                <button type="button" data-slot="mode" data-insert="[]" data-caret="1" title="lines with a mode; type inside to name it">mode <code>[]</code></button>
+                <button type="button" data-slot="body" data-insert="{}" data-caret="1" title="lines with a body; type inside to name what it holds">body <code>{}</code></button>
             </div>
             <button type="submit" id="submit-node-filter" data-action="submit-filter" data-submit>keep</button>
         </form>

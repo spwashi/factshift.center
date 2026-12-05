@@ -19,6 +19,7 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import { readLineSlots } from "../spw/line-slots";
 import { yieldToFlow } from "../../ui/flow-yield";
 import { holdsLine, parseSelection, touchedSlots } from "./selection-algebra";
+import { describeSelection } from "./selection-words";
 import { castLine, parseCast } from "./slot-cast";
 import { castHeld, castingHeld, lineOf, scopePlaces, writeHeld } from "./places";
 import { initMapLike } from "./map-like";
@@ -98,6 +99,9 @@ function insertToken(input: HTMLInputElement, token: string, caretBack = 0): voi
   input.setSelectionRange(caret, caret);
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
+
+/** What the filter's line says before anything is typed. */
+const FILTER_HINT = 'keep the nodes whose lines match: type a word, or tap a piece below';
 
 function showCount(output: HTMLElement | null, shown: string): void {
   if (output && output.textContent !== shown) output.textContent = shown;
@@ -200,17 +204,29 @@ export function initializeMapFilterMode(): void {
     const slots = selection ? touchedSlots(selection) : [];
     filterForm.dataset.slots = slots.join(' ');
     if (!selection) {
-      showCount(filterCount, '');
+      showCount(filterCount, filterField.value.trim() ? 'not a filter yet' : FILTER_HINT);
       filterButton.disabled = true;
+      filterButton.textContent = 'keep';
       light([]);
       return;
     }
     const held = new Set(getSelectedNodes().map(node => String(node.id ?? '')));
     const nodes = canvasNodes();
+    // The held line's own parts are the line, never filtered: with nothing else
+    // on the canvas, say so rather than count nothing.
+    if (!nodes.length) {
+      showCount(filterCount, `${describeSelection(selection)} · nothing to keep from yet: the filter keeps nodes you add, and the held line stays whole`);
+      filterButton.disabled = true;
+      filterButton.textContent = 'keep';
+      light([]);
+      return;
+    }
     const hits = nodes.filter(node => holdsLine(lineOf(node), selection, held.has(String(node.id ?? ''))));
-    showCount(filterCount, `${hits.length}/${nodes.length}`);
+    // Said back in words, with what it would keep, as the matches light.
+    showCount(filterCount, `${describeSelection(selection)} · ${hits.length} of ${nodes.length}`);
     // Keeping nothing would empty the canvas with no way back: keep waits for a match.
     filterButton.disabled = hits.length === 0;
+    filterButton.textContent = hits.length ? `keep ${hits.length}` : 'keep';
     light(hits);
   };
 
@@ -277,7 +293,8 @@ export function initializeMapFilterMode(): void {
     setSelection(kept);
     setSpwashiItem('filter-query', filterField.value);
     clearAsked();
-    showCount(filterCount, `* ${kept.length}`);
+    showCount(filterCount, `kept ${kept.length}: ${describeSelection(selection)}`);
+    filterButton.textContent = 'keep';
     tickSpwashi();
     yieldToFlow({
       consequence: 'stage-handoff',
@@ -343,7 +360,7 @@ export function initializeMapFilterMode(): void {
     setSelection(kept);
     setSpwashiItem('filter-nodes-fn', source);
     clearAsked();
-    showCount(filterCount, `* ${kept.length}`);
+    showCount(filterCount, `kept ${kept.length} by the script`);
   });
 
   castButton.disabled = true;

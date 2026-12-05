@@ -81,7 +81,8 @@ function askHolds(line: string, ask: Ask): boolean {
 }
 
 function prefix(value: string, wanted: string): boolean {
-  if (wanted === "*") return value.trim().length > 0;
+  // An empty slot asked for ({}, [], (), <>) means the line has one, as * does.
+  if (wanted === "*" || wanted === "") return value.trim().length > 0;
   return value.toLowerCase().startsWith(wanted.toLowerCase());
 }
 
@@ -90,7 +91,7 @@ function present(value: string, wanted: string): boolean {
 }
 
 function bodyHolds(body: string, wanted: string): boolean {
-  if (wanted === "*") return body.trim().length > 0;
+  if (wanted === "*" || wanted === "") return body.trim().length > 0;
   if (present(body, wanted)) return true;
   return partsOf(body).some(part => present(part, wanted));
 }
