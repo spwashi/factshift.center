@@ -6,12 +6,38 @@
   background: var(--form-background);
   color: var(--mainmenu-text-color);
   font-family: monospace;
+  max-width: min(28rem, calc(100vw - 2rem));
 }
 #query-parameters {
   display: flex;
   flex-direction: column;
   gap: .5rem;
   width: min(100%, 24rem);
+  // What a link to this canvas carries, a row a key: its name, then its word.
+  .address-head {
+    margin: 0;
+    font-size: .72rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--mainmenu-text-color) 70%, transparent);
+  }
+  // One name column for every row, so the words line up.
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem .75rem; margin: 0; }
+  dl > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: baseline;
+  }
+  dt { opacity: .75; }
+  dd { margin: 0; color: var(--accent-color-main, #f5deb3); overflow-wrap: anywhere; }
+  .address-none { margin: 0; font-size: .9rem; opacity: .8; }
+  .address-acts { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .address-acts button { align-self: auto; }
+  [data-role=address-said] { font-size: .85rem; opacity: .8; overflow-wrap: anywhere; }
+  details summary { cursor: pointer; opacity: .8; }
+  details[open] { display: flex; flex-direction: column; gap: .5rem; }
+  label span { text-transform: none; letter-spacing: 0; }
   label {
     display: flex;
     flex-direction: column;

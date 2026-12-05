@@ -257,13 +257,25 @@
         </details>
     </section>
     <section id="querymod-mode-container" data-mode-panel="query">
+        <!-- The canvas's address: what a link to this canvas carries, by name,
+             the feel in the feel card's words (mode-querystring.ts,
+             address-words.ts). Copy shares it; as text edits it. -->
         <div id="query-parameters" data-role="query-input">
-            <label>
-                <span>Query Parameters</span>
-                <textarea class="query-value"
-                          aria-label="Query parameters input"></textarea>
-            </label>
-            <button class="query-submit" data-action="submit-query" data-submit>go</button>
+            <p class="address-head">a link to this canvas carries</p>
+            <dl data-role="address-rows"></dl>
+            <div class="address-acts">
+                <button type="button" data-action="copy-address">copy link</button>
+                <output data-role="address-said" aria-live="polite"></output>
+            </div>
+            <details data-role="address-text">
+                <summary>as text</summary>
+                <label>
+                    <span>one key=value a line; shift+apply reloads with it</span>
+                    <textarea class="query-value"
+                              aria-label="The address as text, one key=value a line"></textarea>
+                </label>
+                <button class="query-submit" data-action="submit-query" data-submit>apply</button>
+            </details>
         </div>
     </section>
     <section id="node-mode-container" data-mode-panel="node">

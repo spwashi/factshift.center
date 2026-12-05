@@ -2,6 +2,29 @@ import { loadParameters } from "../../init/parameters/read";
 import { acknowledgeSpwashiLonging, assignSpwashiCallbacks } from "../../spwashi/callbacks";
 import { yieldToFlow } from "../../ui/flow-yield";
 import { getHeldLine, setHeldLine } from "../spw/held-line";
+import { feelWordFor } from "../../ui/physics-params";
+import { MODE_LABELS } from "../sigils";
+import { addressRows } from "./address-words";
+
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+
+/** The address as rows of names and words: what a link to this canvas carries. */
+function paintAddress(): void {
+  const rows = document.querySelector<HTMLElement>('[data-role=address-rows]');
+  if (!rows) return;
+  const read = addressRows(new URLSearchParams(window.location.search).entries(), {
+    feel: feelWordFor,
+    tool: mode => MODE_LABELS[mode] ?? mode,
+  });
+  rows.innerHTML = read.length
+    ? read.map(row => `<div><dt>${escape(row.name)}</dt><dd title="${escape(`${row.key}=${row.raw}`)}">${escape(row.said)}</dd></div>`).join('')
+    : `<p class="address-none">nothing yet: the held line, the tool open and the feel are written here as you choose them</p>`;
+}
+
+function sayAddress(text: string): void {
+  const said = document.querySelector<HTMLOutputElement>('[data-role=address-said]');
+  if (said) said.textContent = text;
+}
 
 function queryFieldElement(): HTMLTextAreaElement | null {
   return document.querySelector<HTMLTextAreaElement>('#query-parameters .query-value');
@@ -16,6 +39,7 @@ export function syncQuerystringMode(): void {
     .join('\n');
   element.value = text;
   element.rows = Math.max(3, text ? text.split('\n').length + 1 : 3);
+  paintAddress();
 }
 
 export function initializeQuerystringMode(): void {
@@ -28,6 +52,19 @@ export function initializeQuerystringMode(): void {
   syncQuerystringMode();
   assignSpwashiCallbacks({
     onQueryMode: syncQuerystringMode,
+  });
+
+  document.querySelector<HTMLButtonElement>('[data-action=copy-address]')?.addEventListener('click', () => {
+    const link = window.location.href;
+    const copied = navigator.clipboard?.writeText(link);
+    if (!copied) {
+      sayAddress(link);
+      return;
+    }
+    copied.then(
+      () => sayAddress('link copied'),
+      () => sayAddress(link),
+    );
   });
 
   const button = document.querySelector<HTMLButtonElement>('#query-parameters button.query-submit');

@@ -89,6 +89,15 @@ function wordFor(feel: Feel, value: number): string {
   return feel.stops.reduce((best, stop) => (Math.abs(stop[1] - value) < Math.abs(best[1] - value) ? stop : best))[0];
 }
 
+/** A feel's name and word for a key and value in the address (charge=-30 → spacing, apart), or null. */
+export function feelWordFor(key: string, value: string): { name: string; word: string } | null {
+  if (key === 'scene') return { name: 'scene', word: value || 'field' };
+  const feel = feels().find(candidate => candidate.address === key);
+  const number = Number(value);
+  if (!feel || value === '' || !Number.isFinite(number)) return null;
+  return { name: feel.name, word: wordFor(feel, number) };
+}
+
 function writeAddress(feel: Feel, value: number): void {
   try {
     const url = new URL(window.location.href);
