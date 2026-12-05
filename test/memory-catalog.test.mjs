@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amountOf, forgetRow, readMemory } from '../src/ts/memory/catalog.ts';
+import { amountOf, forgetRow, momentOf, readMemory } from '../src/ts/memory/catalog.ts';
 
 function storage(entries) {
   const map = new Map(Object.entries(entries));
@@ -44,6 +44,17 @@ test('the catalog reads this page apart, names known kinds, and still lists what
   assert.equal(by['factshift.surprise'].group, 'other');
   assert.ok(!rows.some((row) => row.id === 'unrelated.key'), 'keys that are not the canvas’s are left out');
   assert.deepEqual(otherPages, { pages: 2, items: 2, keys: ['/other@parameters.nodes-input', '/third@filter-query'] });
+});
+
+test('a kept moment reads as a date, and the menu and folds are named', () => {
+  const at = Date.UTC(2026, 11, 4, 15, 30);
+  assert.ok(!/\d{6}/.test(momentOf(String(at))), 'no raw milliseconds');
+  assert.equal(momentOf('not a time'), 'not a time');
+  const { rows } = readMemory(storage({ 'factshift.saved-at': String(at), 'factshift.menu.spw': 'k', 'factshift.folds': '{"feel":true}' }), '/');
+  const by = Object.fromEntries(rows.map((row) => [row.id, row]));
+  assert.equal(by['factshift.saved-at'].group, 'made');
+  assert.equal(by['factshift.menu.'].group, 'habit');
+  assert.equal(by['factshift.folds'].group, 'habit');
 });
 
 test('forgetting a row removes every key it holds', () => {

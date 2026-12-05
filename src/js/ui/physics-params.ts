@@ -144,6 +144,9 @@ export function syncPhysicsParams(): void {
   const toggle = document.querySelector<HTMLButtonElement>('.node-feel-toggle');
   toggle?.setAttribute('aria-pressed', String(asParameters));
   const scene = sceneWord();
+  // The card's title says the feel now, so a folded card still reads it.
+  const state = document.querySelector<HTMLElement>('[data-role=feel-state]');
+  if (state) state.textContent = [...feels().map(feel => wordFor(feel, feel.read())), scene].join(' · ');
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="scene"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === scene));
   });

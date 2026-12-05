@@ -147,8 +147,35 @@
       padding: 0 .6rem;
     }
   }
-  /* The feel card's toggle: a small chip in its header, barred when on. */
-  .card-header .node-feel-toggle {
+  /* A card folds to its band: the mark turns, the state stays in view. */
+  summary.card-header {
+    min-height: 24px;
+    box-sizing: border-box;
+    justify-content: flex-start;
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::before {
+      content: '▸';
+      margin-inline-end: .4em;
+      transition: rotate .12s ease;
+    }
+    &:focus-visible { outline: 2px solid var(--mainmenu-text-color); outline-offset: -2px; }
+  }
+  details[open] > summary.card-header::before { rotate: 90deg; }
+  @media (prefers-reduced-motion: reduce) {
+    summary.card-header::before { transition: none; }
+  }
+  /* A band is the fold's whole target: a thumb's height on a touch screen. */
+  @media (pointer: coarse) {
+    summary.card-header { min-height: 44px; }
+  }
+  details.card:not([open]) > summary.card-header { border-bottom-color: transparent; }
+  summary.card-header .node-panel-state { margin-inline-start: auto; }
+  .node-card-line { margin: 0; font-size: .85rem; opacity: .8; text-align: center; }
+  /* The feel card's toggle: a small chip atop its body, barred when on. */
+  .node-feels > .node-feel-toggle {
+    align-self: flex-end;
     min-width: 0;
     height: auto;
     padding: .05rem .4rem;

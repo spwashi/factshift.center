@@ -8,6 +8,7 @@ import { assignSpwashiCallbacks } from "../../spwashi/callbacks";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { forgetRow, readMemory, type MemoryGroup, type MemoryRow } from "../../../ts/memory/catalog";
 import { forgetSessionRegisters, sessionMemory } from "../../../ts/spw/session-context";
+import { pressedTwice } from "../../ui/press-twice";
 
 const REACHES: Array<[MemoryGroup | "visit", string]> = [
   ["visit", "this visit"],
@@ -16,7 +17,6 @@ const REACHES: Array<[MemoryGroup | "visit", string]> = [
   ["habit", "how you like the canvas"],
   ["other", "also kept"],
 ];
-const SURE_MS = 4000;
 const VISIT_ID = "visit:registers";
 
 let shown: MemoryRow[] = [];
@@ -78,17 +78,7 @@ export function initializeRememberMode(): void {
   // Forget asks twice: the first press says what it will forget, the second does it.
   element?.addEventListener("click", (event) => {
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-forget]");
-    if (!button) return;
-    if (button.dataset.sure !== "1") {
-      button.dataset.sure = "1";
-      button.textContent = "forget? press again";
-      window.setTimeout(() => {
-        if (!button.isConnected) return;
-        delete button.dataset.sure;
-        button.textContent = "forget";
-      }, SURE_MS);
-      return;
-    }
+    if (!button || !pressedTwice(button, "forget? press again")) return;
     forget(button.dataset.forget ?? "");
   });
   assignSpwashiCallbacks({

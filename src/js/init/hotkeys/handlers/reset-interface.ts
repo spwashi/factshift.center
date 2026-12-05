@@ -3,6 +3,7 @@ import {getNextUrlSearchParams} from "../../../util/next-url";
 const INTERFACE_KEYS = [
   'factshift.drag',
   'factshift.feel-parameters',
+  'factshift.folds',
   'factshift.gestures.found',
   'factshift.hand',
   'factshift.landmarks-taught',

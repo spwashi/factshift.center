@@ -288,9 +288,11 @@
             <div id="controls" data-role="simulation-controls">
                 <!-- By intent, top to bottom: make nodes, choose them, arrange
                      them, keep them, how the canvas feels, and its motion by
-                     the thumb. -->
-                <section class="card" data-group="make">
-                    <header class="card-header">make</header>
+                     the thumb. Each card folds to its title and its state;
+                     make, select and arrange start open, and this browser
+                     keeps what you open or fold (card-folds.ts). -->
+                <details class="card" data-group="make" open>
+                    <summary class="card-header">make</summary>
                     <div class="card-body" id="node-input-container" data-role="node-input">
                         <input id="nodes-input"
                                aria-label="Names for new nodes, or nodes as JSON"
@@ -302,11 +304,11 @@
                             <button class="generate-nodes" data-action="generate-nodes">more</button>
                         </div>
                     </div>
-                </section>
+                </details>
                 <!-- What is selected, in words, and ways to grow it: region
                      goes one region wider each press. -->
-                <section class="card" data-group="select">
-                    <header class="card-header">select <span class="node-panel-state" data-role="select-state"></span></header>
+                <details class="card" data-group="select" open>
+                    <summary class="card-header">select <span class="node-panel-state" data-role="select-state"></span></summary>
                     <div class="card-body">
                         <p class="node-selection" data-role="node-selection">none yet: tap a node, or all</p>
                         <div class="action-group" role="group" aria-label="select">
@@ -317,11 +319,11 @@
                             <button type="button" data-action="select-region" title="Add the region around the selection, one region wider each press">region</button>
                         </div>
                     </div>
-                </section>
+                </details>
                 <!-- On the selection, else every node: where they stand, then a
                      figure in the order the held line names them, pinned. -->
-                <section class="card" data-group="arrange">
-                    <header class="card-header">arrange <span class="node-panel-state" data-role="arrange-state"></span></header>
+                <details class="card" data-group="arrange" open>
+                    <summary class="card-header">arrange <span class="node-panel-state" data-role="arrange-state"></span></summary>
                     <div class="card-body">
                         <div class="action-group" role="group" aria-label="where they stand">
                             <button type="button" data-action="arrange-stay" title="Pin them where they stand">stay</button>
@@ -334,49 +336,53 @@
                             <button type="button" data-action="arrange-ring" title="A ring from the top, clockwise in the order the line names them">ring</button>
                         </div>
                     </div>
-                </section>
-                <section class="card" data-group="data">
-                    <header class="card-header">Saved nodes <span class="node-panel-state" data-role="save-state"></span></header>
+                </details>
+                <!-- What this page keeps of the canvas, in this browser; the
+                     remember tool lists it with everything else kept. Empty
+                     asks on its second press (press-twice.ts). -->
+                <details class="card" data-group="data">
+                    <summary class="card-header">keep <span class="node-panel-state" data-role="save-state"></span></summary>
                     <div class="card-body">
-                        <span>Save all canvas nodes in this browser. Load adds any missing nodes.</span>
+                        <p class="node-card-line">this page's nodes, kept in this browser</p>
                         <div class="action-group" data-group="data-actions">
-                            <button class="save-nodes" data-action="save-nodes">Save nodes</button>
-                            <button class="read-nodes" data-action="read-nodes">Load missing</button>
-                            <button class="clear-saved-nodes" data-action="clear-nodes">Empty canvas &amp; saved nodes</button>
+                            <button class="save-nodes" data-action="save-nodes" title="Keep the canvas's nodes for this page">keep these</button>
+                            <button class="read-nodes" data-action="read-nodes" title="Add the kept nodes the canvas is missing">bring back</button>
+                            <button class="clear-saved-nodes" data-action="clear-nodes" title="Empty the canvas and forget its kept nodes; asks on the first press">empty</button>
                         </div>
                         <details data-role="saved-frames">
-                            <summary>Frames for this page</summary>
-                            <p>Keep the nodes, ties and simulation settings together. Swipe down on the hash or tap Keep frame.</p>
-                            <label>Browse frames <input type="range" min="1" max="1" value="1" disabled data-role="frame-scrub"></label>
+                            <summary>frames for this page</summary>
+                            <p>a frame keeps the nodes, ties and feel together: swipe down on the hash, or keep one here</p>
+                            <label>browse frames <input type="range" min="1" max="1" value="1" disabled data-role="frame-scrub"></label>
                             <output data-role="frame-choice">No frames kept yet</output>
                             <div class="action-group">
-                                <button type="button" data-action="keep-frame">Keep frame</button>
-                                <button type="button" data-action="restore-frame" disabled>Restore frame</button>
+                                <button type="button" data-action="keep-frame">keep frame</button>
+                                <button type="button" data-action="restore-frame" disabled>restore frame</button>
                             </div>
                         </details>
                     </div>
-                </section>
-                <section class="card" data-group="feel">
-                    <header class="card-header">feel <button type="button" class="node-feel-toggle" aria-pressed="false" title="Show each feel as the parameter it sets">parameters</button></header>
+                </details>
+                <details class="card" data-group="feel">
+                    <summary class="card-header">feel <span class="node-panel-state" data-role="feel-state"></span></summary>
                     <!-- Each row a choice of feels; the physics behind them is
                          in physics-params.ts. -->
                     <div class="card-body node-feels">
+                        <button type="button" class="node-feel-toggle" aria-pressed="false" title="Show each feel as the parameter it sets">as parameters</button>
                         <div class="node-feel" data-param="repel"><span>spacing</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="drag"><span>flow</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="centering"><span>gather</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="link-pull"><span>ties</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="scene"><span>scene</span><div class="action-group"></div></div>
                     </div>
-                </section>
-                <section class="card" data-group="simulation">
-                    <header class="card-header">move <span class="node-panel-state" data-role="motion-state"></span></header>
+                </details>
+                <details class="card" data-group="simulation">
+                    <summary class="card-header">move <span class="node-panel-state" data-role="motion-state"></span></summary>
                     <div class="card-body action-group" data-group="simulation-actions">
                         <button class="play" data-action="sim-play" aria-pressed="true">pause</button>
                         <button class="tick" data-action="sim-tick">step</button>
                         <button class="reinit" data-action="sim-reinit">restart</button>
                         <button class="clear-fixed-positions" data-action="free-positions">loose</button>
                     </div>
-                </section>
+                </details>
             </div>
             <div class="node-foot">
                 <output data-role="node-said" aria-live="polite"></output>

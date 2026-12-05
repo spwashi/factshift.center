@@ -10,6 +10,7 @@ import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
 import { isMotionPaused, sayInNodePanel, setMotionPaused, syncMotionState, watchNodePanel } from "./node-panel";
 import { initPhysicsParams } from "./physics-params";
 import { initNodeSelectArrange } from "./node-select-arrange";
+import { initCardFolds } from "./card-folds";
 
 function getControlButton(
   controls: Element,
@@ -83,6 +84,7 @@ export function initializeForceSimulationControls(): void {
 
   initPhysicsParams();
   initNodeSelectArrange();
+  initCardFolds(document.getElementById('node-panel') ?? document);
   watchNodePanel();
   syncMotionState();
 }

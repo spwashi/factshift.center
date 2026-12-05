@@ -19,6 +19,8 @@ export interface MemoryKind {
   group: Exclude<MemoryGroup, 'page' | 'other'>
   what: string
   unit?: readonly [one: string, many: string]
+  /** The value is a moment, in ms: said as a date and time. */
+  time?: boolean
 }
 
 export interface PageKind {
@@ -51,6 +53,7 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   { key: 'factshift.spw-tree.v1', group: 'made', what: 'Spw files opened here', unit: ['part', 'parts'] },
   { key: 'factshift.regions', group: 'made', what: 'containers moved or resized', unit: ['container', 'containers'] },
   { key: 'factshift.pins', group: 'made', what: 'words pinned to the stage', unit: ['word', 'words'] },
+  { key: 'factshift.saved-at', group: 'made', what: 'when nodes were last kept', time: true },
   { key: 'factshift.title', group: 'habit', what: 'where the title sits' },
   { key: 'factshift.reading.', prefix: true, group: 'habit', what: 'how the canvas reads a line' },
   { key: 'factshift.tie', group: 'habit', what: 'how a drop becomes a tie' },
@@ -60,6 +63,13 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   { key: 'factshift.names', group: 'habit', what: 'the word new nodes are named from' },
   { key: 'factshift.stage-mark', group: 'habit', what: 'where a node with no home rests' },
   { key: 'factshift.spw-trace', group: 'habit', what: 'whether a run shows its steps' },
+  { key: 'factshift.menu.', prefix: true, group: 'habit', what: 'the verbs the [...] menu shows first' },
+  { key: 'factshift.folds', group: 'habit', what: 'which node cards stay open', unit: ['card', 'cards'] },
+  { key: 'factshift.feel-parameters', group: 'habit', what: 'whether the feel shows its parameters' },
+  { key: 'factshift.reference-timing', group: 'habit', what: 'how long a still hand rests before an answer' },
+  { key: 'factshift.lens', group: 'habit', what: 'where the lens was placed' },
+  { key: 'factshift.gestures.found', group: 'habit', what: 'gestures found by playing', unit: ['gesture', 'gestures'] },
+  { key: 'factshift.landmarks-taught', group: 'habit', what: 'landmarks already pointed out', unit: ['landmark', 'landmarks'] },
 ]
 
 /** Kept per address, in spwashi storage as `<page>@<key>`. */
@@ -101,6 +111,13 @@ export function amountOf(raw: string | null, unit?: readonly [string, string]): 
   return said.length > 24 ? `${said.slice(0, 23)}…` : said
 }
 
+/** A kept moment as a short date and time, in the reader's own format. */
+export function momentOf(raw: string | null): string {
+  const at = Number(raw)
+  if (!raw || !Number.isFinite(at) || at <= 0) return amountOf(raw)
+  return new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
 /** Everything the canvas keeps in this storage, grouped, with this page's items apart. */
 export function readMemory(storage: Readable, pageKey: string): MemoryReading {
   const keys = storedKeys(storage)
@@ -120,7 +137,9 @@ export function readMemory(storage: Readable, pageKey: string): MemoryReading {
     held.forEach(key => claimed.add(key))
     const amount = kind.prefix
       ? plural(held.length, ['choice', 'choices'])
-      : amountOf(storage.getItem(held[0]), kind.unit)
+      : kind.time
+        ? momentOf(storage.getItem(held[0]))
+        : amountOf(storage.getItem(held[0]), kind.unit)
     rows.push({ id: kind.key, group: kind.group, what: kind.what, amount, keys: held })
   }
 

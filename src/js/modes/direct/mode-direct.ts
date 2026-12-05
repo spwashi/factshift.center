@@ -4,6 +4,9 @@ import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
+import {filterNodeCollection}  from "../../simulation/nodes/management/mutation";
+import {removeObsoleteEdges}   from "../../simulation/edges/data/set";
+import {isCanvasNode}          from "../../simulation/asked";
 import {
   assignSpwashiNodeInputSurface,
   readSpwashiNodeInputs,
@@ -16,6 +19,7 @@ import { sayInNodePanel } from "../../ui/node-panel";
 import { markSaved } from "../../ui/save-state";
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 import { getSpwashiItem, setSpwashiItem } from "../../spwashi/storage";
+import { pressedTwice } from "../../ui/press-twice";
 import type {
   FactshiftNodeInputSurface,
   FactshiftSimulationNode,
@@ -206,12 +210,12 @@ export function initializeDirectMode(): void {
       const onCanvas = new Set(getAllNodes().map(node => String(node.id)));
       const missing = savedNodes().filter(node => !onCanvas.has(String(node.id)));
       if (!missing.length) {
-        sayInNodePanel(savedNodes().length ? 'all saved nodes are here' : 'nothing saved yet');
+        sayInNodePanel(savedNodes().length ? 'every node this page keeps is here' : 'this page keeps no nodes yet');
         return;
       }
       pushNode(...missing);
       reinitSpwashi();
-      sayInNodePanel(`Added ${missing.length} missing saved ${missing.length === 1 ? "node" : "nodes"}`);
+      sayInNodePanel(`brought back ${missing.length} missing ${missing.length === 1 ? "node" : "nodes"}`);
     },
   )) {
     return;
@@ -245,7 +249,7 @@ export function initializeDirectMode(): void {
       );
       markSaved();
       // On a page entered from a node, the line is written into its parent too.
-      const saved = `Saved ${nodes.length} ${nodes.length === 1 ? "node" : "nodes"} in this browser`;
+      const saved = `kept ${nodes.length} ${nodes.length === 1 ? "node" : "nodes"} for this page`;
       sayInNodePanel(saveIntoFrame() ? `${saved} · updated parent ${frameParentName()}` : saved);
     },
   )) {
@@ -255,13 +259,20 @@ export function initializeDirectMode(): void {
   bindNodeInputButton(
     '#controls button.clear-saved-nodes',
     'empty nodes button',
-    () => {
-      const nodes = getAllNodes();
+    (event) => {
+      // The canvas's own nodes: the held line's parts are the line, and stay.
+      const nodes = getAllNodes().filter(isCanvasNode);
       if (!nodes.length && !savedNodes().length) {
-        sayInNodePanel('The canvas and saved node list are empty');
+        sayInNodePanel('nothing to empty: the canvas and what this page keeps are empty');
         return;
       }
-      if (!window.confirm(`Empty the canvas of its ${nodes.length} nodes, and what this browser saved of them?`)) return;
+      // The second press empties; the first says what it would take.
+      const button = event.currentTarget as HTMLButtonElement;
+      if (!pressedTwice(button, `empty ${nodes.length}? press again`)) {
+        sayInNodePanel(`a second press empties the canvas of ${nodes.length} ${nodes.length === 1 ? 'node' : 'nodes'} and forgets what this page keeps of them`);
+        return;
+      }
+      // Each emptied node is cached bare, so a name added again starts fresh.
       nodes.forEach(node => {
         const id = node.id;
         for (const prop in node) {
@@ -270,10 +281,13 @@ export function initializeDirectMode(): void {
         node.id = id;
         NODE_MANAGER.cacheNode(node);
       });
-      nodes.length = 0;
+      // Out of the collection with their ties, as the filter's keep does:
+      // a tie left to a gone node is a string the forces cannot move.
+      const next = filterNodeCollection(node => !isCanvasNode(node));
+      removeObsoleteEdges(next);
       setSpwashiItem('parameters.nodes-input', []);
       reinitSpwashi();
-      sayInNodePanel('Cleared the canvas and saved node list');
+      sayInNodePanel('emptied the canvas and forgot the nodes this page kept');
     },
   );
 }

@@ -24,6 +24,7 @@
 // a phone's keyboard; a press does.
 
 import { MAIN_MENU_OPTION } from '../util/toggle-interface-depth';
+import { isFoldedCard, unfoldCard } from "./card-folds";
 import { syncFocalActions } from './focal-actions';
 import { sayNearHandle } from './handle-said';
 import { formatStepExpression } from './interaction-tree';
@@ -93,7 +94,8 @@ export const isToolOpen = (): boolean => Boolean(openPanel());
 function cards(): HTMLElement[] {
   const panel = openPanel();
   if (!panel) return [];
-  const found = [...panel.querySelectorAll<HTMLElement>('.card')].filter(card => shown(card) && controlsIn(card).length);
+  // A folded card (card-folds.ts) is still a card: stepping into it unfolds it.
+  const found = [...panel.querySelectorAll<HTMLElement>('.card')].filter(card => shown(card) && (controlsIn(card).length || isFoldedCard(card)));
   return found.length > 1 ? found.sort(reading) : [panel];
 }
 const hasCards = () => cards().length > 1;
@@ -247,6 +249,7 @@ function outToMenu(): Step {
 
 /** Into a card: at its field when it has one (Spw's prompt, the names to add), else its first control. */
 function enterCard(card: HTMLElement): void {
+  unfoldCard(card);
   const order = rowsOf(controlsIn(card)).flat();
   const first = order.find(isField) ?? order[0];
   if (!first) return;
@@ -516,6 +519,7 @@ export function stepToCard(index: number): boolean {
  */
 export function pressControlAt(cardIndex: number, index: number): string {
   const card = cards()[cardIndex];
+  unfoldCard(card);
   const control = card ? readingOrder(card)[index] : undefined;
   if (!control) return '';
   column = centerOf(control).x;
