@@ -31,4 +31,4 @@ The tests run on Node 22 or later. The Spw runtime comes from the workbench subm
 
 ## License
 
-MIT, as `package.json` declares.
+MIT ([LICENSE](LICENSE)).
