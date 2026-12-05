@@ -1,13 +1,13 @@
 {
-  "what": "The workbench's reader build: the editor's reading functions plus seed's slot reader (readLine, writeLine, readAt, writeAt) and slotHash, browser-safe. This build also exports spokenLine and pivotsOf, which the canvas does not use yet.",
-  "why": "The canvas reads and rewrites lines with seed's slot reader instead of its own, and spw-workbench/parser resolves here, so the held line's parse is this revision's too. At bcf0da18 a parse under eventPolicy none or diagnostics builds no rule trace. The app's workbench submodule stays at fffab72 for the runtime (collectPrecipitates, runSpw) until that move is its own slice.",
-  "release": "2026.11.16-pre.1",
+  "what": "The workbench's reader build: the editor's reading functions plus seed's slot reader (readLine, writeLine, readAt, writeAt) and slotHash, browser-safe. This build also exports spokenLine and pivotsOf, and, new since 2026.11.16-pre.1, container addresses and relations (addressAt, readContainers, relateContainers, resolvePairName), wayfinding (wayfindEvents, caretWalkCues) and resonance regions, which the canvas does not use yet.",
+  "why": "The canvas reads and rewrites lines with seed's slot reader instead of its own, and spw-workbench/parser resolves here, so the held line's parse is this revision's too. The app's workbench submodule is at the same revision, so the runtime and the reader read alike. Against 2026.11.16-pre.1, over 72,149 distinct .spw lines: readLine, writeLine and slotHash are unchanged; 1,477 parse trees change, almost all a glued mark pair such as $%[…] now read as one compound; pivots the parser now reads say so; stream lines say one more clause.",
+  "release": "2026.12.04-pre.1",
   "kind": "prerelease",
   "schema": "spw.parser-release/2",
-  "workbench_revision": "bcf0da18b840dd6ba008160c18679f9fd611eb4e",
+  "workbench_revision": "f5e27e1795d4ca984f4caf544a1cae111a3b46c6",
   "file": "reader.min.js",
-  "bytes": 140067,
-  "sha256": "01c33f2093cd215ac1227d679d297262e6e07b9cdca0605a2d090dbb5fc5104e",
-  "cut_by": "npm run bundle:parser -- --pre --target 2026.11.16, from a clean clone at the revision above",
+  "bytes": 160532,
+  "sha256": "61595ed0407da6dc3583a5eb9f6c9a9d8d215f6a43001427749e98eb5c998327",
+  "cut_by": "npm run bundle:parser -- --pre --target 2026.12.04, from a clean clone at the revision above",
   "replace_with": "the dated release that carries the same revision, once one is published"
 }
