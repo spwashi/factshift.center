@@ -24,6 +24,7 @@ import { getSpwashiSimulation, getSpwashiSimulationState } from "../spwashi/simu
 import { yieldToFlow } from "./flow-yield";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { followNodePanel, isMotionPaused, sayInNodePanel } from "./node-panel";
+import { offerTakeBack } from "./tool-undo";
 
 type Undo = { name: string; undo: () => string };
 const undos: Undo[] = [];
@@ -161,10 +162,18 @@ const ARRANGE: Record<string, () => void> = {
   "arrange-ring": () => lay("ring"),
 };
 
-function undo(): void {
+function undo(): string {
   const last = undos.pop();
-  sayInNodePanel(last ? last.undo() : "nothing to undo");
+  const said = last ? last.undo() : "nothing to undo";
+  sayInNodePanel(said);
+  return said;
 }
+
+// A swipe ← on the node tile is the same undo (tool-undo.ts).
+offerTakeBack("node", () => {
+  const last = undos[undos.length - 1];
+  return last ? { name: last.name, act: undo } : null;
+});
 
 /** The cards' words and which acts can act now. */
 function syncSelectArrange(): void {

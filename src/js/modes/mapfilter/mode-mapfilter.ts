@@ -20,6 +20,9 @@ import { readLineSlots } from "../spw/line-slots";
 import { yieldToFlow } from "../../ui/flow-yield";
 import { holdsLine, parseSelection, touchedSlots } from "./selection-algebra";
 import { describeSelection } from "./selection-words";
+import { offerTakeBack } from "../../ui/tool-undo";
+import { getNodeCollection, setNodeCollection } from "../../simulation/nodes/management/collection";
+import { getLinkCollection, setLinkCollection } from "../../simulation/edges/management";
 import { castLine, parseCast } from "./slot-cast";
 import { castHeld, castingHeld, lineOf, scopePlaces, writeHeld } from "./places";
 import { initMapLike } from "./map-like";
@@ -57,7 +60,13 @@ function hardResetNodes(nodes: FactshiftSimulationNode[]): void {
   reinitSpwashi();
 }
 
+// What the filter's last keep removed, to take back: the canvas as it stood.
+type BeforeKeep = { nodes: FactshiftSimulationNode[]; links: ReturnType<typeof getLinkCollection>; selected: FactshiftSimulationNode[]; count: number };
+let beforeKeep: BeforeKeep | null = null;
+
 function retain(pass: (node: FactshiftSimulationNode) => boolean): FactshiftSimulationNode[] {
+  const nodes = getNodeCollection();
+  beforeKeep = { nodes: [...nodes], links: [...getLinkCollection()], selected: [...getSelectedNodes()], count: nodes.filter(isCanvasNode).length };
   const next = filterNodeCollection(node => !isCanvasNode(node) || pass(node));
   removeObsoleteEdges(next);
   reinitSpwashi();
@@ -268,6 +277,28 @@ export function initializeMapFilterMode(): void {
       holdOpen,
     });
   };
+
+  // A swipe ← on the map tile undoes the rewrite; on the filter tile it puts
+  // back what the last keep removed (tool-undo.ts).
+  offerTakeBack('map', () => (undo ? { name: 'the rewrite', act: () => { undoCast(); return 'rewrite undone'; } } : null));
+  offerTakeBack('filter', () => {
+    if (!beforeKeep) return null;
+    const before = beforeKeep;
+    const gone = before.count - canvasNodes().length;
+    if (gone <= 0) return null;
+    return {
+      name: `the keep (${gone} ${gone === 1 ? 'node' : 'nodes'})`,
+      act: () => {
+        setNodeCollection(before.nodes);
+        setLinkCollection(before.links);
+        beforeKeep = null;
+        reinitSpwashi();
+        setSelection(before.selected.filter(node => before.nodes.includes(node)));
+        showCount(filterCount, `put back ${gone} ${gone === 1 ? 'node' : 'nodes'}`);
+        return `put back ${gone} ${gone === 1 ? 'node' : 'nodes'}`;
+      },
+    };
+  });
 
   const undoCast = (): void => {
     if (!undo) return;

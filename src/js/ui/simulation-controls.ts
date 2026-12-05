@@ -1,4 +1,3 @@
-import { clearFixedPositions } from "../init/hotkeys/handlers/clear-fixed-positions";
 import { moreNodes } from "../init/hotkeys/handlers/more-nodes";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
 import {
@@ -37,9 +36,8 @@ export function initializeForceSimulationControls(): void {
   const tickButton = getControlButton(controls, '.tick');
   const playButton = getControlButton(controls, '.play');
   const reinitButton = getControlButton(controls, '.reinit');
-  const clearFixedButton = getControlButton(controls, '.clear-fixed-positions');
   const generateNodesButton = getControlButton(controls, '.generate-nodes');
-  if (!tickButton || !playButton || !reinitButton || !clearFixedButton || !generateNodesButton) {
+  if (!tickButton || !playButton || !reinitButton || !generateNodesButton) {
     acknowledgeSpwashiLonging('wondering about simulation control buttons');
     return;
   }
@@ -67,13 +65,6 @@ export function initializeForceSimulationControls(): void {
     setMotionPaused(false);
     reinitSpwashi();
     sayInNodePanel('laid out again');
-  };
-
-  clearFixedButton.onclick = () => {
-    const placed = getAllNodes().filter(node => node.placed || node.fx != null).length;
-    clearFixedPositions();
-    forceSimulation.alpha(Math.max(forceSimulation.alpha(), 0.2)).restart();
-    sayInNodePanel(placed ? `${placed} let go` : 'none were placed');
   };
 
   generateNodesButton.onclick = () => {
