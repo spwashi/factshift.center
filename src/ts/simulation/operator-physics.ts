@@ -59,9 +59,10 @@ const FOCUS_ROOM = 0.5
 const leadOf = (node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string => node.mark ?? String(node.name ?? '')
 const particleAt = (text: string, at: number): string | undefined => PARTICLES.find(p => text.startsWith(p, at))
 
-/** The leading run of a node's marks, read in glyph positions: its acts, then the particle they end on, if any. */
-function readLead(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): { acts: string[]; particle?: string } {
-  const text = leadOf(node)
+type Lead = { readonly acts: readonly string[]; readonly particle?: string }
+
+/** The leading run of a text's marks, read in glyph positions: its acts, then the particle they end on, if any. */
+function scanLead(text: string): Lead {
   const acts: string[] = []
   for (let at = 0; at < text.length; at++) {
     const particle = particleAt(text, at)
@@ -72,9 +73,25 @@ function readLead(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): { acts:
   return { acts }
 }
 
+// The field reads every node's lead on every tick, and a stage holds few
+// distinct names: each is scanned once. Past this many, the memory starts over.
+const LEADS = new Map<string, Lead>()
+const LEADS_LIMIT = 4096
+
+function readLead(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): Lead {
+  const text = leadOf(node)
+  let lead = LEADS.get(text)
+  if (!lead) {
+    if (LEADS.size >= LEADS_LIMIT) LEADS.clear()
+    lead = scanLead(text)
+    LEADS.set(text, lead)
+  }
+  return lead
+}
+
 /** The acts that lead a node: its marks, else the marks its name starts with, up to a particle. */
 export function leadingActs(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string[] {
-  return readLead(node).acts
+  return [...readLead(node).acts]
 }
 
 /** The particle a node's leading acts end on (#> #: #! ~#), if one does. */
