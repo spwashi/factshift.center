@@ -155,6 +155,7 @@ export const ECOSYSTEM_ENHANCEMENTS: Readonly<Record<string, DomainEnhancementPr
     recommendedMode: 'story',
     unlocks: ['narrative-sequence', 'dipole-brace-flow'],
     physicsPatch: { velocityDecay: 0.5, charge: -30 },
+    defaultLine: '~lore.land{book; characters; almanac}',
     arrangement: 'row',
     prefersParticles: true,
   },
@@ -234,6 +235,14 @@ function tryParseUrl(raw: string): URL | null {
 
 function slugWord(raw: string, fallback = 'entry'): string {
   return raw.trim().replace(/^\/+|\/+$/g, '').replace(/\.spw$/i, '').replace(/[^A-Za-z0-9._-]+/g, '_') || fallback
+}
+
+/** A URL's path as a dotted name, each step a word: /books/one/ is books.one; none at the root. */
+function routeOf(url: URL): string {
+  return url.pathname.split('/').map(step => {
+    try { return decodeURIComponent(step) } catch { return step }
+  }).map(step => step.replace(/\.(html?|spw)$/i, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, ''))
+    .filter(Boolean).join('.')
 }
 
 function firstLineOf(text: string, fallback: string): string {
@@ -364,6 +373,23 @@ const URL_EXTRACTORS: Partial<Record<FactshiftSiteName, (s: UrlExtractState) => 
   'mutex.buzz': (s) => {
     if (!s.spw64) s.line = '=mutex.buzz[lock]{hold ~> release}'
   },
+  'lore.land': (s) => {
+    if (s.spw64) return
+    const steps = routeOf(s.url).split('.').filter(Boolean)
+    const chapter = steps[0] === 'book' && steps[1] === 'chapter' ? Number.parseInt(steps[2] ?? '', 10) : Number.NaN
+    if (Number.isFinite(chapter) && chapter > 0) {
+      // Its books are thirteen chapters each: chapter 14 opens book 2.
+      s.line = `~chapter[${chapter}](book.${Math.ceil(chapter / 13)})<lore.land>`
+      s.unlocks.push('chapter-sequence')
+    } else if (steps.length >= 2) {
+      // A page in a section names its section as its mode, and any section above as its scene:
+      // /characters/boof.html is ~boof[characters], /pie/unlocks/groove is ~groove[unlocks](pie).
+      const [word, section, ...above] = [...steps].reverse()
+      s.line = `~${word}[${section}]${above.length ? `(${above.reverse().join('.')})` : ''}<lore.land>`
+    } else if (steps.length === 1) {
+      s.line = `~${steps[0]}<lore.land>`
+    }
+  },
 }
 
 function buildMatch(
@@ -392,7 +418,8 @@ function buildMatch(
 
 function parseUrlForDomain(url: URL, profile: DomainEnhancementProfile, rawInput: string): DomainNoveltyMatch {
   const spw64 = fromSpw64Safe(url.hash)
-  const baseLine = `${profile.sigil === '{}' ? '' : profile.sigil}${profile.host}`
+  // A site's own address, at its root, brings the line its bare name brings.
+  const baseLine = profile.defaultLine ?? `${profile.sigil === '{}' ? '' : profile.sigil}${profile.host}`
   const state: UrlExtractState = {
     url,
     params: url.searchParams,
@@ -411,6 +438,14 @@ function parseUrlForDomain(url: URL, profile: DomainEnhancementProfile, rawInput
   const extractor = URL_EXTRACTORS[profile.host]
   if (extractor) extractor(state)
   else if (!spw64 && state.params.has('spw')) state.line = state.params.get('spw')!.trim()
+  else if (!spw64) {
+    // A site with no reader of its own keeps its route as the line: the path's
+    // steps joined by the tight join, under the site's mark, with the site as
+    // its concept (lore.land/books/one is ~books.one<lore.land>), as
+    // spwashi.com's routes read.
+    const route = routeOf(state.url)
+    if (route) state.line = `${profile.sigil === '{}' ? '' : profile.sigil}${route}<${profile.host}>`
+  }
 
   return buildMatch(profile, 'url', rawInput, state)
 }
@@ -430,7 +465,10 @@ export function parseDomainNoveltyInput(rawInput: string): DomainNoveltyMatch | 
     if (profile) return parseUrlForDomain(asUrl, profile, trimmed)
   }
 
-  const head = trimmed.replace(MARKS_PREFIX, '').split(/[\s{[(<:/]/)[0].toLowerCase().replace(/^www\./, '')
+  const lead = trimmed.replace(MARKS_PREFIX, '').split(/[\s{[(<:/]/)[0].toLowerCase().replace(/^www\./, '')
+  // A line whose concept names a site is that site's line too: ~books.one<lore.land>.
+  const concept = /<([A-Za-z0-9.-]+)>\s*$/.exec(trimmed)?.[1].toLowerCase().replace(/^www\./, '') ?? ''
+  const head = ECOSYSTEM_ENHANCEMENTS[lead] ? lead : concept
   const profile = ECOSYSTEM_ENHANCEMENTS[head]
   if (!profile) return null
 
@@ -448,4 +486,19 @@ export function parseDomainNoveltyInput(rawInput: string): DomainNoveltyMatch | 
   }
   applyTokenModifiers(trimmed.split(/[^A-Za-z0-9_-]+/), state)
   return buildMatch(profile, isBare ? 'domain' : 'line', trimmed, state)
+}
+
+/**
+ * The line a visit's address holds (?spw=, with ?title= beside it): an
+ * ecosystem site's address carried as the line reads as that site's line, as
+ * a paste into the Spw prompt reads it; with no line, a title that names a
+ * site or one of its addresses brings the site's line; otherwise the line as
+ * written, or none.
+ */
+export function arrivingLine(written: string, title: string): string {
+  const line = written.trim()
+  const asUrl = line ? parseDomainNoveltyInput(line) : null
+  if (asUrl?.sourceKind === 'url') return asUrl.line
+  if (line) return line
+  return (title.trim() && parseDomainNoveltyInput(title)?.line) || ''
 }

@@ -10,6 +10,8 @@ import {getSpwashiItem, setSpwashiItem} from "../spwashi/storage";
 import {projectLineAnatomy} from "../modes/spw/line-anatomy";
 import {showHeldExpressions} from "../ui/held-expressions";
 import {reinitSpwashi}      from "../spwashi/simulation-state";
+import {arrivingLine}     from "../../ts/domains/novelty";
+import {applyDomainNoveltyForTitle} from "../ui/domain-enhancements";
 
 const DEMO_SPW_INPUT = [
   'bonk',
@@ -41,10 +43,14 @@ const SPW_LINE_LIMIT = 400;
  */
 function holdSpwLineFromAddress(): void {
   const params = new URLSearchParams(window.location.search);
-  const line = params.get('spw')?.trim().slice(0, SPW_LINE_LIMIT);
+  const title = params.get('title')?.trim() ?? '';
+  // A title that names an ecosystem site takes the site's color and feel, as
+  // the same title typed would (domain-enhancements.ts).
+  if (title) applyDomainNoveltyForTitle(title);
+  const line = arrivingLine(params.get('spw')?.slice(0, SPW_LINE_LIMIT) ?? '', title);
   if (!line) return;
   // The held expression is the page's concept, unless ?title= names another.
-  setHeldLine(line, { project: false, address: false, title: !params.has('title') });
+  setHeldLine(line, { project: false, address: false, title: !title });
   setTimeout(() => {
     projectLineAnatomy(line);
     reinitSpwashi();
