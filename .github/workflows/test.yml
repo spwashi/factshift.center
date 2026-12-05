@@ -1,0 +1,30 @@
+name: Test
+
+# npm test: the node:test suites under test/, with TypeScript stripped by Node.
+# They import src/ directly and need no install and no submodule, so this job
+# installs nothing. Typecheck and build need the workbench submodule and the
+# dependencies; run them locally (AGENTS.md) until a job carries them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: npm test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test

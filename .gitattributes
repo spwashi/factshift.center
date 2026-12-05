@@ -1,0 +1,7 @@
+# Text is stored with LF line endings; git detects binary files on its own.
+* text=auto eol=lf
+# The reader build and vendored Spw modules come from spw-workbench releases
+# (src/js/vendor/spw-reader/release.json names the revision): folded in diffs,
+# left out of the language count.
+src/js/vendor/** linguist-vendored
+src/js/vendor/spw-reader/*.min.js -diff

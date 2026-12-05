@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Only the workflow's actions for now: CI does not install the app's
+  # dependencies, so a dependency bump would arrive untested.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"

@@ -1,13 +1,15 @@
 {
   "name": "app.factshift.com",
   "version": "0.0.2-alpha",
+  "private": true,
   "main": "index.html",
   "license": "MIT",
   "scripts": {
     "start": "vite",
     "build": "vite build",
-    "serve": "serve -l 5050 dist",
+    "serve": "vite preview --port 5050",
     "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
     "spw:dev": "npm --prefix .spw/_workbench run spw:dev",
     "spw:lsp": "npm --prefix .spw/_workbench run lsp"
   },
