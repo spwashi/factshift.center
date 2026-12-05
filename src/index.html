@@ -390,13 +390,11 @@
         <div id="reflexes" role="group" aria-label="Reflex actions"></div>
     </section>
     <section id="debug-mode-container" data-mode-panel="debug">
-        <div id="debug-stages" data-role="debug-stages" role="group" aria-label="stages"></div>
-        <output data-role="debug-address" aria-live="polite"></output>
-        <button type="button" data-action="debug-again" data-submit disabled>again</button>
-        <details>
-            <summary>$</summary>
-            <output id="output" aria-label="Debug record"></output>
-        </details>
+        <!-- What this canvas keeps, by how far it reaches: this visit, this
+             page, this browser. Each row says how much it holds; forget lets
+             it go on a second press (mode-remember.ts, ts/memory/catalog.ts). -->
+        <div data-role="memory" aria-label="What this canvas keeps"></div>
+        <output data-role="memory-said" aria-live="polite"></output>
     </section>
 </aside>
 

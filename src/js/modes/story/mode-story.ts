@@ -255,8 +255,12 @@ export function initializeStoryMode(): void {
   });
   const inspect = document.createElement('button');
   inspect.type = 'button';
-  inspect.textContent = 'inspect last run';
-  inspect.addEventListener('click', () => setDocumentMode('debug'));
+  inspect.textContent = 'steps of the last run';
+  // The steps live beside the line in the Spw window (workbench-steps.ts).
+  inspect.addEventListener('click', () => {
+    document.querySelector<HTMLButtonElement>('[data-action="spw-trace"][data-trace="on"]')?.click();
+    setDocumentMode('spw');
+  });
   storyModeContainer.appendChild(inspect);
 
   if (parameters.initialStory && stories[parameters.initialStory]) {

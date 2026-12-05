@@ -355,6 +355,12 @@ export function settleSessionRegisters(): EvictionPlan | null {
   return sessionRegisters?.enforceMemoryBudget() ?? null
 }
 
+/** How full the visit's memory is, or null before the first run. */
+export function sessionMemory(): { cells: number; maxCells: number } | null {
+  if (!sessionRegisters) return null
+  return { cells: sessionRegisters.memoryPressure().cells, maxCells: SESSION_MEMORY.maxCells ?? 0 }
+}
+
 /** Forget every register the visit kept. */
 export function forgetSessionRegisters(): void {
   sessionRegisters = null

@@ -8,7 +8,7 @@ import {
   ensureSpwashiInterface,
 } from "../spwashi/interface";
 import { renderWorkbenchRuntime } from "../modes/spw/workbench-runtime";
-import { paintDebug } from "../modes/debug/mode-debug";
+import { paintMemory } from "../modes/remember/mode-remember";
 import {
   getSpwashiSimulation,
   getSpwashiSimulationState,
@@ -44,15 +44,9 @@ export async function reinit(): Promise<void> {
     simulation.on('tick.render', null);
     simulation.on('tick.render', internalTicker);
 
-    // Update the output element with current parameters
-    const outputElement = document.querySelector<HTMLElement>('#output');
-    if (!outputElement) {
-      spwashi.callbacks.acknowledgeLonging('wondering about output');
-      return;
-    }
     const latestRun = spwashi.workbench?.getLatestRun();
     if (latestRun) renderWorkbenchRuntime(latestRun);
-    else paintDebug();
+    else paintMemory();
 
   } catch (error: unknown) {
     console.error('Error during reinit:', error);

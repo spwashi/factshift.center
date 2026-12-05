@@ -1,49 +1,48 @@
+// The remember tool (mode id `debug`): what this canvas keeps, by reach
+// (modes/remember/mode-remember.ts). The canvas stays as it is beside it.
 #debug-mode-container {
   display: none;
   border: thin solid var(--standard-outline);
   background: var(--form-background);
   color: var(--mainmenu-text-color);
 }
-#output {
-  white-space: pre;
-}
-[data-mode=debug] :is(#debug-mode-container, #main-log) {
-  display: flex;
-}
 [data-mode=debug] #debug-mode-container {
+  display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: .45rem;
-  max-width: 28rem;
+  gap: .6rem;
+  max-width: 30rem;
+  max-height: min(70vh, 36rem);
+  overflow-y: auto;
   padding: .75rem;
 }
 #debug-mode-container {
-  [data-role=debug-stages] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .35rem;
+  [data-role=memory] { display: grid; gap: .7rem; }
+  .memory-reach h3 {
+    margin: 0 0 .25rem;
+    font: 600 .72rem/1.3 monospace;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: color-mix(in oklab, var(--mainmenu-text-color) 70%, transparent);
   }
-  [data-role=debug-address] {
-    font: .85rem/1.3 monospace;
-    color: var(--accent-color-main, #f5deb3);
+  ul { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: .6rem;
   }
+  .memory-what { overflow-wrap: anywhere; }
+  .memory-amount { font: .85rem/1.3 monospace; color: var(--accent-color-main, #f5deb3); text-align: end; }
+  .memory-none, [data-role=memory-said] { margin: 0; font-size: .9rem; opacity: .8; }
   button {
-    padding: .55rem .8rem;
+    min-height: 32px;
+    padding: .2rem .6rem;
     font-family: monospace;
     cursor: pointer;
     border: thin solid var(--standard-outline);
     background: var(--mainmenu-background);
     color: var(--mainmenu-text-color);
-    &[aria-pressed=true] {
-      color: var(--accent-color-main, #f5deb3);
-      box-shadow: inset 0 -2px 0 currentColor;
-    }
-  }
-  details {
-    width: 100%;
-    max-height: 40vh;
-    overflow: auto;
-    summary { cursor: pointer; font-family: monospace; }
+    &[data-sure] { border-color: #e8a0a0; color: #e8a0a0; }
   }
 }
 @media (pointer: coarse) {

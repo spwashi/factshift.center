@@ -4,11 +4,12 @@
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { performPrimed, primedAction } from './tool-primed';
+import { MODE_LABELS } from '../modes/sigils';
 
 export function attachToolTile(tile: HTMLElement, mode: string): void {
   const map: GestureMap = {
     surface: 'tool tile',
-    tap: () => `${mode} tool`,
+    tap: () => `${MODE_LABELS[mode] ?? mode} tool`,
     swipe: {
       right: { name: () => primedAction(mode).name, act: () => performPrimed(mode) },
     },
