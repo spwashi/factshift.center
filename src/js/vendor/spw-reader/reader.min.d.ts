@@ -212,6 +212,11 @@ export function pivotsOf(line: string, options?: { order?: readonly string[] }, 
 export function pivotReadCounts(line: string, options?: { order?: readonly string[] }): PivotReadCounts;
 export function spokenLine(line: string, options?: { names?: SpokenNames; ends?: 'nested' | 'flat'; counts?: boolean }): SpokenReading;
 export function splitMarks(word: string): { before: string[]; name: string; after: string[] };
+/** Experimental, positional readings from the workbench's lexer and line tables. */
+export type GlyphClass = 'matter' | 'vacuum' | 'act' | 'join' | 'bound' | 'particle';
+export type GlyphPosition = 'before' | 'between' | 'pair' | 'alone' | 'gap';
+export function glyphsOfClass(glyphClass: GlyphClass): string[];
+export function glyphClassAt(glyph: string, position: GlyphPosition): GlyphClass | undefined;
 export function scanPairLabels(source: string, options?: { profile?: string; direction?: 'forward' | 'backward' }): unknown;
 export function pairLabelsAround(source: string, offset: number): unknown;
 export function readFragments(line: string): unknown;

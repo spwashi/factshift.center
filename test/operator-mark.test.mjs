@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leadingActs, operatorForce } from '../src/ts/simulation/operator-physics.ts';
+import { glyphClassAt, glyphsOfClass } from '../src/js/vendor/spw-reader/reader.min.js';
 
 const at = () => ({ x: 0, y: 0, vx: 0, vy: 0 });
 
@@ -41,4 +42,14 @@ test('acts stop at the word, at a bound, and after three', () => {
   assert.deepEqual(leadingActs({ name: '^[mode]' }), ['^']);
   assert.deepEqual(leadingActs({ name: '!!!!!!go' }), ['!', '!', '!']);
   assert.deepEqual(leadingActs({ name: 'word^' }), []);
+});
+
+test('the workbench distinguishes a leading act from the same glyph between words', () => {
+  assert.equal(glyphClassAt('.', 'before'), 'act');
+  assert.equal(glyphClassAt('.', 'between'), 'join');
+  assert.equal(glyphClassAt('~', 'before'), 'act');
+  assert.equal(glyphClassAt('~', 'between'), 'join');
+  assert.ok(glyphsOfClass('act').includes('^'));
+  assert.deepEqual(leadingActs({ name: 'a.b' }), []);
+  assert.deepEqual(leadingActs({ name: '.a' }), ['.']);
 });

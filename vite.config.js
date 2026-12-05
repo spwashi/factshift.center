@@ -22,9 +22,6 @@ export default defineConfig(
       emptyOutDir:   true,
       sourcemap:     true,
       rollupOptions: {
-        treeshake: {
-          moduleSideEffects: (id) => !id.includes('/.spw/_workbench/packages/'),
-        },
         input: {
           main:       path.resolve(__dirname, 'src/index.html'),
           // language=file-reference

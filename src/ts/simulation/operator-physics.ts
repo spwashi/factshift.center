@@ -16,6 +16,7 @@
 //   $  substrate      heavy grounding mass + downward floor bias
 import type { FactshiftSimulationNode } from '../types/global'
 import type { SceneTune } from './scene-tune'
+import { glyphsOfClass } from '../../js/vendor/spw-reader/reader.min.js'
 
 /** Field: the physics as written. A scene tune scales these (scene-tune.ts). */
 const FIELD: SceneTune = { settle: 1, lift: 1, wonder: 1, heavy: 1, push: 1, cohesion: 1 }
@@ -34,7 +35,8 @@ const LEVEL = 0.06
 const CROWD_LIMIT = 300
 /** Acts read before a word, at most this many: a long run of marks moves no faster than three. */
 const MAX_ACTS = 3
-const ACTS = new Set(['.', '^', '*', '$', '~', '=', '@', '?', '#', '&', '%', '!'])
+// A mark only acts here when it leads the word; the same glyph can be a join elsewhere.
+const ACTS = new Set<string>(glyphsOfClass('act'))
 
 /** The acts that lead a node: its marks, else the marks its name starts with. */
 export function leadingActs(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string[] {
