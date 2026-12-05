@@ -1,5 +1,7 @@
-// Each operator moves as it reads, gently, on a node that is not pinned (the
-// mark is the first character of the node's name):
+// Each operator moves as it reads, gently, on a node that is not pinned. A
+// node's marks are the ones before its word, and each is an act of its own
+// (the workbench's glyph physics: a doubled act is two acts, so ^^x lifts
+// twice, and $%x is grounded, then measured):
 //   .  ground         settles: a pull down
 //   ^  ascension      lifts: a pull up
 //   *  value          heavier: slower to move, so it holds its place among others
@@ -30,6 +32,19 @@ const COHESION = 0.035
 const DETENT = 0.02
 const LEVEL = 0.06
 const CROWD_LIMIT = 300
+/** Acts read before a word, at most this many: a long run of marks moves no faster than three. */
+const MAX_ACTS = 3
+const ACTS = new Set(['.', '^', '*', '$', '~', '=', '@', '?', '#', '&', '%', '!'])
+
+/** The acts that lead a node: its marks, else the marks its name starts with. */
+export function leadingActs(node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string[] {
+  const acts: string[] = []
+  for (const glyph of node.mark ?? String(node.name ?? '')) {
+    if (!ACTS.has(glyph) || acts.length === MAX_ACTS) break
+    acts.push(glyph)
+  }
+  return acts
+}
 
 function applyAnchorShare(node: FactshiftSimulationNode, alpha: number, share: number): void {
   const anchor = node.anchor
@@ -112,7 +127,7 @@ export function operatorForce(
 
   for (const node of nodes) {
     if (node.fx != null || node.fy != null) continue
-    switch ((node.mark ?? String(node.name ?? '')).charAt(0)) {
+    for (const act of leadingActs(node)) switch (act) {
       case '.': node.vy = (node.vy ?? 0) + settle * alpha; break
       case '^': node.vy = (node.vy ?? 0) - lift * alpha; break
       case '*':
