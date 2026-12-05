@@ -6,9 +6,11 @@
 //                   held line, else a skeleton to type into), or run the
 //                   line in it
 //   a marked submit press it (map, filter, query: data-submit)
-//   any other tool  press again the control last pressed in it (a reflex,
-//                   more, save), by any hand: a tap, the nub, a key
+//   repeatable tool press again its last repeatable control (a reflex, a
+//                   swatch, a selection or arrangement), by any hand
 //   none of these   open the tool, and the steps go in (tool-steps.ts)
+// A guarded or non-repeatable control clears the previous shortcut: a later
+// swipe opens the tool instead of repeating an unrelated or destructive press.
 //
 // A tool that is not open says what it did beside the handle, and the tool
 // that is open stays open (a run sets the mode its line names, none for most).
@@ -20,6 +22,7 @@ import { selectionAsLine } from '../simulation/selection-line';
 import { sayNearHandle } from './handle-said';
 import { openToolAt, showTool } from './tool-steps';
 import { recordActivation } from './activation-trail';
+import { canRepeatToolControl } from './tool-prime-policy';
 
 type Primed = { name: string; act: () => void; said?: string };
 
@@ -27,13 +30,22 @@ const lastPressed = new Map<string, HTMLElement>();
 // Tools that open after a primed action taken while they were shut.
 const OPENS_AFTER = new Set(['reflex']);
 
+const repeatable = (mode: string, button: HTMLElement): boolean => canRepeatToolControl({
+  mode,
+  action: button.dataset.action,
+  swatch: button.dataset.dataindex !== undefined,
+  reflex: button.dataset.actionindex !== undefined,
+  guarded: button.dataset.sure !== undefined || button.dataset.forget !== undefined,
+});
+
 /** Keep the control last pressed in each tool's panel. */
 export function initPrimedActions(): void {
   document.addEventListener('click', (event) => {
     const button = (event.target as Element | null)?.closest<HTMLElement>('[data-mode-panel] button');
     const mode = button?.closest<HTMLElement>('[data-mode-panel]')?.dataset.modePanel;
     if (button && mode) {
-      lastPressed.set(mode, button);
+      if (repeatable(mode, button)) lastPressed.set(mode, button);
+      else lastPressed.delete(mode);
       const id = button.id || button.dataset.dataindex || button.dataset.colorAct || button.textContent?.trim() || mode;
       const controlLabel = (button.getAttribute('aria-label') || button.textContent || id).trim().replace(/\s+/g, ' ').slice(0, 28);
       if (!button.dataset.dataindex) {
@@ -88,9 +100,10 @@ export function primedAction(mode: string): Primed {
     if (text && run) return { name: 'run', act: () => run.click() };
   }
   const submit = panel?.querySelector<HTMLButtonElement>('[data-submit]');
-  if (submit && !submit.disabled) return { name: faceOf(submit), act: () => submit.click() };
+  // A closed disclosure has not offered its contents for review yet.
+  if (submit && !submit.disabled && !submit.closest('details:not([open])')) return { name: faceOf(submit), act: () => submit.click() };
   const last = lastPressed.get(mode);
-  if (last?.isConnected && !(last as HTMLButtonElement).disabled) {
+  if (last?.isConnected && !(last as HTMLButtonElement).disabled && repeatable(mode, last) && !last.closest('details:not([open])')) {
     return { name: `${faceOf(last)} again`, act: () => last.click() };
   }
   const open = document.body.dataset.mode === mode;

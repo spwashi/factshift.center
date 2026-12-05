@@ -335,6 +335,11 @@
                             <button type="button" data-action="arrange-column" title="A column, in the order the line names them">column</button>
                             <button type="button" data-action="arrange-ring" title="A ring from the top, clockwise in the order the line names them">ring</button>
                         </div>
+                        <div class="action-group" role="group" aria-label="reflect their positions">
+                            <button type="button" data-action="arrange-flip-vertical" aria-label="Flip top to bottom" title="Reflect top and bottom around their middle; keep pins and the written line">↕ flip</button>
+                            <button type="button" data-action="arrange-flip-horizontal" aria-label="Flip left to right" title="Reflect left and right around their middle; keep pins and the written line">↔ flip</button>
+                        </div>
+                        <output class="node-panel-state" data-role="arrange-span" aria-live="off" title="Distance between the outermost node centers, in canvas units"></output>
                     </div>
                 </details>
                 <!-- What this page keeps of the canvas, in this browser; the

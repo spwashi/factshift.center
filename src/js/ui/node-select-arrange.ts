@@ -15,6 +15,7 @@
 // last press again (tool-primed.ts), so → on the lens after region keeps
 // widening, and after neighbors keeps reaching.
 import type { FactshiftSimulationNode } from "../../ts/types/global";
+import { axisSpan, reflectNodes, type ReflectionAxis } from "../../ts/simulation/reflection";
 import { arrange, inLineOrder, keepPlaces, putBack, type Figure } from "../simulation/arrange";
 import { getAllLinks } from "../simulation/edges/data/select";
 import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
@@ -153,13 +154,47 @@ function lay(figure: Figure): void {
   sayInNodePanel(`${FIGURES[figure]}: ${names(nodes)}`);
 }
 
-const ARRANGE: Record<string, () => void> = {
+/** Reflect the selection around its own bounds, preserving its pins and the written line. */
+function flip(axis: ReflectionAxis): boolean {
+  const nodes = object();
+  const kept = keepPlaces(nodes);
+  const velocities = nodes.map(node => ({ vx: node.vx, vy: node.vy }));
+  const result = reflectNodes(nodes, axis);
+  if (result === 'too-few') {
+    sayInNodePanel("a reflection takes two nodes or more");
+    return false;
+  }
+  if (result === 'unplaced') {
+    sayInNodePanel("the nodes are still finding their places");
+    return false;
+  }
+  if (result === 'aligned') {
+    sayInNodePanel(axis === 'y' ? "already on the same level" : "already on the same vertical line");
+    return false;
+  }
+  const name = axis === 'y' ? 'flip top to bottom' : 'flip left to right';
+  render();
+  warm(0.08);
+  remember(name, () => {
+    putBack(kept, () => {
+      nodes.forEach((node, index) => Object.assign(node, velocities[index]));
+      warm(0.08);
+    });
+    return `${name} undone: ${names(nodes)} back where they stood`;
+  });
+  sayInNodePanel(`${name}: ${names(nodes)}`);
+  return true;
+}
+
+const ARRANGE: Record<string, () => void | boolean> = {
   "arrange-stay": stay,
   "arrange-let-go": letGo,
   "arrange-together": () => lay("together"),
   "arrange-row": () => lay("row"),
   "arrange-column": () => lay("column"),
   "arrange-ring": () => lay("ring"),
+  "arrange-flip-vertical": () => flip('y'),
+  "arrange-flip-horizontal": () => flip('x'),
 };
 
 function undo(): string {
@@ -189,6 +224,14 @@ function syncSelectArrange(): void {
   set("select-state", all.length ? `${chosen.length || "none"} of ${all.length}` : "no nodes");
   set("node-selection", chosen.length ? names(chosen, 6) : all.length ? "none yet: tap a node, or all" : "make a node first");
   set("arrange-state", chosen.length ? `on the ${chosen.length} selected` : all.length ? `on all ${all.length}` : "no nodes");
+  const placed = nodes.length > 1 && nodes.every(node => Number.isFinite(node.x) && Number.isFinite(node.y));
+  const places = placed ? nodes.map(node => ({ x: node.x as number, y: node.y as number })) : [];
+  const vertical = Math.round(axisSpan(places, 'y'));
+  const horizontal = Math.round(axisSpan(places, 'x'));
+  set("arrange-span", placed ? `span · ↕ ${vertical} · ↔ ${horizontal}` : "");
+  const span = root.querySelector<HTMLOutputElement>('[data-role="arrange-span"]');
+  if (span && placed) span.setAttribute('aria-label', `Vertical span ${vertical}; horizontal span ${horizontal}, in canvas units`);
+  else span?.removeAttribute('aria-label');
   const able: Record<string, boolean> = {
     "select-all": all.length > 0 && chosen.length < all.length,
     "select-none": chosen.length > 0,
@@ -201,6 +244,8 @@ function syncSelectArrange(): void {
     "arrange-row": nodes.length > 1,
     "arrange-column": nodes.length > 1,
     "arrange-ring": nodes.length > 1,
+    "arrange-flip-vertical": nodes.length > 1,
+    "arrange-flip-horizontal": nodes.length > 1,
     "node-undo": undos.length > 0,
   };
   for (const [action, can] of Object.entries(able)) {
@@ -233,10 +278,13 @@ export function initNodeSelectArrange(): void {
   started = true;
   root.addEventListener("click", (event) => {
     const action = (event.target as Element | null)?.closest<HTMLButtonElement>("button[data-action]")?.dataset.action ?? "";
-    const act = SELECT[action] ?? ARRANGE[action] ?? (action === "node-undo" ? undo : null);
+    const act: (() => void | boolean | string) | null = action in SELECT
+      ? SELECT[action]
+      : action in ARRANGE ? ARRANGE[action] : action === "node-undo" ? undo : null;
     if (!act) return;
-    act();
+    const changed = act();
     syncSelectArrange();
+    if (changed === false) return;
     const receipt = root.querySelector<HTMLOutputElement>("[data-role=node-said]")?.textContent?.trim() ?? "";
     if (action in ARRANGE) {
       yieldToFlow({
