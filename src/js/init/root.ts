@@ -1,4 +1,5 @@
 import { setHeldLine } from "../modes/spw/held-line";
+import { SPW_LINE_LIMIT } from "../modes/spw/stage-address";
 import {initSimulationRoot} from "../simulation/simulation";
 import {initCallbacks}      from "./callbacks/initCallbacks";
 import {initListeners}      from "./listeners/initListeners";
@@ -31,9 +32,6 @@ const DEMO_SPW_INPUT = [
   // 'this is a thought',
   'minimalism',
 ].join('\n').trim();
-
-/** The longest line ?spw= carries onto the canvas; one concept, not a file. */
-const SPW_LINE_LIMIT = 400;
 
 /**
  * ?spw=<line> holds one line of Spw on the canvas as the concept it names: the

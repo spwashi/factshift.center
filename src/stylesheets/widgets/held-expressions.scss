@@ -283,6 +283,11 @@ h1[data-expression] {
     margin-top: .15rem;
     opacity: .85;
   }
+  .tree-trail-exercise {
+    width: 100%;
+    margin: .25rem 0 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 // The shortcuts list and the expression drawer share the right-hand corner.

@@ -1,13 +1,13 @@
 {
-  "what": "The workbench's browser reader, including positional glyph classes, slot reading, spoken form, and source-aware rests.",
-  "why": "Keep the canvas reader and runtime on the same workbench revision, and read leading acts from the workbench's positional glyph table.",
+  "what": "The workbench's browser reader, including partial compilation (partTable, compileParts, formatPartCard), bias edges (readBias), positional glyph classes, slot reading, spoken form, and source-aware rests.",
+  "why": "Keep the canvas reader and runtime on the same workbench revision (f7d4b35b), enabling contour memory, expressive references, and particle-oriented physics.",
   "release": "2026.12.05-pre.1",
   "kind": "prerelease",
   "schema": "spw.parser-release/2",
-  "workbench_revision": "0bfb99e5b4c42743dc00c34778281eb0343f8a2e",
+  "workbench_revision": "f7d4b35bcae15a9203a97ffc748c822265261a1d",
   "file": "reader.min.js",
-  "bytes": 159584,
-  "sha256": "b838af0e928c1c2a08ac52d110c6c084d94112da644a7752ecff35c86cea6af9",
-  "cut_by": "npm run bundle:parser -- --pre --target 2026.12.05, from a clean clone at the revision above",
+  "bytes": 176864,
+  "sha256": "6b258c2fd85ade6095bd4713b9d75b7629b7c96df38473737d086ca2c7eeb5bb",
+  "cut_by": "npm run bundle:parser -- --pre --target 2026.12.05, from a clean checkout at the revision above",
   "replace_with": "the dated release that carries the same revision, once one is published"
 }

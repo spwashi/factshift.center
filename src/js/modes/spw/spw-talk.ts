@@ -29,6 +29,7 @@ import { initSpwCompare } from "./spw-compare";
 import { isConceptMove } from "../../ui/concept-history";
 import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
 import { arrivalOf, frameOf, isPlacing } from "./file-subject";
+import { readQuestSnippet, type QuestSnippet } from "./quest-snippet";
 import { sayNearHandle } from "../../ui/handle-said";
 import { arrowHint, type ArrowState } from "./line-place";
 import { initTreeTrail, setTrailFile, trailLineEdited } from "../../ui/tree-trail";
@@ -156,10 +157,10 @@ function frameHeldReading(): void {
 /** A node's name sits under its circle. */
 const LABEL_ROOM = 22;
 
-function hold(line: string): void {
+function hold(line: string, address = true): void {
   holding = true;
   // Another line of the thread is not the entered node: its frame stays behind (held-line.ts).
-  setHeldLine(line, { leaveFrame: true });
+  setHeldLine(line, { leaveFrame: true, address });
   holding = false;
   render();
   // The held reading shows whole: a realistic line can read taller than the
@@ -169,7 +170,7 @@ function hold(line: string): void {
 }
 
 /** Load a .spw text: every top-level expression becomes a row, and the first is held. */
-export function loadSpwText(text: string, from: string, opts: { ingest?: boolean } = {}): number {
+export function loadSpwText(text: string, from: string, opts: { ingest?: boolean; snippet?: QuestSnippet } = {}): number {
   const expressions = topLevelExpressions(text);
   if (!expressions.length) return 0;
   // Each line keeps the file it came from, so ↑ ↓ walk this file and stop at its edges.
@@ -189,8 +190,8 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
   // A file's rows are not equal: the canvas arrives on what the file is
   // about, and says why (file-subject.ts).
   const arrival = arrivalOf(expressions);
-  hold(arrival.line);
-  setTrailFile(frameOf(expressions), expressions);
+  hold(arrival.line, !opts.snippet);
+  setTrailFile(frameOf(expressions), expressions, opts.snippet);
   sayNearHandle(`held · ${arrival.why}`);
   const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
   if (thread) thread.open = true;
@@ -556,16 +557,18 @@ export function initSpwTalk(): void {
   // A script carried by a link: #spw64=<base64url>, read once and taken off the address.
   const match = /^#spw64=([A-Za-z0-9_-]+)$/.exec(window.location.hash);
   if (match) {
+    let keepSnippetAddress = false;
     try {
-      const text = fromSpw64(match[1]);
-      loadSpwText(text, "a link");
+      const { source: text, snippet } = readQuestSnippet(fromSpw64(match[1]));
+      const loaded = loadSpwText(text, "a link", { snippet });
+      keepSnippetAddress = Boolean(loaded && snippet);
       // A shot sent from attention.productions plays as its dailies.
       const sent = readSentShot(text);
       if (sent) rollDailies(sent);
     } catch {
       say("the link's script could not be read");
     }
-    history.replaceState(history.state, "", window.location.pathname + window.location.search);
+    if (!keepSnippetAddress) history.replaceState(history.state, "", window.location.pathname + window.location.search);
   } else if (getHeldLine()) {
     add(getHeldLine(), "typed");
   }

@@ -3,6 +3,7 @@ import {
   collectPrecipitates,
   projectionToSpw,
 } from 'spw-workbench/runtime'
+import { createContourMemory, type ExpansionSlot } from '../memory/contour-memory'
 import { getSpwashiState } from '../spwashi/state'
 
 import type {
@@ -27,8 +28,7 @@ function diagnosticsFromParse(
 }
 
 function diagnosticsFromSource(source: string): WorkbenchDiagnostics {
-  // The diagnostics read counts and the duration, never the rule trace, so the
-  // reader builds none (workbench bcf0da18); the counts and the tree are the same.
+  // Diagnostics read counts and duration without a rule trace.
   return diagnosticsFromParse(parse(source, { eventPolicy: 'none' }))
 }
 
@@ -53,6 +53,7 @@ export function installWorkbench(
   target: FactshiftAppState = getSpwashiState()
 ): FactshiftWorkbenchAdapter {
   let latestRun: FactshiftWorkbenchRun | null = null
+  const contours = createContourMemory()
 
   function rememberRun(
     source: string,
@@ -88,6 +89,16 @@ export function installWorkbench(
         registerCount: Object.keys(run.result.runtime.registers.entries).length,
         traceCount: run.result.runtime.traces.length,
       }
+    },
+    contours,
+    inferContour(source, key, path) {
+      return contours.infer(source, key, path)
+    },
+    expandContour(source, key, slot: ExpansionSlot = 'opened', origin) {
+      return contours.expand(source, key, slot, origin)
+    },
+    reduceContour(source, keyOrId, origin) {
+      return contours.reduce(source, keyOrId, origin)
     },
   }
 

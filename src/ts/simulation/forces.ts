@@ -1,4 +1,5 @@
 import { operatorForce } from './operator-physics'
+import { orientOperationalParticles } from './particle-orientation'
 import { tuneFrom } from './scene-tune'
 import { getSpwashiItem } from '../../js/spwashi/storage'
 import { localForce } from './local-forces'
@@ -517,6 +518,7 @@ export function initializeForces(): void {
   simulation.force('operators', alpha => {
     const [x, y] = stageOrigin()
     operatorForce(nodes, alpha, { x, y }, tune)
+    orientOperationalParticles(nodes, state.links ?? [], alpha, { x, y }, tune)
   })
 
   // region physics — apply spatial zone effects

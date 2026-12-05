@@ -1,4 +1,6 @@
-import { getHeldLine } from "../modes/spw/held-line";
+import { getHeldLine, onHeldLine } from "../modes/spw/held-line";
+import { onSelectionChange } from "../simulation/selection";
+import { parse } from "../vendor/spw-reader/reader.min.js";
 import {toggleHotkeyMenu} from "../init/hotkeys/handlers/toggle-hotkey-menu";
 import {acknowledgeSpwashiLonging} from "../spwashi/callbacks";
 import { getSpwashiKeystrokeOptions } from "../spwashi/ui";
@@ -52,6 +54,43 @@ const keyOf = (option: FactshiftKeystrokeOption, index: number): string =>
 type Member = { option: FactshiftKeystrokeOption; key: string };
 type Stop = { row: string; part: string; key?: string };
 
+const DIALECT_ACTIONS: Readonly<Record<string, string>> = {
+  'Spw.q': '@references',
+  'Spw.f': '~>sequence',
+  'Spw.p': '~>sequence',
+  'Spw.b': '.parts',
+  'Spw.t': '^parts',
+};
+let lastDialectLine = '';
+let dialectAction: string | undefined;
+
+/** Ask the current reader which explicitly declared dialect applies to this line. */
+function selectionLead(): string | undefined {
+  const line = getHeldLine();
+  if (line === lastDialectLine) return dialectAction;
+  lastDialectLine = line;
+  dialectAction = undefined;
+  if (!line) return;
+  try {
+    const parsed = parse(line, { eventPolicy: 'none' });
+    if ('dialect' in parsed && typeof parsed.dialect === 'string'
+      && 'dialectSource' in parsed && (parsed.dialectSource === 'header' || parsed.dialectSource === 'pragma')) {
+      dialectAction = DIALECT_ACTIONS[parsed.dialect];
+    }
+  } catch {
+    // An unfinished line leaves the default action in place.
+  }
+  return dialectAction;
+}
+
+function activeMemberIndex(family: string, members: Member[]): number {
+  const chosen = readChoice(family);
+  const remembered = members.findIndex(member => member.key === chosen);
+  if (remembered >= 0) return remembered;
+  const lead = family === 'selection' ? selectionLead() : undefined;
+  return lead ? Math.max(0, members.findIndex(member => member.option.spw === lead)) : 0;
+}
+
 // The press last made, lit for a moment after the list rebuilds, so a tap
 // on a phone is seen to land.
 let pressed: { row: string; key: string; at: number } | null = null;
@@ -62,17 +101,36 @@ let focusNext: Stop | null = null;
 // What the last press did, said at the menu's foot until the menu closes.
 let said = '';
 let saidOutput: HTMLOutputElement | null = null;
+let trackingContext = false;
+
+function trackMenuContext(): void {
+  if (trackingContext) return;
+  trackingContext = true;
+  let frame = 0;
+  const refresh = () => {
+    if (frame || document.body.dataset.interfaceDepth !== HOTKEY_OPTION) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (document.body.dataset.interfaceDepth === HOTKEY_OPTION) initHotkeyButtons();
+    });
+  };
+  onSelectionChange(refresh);
+  onHeldLine(refresh);
+}
 
 /**
  * The rows that lead at this moment: the selection's verbs while there is
  * one, then, while a line is held, how the canvas reads it. Every other row
  * keeps its written place, so the menu stays learnable and only the head moves.
  */
-export function momentLead(hasHeldLine: boolean): string[] {
-  return ['selection', ...(hasHeldLine ? ['reading'] : [])];
+export function momentLead(hasHeldLine: boolean, mode = ''): string[] {
+  const reading = hasHeldLine ? ['reading'] : [];
+  if (mode === 'spw' || mode === 'query') return [...reading, 'selection'];
+  if (mode === 'reflex') return ['selection', 'forces', ...reading];
+  return ['selection', ...reading];
 }
 function byMoment<T>(entries: Array<[string, T]>): Array<[string, T]> {
-  const lead = momentLead(Boolean(getHeldLine()));
+  const lead = momentLead(Boolean(getHeldLine()), document.body.dataset.mode);
   const rank = (name: string) => (lead.includes(name) ? lead.indexOf(name) : lead.length);
   return [...entries].sort(([a], [b]) => rank(a) - rank(b));
 }
@@ -103,7 +161,9 @@ function focusStop(list: HTMLElement, stop: Stop): void {
     : null;
   (exact
     ?? row?.querySelector<HTMLElement>(`button[data-part="${CSS.escape(stop.part)}"]`)
-    ?? row?.querySelector<HTMLElement>('button[data-part="verb"]'))
+    ?? row?.querySelector<HTMLElement>('button[data-part="verb"]')
+    ?? list.querySelector<HTMLElement>('button[data-part="verb"]')
+    ?? document.getElementById('hotkey-menu-toggle'))
     ?.focus({ preventScroll: true });
 }
 
@@ -128,7 +188,6 @@ export interface HotkeyMemberDescriptor {
 
 export function hotkeyFamilyMembers(family: string): HotkeyMemberDescriptor[] {
   if (!family) return [];
-  const chosen = readChoice(family);
   const items: Array<{ option: FactshiftKeystrokeOption; key: string }> = [];
   getSpwashiKeystrokeOptions()
     .map(option => option as FactshiftKeystrokeOption)
@@ -138,8 +197,7 @@ export function hotkeyFamilyMembers(family: string): HotkeyMemberDescriptor[] {
       const optFamily = option.family || keyOf(option, index);
       if (optFamily === family) items.push({ option, key: keyOf(option, index) });
     });
-  const chosenIndex = items.findIndex(item => item.key === chosen);
-  const activeIndex = chosenIndex >= 0 ? chosenIndex : 0;
+  const activeIndex = activeMemberIndex(family, items);
   return items.map((item, idx) => {
     const label = titleOf(item.option.title);
     const spec = inferHotkeySpec({
@@ -254,7 +312,7 @@ export function turnHotkeyContextRow(by: -1 | 1): string | null {
   verbBtn.focus({ preventScroll: true });
   verbBtn.dispatchEvent(new KeyboardEvent('keydown', { key: by > 0 ? 'ArrowRight' : 'ArrowLeft', bubbles: true }));
   const updatedRow = document.querySelector<HTMLElement>(`#keystroke-options li[data-row="${CSS.escape(targetLi.dataset.row ?? '')}"] button[data-part="verb"]`);
-  return updatedRow?.textContent?.trim() ?? null;
+  return updatedRow?.firstChild?.textContent?.trim() ?? null;
 }
 
 export function collapseOpenHotkeyRow(): boolean {
@@ -304,6 +362,7 @@ export function initHotkeyButtons(): void {
   };
   clearKeystrokeStates();
   setKeystrokeRerender(initHotkeyButtons);
+  trackMenuContext();
   // A closed menu is at rest: no row open, nothing said.
   if (document.body.dataset.interfaceDepth !== HOTKEY_OPTION) {
     openRow = '';
@@ -397,8 +456,7 @@ export function initHotkeyButtons(): void {
 
   let lastLabel: string | null = null;
   for (const [family, members] of shownFamilies) {
-    const chosen = readChoice(family);
-    const at = Math.max(0, members.findIndex(member => member.key === chosen));
+    const at = activeMemberIndex(family, members);
     const shown = members[at];
     const { option } = shown;
     const open = openRow === family && members.length > 1;
@@ -442,6 +500,12 @@ export function initHotkeyButtons(): void {
     button.dataset.part = 'verb';
     button.dataset.key = shown.key;
     button.textContent = titleOf(option.title);
+    if (option.section && option.spw) {
+      const mark = button.appendChild(document.createElement('span'));
+      mark.className = 'keystroke-spw';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.textContent = option.spw;
+    }
     let swiped = false;
     let pointerId = -1;
     let downX = 0;
@@ -576,19 +640,26 @@ export function initHotkeyButtons(): void {
     });
 
     if (!open) continue;
-    // The row's verbs, in their order, under it. The first line names the row,
-    // the word a =menu line takes; the verb showing in the row is marked.
+    // Expanded verbs keep their family key and keyboard order.
     const body = li.appendChild(document.createElement('ul'));
     body.className = 'keystroke-body';
     body.id = bodyId;
     body.setAttribute('role', 'list');
     body.setAttribute('aria-label', `${family}: ${members.length} verbs`);
+    let section = '';
     members.forEach((member, index) => {
       const item = body.appendChild(document.createElement('li'));
       const name = item.appendChild(document.createElement('span'));
       name.className = 'keystroke-row-name';
-      name.setAttribute('aria-hidden', 'true');
-      if (index === 0) name.textContent = family;
+      const nextSection = member.option.section ?? '';
+      if (nextSection && nextSection !== section) {
+        name.textContent = nextSection;
+        item.dataset.sectionStart = '';
+      } else {
+        name.setAttribute('aria-hidden', 'true');
+        if (index === 0) name.textContent = family;
+      }
+      section = nextSection;
       const verb = item.appendChild(document.createElement('button'));
       verb.type = 'button';
       verb.dataset.part = 'body';

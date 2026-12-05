@@ -29,6 +29,7 @@ export function onHeldLine(listener: (line: string, before: string) => void): vo
 
 /** The address a copy should hand on: the line in hand, or the one the stage still remembers. */
 export function currentStageHref(): string {
+  if (window.location.hash.startsWith('#spw64=')) return window.location.href;
   return stageHref(window.location.href, heldLine || retainedLine);
 }
 
@@ -54,6 +55,7 @@ export function setHeldLine(line: string, { project = true, address = true, titl
   showHeldExpressions(line ? [line] : []);
   if (address) {
     const url = new URL(window.location.href);
+    if (line !== before && url.hash.startsWith('#spw64=')) url.hash = '';
     if (line) url.searchParams.set('spw', line);
     else if (!retain) url.searchParams.delete('spw');
     const left = leaveFrame && line !== before && url.searchParams.has('frame');

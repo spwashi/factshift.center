@@ -228,6 +228,92 @@ export function outline(source: string): OutlineSymbol[];
 export function roles(source: string, options?: { path?: string }): RoleSpan[];
 export function highlightHtml(source: string, options?: { classPrefix?: string }): string;
 
+export type BiasSign = '+' | '-' | '0';
+export interface BiasTarget {
+  readonly raw: string;
+  readonly sign?: BiasSign;
+}
+export interface BiasEdge {
+  readonly anchor?: string;
+  readonly axis: string;
+  readonly targets: readonly BiasTarget[];
+  readonly sign?: BiasSign;
+  readonly valence?: string;
+}
+export function readBias(node: unknown): BiasEdge | null;
+
+export type PartPhase = 'lex' | 'parse' | 'semantic' | 'pragmatic';
+export type PartReading = 'found' | 'opened' | PairKey;
+export type PartKind = PairKey | 'field';
+export type PartValue = string | number | boolean | null | PartValue[] | { [key: string]: PartValue };
+export interface PartRef {
+  key: string;
+  name: string;
+  kind: PartKind;
+  line: number;
+}
+export interface PartMode {
+  head: string;
+  operator?: string;
+  label?: string;
+  frame?: string;
+  notes: Record<string, PartValue>;
+}
+export interface PartScene {
+  holders: string[];
+  anchor: string | null;
+  beside: string[];
+}
+export interface WrittenReference {
+  kind: 'path' | 'reference';
+  text: string;
+  path?: string;
+  name?: string;
+  line?: number;
+}
+export interface PartReference extends WrittenReference {
+  part?: string;
+}
+export interface PartSelector<R extends PartReading = PartReading> {
+  path: string[];
+  reading: R;
+  phase: PartPhase;
+  text: string;
+}
+export interface CompiledPart extends PartRef {
+  schema: 'spw.partial-compile/1';
+  reading: PartReading;
+  phase: PartPhase;
+  status: 'partial' | 'complete' | string;
+  selector: string;
+  span: [number, number];
+  parts?: PartRef[];
+  value?: PartValue;
+  hash?: string;
+  mode?: PartMode;
+  scene?: PartScene;
+  refs?: PartReference[];
+}
+export interface PartTableOptions {
+  whole?: boolean;
+  path?: string;
+}
+export interface PartTable {
+  readonly parts: PartRef[];
+  compile(selector: string | PartSelector): CompiledPart[];
+  at(offset: number): PartRef | null;
+  readonly parses: number;
+}
+export const PARTIAL_COMPILE_SCHEMA: 'spw.partial-compile/1';
+export const PART_PHASES: readonly PartPhase[];
+export const PART_READINGS: Readonly<Record<PartReading, { suffix: string; phase: PartPhase }>>;
+export function parsePartSelector(text: string): PartSelector | null;
+export function partSelector(key: string, reading: PartReading): string;
+export function partTable(source: string, options?: PartTableOptions): PartTable;
+export function compileParts(source: string, selector: string | PartSelector, options?: PartTableOptions): CompiledPart[];
+export function writePartValue(value: PartValue): string;
+export function formatPartCard(part: CompiledPart): string;
+
 export const ACT_MARKS: readonly string[];
 export const PIVOTS_SCHEMA: string;
 export const PIVOT_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>>;

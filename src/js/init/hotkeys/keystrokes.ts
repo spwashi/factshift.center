@@ -3,6 +3,7 @@ import { referenceTimingWords, stepReferenceTiming } from "../../ui/reference-ti
 import { duplicateNode } from "../../modes/direct/mode-direct";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getAllLinks } from "../../simulation/edges/data/select";
+import { relationOf, type Relation } from "../../simulation/edges/relations";
 import { setDocumentMode } from "../../modes";
 import { toggleFocalPoint } from "./handlers/toggle-focal-point";
 import { clearCachedNodes } from "./handlers/clear-cached-nodes";
@@ -19,6 +20,8 @@ import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
 import { containerLabelsShown, nextNestedWord, particlesOn, stepNested, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
 import { foldEveryBody, getHeldLine, redrawHeldLine, someBodyOpen } from "../../modes/spw/held-line";
+import { SPW_LINE_LIMIT, stageHref } from "../../modes/spw/stage-address";
+import { bodyPathOf, foldsAway, setFold } from "../../modes/spw/brace-folds";
 import { isFocalPointHome, isLensShown, teachFocalGestures, toggleLens } from "../../ui/focal-point";
 import { clearPins, identityOf, pinWord, pinnedWords, unpinWord } from "../../modes/spw/identity-pins";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
@@ -28,10 +31,10 @@ import { handWord, toggleHand } from "../../simulation/nodes/hand-feel";
 import { reheatForThrow, stageMarkNow } from "../../../ts/simulation/forces";
 import { markWasMoved, moveMark, nextMark, releaseMark } from "../../../ts/simulation/stage-mark";
 import { gestureProgress } from "../../ui/gesture-found";
-import { clearSelection, getSelectedNodes, setSelection } from "../../simulation/selection";
+import { canUndoSelection, clearSelection, getSelectedNodes, setSelection, undoSelection } from "../../simulation/selection";
 import { openInSpw } from "../../ui/held-expressions";
 import { isStageMoved, resetStageView } from "../../simulation/pinch";
-import { applyNodeVerb, armLink, linkInARow } from "../../simulation/nodes/handling/circle";
+import { applyNodeVerb, armLink, linkEachOther, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
 import { openNameEditor } from "../../simulation/editable-node";
 import { selectionAsLine } from "../../simulation/selection-line";
@@ -134,22 +137,62 @@ const onSelection = (verb: NodeVerb) => () => {
   for (const node of [...selection()]) applyNodeVerb(node, verb);
   reinitSpwashi();
 };
-/** The selection's names as one Spw expression, in the order they were chosen. */
-const linkEachOther = (nodes: FactshiftSimulationNode[]) => {
-  for (let i = 0; i < nodes.length; i += 1) for (let j = i + 1; j < nodes.length; j += 1) linkInARow([nodes[i], nodes[j]]);
-};
 /** The selection and every node one link away from it. */
-const withNeighbors = (nodes: FactshiftSimulationNode[]) => {
-  const ids = new Set(nodes.map(node => node.id));
-  const idOf = (end: unknown) => (end && typeof end === 'object' ? (end as FactshiftSimulationNode).id : end);
+const withNeighbors = (nodes: FactshiftSimulationNode[], relations?: readonly Relation[]) => {
+  const selected = new Set(nodes.map(node => String(node.id ?? '')).filter(Boolean));
+  const neighbors = new Set<string>();
+  const idOf = (end: ReturnType<typeof getAllLinks>[number]['source']) =>
+    String((typeof end === 'object' && end !== null ? end.id : end) ?? '');
   for (const link of getAllLinks()) {
+    if (relations && !relations.includes(relationOf(link))) continue;
     const s = idOf(link.source);
     const t = idOf(link.target);
-    if (ids.has(s as string) && t != null) ids.add(t as string);
-    if (ids.has(t as string) && s != null) ids.add(s as string);
+    if (selected.has(s) && t && !selected.has(t)) neighbors.add(t);
+    if (selected.has(t) && s && !selected.has(s)) neighbors.add(s);
   }
-  return getAllNodes().filter(node => ids.has(node.id));
+  return [...nodes, ...getAllNodes().filter(node => neighbors.has(String(node.id ?? '')))];
 };
+
+const referenceTies = ['refers', 'goes', 'names', 'accesses'] as const;
+const sequenceTies = ['follows', 'relays'] as const;
+const hasNeighbors = (relations?: readonly Relation[]) =>
+  hasSelection() && withNeighbors(selection(), relations).length > selection().length;
+
+function withRepeatedWords(nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
+  const selected = new Set(nodes);
+  const words = new Set(nodes.map(node => identityOf(node.name)).filter(Boolean));
+  return [...nodes, ...getAllNodes().filter(node => !selected.has(node) && words.has(identityOf(node.name)))];
+}
+
+function selectedBodies(folded: boolean) {
+  if (!getHeldLine() || !hasSelection()) return [];
+  const paths = new Set(selection().map(node => bodyPathOf(String(node.id ?? ''))));
+  return (ensureSpwashiInterface().regions ?? []).flatMap(region => {
+    const path = bodyPathOf(region.id);
+    const fold = region.fold;
+    return path !== null && paths.has(path) && fold?.folded === folded && foldsAway(fold.word)
+      ? [{ path, word: fold.word }]
+      : [];
+  });
+}
+
+function foldSelectedBodies(folded: boolean): void {
+  const bodies = selectedBodies(!folded);
+  for (const { path, word } of bodies) setFold(path, word, folded);
+  if (bodies.length) redrawHeldLine();
+}
+
+async function copySelectionReference(): Promise<void> {
+  const line = selectionAsLine();
+  if (!line || line.length > SPW_LINE_LIMIT) return;
+  const stage = new URL(window.location.pathname, window.location.origin);
+  try {
+    await navigator.clipboard.writeText(stageHref(stage.href, line));
+    sayNearHandle('selection reference copied');
+  } catch {
+    sayNearHandle('could not copy the selection reference');
+  }
+}
 /**
  * The parts between the first and last selected in an ordered container
  * (anatomy:part1 … anatomy:part4 selects 1 through 4), for each container the
@@ -222,26 +265,39 @@ const forceRow = (name: Parameters<typeof toggleForce>[0], noun: string) => () =
 
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
 
-  // ── the selection: its verbs, while there is one ──
-  // One node in hand: the link starts here, and the next node tapped ends it (circle.ts armLink).
-  { family: 'selection', spw: '&to', categories: selectedCount, title: 'link to the next node tapped', when: () => selection().length === 1, callback: () => armLink(selection()[0]) },
-  { family: 'selection', spw: '&row', categories: selectedCount, title: 'link in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
-  { family: 'selection', spw: '&mesh', categories: selectedCount, title: 'linked to each other', when: () => selection().length > 2, callback: () => linkEachOther(selection()) },
-  { family: 'selection', spw: '#>spw', categories: selectedCount, title: 'as a line',       when: hasSelection, callback: () => openInSpw(selectionAsLine()) },
-  { family: 'selection', spw: '^+ties', categories: selectedCount, title: 'with neighbors',  when: hasSelection, callback: () => setSelection(withNeighbors(selection())) },
-  { family: 'selection', spw: '^!sel', categories: selectedCount, title: 'opposite',        when: hasSelection, callback: () => setSelection(getAllNodes().filter(node => !node.selected)) },
-  { family: 'selection', spw: '^span', categories: selectedCount, title: 'the run between', when: () => runBetween(selection()).length > selection().length, callback: () => setSelection(runBetween(selection())) },
-  { family: 'selection', spw: '=pin', categories: selectedCount, title: 'pinned',          when: hasSelection, callback: () => pinSelection(true) },
-  { family: 'selection', spw: '.loose', categories: selectedCount, title: 'loose',           when: hasSelection, callback: () => pinSelection(false) },
-  // A pin on the word itself: it holds across every line that says it (identity-pins.ts).
-  { family: 'selection', spw: '=word', categories: selectedCount, title: 'pinned by word',  when: hasSelection, callback: () => pinWords(true) },
-  { family: 'selection', spw: '.word', categories: selectedCount, title: 'word let go',     when: () => selection().some(node => node.wordPin), callback: () => pinWords(false) },
-  { family: 'selection', spw: '*grow', categories: selectedCount, title: 'larger',          when: hasSelection, callback: onSelection('grow') },
-  { family: 'selection', spw: '%shrink', categories: selectedCount, title: 'smaller',         when: hasSelection, callback: onSelection('shrink') },
-  { family: 'selection', spw: '#color', categories: selectedCount, title: 'next color',      when: hasSelection, callback: onSelection('colorindex') },
-  { family: 'selection', spw: '^z', categories: selectedCount, title: 'on top',          when: hasSelection, callback: onSelection('z') },
-  { family: 'selection', spw: '!prune', categories: selectedCount, title: 'remove',          when: hasSelection, callback: () => { onSelection('prune')(); clearSelection(); } },
-  { family: 'selection', spw: '.sel', categories: selectedCount, title: 'none selected',   when: hasSelection, callback: clearSelection },
+  // The chosen nodes are the subject. Related acts sit together in the expanded row.
+  { family: 'selection', section: 'Reference', spw: '#>spw', categories: selectedCount, title: 'as a line', when: () => Boolean(selectionAsLine()), callback: () => openInSpw(selectionAsLine()) },
+  { family: 'selection', section: 'Reference', spw: '~selection', categories: selectedCount, title: 'copy selection link', when: () => {
+    const length = selectionAsLine().length;
+    return length > 0 && length <= SPW_LINE_LIMIT;
+  }, callback: copySelectionReference },
+
+  { family: 'selection', section: 'Resonance', spw: '~echoes', categories: selectedCount, title: 'select repeated words', when: () => hasSelection() && withRepeatedWords(selection()).length > selection().length, callback: () => setSelection(withRepeatedWords(selection())) },
+  { family: 'selection', section: 'Resonance', spw: '@references', categories: selectedCount, title: 'select linked references', when: () => hasNeighbors(referenceTies), callback: () => setSelection(withNeighbors(selection(), referenceTies)) },
+  { family: 'selection', section: 'Resonance', spw: '~>sequence', categories: selectedCount, title: 'select linked steps', when: () => hasNeighbors(sequenceTies), callback: () => setSelection(withNeighbors(selection(), sequenceTies)) },
+  { family: 'selection', section: 'Resonance', spw: '^+ties', categories: selectedCount, title: 'with neighbors', when: () => hasNeighbors(), callback: () => setSelection(withNeighbors(selection())) },
+
+  { family: 'selection', section: 'Selection', spw: '^span', categories: selectedCount, title: 'the run between', when: () => runBetween(selection()).length > selection().length, callback: () => setSelection(runBetween(selection())) },
+  { family: 'selection', section: 'Selection', spw: '^!sel', categories: selectedCount, title: 'opposite',        when: hasSelection, callback: () => setSelection(getAllNodes().filter(node => !node.selected)) },
+  { family: 'selection', section: 'Selection', spw: '.sel', categories: selectedCount, title: 'none selected',   when: hasSelection, callback: clearSelection },
+  { family: 'selection', section: 'Selection', spw: '@previous', categories: selectedCount, title: 'restore previous selection', when: () => hasSelection() && canUndoSelection(), callback: () => undoSelection() ? undefined : 'declined' },
+
+  { family: 'selection', section: 'Links', spw: '&to', categories: selectedCount, title: 'link to the next node tapped', when: () => selection().length === 1, callback: () => armLink(selection()[0]) },
+  { family: 'selection', section: 'Links', spw: '&row', categories: selectedCount, title: 'link in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
+  { family: 'selection', section: 'Links', spw: '&mesh', categories: selectedCount, title: 'linked to each other', when: () => selection().length > 2, callback: () => linkEachOther(selection()) },
+
+  { family: 'selection', section: 'Bodies', spw: '^parts', categories: selectedCount, title: 'show selected bodies by parts', when: () => selectedBodies(true).length > 0, callback: () => foldSelectedBodies(false) },
+  { family: 'selection', section: 'Bodies', spw: '.parts', categories: selectedCount, title: 'fold selected bodies', when: () => selectedBodies(false).length > 0, callback: () => foldSelectedBodies(true) },
+
+  { family: 'selection', section: 'Batch', spw: '=pin', categories: selectedCount, title: 'pinned',          when: hasSelection, callback: () => pinSelection(true) },
+  { family: 'selection', section: 'Batch', spw: '.loose', categories: selectedCount, title: 'loose',           when: hasSelection, callback: () => pinSelection(false) },
+  { family: 'selection', section: 'Batch', spw: '=word', categories: selectedCount, title: 'pinned by word',  when: hasSelection, callback: () => pinWords(true) },
+  { family: 'selection', section: 'Batch', spw: '.word', categories: selectedCount, title: 'word let go',     when: () => selection().some(node => node.wordPin), callback: () => pinWords(false) },
+  { family: 'selection', section: 'Batch', spw: '*grow', categories: selectedCount, title: 'larger',          when: hasSelection, callback: onSelection('grow') },
+  { family: 'selection', section: 'Batch', spw: '%shrink', categories: selectedCount, title: 'smaller',         when: hasSelection, callback: onSelection('shrink') },
+  { family: 'selection', section: 'Batch', spw: '#color', categories: selectedCount, title: 'next color',      when: hasSelection, callback: onSelection('colorindex') },
+  { family: 'selection', section: 'Batch', spw: '^z', categories: selectedCount, title: 'on top',          when: hasSelection, callback: onSelection('z') },
+  { family: 'selection', section: 'Batch', spw: '!prune', categories: selectedCount, title: 'remove',          when: hasSelection, callback: () => { onSelection('prune')(); clearSelection(); } },
 
   // ── nodes: creation ↔ entropy symmetry (boon ↔ bane) ──
   // More and fewer are rows of their own; names turns up from more, since it

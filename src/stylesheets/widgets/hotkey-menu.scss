@@ -288,6 +288,11 @@
     > li {
       padding: .15rem 0;
     }
+    > li[data-section-start]:not(:first-child) {
+      margin-top: .3rem;
+      padding-top: .35rem;
+      border-top: thin solid var(--menu-rule);
+    }
     button {
       font-weight: normal;
       border-color: var(--menu-rule);
@@ -329,8 +334,21 @@
 /* Pocket: the same grid, held inside the screen. A long verb wraps in its
    button before the list would widen past the screen. */
 @media (max-width: 40rem) {
+  #hotkey-container {
+    left: .5rem;
+    bottom: 4rem;
+  }
   #keystroke-options {
+    max-width: calc(100vw - 1.4rem);
+    max-height: calc(100vh - 5rem);
+    max-height: calc(100dvh - 5rem);
     padding: .45rem .75rem 0;
+    button[data-part="verb"],
+    button[data-part="body"] {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      overflow-wrap: anywhere;
+    }
     .keystroke-category:not([aria-hidden="true"]),
     .keystroke-row-name {
       margin-right: .5rem;

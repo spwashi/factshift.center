@@ -51,6 +51,7 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   { key: 'factshift.talk', group: 'made', what: 'the thread in the Spw window', unit: LINES },
   { key: 'factshift.kept', group: 'made', what: 'lines kept to compare', unit: LINES },
   { key: 'factshift.spw-tree.v1', group: 'made', what: 'Spw files opened here', unit: ['part', 'parts'] },
+  { key: 'factshift.contours', group: 'made', what: 'expanded semantic contours and summaries', unit: ['contour', 'contours'] },
   { key: 'factshift.regions', group: 'made', what: 'containers moved or resized', unit: ['container', 'containers'] },
   { key: 'factshift.pins', group: 'made', what: 'words pinned to the stage', unit: ['word', 'words'] },
   { key: 'factshift.saved-at', group: 'made', what: 'when nodes were last kept', time: true },

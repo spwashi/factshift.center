@@ -111,13 +111,30 @@ export function linkByDrop(sources: FactshiftSimulationNode[], target: Factshift
   reinitSpwashi();
 }
 
+function linkPairs(pairs: Iterable<readonly [FactshiftSimulationNode, FactshiftSimulationNode]>): void {
+  for (const [source, target] of pairs) {
+    if (!linkBetween(source, target)) {
+      appendLinks({ source, target, strength: 0.1, kind: 'drawn', colorindex: 3 });
+    }
+  }
+  reinitSpwashi();
+}
+
 /** Link nodes one to the next, in the order given (a selection's order). */
 export function linkInARow(nodes: FactshiftSimulationNode[]): void {
-  const pairs = nodes.slice(1).map((node, index) => [nodes[index], node] as const);
-  appendLinks(...pairs
-    .filter(([a, b]) => !linkBetween(a, b))
-    .map(([source, target]) => ({ source, target, strength: 0.1, kind: 'drawn', colorindex: 3 } as FactshiftSimulationLink)));
-  reinitSpwashi();
+  linkPairs(nodes.slice(1).map((node, index) => [nodes[index], node] as const));
+}
+
+/** Link each pair in a selection and restart the simulation once for the batch. */
+export function linkEachOther(nodes: FactshiftSimulationNode[]): void {
+  function* pairs() {
+    for (let first = 0; first < nodes.length; first += 1) {
+      for (let second = first + 1; second < nodes.length; second += 1) {
+        yield [nodes[first], nodes[second]] as const;
+      }
+    }
+  }
+  linkPairs(pairs());
 }
 
 /** A verb from the ring, once, on this node. */

@@ -391,6 +391,8 @@ export interface FactshiftKeystrokeOption {
   categories?: string[] | (() => string[])
   /** Verbs of one family share a row; the row shows one and swipes to the others. */
   family?: string
+  /** Section label within the expanded family. */
+  section?: string
   /** What a press leads to, as a noun or an end state; a function when it changes. */
   title?: string | (() => string)
   /** Listed only while there is something to act on. */
@@ -507,6 +509,19 @@ export interface FactshiftWorkbenchAdapter {
     registerCount?: number
     traceCount?: number
   }
+  contours?: import('../memory/contour-memory').ContourMemory
+  inferContour?: (source: string, key: string, path?: string) => import('../memory/contour-memory').ContourInference | null
+  expandContour?: (
+    source: string,
+    key: string,
+    slot?: import('../memory/contour-memory').ExpansionSlot,
+    origin?: { x: number; y: number },
+  ) => import('../memory/contour-memory').ContourExpansionResult | null
+  reduceContour?: (
+    source: string,
+    keyOrId: string,
+    origin?: { x: number; y: number },
+  ) => import('../memory/contour-memory').ContourReductionResult | null
 }
 
 export interface FactshiftLegacyAppState {

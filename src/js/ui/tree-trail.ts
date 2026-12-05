@@ -11,15 +11,18 @@ import { bodyPathOf, depthOfPath } from "../modes/spw/brace-folds";
 import { enclosingBody, framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
 import { lawOf } from "../modes/spw/body-gestures";
 import { getHeldLine } from "../modes/spw/held-line";
+import type { QuestSnippet } from "../modes/spw/quest-snippet";
 
 let fileFrame = "";
 let lastHeld = "";
 let fileLines = new Set<string>();
+let questSnippet: QuestSnippet | undefined;
 
 /** The file now loaded, by its #> frame and its lines. The trail names it only while one of them is held. */
-export function setTrailFile(frame: string, lines: string[]): void {
+export function setTrailFile(frame: string, lines: string[], snippet?: QuestSnippet): void {
   fileFrame = frame;
   fileLines = new Set(lines);
+  questSnippet = snippet;
   render();
 }
 
@@ -62,16 +65,25 @@ function render(): void {
   const byId = new Map(all.map(region => [region.id, region]));
   const inside = all.filter(region => enclosingBody(region, byId) === framed);
   const places: HTMLElement[] = [];
-  const inFile = Boolean(fileFrame) && fileLines.has(getHeldLine());
+  const inThread = fileLines.has(getHeldLine());
+  const inFile = Boolean(fileFrame) && inThread;
   if (inFile) places.push(crumb(`#>${fileFrame}`, "The file's lines", () => setDocumentMode("spw", false, true)));
   places.push(crumb("line", "The whole line", () => resetStageView(), !framed));
   for (const region of chain) places.push(crumb(labelOf(region), lawOf(region) || "Frame this body", () => zoomToBox(region), region === framed));
-  const worth = Boolean(inFile || chain.length || inside.length > 1 || all.some(region => depthOfPath(pathOf(region)) > 0));
+  const worth = Boolean(inFile || (inThread && questSnippet) || chain.length || inside.length > 1 || all.some(region => depthOfPath(pathOf(region)) > 0));
   nav.hidden = !worth;
   const row = document.createElement("span");
   row.className = "tree-trail-inside";
   for (const region of inside) row.append(crumb(labelOf(region), lawOf(region) || "In one level", () => zoomToBox(region)));
   nav.replaceChildren(...places.flatMap((place, index) => (index ? [Object.assign(document.createElement("span"), { textContent: "›", ariaHidden: "true" }), place] : [place])), ...(inside.length ? [row] : []));
+  if (inThread && questSnippet) {
+    const exercise = nav.appendChild(document.createElement("p"));
+    exercise.className = "tree-trail-exercise";
+    exercise.append(questSnippet.exercise, " ");
+    const back = exercise.appendChild(document.createElement("a"));
+    back.href = `https://spw.quest/?example=${encodeURIComponent(questSnippet.id)}#try`;
+    back.textContent = "Back to the example on spw.quest";
+  }
 }
 
 /**
