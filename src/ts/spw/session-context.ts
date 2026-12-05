@@ -4,6 +4,8 @@ import {
 } from 'spw-workbench/runtime'
 import { $register } from '@spwashi/spw-seed'
 import type {
+  EvictionPlan,
+  MemoryBudget,
   RegisterDescriptor,
   RegisterWriteOptions,
   RuntimePacket,
@@ -317,6 +319,45 @@ export function createSpwSessionRegisterBank(
     seedPrimeRegisters(registers, prime, selectedNodes)
   }
   return registers
+}
+
+// A visit's memory: what one run writes is there for the next, as a workbench
+// session keeps it, until the runtime's memory policy lets it go. The budget is
+// the runtime's (soft caps in its own cost units); over it, early phases are
+// stripped first, then the coldest, least coupled cells, and the focus, the
+// default ", history 0–9 and marks are never dropped. A reload forgets.
+const SESSION_MEMORY: MemoryBudget = { maxCost: 512, maxCells: 64 }
+const SEEDED_KEY = /^(subject|spell)(:|$)/
+let sessionRegisters: RegisterBank | null = null
+
+/**
+ * The visit's register bank, holding what earlier runs wrote, with this run's
+ * selection and priming seeded fresh: a selection or prime from an earlier run
+ * is not carried, only what lines wrote.
+ */
+export function prepareSessionRegisters(
+  selectedNodes: FactshiftSimulationNode[],
+  prime?: FactshiftOperatorPriming | null,
+): RegisterBank {
+  if (!sessionRegisters) {
+    sessionRegisters = new RegisterBank()
+    sessionRegisters.setMemoryBudget(SESSION_MEMORY)
+  }
+  const registers = sessionRegisters
+  registers.listKeys().filter(key => SEEDED_KEY.test(key)).forEach(key => registers.deleteCell(key))
+  if (selectedNodes.length > 0) seedSelectionRegisters(registers, selectedNodes)
+  if (prime) seedPrimeRegisters(registers, prime, selectedNodes)
+  return registers
+}
+
+/** After a run: let go of what the budget no longer holds. */
+export function settleSessionRegisters(): EvictionPlan | null {
+  return sessionRegisters?.enforceMemoryBudget() ?? null
+}
+
+/** Forget every register the visit kept. */
+export function forgetSessionRegisters(): void {
+  sessionRegisters = null
 }
 
 export function createSpwSelectionRegisterBank(

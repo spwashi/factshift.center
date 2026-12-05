@@ -40,6 +40,8 @@
     border-collapse: collapse;
     th, td { padding: .1rem .5rem .1rem 0; text-align: start; font-weight: normal; }
     th { color: var(--mainmenu-text-color); }
+    tr[data-kept] { opacity: .72; }
+    .steps-kept { font-size: .9em; }
   }
   .steps-issues { display: grid; color: #e8a0a0; span { color: inherit; opacity: .7; } }
 }
@@ -53,10 +55,12 @@
 }
 
 /* The thread of lines held, newest first (spw-talk.ts): folded to one row
-   until opened; a row holds its line, ⇆ compares the held line with it, +
-   adds it to the held line, ↗ opens it in spw.quest. A row leads with its
-   head; a kept row wears its perspective's color (spw-kept.ts), and the row
-   compared with marks its ⇆. */
+   until opened. A row holds its line, ⇆ compares the held line with it, and
+   + adds it to the held line. The held row is a step: the line above, this
+   one, the line below, in the same order as ↑ ↓. Under that, quest opens
+   the line (pivot, rest, edit) and site opens the parser. Arcs opens the
+   season. A row leads with its head; a kept row wears its perspective's
+   color (spw-kept.ts), and the row compared with marks its ⇆. */
 #spw-container #spw-talk {
   grid-column: 1 / -1;
   font: .78rem/1.35 monospace;
@@ -66,7 +70,13 @@
   background: rgba(34, 34, 34, 0.45);
   padding: .35rem .55rem;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
-  .spw-talk-acts { display: flex; gap: .25rem; }
+  .spw-talk-acts { display: flex; align-items: center; gap: .25rem; }
+  a {
+    color: var(--accent-color-main);
+    text-decoration: none;
+    border-bottom: thin solid color-mix(in oklab, var(--accent-color-main) 45%, transparent);
+    &:hover { color: #fff; border-bottom-color: #fff; }
+  }
   [data-map][aria-pressed="true"] { border-color: var(--accent-color-main); color: var(--mainmenu-text-color); }
   summary {
     display: flex;
@@ -112,7 +122,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: .25rem;
     padding: .1rem;
     border-radius: 4px;
@@ -122,18 +132,69 @@
     }
     &[aria-current="true"] {
       background: rgba(245, 222, 179, 0.16);
-      button:first-child {
+      > button:first-child {
         border-color: var(--accent-color-main);
         color: var(--accent-color-main);
         font-weight: 700;
         box-shadow: inset 0 0 0 1px rgba(245, 222, 179, 0.3);
       }
     }
-    &[data-kept] button:first-child { box-shadow: inset 3px 0 0 var(--perspective); }
+    &[data-kept] > button:first-child { box-shadow: inset 3px 0 0 var(--perspective); }
   }
+  .spw-arc, .spw-quest {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+  }
+  /* A step among the thread: the same bar as ↑ n of N ↓, with the neighbors named. */
+  .spw-arc {
+    width: fit-content;
+    max-width: 100%;
+    border: thin solid color-mix(in oklab, var(--spw-rule) 70%, transparent);
+    border-radius: 4px;
+    background: rgba(34, 34, 34, 0.55);
+  }
+  .spw-arc-here, .spw-arc-edge {
+    padding: .12rem .45rem;
+    color: var(--spw-muted, rgba(245, 222, 179, 0.55));
+    font-size: .72rem;
+    font-weight: 600;
+  }
+  .spw-arc-here { color: var(--mainmenu-text-color); }
+  .spw-arc button {
+    border: none;
+    border-radius: 0;
+    padding: .12rem .45rem;
+    background: none;
+    color: var(--accent-color-main);
+    box-shadow: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    &:hover, &:active {
+      background: rgba(245, 222, 179, 0.16);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: none;
+    }
+  }
+  /* Leaving this line: quest rooms, then the parser. */
+  .spw-quest {
+    gap: .15rem .65rem;
+    padding-top: .15rem;
+  }
+  .spw-quest::before, .spw-open-where {
+    color: var(--spw-muted, rgba(245, 222, 179, 0.55));
+    font-weight: 600;
+    font-size: .72rem;
+  }
+  .spw-quest::before { content: "quest"; margin-right: .15rem; }
   code b { color: var(--mainmenu-text-color); font-weight: 700; }
   [data-compare][aria-pressed="true"] { border-color: var(--accent-color-main); color: var(--mainmenu-text-color); background: rgba(245, 222, 179, 0.18); }
-  li button:first-child {
+  li > button:first-child {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -146,6 +207,11 @@
 }
 @media (pointer: coarse) {
   #spw-container #spw-talk button { min-height: 36px; }
+  #spw-container #spw-talk a {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
 }
 
 /* A command word's preview offers to hold it as a line instead (spw-interpret.ts). */

@@ -1,6 +1,9 @@
 import { showRunSteps } from "./workbench-steps";
 import {
   descriptorForKey,
+  estimateCellCost,
+  evictionScore,
+  isProtectedKey,
   precipitateToSpw,
 } from 'spw-workbench/runtime';
 import type {
@@ -11,6 +14,7 @@ import type {
   RuntimeValue,
 } from 'spw-workbench/runtime';
 import type { RegisterId } from '@spwashi/spw-seed';
+import { keptRegisters } from '../../../ts/spw/register-memory';
 
 import { paintDebug } from "../debug/mode-debug";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
@@ -551,6 +555,7 @@ function formatRegisterDetail(
     `frequency: ${(entry.meta.frequency ?? 0).toFixed(2)}`,
     `coupling: ${(entry.meta.coupling ?? 0).toFixed(2)}`,
     `measure depth: ${entry.meta.measureDepth ?? 0}`,
+    `memory: cost ${estimateCellCost(entry).toFixed(1)} · ${isProtectedKey(key, run.result.runtime.registers.focusKey) ? 'protected' : `eviction score ${evictionScore(entry, Date.now()).toFixed(2)}`}`,
     `valence: ${valenceLine || 'none'}`,
     entry.meta.phases?.current ? `phase: ${entry.meta.phases.current}` : 'phase: none',
     entry.meta.lenses.length > 0 ? `lenses: ${entry.meta.lenses.join(', ')}` : 'lenses: none',
@@ -881,8 +886,12 @@ function registerPlacements(
     return [];
   }
 
-  const entries = (Object.entries(run.result.runtime.registers.entries) as [RegisterId, RegisterEntry][])
-    .slice(0, MAX_REGISTER_NODES);
+  const { focusKey, entries: written } = run.result.runtime.registers;
+  const now = Date.now();
+  const entries = keptRegisters(Object.entries(written) as [RegisterId, RegisterEntry][], MAX_REGISTER_NODES, {
+    isProtected: key => isProtectedKey(key, focusKey),
+    evictionScore: entry => evictionScore(entry, now),
+  });
 
   const placements: RegisterPlacement[] = [];
 

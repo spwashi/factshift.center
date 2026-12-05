@@ -125,7 +125,12 @@ function render(): void {
   const stages = run.precipitates.map(item => String(item.stage));
   if (chosenStage < 0 || chosenStage >= stages.length) chosenStage = stages.length - 1;
   const delta = (run.precipitates[chosenStage] as { delta?: unknown } | undefined)?.delta;
-  const registers = Object.entries((run.result as { runtime?: { registers?: { entries?: Record<string, unknown> } } }).runtime?.registers?.entries ?? {});
+  // The visit keeps what earlier runs wrote (session-context.ts): this run's
+  // registers come first, then the ones kept from before, said as such.
+  const written = new Set(run.events.map(event => String(event.key)));
+  const registers = Object.entries((run.result as { runtime?: { registers?: { entries?: Record<string, unknown> } } }).runtime?.registers?.entries ?? {})
+    .map(([key, entry]) => ({ key, entry, kept: !written.has(key) }))
+    .sort((a, b) => Number(a.kept) - Number(b.kept));
   // A run that failed carries its issues; one that succeeded has none.
   const issues = (run.result as { issues?: Array<{ stage: string; message: string }> }).issues ?? [];
   element.innerHTML = `
@@ -135,7 +140,7 @@ function render(): void {
     ${run.events.length
       ? `<ol class="steps-events" aria-label="Events, in order">${run.events.map((event, index) => `<li><button type="button" data-event="${index}" aria-pressed="${index === chosenEvent}">${escape(eventWords(event))}</button></li>`).join("")}</ol>`
       : `<p class="steps-none">nothing written: the run read the line and kept no register</p>`}
-    ${registers.length ? `<table class="steps-registers"><tbody>${registers.map(([key, entry]) => `<tr><th scope="row">${escape(registerName(run, key))}</th><td>${escape(say(entry))}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${registers.length ? `<table class="steps-registers"><tbody>${registers.map(({ key, entry, kept }) => `<tr${kept ? " data-kept" : ""}><th scope="row">${escape(registerName(run, key))}</th><td>${escape(say(entry))}${kept ? ` <span class="steps-kept">· kept from an earlier run</span>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}
     ${issues.length ? `<ul class="steps-issues">${issues.map(issue => `<li><span>${escape(issue.stage)}</span> ${escape(issue.message)}</li>`).join("")}</ul>` : ""}`;
 }
 

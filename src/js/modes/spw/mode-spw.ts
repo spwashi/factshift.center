@@ -28,7 +28,8 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../spwashi/storage";
 import {
-  createSpwSessionRegisterBank,
+  prepareSessionRegisters,
+  settleSessionRegisters,
   renderSpwSelectionContext,
 } from "../../../ts/spw/session-context";
 import {
@@ -267,8 +268,9 @@ export function initializeSpwParseField(): void {
       }
       let status = 'on the canvas';
       if (workbench) {
-        const registers = createSpwSessionRegisterBank(getSelectedNodes(), getSpwashiOperatorPriming());
-        const run = workbench.runSession(trimmedSource, registers ? { registers } : undefined);
+        const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
+        const run = workbench.runSession(trimmedSource, { registers });
+        settleSessionRegisters();
         renderWorkbenchRuntime(run);
         // A clean run says nothing more; issues are counted.
         if (!run.result.success) status += ` · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
@@ -281,14 +283,9 @@ export function initializeSpwParseField(): void {
     setSpwPromptStatus('running…');
 
     if (workbench) {
-      const registers = createSpwSessionRegisterBank(
-        getSelectedNodes(),
-        getSpwashiOperatorPriming(),
-      );
-      const run = workbench.runSession(
-        trimmedSource,
-        registers ? { registers } : undefined,
-      );
+      const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
+      const run = workbench.runSession(trimmedSource, { registers });
+      settleSessionRegisters();
       renderWorkbenchRuntime(run);
 
       if (run.result.success) {
