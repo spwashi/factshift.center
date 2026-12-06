@@ -30,7 +30,7 @@ import {
 import { removeNodeFromCollection } from "../management/mutation";
 import { logMainEvent } from "./log";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
-import { reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
+import { getSpwashiSimulation, getSpwashiSimulationState, reinitSpwashi, tickSpwashi } from "../../../spwashi/simulation-state";
 import { cancelRuntimeCard, closeRuntimeCard, runtimeCardAfterTap } from "../../../modes/spw/runtime-card";
 import { segmentsOf } from "../../../modes/spw/line-anatomy";
 import { isNodeSelected, getSelectedNodes, setSelection, toggleNodeSelection } from "../../selection";
@@ -155,7 +155,13 @@ export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): vo
     linkByDrop(getSelectedNodes(), node);
     sayNearHandle(`linked ${count} to ${node.name ?? 'it'}`);
   } else if (verb === 'link') linkFromRing(node);
-  else handleSuperpowerAction(node, 1, verb);
+  else {
+    handleSuperpowerAction(node, 1, verb);
+    // Apply visual & physical effect immediately (grow/shrink/color/z/spin) instead of waiting for a drag.
+    if (verb !== 'prune') {
+      paintAndWarmNodeEffect(verb === 'grow' || verb === 'shrink' || verb === 'spin');
+    }
+  }
   cacheNode(node);
   refreshKeystrokeStates();
 }
@@ -277,6 +283,20 @@ function isUnsetNumber(value: number | null | undefined): boolean {
   return value == null || Number.isNaN(value);
 }
 
+/** Repaint immediately after a node effect and gently warm physics when size/spin/mass changed. */
+function paintAndWarmNodeEffect(warmPhysics: boolean): void {
+  getSpwashiSimulationState().internalTicker?.();
+  if (!warmPhysics) return;
+  try {
+    const simulation = getSpwashiSimulation();
+    const collide = simulation.force('collide') as { initialize?: (nodes: FactshiftSimulationNode[]) => void } | undefined;
+    collide?.initialize?.(simulation.nodes());
+    simulation.alpha(Math.max(simulation.alpha(), 0.16)).restart();
+  } catch {
+    // Headless or not yet initialized.
+  }
+}
+
 function handleSuperpowerAction(
   node: FactshiftSimulationNode,
   intent: number,
@@ -304,13 +324,15 @@ function handleSuperpowerAction(
       break;
     }
     case 'grow': {
-      node.r = (node.r ?? 20) * (1 + 0.1 * intent);
+      node.r = Math.min(MAX_R, (node.r ?? 20) * (1 + 0.1 * intent));
+      node.collisionRadius = node.r * 1.3;
       node.mass = deriveMass(node.r);
       invalidateWellCache();
       break;
     }
     case 'shrink': {
-      node.r = Math.max(1, (node.r ?? 20) * (1 - 0.1 * intent));
+      node.r = Math.max(MIN_R, (node.r ?? 20) * (1 - 0.1 * intent));
+      node.collisionRadius = node.r * 1.3;
       node.mass = deriveMass(node.r);
       invalidateWellCache();
       break;
@@ -432,20 +454,27 @@ export function handleCircleInteraction(
 
   if (isKeyboardEvent(event) && event.key === 'x') {
     node.fx = isUnsetNumber(node.fx) ? node.x : node.fx;
+    paintAndWarmNodeEffect(false);
     return;
   }
   if (isKeyboardEvent(event) && event.key === 'y') {
     node.fy = isUnsetNumber(node.fy) ? node.y : node.fy;
+    paintAndWarmNodeEffect(false);
     return;
   }
   if (event.shiftKey) {
     node.fx = node.fy = undefined;
+    node.placed = false;
+    paintAndWarmNodeEffect(true);
     return;
   }
   if (isKeyboardEvent(event) && event.key && event.key !== ' ') return;
 
   handleSuperpowerAction(node, intent);
   cacheNode(node);
+  if (superpower.name && superpower.name !== 'prune' && superpower.name !== 'hyperlink' && superpower.name !== 'alert') {
+    paintAndWarmNodeEffect(superpower.name === 'grow' || superpower.name === 'shrink' || superpower.name === 'spin');
+  }
 }
 
 export function createCircleDragBehavior() {
@@ -551,10 +580,16 @@ export function createCircleDragBehavior() {
             const steps = 1 + reachPastRing(at.x, at.y) / AMOUNT_STEP;
             const factor = verb === 'grow' ? 1 + 0.1 * steps : Math.max(0.1, 1 - 0.1 * steps);
             node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
+            node.collisionRadius = node.r * 1.3;
             ringResized = true;
             sayAmount(verb, `×${(node.r / ringBaseR).toFixed(1)}`);
+            getSpwashiSimulationState().internalTicker?.();
           } else {
-            if (ringResized) node.r = ringBaseR;
+            if (ringResized) {
+              node.r = ringBaseR;
+              node.collisionRadius = node.r * 1.3;
+              getSpwashiSimulationState().internalTicker?.();
+            }
             ringResized = false;
             sayAmount('', '');
           }
@@ -693,6 +728,7 @@ export function createCircleDragBehavior() {
           if (verb === 'grow' || verb === 'shrink') {
             // Already at the size the reach gave it.
             markGestureFound(`node:${verb}`);
+            node.collisionRadius = (node.r ?? 20) * 1.3;
             node.mass = deriveMass(node.r ?? 20);
             invalidateWellCache();
             // The reinit builds its nodes from the cache: keep the size first.

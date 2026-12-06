@@ -34,15 +34,18 @@ export async function reinit(): Promise<void> {
     const simulation = getSpwashiSimulation();
     renderPipeline.bindScene(scene, simulation);
 
-    // Initialize forces for the simulation
-    initializeForces();
-
     const { tick, internalTicker } = renderPipeline.createTicker(scene, simulation);
     assignSpwashiBindings({ tick, internalTicker });
 
-    // Attach the ticker to the simulation's 'tick' event
+    // Attach the ticker before initializing forces and paint once synchronously
+    // so visual effects (radius, color, z-order, pins, regions) appear immediately
+    // even when the simulation is paused or already cool.
     simulation.on('tick.render', null);
     simulation.on('tick.render', internalTicker);
+
+    // Initialize forces for the simulation
+    initializeForces();
+    internalTicker();
 
     const latestRun = spwashi.workbench?.getLatestRun();
     if (latestRun) renderWorkbenchRuntime(latestRun);

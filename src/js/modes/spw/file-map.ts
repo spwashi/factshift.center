@@ -15,7 +15,7 @@ import { OPERATORS } from "./operators";
 import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
-import { resetStageView, zoomToBox } from "../../simulation/pinch";
+import { frameIfOverflowing, resetStageView, zoomToBox } from "../../simulation/pinch";
 import { lineAnatomy } from "./line-anatomy";
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { shapeOf } from "../mapfilter/shape";
@@ -88,8 +88,10 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   const spwashi = ensureSpwashiInterface();
   const grid = mapGridForViewport(entries.length, { width, height, layoutMode: layoutMode() }, "whole");
   const { cols, rows, marginX, marginTop, marginBottom, cellPad, depth } = grid;
-  const cellW = (width - marginX * 2) / cols;
-  const cellH = Math.max(110, (height - marginTop - marginBottom) / rows);
+  const minCellW = grid.device === "phone" ? 168 : 228;
+  const minCellH = grid.device === "phone" ? 136 : 168;
+  const cellW = Math.max(minCellW, (width - marginX * 2) / cols);
+  const cellH = Math.max(minCellH, (height - marginTop - marginBottom) / rows);
   const nodes: FactshiftSimulationNode[] = [];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
@@ -163,6 +165,11 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   replaceLinkCollection([...spwashi.links.filter((link: FactshiftSimulationLink) => !String(link.kind ?? "").includes("anatomy") && !isMapId(endId(link.source)) && !isMapId(endId(link.target))), ...links]);
   spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region) && !region.id.startsWith("anatomy")), ...regions];
   reinitSpwashi();
+  const totalW = cols * cellW;
+  const totalH = Math.ceil(entries.length / cols) * cellH;
+  requestAnimationFrame(() => {
+    frameIfOverflowing({ x: marginX, y: marginTop, width: totalW, height: totalH }, 20);
+  });
   const refNote = cross.length ? ` · ${cross.length} tie${cross.length === 1 ? "" : "s"}` : "";
   return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole${refNote}`;
 }

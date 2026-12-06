@@ -346,22 +346,22 @@
                      remember tool lists it with everything else kept. Empty
                      asks on its second press (press-twice.ts). -->
                 <details class="card" data-group="data">
-                    <summary class="card-header">keep <span class="node-panel-state" data-role="save-state"></span></summary>
+                    <summary class="card-header">store <span class="node-panel-state" data-role="save-state"></span></summary>
                     <div class="card-body">
-                        <p class="node-card-line">this page's nodes, kept in this browser</p>
+                        <p class="node-card-line">save or restore this page's canvas in your browser</p>
                         <div class="action-group" data-group="data-actions">
-                            <button class="save-nodes" data-action="save-nodes" title="Keep the canvas's nodes for this page">keep these</button>
-                            <button class="read-nodes" data-action="read-nodes" title="Add the kept nodes the canvas is missing">bring back</button>
-                            <button class="clear-saved-nodes" data-action="clear-nodes" title="Empty the canvas and forget its kept nodes; asks on the first press">empty</button>
+                            <button class="save-nodes" data-action="save-nodes" title="Save the current canvas nodes to this browser">save canvas</button>
+                            <button class="read-nodes" data-action="read-nodes" title="Restore saved nodes missing from the canvas">restore saved</button>
+                            <button class="clear-saved-nodes" data-action="clear-nodes" title="Clear canvas and saved nodes (press twice to confirm)">clear all</button>
                         </div>
                         <details data-role="saved-frames">
-                            <summary>frames for this page</summary>
-                            <p>a frame keeps the nodes, ties and feel together: swipe down on the hash, or keep one here</p>
-                            <label>browse frames <input type="range" min="1" max="1" value="1" disabled data-role="frame-scrub"></label>
-                            <output data-role="frame-choice">No frames kept yet</output>
+                            <summary>snapshots for this page</summary>
+                            <p>save a named snapshot of nodes, links, and physics together</p>
+                            <label>browse snapshots <input type="range" min="1" max="1" value="1" disabled data-role="frame-scrub"></label>
+                            <output data-role="frame-choice">No snapshots saved yet</output>
                             <div class="action-group">
-                                <button type="button" data-action="keep-frame">keep frame</button>
-                                <button type="button" data-action="restore-frame" disabled>restore frame</button>
+                                <button type="button" data-action="keep-frame">save snapshot</button>
+                                <button type="button" data-action="restore-frame" disabled>load snapshot</button>
                             </div>
                         </details>
                     </div>

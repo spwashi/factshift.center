@@ -112,10 +112,34 @@ body[data-line-drag] .region-group.region-empty {
     stroke-dasharray: none;
     pointer-events: none;
   }
-  > text {
+  > text.region-title {
     fill: var(--mainmenu-text-color);
     font-weight: 600;
     letter-spacing: .04em;
+  }
+  > text.region-brace {
+    font-family: monospace;
+    font-size: 18px;
+    font-weight: 700;
+    opacity: .72;
+    pointer-events: none;
+  }
+  > text.region-brace-open {
+    fill: var(--spw-brace-open, var(--node-color-3, #0bb1a9));
+  }
+  > text.region-brace-close {
+    fill: var(--spw-brace-close, var(--node-color-4, #d4a259));
+  }
+}
+// When braces are rendered as charged particles, soften the enclosing well rim so the dipole leads.
+.region-group.region-body.region-outline {
+  > rect:first-child {
+    fill: rgba(0, 0, 0, .06);
+    stroke-dasharray: 3 4;
+    stroke-opacity: .35;
+  }
+  > rect.region-lip {
+    display: none;
   }
 }
 .region-group.region-body.region-folded {
@@ -135,6 +159,6 @@ body[data-line-drag] .region-group.region-empty {
 }
 // Container labels hidden (reading.ts): the material stays and the words go,
 // for a still an image model reads.
-body[data-container-labels="hidden"] .region-group.region-label > :is(text, rect.region-tab) {
+body[data-container-labels="hidden"] .region-group.region-label > :is(text.region-title, rect.region-tab) {
   display: none;
 }

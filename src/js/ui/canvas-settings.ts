@@ -21,6 +21,7 @@ import {
 import { getSpwashiForces } from '../spwashi/parameters';
 import { ensureSpwashiInterface } from '../spwashi/interface';
 import { reinitSpwashi } from '../spwashi/simulation-state';
+import { initSvgProperties, simulationElements } from '../simulation/basic';
 import {
   containerLabelsShown,
   contrastMode,
@@ -284,8 +285,15 @@ export function initCanvasSettings(): void {
       clearTimeout(timer);
       timer = setTimeout(() => {
         const spwashi = ensureSpwashiInterface();
-        spwashi.parameters.width = window.innerWidth;
-        spwashi.parameters.height = window.innerHeight;
+        const params = new URLSearchParams(window.location.search);
+        const fixedSize = params.has('size');
+        if (!fixedSize && !params.has('width')) {
+          spwashi.parameters.width = Math.round(window.innerWidth * 0.9);
+        }
+        if (!fixedSize && !params.has('height')) {
+          spwashi.parameters.height = Math.round(window.innerHeight * 0.9);
+        }
+        initSvgProperties(simulationElements.svg);
         const next = currentDeviceContext();
         const crossed = next.device && next.device !== lastDevice;
         lastDevice = next.device ?? lastDevice;

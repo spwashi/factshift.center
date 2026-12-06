@@ -261,104 +261,94 @@ function editNameWord(): void {
     },
   });
 }
-const forceRow = (name: Parameters<typeof toggleForce>[0], noun: string) => () => (isForceEnabled(name) ? `${noun} off` : `${noun} on`);
+const forceState = (name: Parameters<typeof toggleForce>[0]) => () => (isForceEnabled(name) ? 'on' : 'off');
 
 export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
 
   // The chosen nodes are the subject. Related acts sit together in the expanded row.
-  { family: 'selection', section: 'Reference', spw: '#>spw', categories: selectedCount, title: 'as a line', when: () => Boolean(selectionAsLine()), callback: () => openInSpw(selectionAsLine()) },
-  { family: 'selection', section: 'Reference', spw: '~selection', categories: selectedCount, title: 'copy selection link', when: () => {
+  { family: 'selection', section: 'Reference', spw: '#>spw', categories: selectedCount, title: 'open as spw line', when: () => Boolean(selectionAsLine()), callback: () => openInSpw(selectionAsLine()) },
+  { family: 'selection', section: 'Reference', spw: '~selection', categories: selectedCount, title: 'copy share link', when: () => {
     const length = selectionAsLine().length;
     return length > 0 && length <= SPW_LINE_LIMIT;
   }, callback: copySelectionReference },
 
-  { family: 'selection', section: 'Resonance', spw: '~echoes', categories: selectedCount, title: 'select repeated words', when: () => hasSelection() && withRepeatedWords(selection()).length > selection().length, callback: () => setSelection(withRepeatedWords(selection())) },
-  { family: 'selection', section: 'Resonance', spw: '@references', categories: selectedCount, title: 'select linked references', when: () => hasNeighbors(referenceTies), callback: () => setSelection(withNeighbors(selection(), referenceTies)) },
-  { family: 'selection', section: 'Resonance', spw: '~>sequence', categories: selectedCount, title: 'select linked steps', when: () => hasNeighbors(sequenceTies), callback: () => setSelection(withNeighbors(selection(), sequenceTies)) },
-  { family: 'selection', section: 'Resonance', spw: '^+ties', categories: selectedCount, title: 'with neighbors', when: () => hasNeighbors(), callback: () => setSelection(withNeighbors(selection())) },
+  { family: 'selection', section: 'Resonance', spw: '~echoes', categories: selectedCount, title: 'select matching names', when: () => hasSelection() && withRepeatedWords(selection()).length > selection().length, callback: () => setSelection(withRepeatedWords(selection())) },
+  { family: 'selection', section: 'Resonance', spw: '@references', categories: selectedCount, title: 'select references', when: () => hasNeighbors(referenceTies), callback: () => setSelection(withNeighbors(selection(), referenceTies)) },
+  { family: 'selection', section: 'Resonance', spw: '~>sequence', categories: selectedCount, title: 'select next steps', when: () => hasNeighbors(sequenceTies), callback: () => setSelection(withNeighbors(selection(), sequenceTies)) },
+  { family: 'selection', section: 'Resonance', spw: '^+ties', categories: selectedCount, title: 'add neighbors', when: () => hasNeighbors(), callback: () => setSelection(withNeighbors(selection())) },
 
-  { family: 'selection', section: 'Selection', spw: '^span', categories: selectedCount, title: 'the run between', when: () => runBetween(selection()).length > selection().length, callback: () => setSelection(runBetween(selection())) },
-  { family: 'selection', section: 'Selection', spw: '^!sel', categories: selectedCount, title: 'opposite',        when: hasSelection, callback: () => setSelection(getAllNodes().filter(node => !node.selected)) },
-  { family: 'selection', section: 'Selection', spw: '.sel', categories: selectedCount, title: 'none selected',   when: hasSelection, callback: clearSelection },
-  { family: 'selection', section: 'Selection', spw: '@previous', categories: selectedCount, title: 'restore previous selection', when: () => hasSelection() && canUndoSelection(), callback: () => undoSelection() ? undefined : 'declined' },
+  { family: 'selection', section: 'Selection', spw: '^span', categories: selectedCount, title: 'select range between', when: () => runBetween(selection()).length > selection().length, callback: () => setSelection(runBetween(selection())) },
+  { family: 'selection', section: 'Selection', spw: '^!sel', categories: selectedCount, title: 'invert selection', when: hasSelection, callback: () => setSelection(getAllNodes().filter(node => !node.selected)) },
+  { family: 'selection', section: 'Selection', spw: '.sel', categories: selectedCount, title: 'deselect all', when: hasSelection, callback: clearSelection },
+  { family: 'selection', section: 'Selection', spw: '@previous', categories: selectedCount, title: 'previous selection', when: () => hasSelection() && canUndoSelection(), callback: () => undoSelection() ? undefined : 'declined' },
 
-  { family: 'selection', section: 'Links', spw: '&to', categories: selectedCount, title: 'link to the next node tapped', when: () => selection().length === 1, callback: () => armLink(selection()[0]) },
-  { family: 'selection', section: 'Links', spw: '&row', categories: selectedCount, title: 'link in a row', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
-  { family: 'selection', section: 'Links', spw: '&mesh', categories: selectedCount, title: 'linked to each other', when: () => selection().length > 2, callback: () => linkEachOther(selection()) },
+  { family: 'selection', section: 'Links', spw: '&to', categories: selectedCount, title: 'link to next tap…', when: () => selection().length === 1, callback: () => armLink(selection()[0]) },
+  { family: 'selection', section: 'Links', spw: '&row', categories: selectedCount, title: 'chain selected', when: () => selection().length > 1, callback: () => linkInARow(selection()) },
+  { family: 'selection', section: 'Links', spw: '&mesh', categories: selectedCount, title: 'connect all pairs', when: () => selection().length > 2, callback: () => linkEachOther(selection()) },
 
-  { family: 'selection', section: 'Bodies', spw: '^parts', categories: selectedCount, title: 'show selected bodies by parts', when: () => selectedBodies(true).length > 0, callback: () => foldSelectedBodies(false) },
-  { family: 'selection', section: 'Bodies', spw: '.parts', categories: selectedCount, title: 'fold selected bodies', when: () => selectedBodies(false).length > 0, callback: () => foldSelectedBodies(true) },
+  { family: 'selection', section: 'Bodies', spw: '^parts', categories: selectedCount, title: 'expand bodies', when: () => selectedBodies(true).length > 0, callback: () => foldSelectedBodies(false) },
+  { family: 'selection', section: 'Bodies', spw: '.parts', categories: selectedCount, title: 'collapse bodies', when: () => selectedBodies(false).length > 0, callback: () => foldSelectedBodies(true) },
 
-  { family: 'selection', section: 'Batch', spw: '=pin', categories: selectedCount, title: 'pinned',          when: hasSelection, callback: () => pinSelection(true) },
-  { family: 'selection', section: 'Batch', spw: '.loose', categories: selectedCount, title: 'loose',           when: hasSelection, callback: () => pinSelection(false) },
-  { family: 'selection', section: 'Batch', spw: '=word', categories: selectedCount, title: 'pinned by word',  when: hasSelection, callback: () => pinWords(true) },
-  { family: 'selection', section: 'Batch', spw: '.word', categories: selectedCount, title: 'word let go',     when: () => selection().some(node => node.wordPin), callback: () => pinWords(false) },
-  { family: 'selection', section: 'Batch', spw: '*grow', categories: selectedCount, title: 'larger',          when: hasSelection, callback: onSelection('grow') },
-  { family: 'selection', section: 'Batch', spw: '%shrink', categories: selectedCount, title: 'smaller',         when: hasSelection, callback: onSelection('shrink') },
-  { family: 'selection', section: 'Batch', spw: '#color', categories: selectedCount, title: 'next color',      when: hasSelection, callback: onSelection('colorindex') },
-  { family: 'selection', section: 'Batch', spw: '^z', categories: selectedCount, title: 'on top',          when: hasSelection, callback: onSelection('z') },
-  { family: 'selection', section: 'Batch', spw: '!prune', categories: selectedCount, title: 'remove',          when: hasSelection, callback: () => { onSelection('prune')(); clearSelection(); } },
+  { family: 'selection', section: 'Batch', spw: '=pin', categories: selectedCount, title: 'pin in place', when: hasSelection, callback: () => pinSelection(true) },
+  { family: 'selection', section: 'Batch', spw: '.loose', categories: selectedCount, title: 'unpin', when: hasSelection, callback: () => pinSelection(false) },
+  { family: 'selection', section: 'Batch', spw: '=word', categories: selectedCount, title: 'pin word globally', when: hasSelection, callback: () => pinWords(true) },
+  { family: 'selection', section: 'Batch', spw: '.word', categories: selectedCount, title: 'unpin word', when: () => selection().some(node => node.wordPin), callback: () => pinWords(false) },
+  { family: 'selection', section: 'Batch', spw: '*grow', categories: selectedCount, title: 'grow (+10%)', when: hasSelection, callback: onSelection('grow') },
+  { family: 'selection', section: 'Batch', spw: '%shrink', categories: selectedCount, title: 'shrink (−10%)', when: hasSelection, callback: onSelection('shrink') },
+  { family: 'selection', section: 'Batch', spw: '#color', categories: selectedCount, title: 'cycle color', when: hasSelection, callback: onSelection('colorindex') },
+  { family: 'selection', section: 'Batch', spw: '^z', categories: selectedCount, title: 'bring forward', when: hasSelection, callback: onSelection('z') },
+  { family: 'selection', section: 'Batch', spw: '!prune', categories: selectedCount, title: 'delete selected', when: hasSelection, callback: () => { onSelection('prune')(); clearSelection(); } },
 
   // ── nodes: creation ↔ entropy symmetry (boon ↔ bane) ──
-  // More and fewer are rows of their own; names turns up from more, since it
-  // names what more makes.
-  { family: 'more', spw: '^+node', shortcut: 'ArrowUp',   categories: ['nodes'], shortcutName: '↑', title: 'more',  callback: moreNodes },
-  { family: 'fewer', spw: '.-node', shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'fewer', when: hasNodes, callback: lessNodes },
+  // Add and remove are rows of their own; node naming sits under add.
+  { family: 'more', spw: '^+node', shortcut: 'ArrowUp',   categories: ['nodes'], shortcutName: '↑', title: 'add nodes',  callback: moreNodes },
+  { family: 'fewer', spw: '.-node', shortcut: 'ArrowDown', categories: ['nodes'], shortcutName: '↓', title: 'remove nodes', when: hasNodes, callback: lessNodes },
   // The word new nodes are named with (names.ts): node:0, node:1, …
-  { family: 'more', spw: '=name', categories: ['nodes'], title: 'names', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
+  { family: 'more', spw: '=name', categories: ['nodes'], title: 'node naming', state: () => `${getNameWord() === 'letters' ? 'a, b' : `${getNameWord()}:0`}…`, callback: editNameWord },
 
   // ── store: structure dimension (bone) ──
   // Save is a row of its own, never behind a sibling, and there even when the
-  // canvas is empty (an emptied canvas can be saved). It says whether the
-  // canvas matches what this browser keeps.
-  { family: 'save', spw: '=save', shortcut: 's',  categories: ['nodes'], title: 'save', state: saveStatus, callback: saveActiveNodes },
-  { family: 'store', spw: '.pins', categories: ['nodes'], title: 'pinned words let go', when: () => pinnedWords().length > 0, callback: () => { clearPins(); redrawHeldLine(); sayNearHandle('every pinned word let go'); } },
-  { family: 'store', spw: '!empty', shortcut: 'k',  categories: ['nodes'], title: 'empty canvas',     when: hasNodes, callback: clearActiveNodes },
-  { family: 'store', spw: '!clear', shortcut: '-',  categories: ['nodes'], title: 'empty node cache', callback: askFirst('Clear the nodes this browser saved?', clearCachedNodes) },
-  { family: 'store', spw: '!clear-docs', categories: ['nodes'], title: 'clear document memory', callback: askFirst('Clear the .spw tree, document thread, kept expressions, and recent lines? Saved graph frames and the node cache stay.', clearCachedDocuments) },
-  { family: 'store', spw: '!reset', shortcut: '\\', categories: ['nodes'], title: 'reset interface',  callback: resetInterface },
+  // canvas is empty. Clear/reset verbs sit in one clean order: canvas first,
+  // then saved storage, then full reset.
+  { family: 'save', spw: '=save', shortcut: 's',  categories: ['nodes'], title: 'save canvas', state: saveStatus, callback: saveActiveNodes },
+  { family: 'store', spw: '!empty', shortcut: 'k',  categories: ['nodes'], title: 'clear canvas', when: hasNodes, callback: clearActiveNodes },
+  { family: 'store', spw: '.pins', categories: ['nodes'], title: 'unpin all words', when: () => pinnedWords().length > 0, callback: () => { clearPins(); redrawHeldLine(); sayNearHandle('all word pins cleared'); } },
+  { family: 'store', spw: '!clear', shortcut: '-',  categories: ['nodes'], title: 'clear saved nodes', callback: askFirst('Clear the nodes saved in this browser?', clearCachedNodes) },
+  { family: 'store', spw: '!clear-docs', categories: ['nodes'], title: 'clear saved docs', callback: askFirst('Clear saved .spw files, thread history, and recent lines? Saved snapshots and nodes stay.', clearCachedDocuments) },
+  { family: 'store', spw: '!reset', shortcut: '\\', categories: ['nodes'], title: 'reset all settings', callback: resetInterface },
 
-  // ── transport and position: potential ↔ materialized (~ ↔ *) ──
-  // The mark where loose nodes rest, for a hand with no pointer: step it through the nine, or give it back.
-  { family: 'transport', spw: '@mark', categories: ['this'], title: 'stage mark', state: () => stageMarkNow().name, callback: stepStageMark },
-  { family: 'transport', spw: '.mark', categories: ['this'], title: 'stage mark given back', when: markWasMoved, callback: () => { releaseMark(); sayNearHandle(`the mark · ${stageMarkNow().name}`); reheatForThrow(getAllNodes()); } },
-  { family: 'transport', spw: '~loose', shortcut: ',', categories: ['this'], title: 'loose positions', when: hasNodes, callback: clearFixedPositions },
-  { family: 'transport', spw: '=fixed', shortcut: '.', categories: ['this'], title: 'fixed positions', when: hasNodes, callback: fixPositions },
-  { family: 'transport', spw: '~yoink', shortcut: 'y', categories: ['this'], title: 'yoink',           when: hasNodes, callback: handleYoink },
+  // ── stage and position: potential ↔ materialized (~ ↔ *) ──
+  { family: 'transport', spw: '@mark', categories: ['stage'], title: 'spawn point', state: () => stageMarkNow().name, callback: stepStageMark },
+  { family: 'transport', spw: '.mark', categories: ['stage'], title: 'reset spawn point', when: markWasMoved, callback: () => { releaseMark(); sayNearHandle(`spawn point · ${stageMarkNow().name}`); reheatForThrow(getAllNodes()); } },
+  { family: 'transport', spw: '~loose', shortcut: ',', categories: ['stage'], title: 'unpin all nodes', when: hasNodes, callback: clearFixedPositions },
+  { family: 'transport', spw: '=fixed', shortcut: '.', categories: ['stage'], title: 'pin all nodes', when: hasNodes, callback: fixPositions },
+  { family: 'transport', spw: '~yoink', shortcut: 'y', categories: ['stage'], title: 'copy JSON & clear', when: hasNodes, callback: handleYoink },
 
   // ── interface: signal dimension (honk) — container pairs [ ] ──
-  { family: 'interface', spw: '.stage', categories: ['this'], title: 'whole stage', when: isStageMoved, callback: resetStageView },
-  { family: 'interface', spw: '.handle', shortcut: ']', categories: ['this'], title: 'reset handle', when: () => !isFocalPointHome(), callback: toggleFocalPoint },
-  // The lens, the tool's gesture surface: named for what a press leaves.
-  { family: 'interface', spw: '@lens', categories: ['this'], title: () => (isLensShown() ? 'lens hidden' : 'lens shown'), callback: () => toggleLens() },
-  // Found by playing: tap, hold and swipe the handle, the lens and the nodes; the count is this browser's.
-  { family: 'interface', spw: '?gestures', categories: ['this'], title: 'gestures', state: () => { const { found, total } = gestureProgress(); return `${found}/${total} found`; }, callback: () => { teachFocalGestures(); showGestureMap(); } },
-  // How long a still hand rests before the canvas's ring or the frame's edge answers it (reference-timing.ts).
-  { family: 'interface', spw: '%hold', categories: ['this'], title: 'hold time', state: () => referenceTimingWords(), callback: () => { stepReferenceTiming(); sayNearHandle(`a hold takes ${referenceTimingWords()}`); } },
+  { family: 'interface', spw: '.stage', categories: ['stage'], title: 'reset zoom', when: isStageMoved, callback: resetStageView },
+  { family: 'interface', spw: '.handle', shortcut: ']', categories: ['stage'], title: 'center handle', when: () => !isFocalPointHome(), callback: toggleFocalPoint },
+  { family: 'interface', spw: '@lens', categories: ['stage'], title: 'tool lens', state: () => (isLensShown() ? 'on' : 'off'), callback: () => toggleLens() },
+  { family: 'interface', spw: '?gestures', categories: ['stage'], title: 'gesture guide', state: () => { const { found, total } = gestureProgress(); return `${found}/${total}`; }, callback: () => { teachFocalGestures(); showGestureMap(); } },
+  { family: 'interface', spw: '%hold', categories: ['stage'], title: 'hold delay', state: () => referenceTimingWords(), callback: () => { stepReferenceTiming(); sayNearHandle(`hold delay · ${referenceTimingWords()}`); } },
   // Keyboard only: listed, it would only close the menu it is listed in.
-  { family: 'interface', spw: '?keys', shortcut: '/', categories: ['this'], title: 'shortcuts', when: () => false, callback: toggleHotkeyMenu },
+  { family: 'interface', spw: '?keys', shortcut: '/', categories: ['stage'], title: 'shortcuts', when: () => false, callback: toggleHotkeyMenu },
 
   // ── reading: how the canvas draws the held line, never what it says (reading.ts) ──
-  // A still for an image model can leave the containers' labels off and keep their material (region-rects.scss).
-  { family: 'reading', spw: '=labels', categories: ['line'], title: () => (containerLabelsShown() ? 'container labels hidden' : 'container labels shown'), callback: toggleContainerLabels },
-  // Each pair of braces as two charged particles, and a [ ] mode as an atom bonded to its word (particles.ts).
-  { family: 'reading', spw: '=particles', categories: ['line'], title: () => (particlesOn() ? 'braces as regions' : 'braces as particles'), when: () => Boolean(getHeldLine()), callback: () => { toggleParticles(); redrawHeldLine(); } },
-  { family: 'reading', spw: '=fold', categories: ['line'], title: () => (someBodyOpen() ? 'every body as written' : 'every body by its parts'), when: () => Boolean(getHeldLine()), callback: foldEveryBody },
+  { family: 'reading', spw: '=labels', categories: ['line'], title: 'box labels', state: () => (containerLabelsShown() ? 'on' : 'off'), callback: toggleContainerLabels },
+  { family: 'reading', spw: '=particles', categories: ['line'], title: 'brace view', state: () => (particlesOn() ? 'particles' : 'boxes'), when: () => Boolean(getHeldLine()), callback: () => { toggleParticles(); redrawHeldLine(); } },
+  { family: 'reading', spw: '=fold', categories: ['line'], title: () => (someBodyOpen() ? 'collapse bodies' : 'expand bodies'), when: () => Boolean(getHeldLine()), callback: foldEveryBody },
 
   // ── forces (bonk: kinetic dimension) ──
-  { family: 'forces', spw: '%link', shortcut: 'l', categories: ['forces'], title: forceRow('link', 'link force'),          callback: () => toggleForce('link') },
-  { family: 'forces', spw: '%collide', shortcut: 'c', categories: ['forces'], title: forceRow('collide', 'collision'),         callback: () => toggleForce('collide') },
-  { family: 'forces', spw: '%charge', shortcut: 'h', categories: ['forces'], title: forceRow('charge', 'charge'),             callback: () => toggleForce('charge') },
-  { family: 'forces', spw: '%center', shortcut: 'n', categories: ['forces'], title: forceRow('center', 'centering'),          callback: () => toggleForce('center') },
-  { family: 'forces', spw: '%box', shortcut: 'b', categories: ['forces'], title: forceRow('boundingBox', 'bounding box'),  callback: () => toggleForce('boundingBox') },
-  // Each body's own law, from its word's mark (local-forces.ts): ~soup{…} drifts, .bread{…} settles.
-  { family: 'forces', spw: '%local', categories: ['forces'], title: forceRow('local', 'body forces'), callback: () => toggleForce('local') },
-  // How a hand feels: plain or lively, kept in this browser, so the two can be compared (hand-feel.ts).
-  { family: 'forces', spw: '~hand', categories: ['forces'], title: () => (handWord() === 'lively' ? 'hand plain' : 'hand lively'), callback: () => { toggleHand(); sayNearHandle(`the hand is ${handWord()}`); } },
-  // Fractal tuning: how much of its parent's strength a body inside a body keeps, alike, softer or faint (reading.ts).
-  { family: 'forces', spw: '%nested', categories: ['forces'], title: () => `nested forces ${nextNestedWord()}`, callback: stepNested },
-  { family: 'forces', spw: '%decay', shortcut: ';', categories: ['forces'], title: () => `velocity decay ${nextVelocityDecay()}`, callback: bonkVelocityDecay },
+  { family: 'forces', spw: '%link', shortcut: 'l', categories: ['forces'], title: 'link pull', state: forceState('link'), callback: () => toggleForce('link') },
+  { family: 'forces', spw: '%collide', shortcut: 'c', categories: ['forces'], title: 'collision', state: forceState('collide'), callback: () => toggleForce('collide') },
+  { family: 'forces', spw: '%charge', shortcut: 'h', categories: ['forces'], title: 'repulsion', state: forceState('charge'), callback: () => toggleForce('charge') },
+  { family: 'forces', spw: '%center', shortcut: 'n', categories: ['forces'], title: 'centering', state: forceState('center'), callback: () => toggleForce('center') },
+  { family: 'forces', spw: '%box', shortcut: 'b', categories: ['forces'], title: 'stage bounds', state: forceState('boundingBox'), callback: () => toggleForce('boundingBox') },
+  { family: 'forces', spw: '%local', categories: ['forces'], title: 'body physics', state: forceState('local'), callback: () => toggleForce('local') },
+  { family: 'forces', spw: '~hand', categories: ['forces'], title: 'hand feel', state: () => handWord(), callback: () => { toggleHand(); sayNearHandle(`hand feel · ${handWord()}`); } },
+  { family: 'forces', spw: '%nested', categories: ['forces'], title: 'nested scale', state: () => nextNestedWord(), callback: stepNested },
+  { family: 'forces', spw: '%decay', shortcut: ';', categories: ['forces'], title: 'friction', state: () => String(nextVelocityDecay()), callback: bonkVelocityDecay },
 
   // ── the menu: last, a row of its own ──
-  { family: 'menu', spw: '#>tools', shortcut: '[', categories: ['tools'], title: 'tool menu', callback: toggleMainMenu },
+  { family: 'menu', spw: '#>tools', shortcut: '[', categories: ['tools'], title: 'open tools', callback: toggleMainMenu },
 ];

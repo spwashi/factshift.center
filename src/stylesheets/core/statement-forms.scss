@@ -43,6 +43,13 @@ g.node-group[data-node-form="particle"] circle {
 g.node-group[data-node-form="particle"] > g.node-label text {
   fill: var(--accent-color-main);
   font-family: monospace;
+  font-weight: 700;
+}
+g.node-group[data-node-form="particle"]:is([data-node-name="{"], [data-node-name="["], [data-node-name="("], [data-node-name="<"]) > g.node-label text {
+  fill: var(--spw-brace-open, var(--node-color-3, #0bb1a9));
+}
+g.node-group[data-node-form="particle"]:is([data-node-name="}"], [data-node-name="]"], [data-node-name=")"], [data-node-name=">"]) > g.node-label text {
+  fill: var(--spw-brace-close, var(--node-color-4, #d4a259));
 }
 g.node-group[data-node-form="mode"] circle {
   fill-opacity: .18;

@@ -29,7 +29,9 @@ const isBinding = (d: FactshiftRegion): boolean => /:binding$/.test(d.id);
 const isExpression = (d: FactshiftRegion): boolean => /:expression$/.test(d.id);
 const isReading = (d: FactshiftRegion): boolean => /:reading$/.test(d.id);
 const isUnread = (d: FactshiftRegion): boolean => /:rest$/.test(d.id);
-const tabWidth = (d: FactshiftRegion): number => (isBody(d) ? d.title.length * TAB_SIZE * 0.6 + 14 : 0);
+const tabWidth = (d: FactshiftRegion): number => (isBody(d) ? d.title.length * TAB_SIZE * 0.62 + 16 : 0);
+const showBraceShoulders = (d: FactshiftRegion): boolean => isBody(d) && !d.fold?.folded && !d.outline;
+const braceMidY = (d: FactshiftRegion): number => d.y + d.height / 2 + 6;
 // The tab is also where a tap folds the body and opens it again (file-map.ts):
 // a band around it, at least the 24px a pointer target needs.
 const FOLD_H = 26;
@@ -91,9 +93,9 @@ export function updateRegionRects(
           .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
           .attr('stroke-width', 2)
           .attr('stroke-dasharray', '6 3')
-          .attr('rx', d => (isBody(d) ? 14 : isScene(d) || isConcept(d) ? 8 : 0));
+          .attr('rx', d => (isBody(d) ? 14 : isScene(d) ? 20 : isConcept(d) ? 6 : 0));
 
-        // A body's lip, just inside its rim, and the tab its name sits on.
+        // A body's lip, just inside its rim, its tab, and opening/closing Spw brace shoulders.
         group.append('rect')
           .classed('region-lip', true)
           .attr('x', d => d.x + LIP)
@@ -101,6 +103,19 @@ export function updateRegionRects(
           .attr('width', d => (isBody(d) ? Math.max(0, d.width - 2 * LIP) : 0))
           .attr('height', d => (isBody(d) ? Math.max(0, d.height - 2 * LIP) : 0))
           .attr('rx', 11);
+        group.append('text')
+          .classed('region-brace', true)
+          .classed('region-brace-open', true)
+          .attr('x', d => d.x + 8)
+          .attr('y', braceMidY)
+          .text(d => (showBraceShoulders(d) ? '{' : ''));
+        group.append('text')
+          .classed('region-brace', true)
+          .classed('region-brace-close', true)
+          .attr('x', d => d.x + d.width - 8)
+          .attr('y', braceMidY)
+          .attr('text-anchor', 'end')
+          .text(d => (showBraceShoulders(d) ? '}' : ''));
         group.append('rect')
           .classed('region-tab', true)
           .attr('x', d => d.x + TAB_INSET)
@@ -110,6 +125,7 @@ export function updateRegionRects(
           .attr('rx', TAB_H / 2);
 
         group.append('text')
+          .classed('region-title', true)
           .attr('x', titleX)
           .attr('y', titleY)
           .attr('fill', 'var(--mainmenu-text-color, #f5deb3)')
@@ -242,20 +258,28 @@ export function updateRegionRects(
           .attr('height', d => d.height)
           .attr('fill', d => d.fill || 'none')
           .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
-          .attr('rx', d => (isBody(d) ? 14 : isScene(d) || isConcept(d) ? 8 : 0));
+          .attr('rx', d => (isBody(d) ? 14 : isScene(d) ? 20 : isConcept(d) ? 6 : 0));
 
         update.select('.region-lip')
           .attr('x', d => d.x + LIP)
           .attr('y', d => d.y + LIP)
           .attr('width', d => (isBody(d) ? Math.max(0, d.width - 2 * LIP) : 0))
           .attr('height', d => (isBody(d) ? Math.max(0, d.height - 2 * LIP) : 0));
+        update.select('.region-brace-open')
+          .attr('x', d => d.x + 8)
+          .attr('y', braceMidY)
+          .text(d => (showBraceShoulders(d) ? '{' : ''));
+        update.select('.region-brace-close')
+          .attr('x', d => d.x + d.width - 8)
+          .attr('y', braceMidY)
+          .text(d => (showBraceShoulders(d) ? '}' : ''));
         update.select('.region-tab')
           .attr('x', d => d.x + TAB_INSET)
           .attr('y', d => d.y - TAB_H / 2)
           .attr('width', tabWidth)
           .attr('height', d => (isBody(d) ? TAB_H : 0));
 
-        update.select('text')
+        update.select('text.region-title')
           .attr('x', titleX)
           .attr('y', titleY)
           .text(d => d.title);

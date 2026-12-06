@@ -16,6 +16,43 @@ export const sownAt = (): string => lastSownAt;
 
 const getSpwashiRegions = () => ensureSpwashiInterface().regions ?? [];
 
+/**
+ * Seat a batch of loose nodes around the active stage mark using Vogel's
+ * phyllotaxis spiral, clearing both the held line's footprint and the frame
+ * edges so newly added nodes never pile on top of each other or spill over
+ * the outer stage border.
+ */
+export function seatLooseNodes(nodes: FactshiftSimulationNode[]): string {
+  const parameters = getSpwashiParameters();
+  const mark = stageMarkNow();
+  const { width = window.innerWidth * 0.9, height = window.innerHeight * 0.9 } = parameters;
+  const box = lineBox(getSpwashiRegions());
+  const existingLoose = getNodeCollection().filter(node => !node.anchor && node.fx == null && !nodes.includes(node)).length;
+  let next = existingLoose;
+  nodes.forEach((node, index) => {
+    const r = node.r ?? 20;
+    const margin = Math.max(36, r + 18);
+    const padLine = r + 22;
+    const spacing = Math.max(r * 2.45, 50);
+    const onLine = (seat: { x: number; y: number }) =>
+      Boolean(box && seat.x > box.left - padLine && seat.x < box.right + padLine && seat.y > box.top - padLine && seat.y < box.bottom + padLine);
+    const offStage = (seat: { x: number; y: number }) =>
+      seat.x < margin || seat.x > width - margin || seat.y < margin || seat.y > height - margin - 14;
+    let seat = sunflowerSeat(next, mark, spacing);
+    for (let tries = 0; tries < 400 && (onLine(seat) || offStage(seat)); tries += 1) {
+      next += 1;
+      seat = sunflowerSeat(next, mark, spacing);
+    }
+    next += 1;
+    node.x = Math.max(margin, Math.min(width - margin, seat.x));
+    node.y = Math.max(margin, Math.min(height - margin - 14, seat.y));
+    // Not enumerable: it is for the moment it appears, and a saved node does not appear again.
+    Object.defineProperty(node, "sown", { value: index, enumerable: false, writable: true, configurable: true });
+  });
+  lastSownAt = mark.name;
+  return mark.name;
+}
+
 export function generateNodes(n?: number): FactshiftSimulationNode[] {
   const parameters = getSpwashiParameters();
   const nodeParameters = getSpwashiNodeParameters();
@@ -33,29 +70,7 @@ export function generateNodes(n?: number): FactshiftSimulationNode[] {
     }
   }) satisfies FactshiftSimulationNode);
   const processedNodes = nodes.map((node, index) => processNode(node, index));
-  // Sown, not dropped: each takes the next free seat of the head around where
-  // the stage's loose nodes rest, counting what is already out there, so none
-  // land on one point or on the held line, however many are sown.
-  const mark = stageMarkNow();
-  const { width = window.innerWidth, height = window.innerHeight } = parameters;
-  const box = lineBox(getSpwashiRegions());
-  const onLine = (seat: { x: number; y: number }) => Boolean(box && seat.x > box.left - 12 && seat.x < box.right + 12 && seat.y > box.top - 12 && seat.y < box.bottom + 12);
-  const offStage = (seat: { x: number; y: number }) => seat.x < 30 || seat.x > width - 30 || seat.y < 30 || seat.y > height - 30;
-  let next = getNodeCollection().filter(node => !node.anchor && node.fx == null).length;
-  processedNodes.forEach((node, index) => {
-    const spacing = (node.r ?? 20) * 1.15;
-    let seat = sunflowerSeat(next, mark, spacing);
-    for (let tries = 0; tries < 400 && (onLine(seat) || offStage(seat)); tries += 1) {
-      next += 1;
-      seat = sunflowerSeat(next, mark, spacing);
-    }
-    next += 1;
-    node.x = Math.max(30, Math.min(width - 30, seat.x));
-    node.y = Math.max(30, Math.min(height - 30, seat.y));
-    // Not enumerable: it is for the moment it appears, and a saved node does not appear again.
-    Object.defineProperty(node, "sown", { value: index, enumerable: false, writable: true, configurable: true });
-  });
-  lastSownAt = mark.name;
+  seatLooseNodes(processedNodes);
   pushNode(...processedNodes);
   reinitSpwashi();
   return nodes;

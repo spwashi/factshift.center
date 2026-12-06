@@ -384,6 +384,8 @@ function lookOf(part: string, inner = Infinity): Look {
 /** Where a body's parts sit, in pixels from its region's top left: a plain part's seat, a nested part's box. */
 interface BodyPlan {
   h: number;
+  /** Content-fitted width (<= available region width), including room for { } brace shoulders. */
+  w: number;
   seats: Array<{ index: number; x: number; y: number }>;
   blocks: Array<{ index: number; x: number; y: number; w: number; h: number }>;
   looks: Look[];
@@ -431,6 +433,27 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
   const seats: BodyPlan["seats"] = [];
   const blocks: BodyPlan["blocks"] = [];
   const lowest = () => Math.max(...seats.map(seat => seat.y + looks[seat.index].below)) + PAD + 8;
+  // Tighten the body container around its actual contents with room for the
+  // left `{` and right `}` brace shoulders, so `test{boon}` renders as a crisp
+  // centered brace enclosure instead of a 500px-wide empty tray.
+  const finish = (h: number): BodyPlan => {
+    const xs = [
+      ...seats.flatMap(seat => [seat.x - looks[seat.index].w / 2, seat.x + looks[seat.index].w / 2]),
+      ...blocks.flatMap(block => [block.x, block.x + block.w]),
+    ];
+    const minX = xs.length ? Math.min(...xs) : 0;
+    const maxX = xs.length ? Math.max(...xs) : 0;
+    const spanW = Math.max(0, maxX - minX);
+    const w = Math.min(width, Math.max(152, Math.ceil(spanW + 2 * PAD + 44)));
+    const shiftX = xs.length ? w / 2 - (minX + maxX) / 2 : 0;
+    return {
+      h,
+      w,
+      seats: seats.map(seat => ({ ...seat, x: seat.x + shiftX })),
+      blocks: blocks.map(block => ({ ...block, x: block.x + shiftX })),
+      looks,
+    };
+  };
 
   // Nested order (PLAN 7a): a body that holds an expression reads as text
   // does, left to right and then down, in written order. A plain part is a
@@ -464,7 +487,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       }
       y += tall + PAD;
     }
-    return { h: y + PAD / 2, seats, blocks, looks };
+    return finish(y + PAD / 2);
   }
 
   // Statements (PLAN 7d): a body that is half or more text (a record's
@@ -480,7 +503,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       row.forEach((index, column) => seats.push({ index, x: PAD + colW * (column + 0.5), y: y + PART_R }));
       y += rowH(row) + PAD / 2;
     }
-    return { h: lowest(), seats, blocks, looks };
+    return finish(lowest());
   }
 
   if (separator === ".") {
@@ -500,7 +523,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
         x += cells[index];
       }
     });
-    return { h: lowest(), seats, blocks, looks };
+    return finish(lowest());
   }
   if (separator.includes("~>")) {
     // A path (a ~> b) rises from the lower left, one step a part.
@@ -509,7 +532,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       x: PAD + widest / 2 + (inner - widest) * (n > 1 ? index / (n - 1) : 0.5),
       y: top + (n - 1 - index) * activeLayout.pathStep,
     }));
-    return { h: lowest(), seats, blocks, looks };
+    return finish(lowest());
   }
   if (isOrdinal(separator)) {
     // In order (a; b): one row cut into equal slots, while each slot holds
@@ -523,7 +546,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     all.forEach(index => seats.push(oneRow
       ? { index, x: (width * (index + 0.5)) / n, y: top }
       : { index, x: PAD + (inner * ((index % perRow) + 0.5)) / perRow, y: top + Math.floor(index / perRow) * cell }));
-    return { h: lowest(), seats, blocks, looks };
+    return finish(lowest());
   }
   // In common (a, b): an n-gon with a flat top, read clockwise from its upper
   // left, so two parts are a row and the first written is first read. Its
@@ -531,7 +554,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
   // the ring upright.
   if (n === 1) {
     seats.push({ index: 0, x: width / 2, y: top });
-    return { h: lowest(), seats, blocks, looks };
+    return finish(lowest());
   }
   const side = Math.max(widest, cell);
   const radius = Math.max(activeLayout.ringMinR, n === 2 ? side / 2 : side / (2 * Math.sin(Math.PI / n)));
@@ -541,7 +564,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
   const ring = all.map(index => start + (2 * Math.PI * index) / n).map(angle => ({ x: rx * Math.cos(angle), y: ry * Math.sin(angle) }));
   const lift = top - Math.min(...ring.map(seat => seat.y));
   ring.forEach((seat, index) => seats.push({ index, x: width / 2 + seat.x, y: seat.y + lift }));
-  return { h: lowest(), seats, blocks, looks };
+  return finish(lowest());
 }
 
 // A body folded to its braces as written (brace-folds.ts): one small dot
@@ -556,7 +579,8 @@ function foldPlan(literal: string, width: number): BodyPlan {
   const widest = Math.max(...lines.map(line => line.length));
   const look: Look = { r: TEXT_R, wrap, caption: literal, text: true, w: Math.max(2 * TEXT_R, widest * PART_TITLE * CHAR) + 12, below };
   const y = TITLE_ROOM + PART_R;
-  return { h: y + below + PAD + 8, seats: [{ index: 0, x: width / 2, y }], blocks: [], looks: [look] };
+  const w = Math.min(width, Math.max(152, Math.ceil(look.w + 2 * PAD + 44)));
+  return { h: y + below + PAD + 8, w, seats: [{ index: 0, x: w / 2, y }], blocks: [], looks: [look] };
 }
 
 // A pair of braces read as particles (reading.ts, particles.ts): the opener
@@ -592,7 +616,8 @@ function bracePair(
     kind: kind("particle"),
     r,
     charge: -30,
-    colorindex: RELATION_COLORINDEX.pairs,
+    // Canonical Spw brace asymmetry: opening = objective/accumulate (teal 3), closing = subjective/discharge (amber 4).
+    colorindex: side === 0 ? 3 : 4,
     x: at[side].x,
     y: at[side].y,
     anchor: { ...at[side], strength: PARTICLE_SEAT },
@@ -882,25 +907,31 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
       itemSpans.push({ start: offset, end: offset + item.length });
     }
   }
+  const baseRegion = place(box, "definition", `${path}:items`, "", { x: activeLayout.definitionX, w: activeLayout.definitionW, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) });
+  const keptList = keptRegion(`${path}:items`);
+  const listW = keptList?.width ?? Math.min(baseRegion.width, Math.max(152, plan.body.w));
   const region: FactshiftRegion = {
-    ...place(box, "definition", `${path}:items`, "", { x: activeLayout.definitionX, w: activeLayout.definitionW, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) }),
+    ...baseRegion,
+    x: keptList?.x ?? box.x + (box.w - listW) / 2,
+    width: listW,
     title,
   };
   const palette = paletteMode();
   regions.push(region);
   const squeeze = bodySqueeze(region.height, plan.body.h);
   const lower = Math.max(0, (region.height - plan.body.h) / 2);
+  const shiftX = Math.max(0, (region.width - plan.body.w) / 2);
   const ids: string[] = [];
   for (const seat of plan.body.seats) {
     const item = form.items[seat.index];
     const look = plan.body.looks[seat.index];
     const id = `${path}:item${seat.index}`;
-    const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
+    const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) };
     nodes.push({ id, identity: id, name: item, caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -60, colorindex: partColorIndex(item, look.form, palette), x: at.x, y: at.y, span: itemSpans[seat.index], anchor: { ...at, strength: SEAT_HOLD } });
     ids[seat.index] = id;
   }
   for (const block of plan.body.blocks) {
-    const inner = lineAnatomy(form.items[block.index], { x: region.x + block.x, y: region.y + lower + squeeze.y(block.y), w: block.w, h: block.h * squeeze.factor }, `${path}:item${block.index}`, depth + 1, itemSpans[block.index]?.start ?? offset);
+    const inner = lineAnatomy(form.items[block.index], { x: region.x + shiftX + block.x, y: region.y + lower + squeeze.y(block.y), w: block.w, h: block.h * squeeze.factor }, `${path}:item${block.index}`, depth + 1, itemSpans[block.index]?.start ?? offset);
     nodes.push(...inner.nodes);
     links.push(...inner.links);
     regions.push(...inner.regions);
@@ -1137,32 +1168,39 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   }
 
   if (plan.body) {
-    // The { } region is what is tied to its word: one line from the word to
-    // the region (edges.ts), and the parts sit in the region, held by their
-    // slots, not tied to the word one by one.
-    // A body can fold to its braces as written, and opens again; a question's stays open (brace-folds.ts).
+    // The { } region is tied to its word and hugs its contents tightly, wearing
+    // its real Spw brace identity (`{ word }` / `{ word · N }`) with opening `{`
+    // and closing `}` shoulders (region-rects.ts).
     const fold: NonNullable<FactshiftRegion["fold"]> = { word: slots.word, folded: plan.folded };
     // Its braces read as particles when the menu reads every line so, or when a hand stepped this body there.
     const paired = path.startsWith("anatomy") && isParticled(path, slots.word);
     const regionTint = bodyRegionColors(slots.word, palette, trimmed);
+    const rawRegion = place(box, "definition", `${path}:definition`, "", geometry("definition"));
+    const keptBody = keptRegion(`${path}:definition`);
+    const fittedW = keptBody?.width ?? Math.min(rawRegion.width, Math.max(152, plan.body.w));
+    const ownerName = slots.word ? (slots.word.length > 18 ? `${slots.word.slice(0, 17)}…` : slots.word) : "";
+    const bodyTitle = plan.folded
+      ? (ownerName ? `{ ${ownerName} · folded }` : "{ folded }")
+      : ownerName
+        ? (parts.length > 1 ? `{ ${ownerName} · ${parts.length} }` : `{ ${ownerName} }`)
+        : `{ ${parts.length} }`;
     const region: FactshiftRegion = {
-      ...place(box, "definition", `${path}:definition`, "", geometry("definition")),
+      ...rawRegion,
+      x: keptBody?.x ?? box.x + (box.w - fittedW) / 2,
+      width: fittedW,
+      title: bodyTitle,
       ...(regionTint ?? {}),
+      ...(paired ? { outline: true } : {}),
       heldBy: wordId,
       fold,
     };
-    if (plan.folded) region.title = "as written";
     regions.push(region);
     // What this body's own law moves: its parts, and the words of the expressions it holds (local-forces.ts).
     const members: string[] = [];
-    // Each join has its own figure (bodyPlan): parts in common on a ring,
-    // in order in a row, of one name in a tight chain, on a path rising, and
-    // a body holding an expression in written order, as text reads. The plan
-    // was measured for this region's width; a region a hand made taller
-    // centers it, and one shorter than it (a fit) draws it shorter.
     const body = plan.body;
     const squeeze = bodySqueeze(region.height, body.h);
     const lower = Math.max(0, (region.height - body.h) / 2);
+    const shiftX = Math.max(0, (region.width - body.w) / 2);
     const separator = separatorOf(slots.body);
     const ordinal = isOrdinal(separator);
     const childIds: string[] = [];
@@ -1175,7 +1213,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       const seat = body.seats[0];
       const look = body.looks[0];
       const id = `${path}:literal`;
-      const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
+      const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) };
       const lines = titleLines(look.caption ?? "", look.wrap);
       const r = paired ? Math.max(TEXT_R, (Math.max(...lines.map(line => line.length)) * PART_TITLE * CHAR) / 2 + 6) : look.r;
       const text = paired ? { text: { fontSize: PART_TITLE, fy: onCenter(r, PART_TITLE) - ((lines.length - 1) * PART_TITLE * LINE_H) / 2 } } : {};
@@ -1183,14 +1221,17 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       members.push(id);
       literalHalf = paired ? r : look.w / 2;
     }
+    const connectDirectParts = !plan.folded && body.seats.length > 0 && body.seats.length <= 6;
     for (const seat of plan.folded ? [] : body.seats) {
       const part = parts[seat.index];
       const look = body.looks[seat.index];
       const id = `${path}:part${seat.index}`;
-      const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
+      const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) };
       // A part that is text (a field, a sentence, an entry) is a lighter dot under its words.
       const said = look.form ? { form: look.form, caption: look.caption } : {};
       nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: partColorIndex(part, look.form, palette), x: at.x, y: at.y, span: spanAt(rawReading.parts[seat.index]), anchor: { ...at, strength: SEAT_HOLD } });
+      // Connect owner word directly to interior parts (zero pull so seats hold) so containment topology reads clearly.
+      if (connectDirectParts) hold(id, "holds", 0, RELATION_COLORINDEX.holds);
       members.push(id);
       childIds[seat.index] = id;
     }
@@ -1198,7 +1239,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     for (const block of body.blocks) {
       const partSpan = spanAt(rawReading.parts[block.index]);
       const inner = lineAnatomy(parts[block.index], {
-        x: region.x + block.x,
+        x: region.x + shiftX + block.x,
         y: region.y + lower + squeeze.y(block.y),
         w: block.w,
         h: block.h * squeeze.factor,
@@ -1239,9 +1280,9 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       const spans = [
         ...seats.map(seat => {
           const half = plan.folded ? literalHalf : body.looks[seat.index].w / 2;
-          return { left: seat.x - half, right: seat.x + half };
+          return { left: shiftX + seat.x - half, right: shiftX + seat.x + half };
         }),
-        ...(plan.folded ? [] : body.blocks).map(block => ({ left: block.x, right: block.x + block.w })),
+        ...(plan.folded ? [] : body.blocks).map(block => ({ left: shiftX + block.x, right: shiftX + block.x + block.w })),
       ];
       const left = Math.max(region.x + PAD + r, region.x + Math.min(...spans.map(span => span.left)) - reach);
       const right = Math.min(region.x + region.width - PAD - r, region.x + Math.max(...spans.map(span => span.right)) + reach);

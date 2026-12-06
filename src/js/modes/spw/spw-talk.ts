@@ -187,12 +187,21 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
     label: `${from} (${expressions.length})`,
     spw: `~load[${from}] · ${expressions.length}`,
   });
-  // A file's rows are not equal: the canvas arrives on what the file is
-  // about, and says why (file-subject.ts).
+  // A multi-statement .spw file opens in whole-file view so its frames,
+  // expressions, and cross-references are all immediately visible; tapping any
+  // expression drills straight into its full single-line anatomy. Single-line
+  // inputs and Quest snippets hold their expression directly.
   const arrival = arrivalOf(expressions);
-  hold(arrival.line, !opts.snippet);
+  const substantive = expressions.filter(expression => !isPlacing(expression));
   setTrailFile(frameOf(expressions), expressions, opts.snippet);
-  sayNearHandle(`held · ${arrival.why}`);
+  if (!opts.snippet && substantive.length >= 2) {
+    const summary = showFileMap(expressions, "whole", line => hold(line, true));
+    render();
+    sayNearHandle(`file · ${summary}`);
+  } else {
+    hold(arrival.line, !opts.snippet);
+    sayNearHandle(`held · ${arrival.why}`);
+  }
   const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
   if (thread) thread.open = true;
   say(`${expressions.length} from ${from}`);

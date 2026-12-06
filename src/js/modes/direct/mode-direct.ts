@@ -3,6 +3,7 @@ import { frameParentName, saveIntoFrame } from "../spw/frame-page";
 import {removeAllNodes}        from "../../simulation/nodes/data/set";
 import {forEachNode, pushNode} from "../../simulation/nodes/data/operate";
 import {processNode}           from "../../simulation/nodes/data/process";
+import {seatLooseNodes}        from "../../simulation/nodes/data/generate";
 import {getAllNodes}           from "../../simulation/nodes/data/selectors/multiple";
 import {filterNodeCollection}  from "../../simulation/nodes/management/mutation";
 import {removeObsoleteEdges}   from "../../simulation/edges/data/set";
@@ -189,6 +190,8 @@ export function initializeDirectMode(): void {
     }
     const base = getAllNodes().length;
     const added = nodes.map((node, index) => processNode(node, base + index));
+    const unplaced = added.filter(node => node.x == null || node.y == null);
+    if (unplaced.length) seatLooseNodes(unplaced);
     pushNode(...added);
     reinitSpwashi();
     setSelection(added);

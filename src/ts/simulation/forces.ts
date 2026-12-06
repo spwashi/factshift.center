@@ -194,13 +194,15 @@ function boundingBoxForce(
       node.vy = (node.vy ?? 0) - (y - (height - margin - r)) * strength / mass
     }
 
-    // hard clamp for extreme overshoot (elastic bounce)
-    if (x < -r || x > width + r) {
-      node.x = Math.max(r, Math.min(width - r, x))
+    // hard clamp inside stage bounds so loose nodes and labels never spill over the outer frame
+    const edgePad = r + 6
+    const bottomPad = r + 18
+    if (x < edgePad || x > width - edgePad) {
+      node.x = Math.max(edgePad, Math.min(width - edgePad, x))
       node.vx = (node.vx ?? 0) * -DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
     }
-    if (y < -r || y > height + r) {
-      node.y = Math.max(r, Math.min(height - r, y))
+    if (y < edgePad || y > height - bottomPad) {
+      node.y = Math.max(edgePad, Math.min(height - bottomPad, y))
       node.vy = (node.vy ?? 0) * -DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
     }
   }
@@ -549,14 +551,21 @@ export function initializeForces(): void {
   simulation.restart()
   stageChanged()
   if (!firstLayout) {
-    warmUntilHome(nodes.filter(node => node.anchor && node.fx == null), {
-      alpha: FORCE_INTERACTION_DEFAULTS.reinitAlpha,
-      alphaTarget: FORCE_INTERACTION_DEFAULTS.reinitAlphaTarget,
-      within: FORCE_INTERACTION_DEFAULTS.reinitHomeWithin,
-      ms: FORCE_INTERACTION_DEFAULTS.reinitMs,
-      orStill: true,
-      then: restLine,
-    })
+    const anchored = nodes.filter(node => node.anchor && node.fx == null)
+    if (anchored.length > 0) {
+      warmUntilHome(anchored, {
+        alpha: FORCE_INTERACTION_DEFAULTS.reinitAlpha,
+        alphaTarget: FORCE_INTERACTION_DEFAULTS.reinitAlphaTarget,
+        within: FORCE_INTERACTION_DEFAULTS.reinitHomeWithin,
+        ms: FORCE_INTERACTION_DEFAULTS.reinitMs,
+        orStill: true,
+        then: restLine,
+      })
+    } else if (nodes.length > 0) {
+      // Loose nodes have no anchor, so warm them briefly to separate overlaps and apply effect changes immediately.
+      simulation.on('tick.homing', null)
+      simulation.alpha(Math.max(simulation.alpha(), FORCE_INTERACTION_DEFAULTS.reinitAlpha)).alphaTarget(resolved.alphaTarget).restart()
+    }
   }
 }
 
