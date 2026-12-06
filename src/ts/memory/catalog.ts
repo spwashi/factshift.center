@@ -56,6 +56,7 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   { key: 'factshift.pins', group: 'made', what: 'words pinned to the stage', unit: ['word', 'words'] },
   { key: 'factshift.saved-at', group: 'made', what: 'when nodes were last kept', time: true },
   { key: 'factshift.title', group: 'habit', what: 'where the title sits' },
+  { key: 'factshift.settings', group: 'habit', what: 'canvas settings document (.spw)' },
   { key: 'factshift.reading.', prefix: true, group: 'habit', what: 'how the canvas reads a line' },
   { key: 'factshift.tie', group: 'habit', what: 'how a drop becomes a tie' },
   { key: 'factshift.drag', group: 'habit', what: 'what a drag does' },

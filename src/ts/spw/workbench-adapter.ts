@@ -1,9 +1,22 @@
-import { parse, type ParseResult } from 'spw-workbench/parser'
+import { parse, type CompiledPart, type ParseResult } from 'spw-workbench/parser'
 import {
   collectPrecipitates,
   projectionToSpw,
 } from 'spw-workbench/runtime'
 import { createContourMemory, type ExpansionSlot } from '../memory/contour-memory'
+import {
+  getSessionMemoryBudget,
+  peekSessionRegister,
+  readSessionPart,
+  rememberSessionParts,
+  restoreSessionRegisters,
+  sessionPartKeys,
+  sessionRegisterPressure,
+  setSessionMemoryBudget,
+  settleSessionRegisters,
+  snapshotSessionRegisters,
+  staleSessionParts,
+} from './session-context'
 import { getSpwashiState } from '../spwashi/state'
 
 import type {
@@ -12,7 +25,7 @@ import type {
   FactshiftWorkbenchRun,
   WorkbenchDiagnostics,
 } from '../types/global'
-import type { RunSpwOptions } from 'spw-workbench/runtime'
+import type { RegisterSnapshot, RememberPartsOptions, RunSpwOptions } from 'spw-workbench/runtime'
 
 function diagnosticsFromParse(
   result: ParseResult,
@@ -87,18 +100,59 @@ export function installWorkbench(
       return {
         ...diagnostics,
         registerCount: Object.keys(run.result.runtime.registers.entries).length,
+        partCount: sessionPartKeys().length,
         traceCount: run.result.runtime.traces.length,
       }
     },
     contours,
     inferContour(source, key, path) {
-      return contours.infer(source, key, path)
+      const result = contours.infer(source, key, path)
+      if (result?.compiled.length) rememberSessionParts(result.compiled)
+      return result
     },
     expandContour(source, key, slot: ExpansionSlot = 'opened', origin) {
-      return contours.expand(source, key, slot, origin)
+      const result = contours.expand(source, key, slot, origin)
+      if (result?.compiled.length) rememberSessionParts(result.compiled)
+      return result
     },
     reduceContour(source, keyOrId, origin) {
-      return contours.reduce(source, keyOrId, origin)
+      const result = contours.reduce(source, keyOrId, origin)
+      if (result?.compiled.length) rememberSessionParts(result.compiled)
+      return result
+    },
+    rememberParts(parts: readonly CompiledPart[], options?: RememberPartsOptions) {
+      return rememberSessionParts(parts, options)
+    },
+    staleParts(source: string, options?: { prefix?: string; path?: string }) {
+      const table = contours.partTableOf(source, options?.path)
+      return staleSessionParts(table, options?.prefix ? { prefix: options.prefix } : undefined)
+    },
+    readPart(partKey: string, prefix?: string) {
+      return readSessionPart(partKey, prefix)
+    },
+    peekRegister(key?: string) {
+      return peekSessionRegister(key)
+    },
+    listParts(prefix?: string) {
+      return sessionPartKeys(prefix)
+    },
+    memoryPressure() {
+      return sessionRegisterPressure()
+    },
+    getMemoryBudget() {
+      return getSessionMemoryBudget()
+    },
+    setMemoryBudget(next) {
+      return setSessionMemoryBudget(next)
+    },
+    settleMemory() {
+      return settleSessionRegisters()
+    },
+    snapshotRegisters() {
+      return snapshotSessionRegisters()
+    },
+    restoreRegisters(snapshot: RegisterSnapshot) {
+      restoreSessionRegisters(snapshot)
     },
   }
 

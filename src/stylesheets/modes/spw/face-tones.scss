@@ -5,6 +5,19 @@
 #spw-container .spw-paint {
   .t-word { font-weight: 700; }
   .t-mark, .t-join { color: var(--spw-tone-mark); font-weight: 700; }
+  /* Operator-specific mark hues echoing the canvas's node palette. */
+  .t-op-potential { color: var(--spw-op-potential, var(--node-color-12)); }
+  .t-op-wonder { color: var(--spw-op-wonder, var(--node-color-9)); }
+  .t-op-action { color: var(--spw-op-action, var(--node-color-3)); }
+  .t-op-value { color: var(--spw-op-value, var(--node-color-4)); }
+  .t-op-ground { color: var(--spw-op-ground, var(--node-color-0)); }
+  .t-op-integration { color: var(--spw-op-integration, var(--node-color-6)); }
+  .t-op-vibration { color: var(--spw-op-vibration, var(--node-color-8)); }
+  .t-op-perspective { color: var(--spw-op-perspective, var(--node-color-7)); }
+  .t-op-subject { color: var(--spw-op-subject, var(--node-color-11)); }
+  .t-op-binding { color: var(--spw-op-binding, var(--node-color-2)); }
+  .t-op-normalize { color: var(--spw-op-normalize, var(--node-color-10)); }
+  .t-op-substrate { color: var(--spw-op-substrate, var(--node-color-5)); }
   .t-part { color: var(--spw-tone-part); }
   .t-seam { color: var(--spw-tone-seam); }
   .t-mode { color: var(--spw-tone-mode); }

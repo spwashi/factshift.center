@@ -480,10 +480,12 @@ function summarizeRuntimeRun(
     return [...header, "", "issues", ...issues, "", run.projectionSpw].join("\n");
   }
 
-  const registerCount = Object.keys(run.result.runtime.registers.entries).length;
+  const entries = Object.values(run.result.runtime.registers.entries);
+  const registerCount = entries.length;
+  const partCount = entries.filter(entry => entry.meta.lenses.includes('part')).length;
   return [
     ...header,
-    `registers: ${registerCount}`,
+    `registers: ${registerCount}${partCount ? ` (${partCount} part)` : ''}`,
     `focus: ${run.result.runtime.registers.focusKey}`,
     `traces: ${run.result.runtime.traces.length}`,
     "",
@@ -557,7 +559,10 @@ function formatRegisterDetail(
     `measure depth: ${entry.meta.measureDepth ?? 0}`,
     `memory: cost ${estimateCellCost(entry).toFixed(1)} · ${isProtectedKey(key, run.result.runtime.registers.focusKey) ? 'protected' : `eviction score ${evictionScore(entry, Date.now()).toFixed(2)}`}`,
     `valence: ${valenceLine || 'none'}`,
-    entry.meta.phases?.current ? `phase: ${entry.meta.phases.current}` : 'phase: none',
+    entry.meta.phases?.current
+      ? `phase: ${entry.meta.phases.current} (${entry.meta.phases.facets.length} ${entry.meta.phases.facets.length === 1 ? 'facet' : 'facets'}${entry.meta.phases.evictable ? ', evictable' : ''})`
+      : 'phase: none',
+    typeof entry.meta.semanticFrames?.hash === 'string' ? `part hash: ${entry.meta.semanticFrames.hash}` : '',
     entry.meta.lenses.length > 0 ? `lenses: ${entry.meta.lenses.join(', ')}` : 'lenses: none',
     `provenance: ${entry.meta.provenance.join(' -> ')}`,
     entry.meta.semanticFrames ? `semantic frames: ${formatJson(entry.meta.semanticFrames)}` : 'semantic frames: none',

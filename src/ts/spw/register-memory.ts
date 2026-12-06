@@ -1,13 +1,25 @@
-// Which registers the canvas draws when a run holds more than it has room for:
-// the ones the runtime's memory policy would keep. The policy is passed in
-// (workbench-runtime.ts gives the runtime's own isProtectedKey and
-// evictionScore), so this stays pure.
+// Which registers the canvas draws when a run holds more than it has room for,
+// and plain-English pressure/eviction summaries for Debug and Spw status bars.
+// Kept pure so Node tests run without bundling the runtime.
 
 export interface RegisterMemoryPolicy<K, E> {
   /** Kept whatever the budget: the focus, the default ", history 0–9, marks. */
   isProtected(key: K): boolean
   /** Higher is the better candidate to drop. */
   evictionScore(entry: E): number
+}
+
+export interface MemoryPressureLike {
+  cells: number
+  estimatedCost: number
+  budget: { maxCost: number; maxCells?: number } | null
+  overBudget: boolean
+  evictableFacetCells?: number
+}
+
+export interface EvictionPlanLike {
+  facetEvictions: ReadonlyArray<{ removedPhases: readonly string[] }>
+  cellEvictions: readonly unknown[]
 }
 
 /**
@@ -27,4 +39,30 @@ export function keptRegisters<K, E>(
     .map(cell => cell.order)
     .sort((a, b) => a - b)
     .map(order => entries[order])
+}
+
+/** Compact human summary of a runtime MemoryPressureReport for Debug's "kept" face. */
+export function formatMemoryPressure(report: MemoryPressureLike): string {
+  const maxCells = report.budget?.maxCells
+  const cells = maxCells ? `${report.cells} of ${maxCells}` : `${report.cells}`
+  const parts = [cells]
+  if (report.budget?.maxCost) {
+    parts.push(`cost ${Math.round(report.estimatedCost)}/${report.budget.maxCost}`)
+  }
+  if (report.evictableFacetCells && report.evictableFacetCells > 0) {
+    parts.push(`${report.evictableFacetCells} evictable`)
+  }
+  if (report.overBudget) parts.push('over budget')
+  return parts.join(' · ')
+}
+
+/** Describe what an eviction plan actually dropped, or empty when within budget. */
+export function formatEvictionSummary(plan: EvictionPlanLike | null | undefined): string {
+  if (!plan) return ''
+  const facets = plan.facetEvictions.reduce((sum, item) => sum + item.removedPhases.length, 0)
+  const cells = plan.cellEvictions.length
+  const parts: string[] = []
+  if (facets > 0) parts.push(`${facets} ${facets === 1 ? 'facet' : 'facets'}`)
+  if (cells > 0) parts.push(`${cells} ${cells === 1 ? 'cell' : 'cells'}`)
+  return parts.length ? `trimmed ${parts.join(', ')}` : ''
 }

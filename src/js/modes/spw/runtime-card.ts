@@ -18,12 +18,29 @@
 // and closes on a tap anywhere else. Its enter goes into the node: a page
 // with the node as its frame (frame-page.ts).
 import { ensureSpwashiInterface } from '../../spwashi/interface';
-import { getSelectedNodes } from '../../simulation/selection';
+import { getSelectedNodes, setSelection } from '../../simulation/selection';
+import { getNodeCollection, NODE_MANAGER, replaceNodeCollection } from '../../simulation/nodes/nodes';
+import { replaceLinkCollection } from '../../simulation/edges/management';
+import { reinitSpwashi } from '../../spwashi/simulation-state';
+import { zoomToBox } from '../../simulation/pinch';
 import { renameNode } from '../../simulation/editable-node';
+import { sayNearHandle, nodeLandmark } from '../../ui/handle-said';
+import { recordEffect } from '../../ui/effect-ledger';
 import { getHeldLine } from './held-line';
 import { ANATOMY_KIND } from './line-anatomy';
 import { canEnter, enterNode } from './frame-page';
-import type { FactshiftSimulationNode, FactshiftWorkbenchRun } from '../../../ts/types/global';
+import { getCurrentSpwPath, getSpwNode } from './spw-tree';
+import { identityOf } from './identity-pins';
+import { extractReferences, resolveReferenceNode, type ExtractedReference } from '../../../ts/simulation/references';
+import { partColorIndex } from '../../../ts/simulation/expression-palette';
+import { RELATION_COLORINDEX, type Relation } from '../../simulation/edges/relations';
+import { paletteMode } from './reading';
+import type { ExpansionSlot } from '../../../ts/memory/contour-memory';
+import type {
+  FactshiftSimulationLink,
+  FactshiftSimulationNode,
+  FactshiftWorkbenchRun,
+} from '../../../ts/types/global';
 
 const OPEN_AFTER_MS = 340;
 
@@ -37,10 +54,22 @@ let cached: { line: string; run: FactshiftWorkbenchRun } | null = null;
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const quote = (text: string, max = 40) => JSON.stringify(text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
+function activeSourceFor(line: string): string {
+  const path = getCurrentSpwPath();
+  const doc = path ? getSpwNode(path)?.source : '';
+  if (doc && doc.trim()) return doc;
+  const latest = ensureSpwashiInterface().workbench?.getLatestRun()?.source;
+  if (latest && latest.trim() && latest.includes(line)) return latest;
+  return line;
+}
+
 function runOf(line: string): FactshiftWorkbenchRun | null {
-  if (cached?.line === line) return cached.run;
   const workbench = ensureSpwashiInterface().workbench;
   if (!workbench) return null;
+  // Reuse the visit's real run when it matches this line so cross-run registers show.
+  const latest = workbench.getLatestRun();
+  if (latest && latest.source.trim() === line.trim()) return latest;
+  if (cached?.line === line) return cached.run;
   cached = { line, run: workbench.runSession(line) };
   return cached.run;
 }
@@ -174,11 +203,44 @@ function registerFor(text: string, run: FactshiftWorkbenchRun): string | null {
   return null;
 }
 
-function rowsFor(node: FactshiftSimulationNode, line: string): Array<[string, string]> {
+function matchingPartKey(node: FactshiftSimulationNode, source: string): string | null {
+  const workbench = ensureSpwashiInterface().workbench;
+  const table = workbench?.contours?.partTableOf(source);
+  if (!table?.parts.length) return null;
+  const bare = identityOf(node.name).toLowerCase();
+  const ident = String(node.identity ?? '').toLowerCase();
+  const exact = table.parts.find(part =>
+    part.key.toLowerCase() === ident
+    || part.key.toLowerCase() === bare
+    || part.name.toLowerCase() === bare
+    || part.key.toLowerCase().endsWith(`.${bare}`),
+  );
+  return exact?.key ?? null;
+}
+
+function rowsFor(node: FactshiftSimulationNode, line: string): {
+  rows: Array<[string, string]>;
+  refs: Array<{ ref: ExtractedReference; target: FactshiftSimulationNode | null }>;
+  partKey: string | null;
+  source: string;
+} {
+  const source = activeSourceFor(line);
+  const allNodes = getNodeCollection();
+  const refs = extractReferences(String(node.name ?? '')).map(ref => ({
+    ref,
+    target: resolveReferenceNode(ref, allNodes, String(node.id ?? '')),
+  }));
+  const workbench = ensureSpwashiInterface().workbench;
+  const partKey = matchingPartKey(node, source);
   const run = runOf(line);
-  if (!run) return [['runtime', 'not loaded']];
+  if (!run) return { rows: [['runtime', 'not loaded']], refs, partKey, source };
   if (!run.result.success) {
-    return run.result.issues.slice(0, 3).map(issue => [issue.stage, issue.message] as [string, string]);
+    return {
+      rows: run.result.issues.slice(0, 3).map(issue => [issue.stage, issue.message] as [string, string]),
+      refs,
+      partKey,
+      source,
+    };
   }
   const rows: Array<[string, string]> = [];
   const desugar = run.precipitates.find(each => each.stage === 'desugar');
@@ -195,9 +257,119 @@ function rowsFor(node: FactshiftSimulationNode, line: string): Array<[string, st
     const values = Array.isArray(runtime.value) ? runtime.value : [runtime.value];
     rows.push(['interpret', describeValue(construct.top >= 0 ? values[construct.top] : runtime.value)]);
   }
-  const register = registerFor(String(node.name ?? '').replace(/^[<(]|[>)]$/g, ''), run);
+  const bare = String(node.name ?? '').replace(/^[<(]|[>)]$/g, '');
+  const register = registerFor(bare, run);
   if (register) rows.push(['register', register]);
-  return rows;
+
+  // Non-mutating visit-memory readout (`bank.peek` via `readPart` / `peekRegister`).
+  if (partKey && workbench?.readPart) {
+    const remembered = workbench.readPart(partKey);
+    if (remembered) {
+      const stale = Boolean(workbench.staleParts?.(source).some(entry => entry.partKey === partKey));
+      const summary = [
+        remembered.phase ? `phase ${remembered.phase}` : '',
+        remembered.readings.length ? remembered.readings.join(', ') : '',
+        remembered.hash ? `#${remembered.hash.slice(0, 8)}` : '',
+        stale ? 'stale' : '',
+      ].filter(Boolean).join(' · ');
+      rows.push(['memory', summary]);
+    }
+  }
+  const peekKey = identityOf(node.name);
+  if (peekKey && workbench?.peekRegister) {
+    const peeked = workbench.peekRegister(peekKey);
+    if (peeked !== undefined) {
+      rows.push(['visit', `${peekKey} = ${describeValue(peeked)}`]);
+    }
+  }
+  if (refs.length) {
+    const described = refs.slice(0, 3).map(({ ref, target }) => {
+      if (target) return `${ref.raw} → ${target.name ?? target.id}`;
+      if (ref.kind === 'path' && getSpwNode(ref.target)) return `${ref.raw} (in tree)`;
+      return ref.raw;
+    }).join(', ');
+    rows.push(['refers', described]);
+  }
+  return { rows, refs, partKey, source };
+}
+
+const endId = (end: unknown): string =>
+  String(typeof end === 'object' && end !== null ? (end as FactshiftSimulationNode).id ?? '' : end ?? '');
+
+function applyContourExpand(node: FactshiftSimulationNode, source: string, key: string, slot: ExpansionSlot): void {
+  const workbench = ensureSpwashiInterface().workbench;
+  if (!workbench?.expandContour) return;
+  const origin = { x: node.x ?? window.innerWidth / 2, y: node.y ?? window.innerHeight / 2 };
+  const result = workbench.expandContour(source, key, slot, origin);
+  if (!result || !result.spawnedNodes.length) {
+    sayNearHandle(`${key}: nothing to unfold in ${slot}`);
+    return;
+  }
+  const spwashi = ensureSpwashiInterface();
+  const palette = paletteMode();
+  const existing = getNodeCollection();
+  const byId = new Set(existing.map(each => String(each.id ?? '')));
+  const anchorId = String(node.id ?? result.parentNode.id);
+  const newNodes: FactshiftSimulationNode[] = [];
+  result.spawnedNodes.forEach((spawn, index) => {
+    const id = String(spawn.id ?? '');
+    if (!id || byId.has(id)) return;
+    byId.add(id);
+    const linkKind = String(result.spawnedLinks[index]?.kind ?? 'contains') as Relation;
+    const color = linkKind === 'contains'
+      ? partColorIndex(String(spawn.name ?? ''), undefined, palette)
+      : (RELATION_COLORINDEX[linkKind] ?? 6);
+    newNodes.push(NODE_MANAGER.processNode({
+      ...spawn,
+      r: 14,
+      charge: -70,
+      colorindex: color,
+      kind: `contour + ${linkKind}`,
+    }, existing.length + newNodes.length));
+  });
+  const newLinks: FactshiftSimulationLink[] = result.spawnedLinks.map(link => {
+    const rel = String(link.kind ?? 'contains') as Relation;
+    const src = endId(link.source) === String(result.parentNode.id) ? anchorId : endId(link.source);
+    const dst = endId(link.target) === String(result.parentNode.id) ? anchorId : endId(link.target);
+    return {
+      source: src,
+      target: dst,
+      kind: `contour + ${rel}`,
+      colorindex: RELATION_COLORINDEX[rel] ?? 6,
+    };
+  });
+  replaceNodeCollection([...existing, ...newNodes]);
+  replaceLinkCollection([...spwashi.links, ...newLinks]);
+  reinitSpwashi();
+  const note = `unfolded ${key}.${slot} (+${newNodes.length} node${newNodes.length === 1 ? '' : 's'})`;
+  recordEffect('contour', note);
+  sayNearHandle(note, { at: nodeLandmark(node.id), kind: 'part' });
+}
+
+function applyContourReduce(node: FactshiftSimulationNode, source: string, key: string): void {
+  const workbench = ensureSpwashiInterface().workbench;
+  if (!workbench?.reduceContour) return;
+  const origin = { x: node.x ?? window.innerWidth / 2, y: node.y ?? window.innerHeight / 2 };
+  const result = workbench.reduceContour(source, key, origin);
+  if (!result) return;
+  const spwashi = ensureSpwashiInterface();
+  const removed = new Set(result.removedNodeIds);
+  replaceNodeCollection(getNodeCollection().filter(each => !removed.has(String(each.id ?? ''))));
+  replaceLinkCollection(spwashi.links.filter(link => !removed.has(endId(link.source)) && !removed.has(endId(link.target))));
+  reinitSpwashi();
+  const note = `folded ${result.summary} (−${removed.size})`;
+  recordEffect('contour', note);
+  sayNearHandle(note, { at: nodeLandmark(node.id), kind: 'part' });
+}
+
+function focusReferenceTarget(target: FactshiftSimulationNode, ref: ExtractedReference): void {
+  setSelection([target]);
+  const x = target.x ?? 0;
+  const y = target.y ?? 0;
+  const r = Math.max(target.r ?? 24, 24);
+  zoomToBox({ x: x - r * 3, y: y - r * 3, width: r * 6, height: r * 6 }, 40);
+  reinitSpwashi();
+  sayNearHandle(`${ref.raw} → ${target.name ?? target.id}`, { at: nodeLandmark(target.id), kind: 'part' });
 }
 
 function onOutside(event: PointerEvent): void {
@@ -211,7 +383,8 @@ export function closeRuntimeCard(): void {
   card = null;
 }
 
-export const isHeldLineNode = (node: FactshiftSimulationNode): boolean => String(node.kind ?? '').startsWith(ANATOMY_KIND);
+export const isHeldLineNode = (node: FactshiftSimulationNode): boolean =>
+  String(node.kind ?? '').startsWith(ANATOMY_KIND);
 
 export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
   const line = getHeldLine();
@@ -232,14 +405,68 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   // A ( )'s part of speech is open and a < > is not labeled (line-anatomy.ts):
   // each shows as its braces.
   role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
+
+  const { rows, refs, partKey, source } = rowsFor(node, line);
+  const actions = document.createElement('div');
+  actions.className = 'card-actions';
+
   if (canEnter(node)) {
-    const enter = card.appendChild(document.createElement('button'));
+    const enter = actions.appendChild(document.createElement('button'));
     enter.type = 'button';
     enter.textContent = '>';
+    enter.title = `Enter ${node.name ?? node.id}`;
     enter.setAttribute('aria-label', String(node.name ?? node.id ?? ''));
     enter.addEventListener('click', () => enterNode(node));
   }
-  const rows = rowsFor(node, line);
+
+  const resolvedRef = refs.find(entry => entry.target);
+  if (resolvedRef?.target) {
+    const jump = actions.appendChild(document.createElement('button'));
+    jump.type = 'button';
+    jump.textContent = `→ ${resolvedRef.target.name ?? resolvedRef.ref.target}`;
+    jump.title = `Follow ${resolvedRef.ref.raw}`;
+    jump.addEventListener('click', () => {
+      closeRuntimeCard();
+      focusReferenceTarget(resolvedRef.target!, resolvedRef.ref);
+    });
+  }
+
+  const workbench = ensureSpwashiInterface().workbench;
+  if (partKey && workbench?.contours) {
+    const depth = workbench.contours.depthOf(partKey);
+    if (depth > 0) {
+      const foldBtn = actions.appendChild(document.createElement('button'));
+      foldBtn.type = 'button';
+      foldBtn.textContent = '− fold';
+      foldBtn.title = `Reduce expanded contour for ${partKey}`;
+      foldBtn.addEventListener('click', () => {
+        closeRuntimeCard();
+        applyContourReduce(node, source, partKey);
+      });
+    } else if (source.includes('\n')) {
+      const expandParts = actions.appendChild(document.createElement('button'));
+      expandParts.type = 'button';
+      expandParts.textContent = '+ contour';
+      expandParts.title = `Unfold ${partKey} parts onto the canvas`;
+      expandParts.addEventListener('click', () => {
+        closeRuntimeCard();
+        applyContourExpand(node, source, partKey, 'opened');
+      });
+      if (refs.length) {
+        const expandRefs = actions.appendChild(document.createElement('button'));
+        expandRefs.type = 'button';
+        expandRefs.textContent = '+ refs';
+        expandRefs.title = `Unfold ${partKey}.> references onto the canvas`;
+        expandRefs.addEventListener('click', () => {
+          closeRuntimeCard();
+          applyContourExpand(node, source, partKey, 'concept');
+        });
+      }
+    }
+  }
+
+  if (actions.childElementCount) card.appendChild(actions);
+
   if (rows.length) {
     const fold = card.appendChild(document.createElement('details'));
     const summary = fold.appendChild(document.createElement('summary'));
@@ -251,8 +478,9 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
     }
   }
   const { width, height } = card.getBoundingClientRect();
-  card.style.left = `${Math.min(Math.max(at.x - width / 2, 8), window.innerWidth - width - 8)}px`;
-  card.style.top = `${Math.min(Math.max(at.y - height - 14, 8), window.innerHeight - height - 8)}px`;
+  const bottomPad = window.innerWidth <= 520 ? 72 : 12;
+  card.style.left = `${Math.min(Math.max(at.x - width / 2, 8), Math.max(8, window.innerWidth - width - 8))}px`;
+  card.style.top = `${Math.min(Math.max(at.y - height - 14, 8), Math.max(8, window.innerHeight - height - bottomPad))}px`;
   setTimeout(() => document.addEventListener('pointerdown', onOutside, true), 0);
 }
 

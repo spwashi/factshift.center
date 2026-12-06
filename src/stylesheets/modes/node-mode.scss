@@ -219,6 +219,41 @@
       font-size: .7rem;
     }
   }
+  .node-feel-doc {
+    margin-top: .25rem;
+    padding-top: .35rem;
+    border-top: thin dashed color-mix(in oklab, var(--standard-outline) 65%, transparent);
+    summary {
+      cursor: pointer;
+      font-family: monospace;
+      font-size: .68rem;
+      opacity: .75;
+      &:hover { opacity: 1; }
+    }
+    .node-feel-spw {
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: .35rem;
+      padding: .35rem .45rem;
+      background: color-mix(in oklab, var(--form-background) 85%, black);
+      color: var(--mainmenu-text-color);
+      border: thin solid var(--standard-outline);
+      font-family: monospace;
+      font-size: .7rem;
+      line-height: 1.35;
+      resize: vertical;
+    }
+    .node-feel-doc-actions {
+      margin-top: .3rem;
+      gap: .3rem;
+      button {
+        min-width: 0;
+        height: 2rem;
+        padding: 0 .55rem;
+        font-size: .68rem;
+      }
+    }
+  }
   [data-role=node-said] {
     flex: 1;
     min-height: 1.2rem;

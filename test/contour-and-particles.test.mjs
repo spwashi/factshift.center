@@ -23,8 +23,25 @@ const CONTOUR_SURFACE = [
   '?inference[open]{ cue: @signals }',
 ].join('\n');
 
-test('reader vendor bundle carries workbench f7d4b35b', () => {
-  assert.equal(SPW_PARSER_BUILD.commit, 'f7d4b35bcae1');
+test('reader vendor bundle carries workbench 5eb26150 and latest lexer/hashOf semantics', () => {
+  assert.equal(SPW_PARSER_BUILD.commit, '5eb261507448');
+
+  const glued = parse('#>contour_field->inference', { eventPolicy: 'none' });
+  assert.equal(glued.success, true);
+  assert.deepEqual(
+    glued.tokens.filter(t => t.type !== 'WHITESPACE' && t.type !== 'EOF').map(t => [t.type, t.value]),
+    [['PARTICLE', '#>contour_field'], ['CONNECTOR', '->'], ['IDENTIFIER', 'inference']],
+  );
+
+  for (const word of ['true-story', 'false-positive']) {
+    const res = parse(`${word}[draft]{note}`, { eventPolicy: 'none' });
+    assert.equal(res.success, true, word);
+    assert.equal(res.tokens[0].type, 'IDENTIFIER', word);
+    assert.equal(res.tokens[0].value, word);
+  }
+
+  const bare = parse('~#', { eventPolicy: 'none' });
+  assert.equal(bare.tokens[0].type, 'ANNOTATION');
 });
 
 test('operational particles classify distinctly from labeled nodes', () => {
@@ -115,4 +132,14 @@ test('contour memory turns one node into many along slots and reduces back to a 
   assert.equal(second.parses, 0, 'reusing cached PartTable avoids re-parsing the same part');
   assert.deepEqual(cachedMemory.stale(CONTOUR_SURFACE), []);
   assert.equal(cachedMemory.stale(edited).length, 2);
+  assert.ok(first.compiled.length >= 1, 'expandContour returns compiled parts for runtime part-memory');
+  assert.ok(reduced.compiled.length >= 1, 'reduceContour returns compiled parts for runtime part-memory');
+
+  // Zero-parse hashOf via cached partTableOf checks staleness without paying a parse.
+  const freshMemory = createContourMemory();
+  const table = freshMemory.partTableOf(CONTOUR_SURFACE);
+  const hash = table.hashOf('concept');
+  assert.equal(typeof hash, 'string');
+  assert.equal(table.parses, 0, 'PartTable.hashOf incurs zero parses');
+  assert.equal(table.hashOf('missing'), null);
 });

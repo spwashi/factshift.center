@@ -58,3 +58,44 @@ $mark-types: ("~": potential, "?": wonder, "!": action, "*": value, ".": ground,
   }
 }
 
+// Device- and contrast-aware legibility: crisp node rings & strokes under high
+// contrast (`=contrast[high]` or OS preference) and slightly firmer edges on coarse touch displays.
+@media (pointer: coarse) {
+  svg g.node-group > g.node-shape circle {
+    stroke-width: 2px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  body:not([data-contrast="normal"]) {
+    svg g.node-group > g.node-shape circle {
+      stroke: var(--accent-color-main, #f5deb3);
+      stroke-width: 2.25px;
+    }
+    svg line.link {
+      stroke-opacity: 0.95;
+    }
+    svg g.region-group > rect {
+      stroke-width: 1.75px;
+    }
+  }
+}
+
+body[data-contrast="high"] {
+  svg g.node-group > g.node-shape circle {
+    stroke: var(--accent-color-main, #f5deb3);
+    stroke-width: 2.25px;
+  }
+  svg line.link {
+    stroke-opacity: 0.95;
+  }
+  svg g.region-group > rect {
+    stroke-width: 1.75px;
+  }
+}
+
+// Subtle role-palette mode indicator: when `=palette[role]` is chosen, keep prompt marks uniform.
+body[data-palette="role"] #spw-container .spw-paint :is(.t-mark, .t-join) {
+  color: var(--spw-tone-mark);
+}
+

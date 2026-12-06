@@ -28,7 +28,7 @@
 //   other      a link from elsewhere (Spw input)   its own strength
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'relays' | 'binds' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'pairs' | 'modes' | 'drawn' | 'other';
+export type Relation = 'holds' | 'defines' | 'accesses' | 'follows' | 'relays' | 'binds' | 'stages' | 'applies' | 'refers' | 'goes' | 'charges' | 'bond' | 'resonance' | 'names' | 'pairs' | 'modes' | 'contains' | 'annotated_by' | 'anchored_by' | 'beside' | 'bias' | 'drawn' | 'other';
 
 export interface Pull {
   distance: number;
@@ -55,6 +55,11 @@ export const RELATION_COLORINDEX: Readonly<Record<Relation, number>> = Object.fr
   names: 9,
   pairs: 12,
   modes: 9,
+  contains: 6,
+  annotated_by: 9,
+  anchored_by: 8,
+  beside: 7,
+  bias: 10,
   drawn: 4,
   other: 4,
 });
@@ -76,6 +81,11 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
   names: { distance: 0, strength: 0, width: 1, dash: '3 6' },
   pairs: { distance: 0, strength: 0, width: 1, dash: '1 5' },
   modes: { distance: 54, strength: 0.5, width: 2, dash: '' },
+  contains: { distance: 92, strength: 0.08, width: 1.5, dash: '' },
+  annotated_by: { distance: 78, strength: 0.1, width: 1.3, dash: '3 3' },
+  anchored_by: { distance: 110, strength: 0.06, width: 1.5, dash: '8 4' },
+  beside: { distance: 96, strength: 0.04, width: 1.2, dash: '2 5' },
+  bias: { distance: 104, strength: 0.07, width: 1.6, dash: '6 2 2 2' },
   drawn: { distance: 90, strength: 0.12, width: 2, dash: '' },
   other: { distance: 60, strength: 0.1, width: 1.5, dash: '' },
 });
@@ -83,7 +93,7 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
 export function relationOf(link: FactshiftSimulationLink): Relation {
   const kind = String(link.kind ?? '');
   if (kind === 'drawn') return 'drawn';
-  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'relays', 'binds', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names', 'pairs', 'modes'] as const) {
+  for (const relation of ['holds', 'defines', 'accesses', 'follows', 'relays', 'binds', 'stages', 'applies', 'refers', 'goes', 'charges', 'bond', 'resonance', 'names', 'pairs', 'modes', 'contains', 'annotated_by', 'anchored_by', 'beside', 'bias'] as const) {
     if (kind.split(' + ').includes(relation)) return relation;
   }
   return 'other';
@@ -136,7 +146,10 @@ export function describeLink(link: FactshiftSimulationLink): string {
     // The part of speech is open (a scope where the word points to its body,
     // or an argument given to it); either way it is the whole expression's.
     case 'applies': return `${s} applies to ${t} as a whole, not to its word alone`;
-    case 'refers': return `${s} refers to the whole reading of ${t}`;
+    case 'refers': {
+      const refText = String((link as { refText?: string }).refText ?? '').trim();
+      return refText ? `${s} writes ${refText} → ${t}` : `${s} refers to the whole reading of ${t}`;
+    }
     case 'goes': return `${s} goes toward ${t}: a loose tie`;
     case 'charges': return `${t} charges ${s}: held tight`;
     case 'bond': {
@@ -154,6 +167,11 @@ export function describeLink(link: FactshiftSimulationLink): string {
     case 'names': return `${s} is written out as its own line, ${t}`;
     case 'pairs': return `${s} and ${t} are one pair: the opener holds the charge of what sits between them and the closer gives it back, so they draw together around it`;
     case 'modes': return `${t} is the mode ${s} is read in: bonded close, one molecule`;
+    case 'contains': return `${s} contains ${t} (expanded contour)`;
+    case 'annotated_by': return `${s} carries note ${t} (mode contour)`;
+    case 'anchored_by': return `${s} anchors ${t} (scene contour)`;
+    case 'beside': return `${s} sits beside ${t} (scene contour)`;
+    case 'bias': return `${s} biases toward ${t}`;
     case 'drawn': {
       const layer = (end: FactshiftSimulationLink['source']): number | null => {
         const node = typeof end === 'object' && end !== null ? end as FactshiftSimulationNode : null;

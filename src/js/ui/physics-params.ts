@@ -16,6 +16,32 @@ import { getSpwashiForces } from "../spwashi/parameters";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { FORCE_DEFAULTS } from "../../ts/simulation/force-config";
 import { SCENE_WORDS } from "../../ts/simulation/scene-tune";
+import {
+  CONTRAST_CHOICES,
+  FLOW_STOPS,
+  GATHER_STOPS,
+  LAYOUT_CHOICES,
+  PALETTE_CHOICES,
+  SPACING_STOPS,
+  TIES_STOPS,
+} from "../../ts/memory/settings-doc";
+import {
+  contrastMode,
+  layoutMode,
+  paletteMode,
+  setContrastMode,
+  setLayoutMode,
+  setPaletteMode,
+} from "../modes/spw/reading";
+import { getHeldLine, redrawHeldLine } from "../modes/spw/held-line";
+import {
+  applyCanvasSettingsSource,
+  currentSettingsDoc,
+  currentSettingsLine,
+  onCanvasSettingsChanged,
+  readStoredSettingsSource,
+  resetCanvasSettings,
+} from "./canvas-settings";
 import { sayInNodePanel } from "./node-panel";
 
 interface Feel {
@@ -36,7 +62,7 @@ function feels(): Feel[] {
   return [
     {
       key: 'repel', name: 'spacing', address: 'charge',
-      stops: [['huddle', -5], ['close', -15], ['apart', -30], ['wide', -100], ['spread', -300]],
+      stops: SPACING_STOPS.map(([word, value]) => [word, value]),
       fallback: FORCE_DEFAULTS.charge,
       read: () => forces.charge ?? FORCE_DEFAULTS.charge,
       write: value => { forces.charge = value; },
@@ -44,7 +70,7 @@ function feels(): Feel[] {
     },
     {
       key: 'drag', name: 'flow', address: 'velocityDecay',
-      stops: [['glide', 0.2], ['easy', 0.35], ['even', 0.52], ['thick', 0.7], ['stuck', 0.9]],
+      stops: FLOW_STOPS.map(([word, value]) => [word, value]),
       fallback: FORCE_DEFAULTS.velocityDecay,
       read: () => forces.velocityDecay ?? FORCE_DEFAULTS.velocityDecay,
       write: value => { forces.velocityDecay = value; },
@@ -52,7 +78,7 @@ function feels(): Feel[] {
     },
     {
       key: 'centering', name: 'gather', address: 'centerStrength',
-      stops: [['free', 0], ['drift', 0.02], ['near', 0.05], ['hold', 0.2], ['pin', 1]],
+      stops: GATHER_STOPS.map(([word, value]) => [word, value]),
       fallback: FORCE_DEFAULTS.centerStrength,
       read: () => forces.centerStrength ?? FORCE_DEFAULTS.centerStrength,
       write: value => { forces.centerStrength = value; },
@@ -60,7 +86,7 @@ function feels(): Feel[] {
     },
     {
       key: 'link-pull', name: 'ties', address: 'linkPull',
-      stops: [['slack', 0.25], ['loose', 0.5], ['drawn', 1], ['taut', 2], ['tight', 4]],
+      stops: TIES_STOPS.map(([word, value]) => [word, value]),
       fallback: 1,
       read: () => forces.linkScale ?? 1,
       write: value => { forces.linkScale = value; },
@@ -150,6 +176,25 @@ export function syncPhysicsParams(): void {
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="scene"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === scene));
   });
+  const currentLayout = layoutMode();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="layout"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === currentLayout));
+  });
+  const currentPalette = paletteMode();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="palette"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === currentPalette));
+  });
+  const currentContrast = contrastMode();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="contrast"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === currentContrast));
+  });
+  const docField = document.querySelector<HTMLTextAreaElement>('[data-role="settings-spw"]');
+  if (docField && document.activeElement !== docField) {
+    const stored = readStoredSettingsSource();
+    docField.value = stored && stored.includes('\n')
+      ? stored
+      : currentSettingsLine({ numeric: asParameters, compact: !asParameters });
+  }
 }
 
 export function initPhysicsParams(): void {
@@ -203,6 +248,124 @@ export function initPhysicsParams(): void {
       };
     }
   }
+  const wireChoiceRow = <T extends string>(
+    param: string,
+    label: string,
+    choices: readonly T[],
+    read: () => T,
+    write: (value: T) => void,
+    titles: Readonly<Record<string, string>>,
+    redraw: boolean,
+  ) => {
+    const group = document.querySelector<HTMLElement>(`.node-feel[data-param="${param}"] .action-group`);
+    if (!group || group.childElementCount) return;
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', label);
+    for (const word of choices) {
+      const button = group.appendChild(document.createElement('button'));
+      button.type = 'button';
+      button.dataset.word = word;
+      button.textContent = word;
+      button.title = titles[word] ?? `${label}: ${word}`;
+      button.onclick = () => {
+        const before = read();
+        if (before === word) {
+          sayInNodePanel(`${label} is ${word}`);
+          return;
+        }
+        write(word);
+        if (redraw && getHeldLine()) redrawHeldLine();
+        syncPhysicsParams();
+        sayInNodePanel(`${label} ${before} → ${word}`);
+      };
+    }
+  };
+
+  wireChoiceRow(
+    'layout',
+    'layout',
+    LAYOUT_CHOICES,
+    layoutMode,
+    setLayoutMode,
+    {
+      auto: 'Adapt column width and compound stacking to viewport and expression shape',
+      stack: 'Stack joined expressions vertically',
+      row: 'Keep joined expressions side by side',
+      compact: 'Tighter radii and band gaps',
+    },
+    true,
+  );
+  wireChoiceRow(
+    'palette',
+    'palette',
+    PALETTE_CHOICES,
+    paletteMode,
+    setPaletteMode,
+    {
+      operator: 'Color words, bonds, charges, and marks by their canonical Spw operator',
+      role: 'Classic uniform slot-role colors',
+      resonance: 'Derive accent colors deterministically from each expression’s slotHash',
+    },
+    true,
+  );
+  wireChoiceRow(
+    'contrast',
+    'contrast',
+    CONTRAST_CHOICES,
+    contrastMode,
+    setContrastMode,
+    {
+      auto: 'Follow system prefers-contrast',
+      normal: 'Standard stroke weight',
+      high: 'Stronger node rings, link opacity, and region borders',
+    },
+    false,
+  );
+
+  const docField = document.querySelector<HTMLTextAreaElement>('[data-role="settings-spw"]');
+  const docFold = document.querySelector<HTMLElement>('[data-role="settings-doc-fold"]');
+  if (docField && docFold && !docFold.dataset.wired) {
+    docFold.dataset.wired = '1';
+    docFold.addEventListener('click', (event) => {
+      const action = (event.target as Element | null)?.closest<HTMLButtonElement>('[data-settings-action]')?.dataset.settingsAction;
+      if (!action) return;
+      if (action === 'apply') {
+        const result = applyCanvasSettingsSource(docField.value, { persist: true });
+        sayInNodePanel(result.receipt);
+        return;
+      }
+      if (action === 'doc') {
+        docField.value = currentSettingsDoc({ numeric: asParameters, includeDeviceSample: true });
+        docField.rows = Math.max(6, docField.value.split('\n').length + 1);
+        sayInNodePanel('expanded settings as .spw document; edit and press apply');
+        return;
+      }
+      if (action === 'copy') {
+        const text = docField.value.trim() || currentSettingsLine({ numeric: asParameters });
+        navigator.clipboard?.writeText(text).then(
+          () => sayInNodePanel('copied settings .spw'),
+          () => sayInNodePanel('copy failed; select from the box'),
+        );
+        return;
+      }
+      if (action === 'reset') {
+        const note = resetCanvasSettings();
+        docField.rows = 3;
+        syncPhysicsParams();
+        sayInNodePanel(note);
+      }
+    });
+    docField.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        const result = applyCanvasSettingsSource(docField.value, { persist: true });
+        sayInNodePanel(result.receipt);
+      }
+    });
+  }
+
+  onCanvasSettingsChanged(syncPhysicsParams);
+
   const toggle = document.querySelector<HTMLButtonElement>('.node-feel-toggle');
   if (toggle) {
     toggle.onclick = () => {

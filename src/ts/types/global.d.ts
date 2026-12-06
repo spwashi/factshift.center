@@ -507,6 +507,7 @@ export interface FactshiftWorkbenchAdapter {
   getLatestRun(): FactshiftWorkbenchRun | null
   summarize(source: string): WorkbenchDiagnostics & {
     registerCount?: number
+    partCount?: number
     traceCount?: number
   }
   contours?: import('../memory/contour-memory').ContourMemory
@@ -522,6 +523,26 @@ export interface FactshiftWorkbenchAdapter {
     keyOrId: string,
     origin?: { x: number; y: number },
   ) => import('../memory/contour-memory').ContourReductionResult | null
+  rememberParts?: (
+    parts: readonly import('../../js/vendor/spw-reader/reader.min').CompiledPart[],
+    options?: import('spw-workbench/runtime').RememberPartsOptions,
+  ) => string[]
+  staleParts?: (
+    source: string,
+    options?: { prefix?: string; path?: string },
+  ) => import('spw-workbench/runtime').StalePartEntry[]
+  readPart?: (
+    partKey: string,
+    prefix?: string,
+  ) => import('spw-workbench/runtime').RememberedPartView | undefined
+  peekRegister?: (key?: string) => import('spw-workbench/runtime').RuntimeValue
+  listParts?: (prefix?: string) => string[]
+  memoryPressure?: () => import('spw-workbench/runtime').MemoryPressureReport | null
+  getMemoryBudget?: () => { maxCost: number; maxCells: number }
+  setMemoryBudget?: (next: Partial<{ maxCost: number; maxCells: number }>) => { maxCost: number; maxCells: number }
+  settleMemory?: () => import('spw-workbench/runtime').EvictionPlan | null
+  snapshotRegisters?: () => import('spw-workbench/runtime').RegisterSnapshot | null
+  restoreRegisters?: (snapshot: import('spw-workbench/runtime').RegisterSnapshot) => void
 }
 
 export interface FactshiftLegacyAppState {

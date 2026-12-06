@@ -26,7 +26,22 @@ import { isFolded, isParticled } from "./brace-folds";
 import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
 import { RELATIONS, RELATION_COLORINDEX } from "../../simulation/edges/relations";
-import { particlesOn } from "./reading";
+import { layoutMode, paletteMode, particlesOn } from "./reading";
+import {
+  DEFAULT_LINE_LAYOUT,
+  stageBoxForLine,
+  type ExpressionShape,
+} from "../../../ts/simulation/layout-profile";
+import {
+  bodyRegionColors,
+  bondColorIndex,
+  chargeColorIndex,
+  partColorIndex,
+  sideMarkColorIndex,
+  valueColorIndex,
+  wordColorIndex,
+} from "../../../ts/simulation/expression-palette";
+import { linkNodeReferences } from "../../../ts/simulation/references";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
@@ -215,8 +230,91 @@ const slotSeat = (region: FactshiftRegion) => ({ x: region.x + region.width / 2,
  * framed word's title below its frame). The outermost word keeps room for a
  * frame it lacks, so writing a [mode] never moves it or its body.
  */
+// Active layout metrics, derived per projection in `projectLineAnatomy` from
+// viewport dimensions, pointer coarseness, user layout mode, and expression shape.
+let activeLayout = DEFAULT_LINE_LAYOUT;
+
+function readSafeInsets(): { safeTop: number; safeBottom: number; safeLeft: number; safeRight: number } {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { safeTop: 0, safeBottom: 0, safeLeft: 0, safeRight: 0 };
+  }
+  const style = window.getComputedStyle(document.documentElement);
+  const px = (prop: string) => {
+    const val = Number.parseFloat(style.getPropertyValue(prop));
+    return Number.isFinite(val) ? Math.max(0, val) : 0;
+  };
+  return {
+    safeTop: px("--safe-top"),
+    safeBottom: px("--safe-bottom"),
+    safeLeft: px("--safe-left"),
+    safeRight: px("--safe-right"),
+  };
+}
+
+function countCompoundSides(line: string, limit = 8): number {
+  const compound = compoundOf(line);
+  if (!compound || limit <= 1) return 1;
+  return countCompoundSides(compound.left, limit - 1) + countCompoundSides(compound.right, limit - 1);
+}
+
+function expressionShapeOf(line: string): ExpressionShape {
+  const form = formOf(line);
+  if (form.kind === "binding") {
+    return { ...expressionShapeOf(form.value), isBinding: true };
+  }
+  if (form.kind === "set" || form.kind === "path") {
+    return {
+      isCompound: false,
+      compoundSides: 1,
+      partCount: form.items.length,
+      hasNested: form.items.some(isExpression),
+      hasScene: false,
+      hasConcept: false,
+      hasMode: false,
+      isBinding: false,
+      isPath: form.kind === "path",
+      isOrdinal: form.kind === "path",
+      isList: true,
+    };
+  }
+  const compound = compoundOf(line);
+  if (compound) {
+    const left = expressionShapeOf(compound.left);
+    const right = expressionShapeOf(compound.right);
+    return {
+      isCompound: true,
+      compoundSides: countCompoundSides(line),
+      partCount: Math.max(left.partCount, right.partCount),
+      hasNested: left.hasNested || right.hasNested,
+      hasScene: left.hasScene || right.hasScene,
+      hasConcept: left.hasConcept || right.hasConcept,
+      hasMode: left.hasMode || right.hasMode,
+      isBinding: left.isBinding || right.isBinding,
+      isPath: left.isPath || right.isPath,
+      isOrdinal: left.isOrdinal || right.isOrdinal,
+      isList: left.isList || right.isList,
+    };
+  }
+  const slots = readLineSlots(line);
+  const parts = partsOf(slots.body);
+  const sep = separatorOf(slots.body);
+  return {
+    isCompound: false,
+    compoundSides: 1,
+    partCount: parts.length,
+    hasNested: parts.some(isExpression),
+    hasScene: Boolean(slots.scene),
+    hasConcept: Boolean(slots.concept),
+    hasMode: Boolean(slots.mode),
+    isBinding: false,
+    isPath: sep.includes("~>"),
+    isOrdinal: isOrdinal(sep),
+    isList: false,
+  };
+}
+
 function wordReach(depth: number, word: string, framed: boolean, caption = "", width = Infinity) {
-  const r = !word ? WORDLESS_R : depth ? (isMarksOnly(word) ? NESTED_OPERATOR_R : NESTED_WORD_R) : WORD_R;
+  const r = !word ? WORDLESS_R : depth ? (isMarksOnly(word) ? NESTED_OPERATOR_R : activeLayout.nestedWordR) : activeLayout.wordR;
   const title = depth ? NESTED_WORD_TITLE : WORD_TITLE;
   const frame = framed || !depth ? FRAME_PAD : 0;
   // A word titled by its mode (~[scene], ?["…"]) draws no label over its
@@ -269,7 +367,7 @@ function lookOf(part: string, inner = Infinity): Look {
   const base = form.kind === "entry" ? ENTRY_WRAP : text ? TEXT_WRAP : PLAIN_WRAP;
   const fits = Math.max(8, Math.floor((inner - 12) / (PART_TITLE * CHAR)));
   const wrap = wrapOf(fits < base.chars && /\s/.test(said) ? { chars: fits, lines: base.lines + 1 } : base);
-  const r = text ? TEXT_R : PART_R;
+  const r = text ? TEXT_R : activeLayout.partR;
   const lines = titleLines(said, wrap);
   const chars = Math.max(...lines.map(line => line.length));
   return {
@@ -315,16 +413,17 @@ function wrap(indexes: number[], widths: number[], inner: number): number[][] {
  * order they are written, starting at the upper left as a line of text does.
  */
 function bodyPlan(parts: string[], separator: string, width: number, depth: number, path: string): BodyPlan {
-  const inner = Math.max(width - 2 * PAD, 2 * PART_R);
+  const partR = activeLayout.partR;
+  const inner = Math.max(width - 2 * PAD, 2 * partR);
   const looks = parts.map(part => lookOf(part, inner));
   const widths = looks.map(look => look.w);
   const widest = Math.max(...widths);
   const n = parts.length;
   const all = parts.map((_, index) => index);
-  const top = TITLE_ROOM + PART_R;
+  const top = TITLE_ROOM + partR;
   // A row is as tall as its seat's reach above (a part's circle) and the
   // longest title below it, so a wrapped title never meets the next row.
-  const rowH = (indexes: number[]) => PART_R + Math.max(0, ...indexes.map(index => looks[index].below));
+  const rowH = (indexes: number[]) => partR + Math.max(0, ...indexes.map(index => looks[index].below));
   const cell = rowH(all);
   // Below the lowest seat: its title, and room for the charge of the parts
   // and the word above to push it down a little without its title reaching
@@ -347,15 +446,15 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       for (let at = index - 1; at >= 0 && isExpression(parts[at]); at--) run++;
       for (let at = index + 1; at < n && isExpression(parts[at]); at++) run++;
       const shared = (inner - (run - 1) * PAD) / run;
-      return Math.min(NESTED_MAX_W, shared >= NESTED_MIN_W ? shared : inner);
+      return Math.min(activeLayout.nestedMaxW, shared >= activeLayout.nestedMinW ? shared : inner);
     });
     const plans = all.map(index => (box[index] ? planOf(parts[index], box[index], depth + 1, `${path}:part${index}`) : null));
     const room = all.map(index => (box[index] ? box[index] + PAD : widths[index]));
     let y = TITLE_ROOM;
     for (const row of wrap(all, room, inner)) {
-      const level = Math.max(PART_R, ...row.map(index => plans[index]?.wordY ?? 0));
+      const level = Math.max(partR, ...row.map(index => plans[index]?.wordY ?? 0));
       const plain = row.filter(index => !plans[index]);
-      const tall = Math.max(level + (plain.length ? rowH(plain) : cell) - PART_R, ...row.map(index => plans[index]?.height ?? 0));
+      const tall = Math.max(level + (plain.length ? rowH(plain) : cell) - partR, ...row.map(index => plans[index]?.height ?? 0));
       let x = PAD + (inner - row.reduce((sum, index) => sum + room[index], 0) + (box[row.at(-1)!] ? PAD : 0)) / 2;
       for (const index of row) {
         const plan = plans[index];
@@ -391,7 +490,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     // breaks at its dots onto the next row, as a long address wraps.
     // A body too narrow for two (a map's cell) keeps the name on one row and
     // lets it spill: a column of one would read as a list, not a name.
-    const cells = widths.map(each => Math.max(each, 2 * PART_R + LINK_GAP));
+    const cells = widths.map(each => Math.max(each, 2 * partR + LINK_GAP));
     const narrowest = [...cells].sort((a, b) => a - b);
     const rows = n > 1 && narrowest[0] + narrowest[1] > inner ? [all] : wrap(all, cells, inner);
     rows.forEach((row, line) => {
@@ -408,7 +507,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     all.forEach(index => seats.push({
       index,
       x: PAD + widest / 2 + (inner - widest) * (n > 1 ? index / (n - 1) : 0.5),
-      y: top + (n - 1 - index) * PATH_STEP,
+      y: top + (n - 1 - index) * activeLayout.pathStep,
     }));
     return { h: lowest(), seats, blocks, looks };
   }
@@ -418,7 +517,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     // push its ends past the body). Past that, rows on the same grid, as text
     // wraps, unless the body is too narrow for two (a map's cell), where the
     // row stays and spills. A drop takes the seat nearest it (anatomy-drop.ts).
-    const slot = Math.max(widest, 2 * PART_R + LINK_GAP);
+    const slot = Math.max(widest, 2 * partR + LINK_GAP);
     const perRow = Math.max(1, Math.floor(inner / slot));
     const oneRow = width / n >= slot || perRow < 2;
     all.forEach(index => seats.push(oneRow
@@ -435,7 +534,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     return { h: lowest(), seats, blocks, looks };
   }
   const side = Math.max(widest, cell);
-  const radius = Math.max(RING_MIN_R, n === 2 ? side / 2 : side / (2 * Math.sin(Math.PI / n)));
+  const radius = Math.max(activeLayout.ringMinR, n === 2 ? side / 2 : side / (2 * Math.sin(Math.PI / n)));
   const rx = Math.min(radius, Math.max(side / 2, (inner - widest) / 2));
   const ry = Math.max(radius, 2 * radius - rx);
   const start = -Math.PI / 2 - Math.PI / n;
@@ -552,7 +651,7 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   const parts = partsOf(slots.body);
   const outer = path === "anatomy";
   const kept = keptRegion(`${path}:definition`);
-  const across = kept?.width ?? width * PLACES.definition.w;
+  const across = kept?.width ?? width * activeLayout.definitionW;
   const folded = parts.length > 0 && isFolded(path, slots.word);
   // Read as particles, the braces stand beside the literal, so it is written
   // without them. A literal longer than its node can say is its fractal
@@ -565,8 +664,8 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), Boolean(slots.mode), sentenceCaption(slots), width);
   const heights: Record<Slot, number> = {
     definition: kept?.height ?? body?.h ?? EMPTY_BODY,
-    scene: slotBand(SCENE_R),
-    concept: slotBand(depth ? NESTED_PRIMED_R : PRIMED_R),
+    scene: slotBand(activeLayout.sceneR),
+    concept: slotBand(depth ? activeLayout.nestedPrimedR : activeLayout.primedR),
   };
   const has: Record<Slot, boolean> = { definition: parts.length > 0, scene: Boolean(slots.scene), concept: Boolean(slots.concept) };
   const spans: SlotsPlan["spans"] = {};
@@ -575,7 +674,7 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   let written = 0;
   for (const band of bandsOf(slots)) {
     if (band !== "word" && !has[band] && !outer) continue;
-    if (y) y += depth ? NESTED_BAND_GAP : BAND_GAP;
+    if (y) y += depth ? activeLayout.nestedBandGap : activeLayout.bandGap;
     if (band === "word") {
       wordY = y + reach.above;
       y += reach.above + reach.below;
@@ -608,9 +707,9 @@ function valuePlan(text: string, form: Form, depth: number): LinePlan & { r: num
 function listPlan(form: List, width: number, depth: number, path: string): LinePlan & { body: BodyPlan } {
   const kept = keptRegion(`${path}:items`);
   const sep = form.kind === "set" ? "," : (form.join ?? "~>");
-  const body = bodyPlan(form.items, sep, kept?.width ?? width * PLACES.definition.w, depth, path);
+  const body = bodyPlan(form.items, sep, kept?.width ?? width * activeLayout.definitionW, depth, path);
   const height = kept?.height ?? body.h;
-  return { wordY: TITLE_ROOM + PART_R, height, written: height, body };
+  return { wordY: TITLE_ROOM + activeLayout.partR, height, written: height, body };
 }
 
 /** A line's height and its word's heart for a box `width` wide; joined lines sit with their words level. */
@@ -624,7 +723,17 @@ function planOf(line: string, width: number, depth: number, path: string): LineP
   if (isValueForm(form)) return valuePlan(line, form, depth);
   const compound = compoundOf(line);
   if (!compound) return planSlots(readLineSlots(line), width, depth, path);
-  const half = (width * (1 - JOIN_GAP)) / 2;
+  if (activeLayout.stackCompound && depth === 0) {
+    const left = planOf(compound.left, width, depth, `${path}:a`);
+    const right = planOf(compound.right, width, depth, `${path}:b`);
+    const gapY = activeLayout.compoundGapY;
+    return {
+      wordY: left.wordY,
+      height: left.height + gapY + right.height,
+      written: left.written + gapY + right.written,
+    };
+  }
+  const half = (width * (1 - activeLayout.compoundGapX)) / 2;
   const left = planOf(compound.left, half, depth, `${path}:a`);
   const right = planOf(compound.right, half, depth, `${path}:b`);
   const wordY = Math.max(left.wordY, right.wordY);
@@ -774,9 +883,10 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
     }
   }
   const region: FactshiftRegion = {
-    ...place(box, "definition", `${path}:items`, "", { x: PLACES.definition.x, w: PLACES.definition.w, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) }),
+    ...place(box, "definition", `${path}:items`, "", { x: activeLayout.definitionX, w: activeLayout.definitionW, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) }),
     title,
   };
+  const palette = paletteMode();
   regions.push(region);
   const squeeze = bodySqueeze(region.height, plan.body.h);
   const lower = Math.max(0, (region.height - plan.body.h) / 2);
@@ -786,7 +896,7 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
     const look = plan.body.looks[seat.index];
     const id = `${path}:item${seat.index}`;
     const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
-    nodes.push({ id, identity: id, name: item, caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -60, colorindex: 6, x: at.x, y: at.y, span: itemSpans[seat.index], anchor: { ...at, strength: SEAT_HOLD } });
+    nodes.push({ id, identity: id, name: item, caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -60, colorindex: partColorIndex(item, look.form, palette), x: at.x, y: at.y, span: itemSpans[seat.index], anchor: { ...at, strength: SEAT_HOLD } });
     ids[seat.index] = id;
   }
   for (const block of plan.body.blocks) {
@@ -828,7 +938,7 @@ function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: n
     kind: `${ANATOMY_KIND} + word`,
     r: plan.r,
     charge: -120,
-    colorindex: form.kind === "reference" ? 8 : 4,
+    colorindex: valueColorIndex(trimmed, form.kind, paletteMode()),
     x: heart.x,
     y: heart.y,
     span: { start, end: start + trimmed.length },
@@ -856,7 +966,33 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   if (isValueForm(form)) return valueAnatomy(line, form, box, path, depth, offset);
   const compound = compoundOf(line);
   if (compound) {
-    const gap = box.w * JOIN_GAP;
+    const palette = paletteMode();
+    const bondColor = bondColorIndex(compound.bond, palette);
+    if (activeLayout.stackCompound && depth === 0) {
+      // On narrow portrait viewports (or `layout=stack`), joined clauses flow top to bottom
+      // so each expression keeps full column width instead of crushing side by side.
+      const leftPlan = planOf(compound.left, box.w, depth, `${path}:a`);
+      const rightPlan = planOf(compound.right, box.w, depth, `${path}:b`);
+      const gapY = activeLayout.compoundGapY;
+      const total = leftPlan.written + gapY + rightPlan.written;
+      const scale = total > box.h && total > 0 ? Math.max(0.55, (box.h - gapY) / (leftPlan.written + rightPlan.written)) : 1;
+      const leftH = leftPlan.written * scale;
+      const rightH = Math.max(0, box.h - leftH - gapY);
+      const left = lineAnatomy(compound.left, { ...box, h: leftH }, `${path}:a`, depth, offset + compound.leftStart);
+      const right = lineAnatomy(compound.right, { ...box, y: box.y + leftH + gapY, h: rightH }, `${path}:b`, depth, offset + compound.rightStart);
+      return {
+        nodes: [...left.nodes, ...right.nodes],
+        links: [
+          ...left.links,
+          ...right.links,
+          { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: bondColor, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond },
+        ],
+        regions: [...left.regions, ...right.regions],
+        root: left.root,
+        tail: right.tail ?? right.root,
+      };
+    }
+    const gap = box.w * activeLayout.compoundGapX;
     const half = (box.w - gap) / 2;
     // Joined words sit level, so the bond between them reads straight across
     // even when one side has a frame or writes a slot before its word.
@@ -871,7 +1007,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
         ...left.links,
         ...right.links,
         // A chain ties each piece to the next: a —@— b —~— c.
-        { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: 5, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond },
+        { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: bondColor, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond },
       ],
       regions: [...left.regions, ...right.regions],
       root: left.root,
@@ -910,7 +1046,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   const leans = Boolean(slots.concept) && between;
   const geometry = (key: Slot): Place => {
     const span = plan.spans[key] ?? { y: 0, h: 0 };
-    const across = key === "scene" && leans ? SCENE_LEANING : PLACES[key];
+    const across = key === "scene" && leans
+      ? SCENE_LEANING
+      : key === "definition"
+        ? { x: activeLayout.definitionX, w: activeLayout.definitionW }
+        : PLACES[key];
     return { x: across.x, w: across.w, y: squeezed(span.y), h: squeezed(span.y + span.h) - squeezed(span.y) };
   };
   const heart = { x: box.x + box.w / 2, y: box.y + squeezed(plan.wordY) };
@@ -921,6 +1061,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   // Read as particles, a [ ] mode is an atom bonded to its word, not a frame around it (below).
   const molecule = particlesOn() && path.startsWith("anatomy");
   const modeAtom = molecule && Boolean(slots.mode) && !sentence;
+  const palette = paletteMode();
+  const wordColor = wordColorIndex(slots.word, slots.charge, palette, trimmed);
   const nodes: FactshiftSimulationNode[] = [{
     id: wordId,
     identity: wordId,
@@ -929,7 +1071,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     kind: kind("word"),
     r: reach.r,
     charge: -260,
-    colorindex: 4,
+    colorindex: wordColor,
     frame: modeAtom ? undefined : slots.mode,
     x: heart.x,
     y: heart.y,
@@ -955,6 +1097,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       nearestFirst.forEach((mark, index) => {
         const id = `${wordId}:${edge}${index}`;
         const at = { x: heart.x + (edge === "before" ? -1 : 1) * (reach.r + 18 + index * 20), y: heart.y };
+        const markColor = sideMarkColorIndex(mark, palette);
         nodes.push({
           id,
           identity: id,
@@ -963,13 +1106,13 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
           kind: kind(edge),
           r: 9,
           charge: -40,
-          colorindex: 5,
+          colorindex: markColor,
           x: at.x,
           y: at.y,
           anchor: { ...at, strength: SEAT_HOLD },
           text: { fontSize: depth ? 11 : 13 },
         });
-        hold(id, edge, 0.7, 5);
+        hold(id, edge, 0.7, markColor);
       });
     };
     seatSide("before", sides.before);
@@ -1001,7 +1144,13 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     const fold: NonNullable<FactshiftRegion["fold"]> = { word: slots.word, folded: plan.folded };
     // Its braces read as particles when the menu reads every line so, or when a hand stepped this body there.
     const paired = path.startsWith("anatomy") && isParticled(path, slots.word);
-    const region: FactshiftRegion = { ...place(box, "definition", `${path}:definition`, "", geometry("definition")), heldBy: wordId, fold };
+    const regionTint = bodyRegionColors(slots.word, palette, trimmed);
+    const region: FactshiftRegion = {
+      ...place(box, "definition", `${path}:definition`, "", geometry("definition")),
+      ...(regionTint ?? {}),
+      heldBy: wordId,
+      fold,
+    };
     if (plan.folded) region.title = "as written";
     regions.push(region);
     // What this body's own law moves: its parts, and the words of the expressions it holds (local-forces.ts).
@@ -1041,7 +1190,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       const at = { x: region.x + seat.x, y: region.y + lower + squeeze.y(seat.y) };
       // A part that is text (a field, a sentence, an entry) is a lighter dot under its words.
       const said = look.form ? { form: look.form, caption: look.caption } : {};
-      nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: 6, x: at.x, y: at.y, span: spanAt(rawReading.parts[seat.index]), anchor: { ...at, strength: SEAT_HOLD } });
+      nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -50 : -90, colorindex: partColorIndex(part, look.form, palette), x: at.x, y: at.y, span: spanAt(rawReading.parts[seat.index]), anchor: { ...at, strength: SEAT_HOLD } });
       members.push(id);
       childIds[seat.index] = id;
     }
@@ -1109,7 +1258,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     regions.push(region);
     const id = `${path}:concept`;
     const at = slotSeat(region);
-    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? NESTED_PRIMED_R : PRIMED_R, charge: -160, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: { ...at, strength: SEAT_HOLD } });
+    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? activeLayout.nestedPrimedR : activeLayout.primedR, charge: -160, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: { ...at, strength: SEAT_HOLD } });
     // Tied once the rest of the reading is laid out (below).
   }
   // The word as drawn: its circle, its frame and the frame's label, and its
@@ -1120,7 +1269,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     regions.push(region);
     const id = `${path}:scene`;
     const at = slotSeat(region);
-    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: SCENE_R, charge: -60, colorindex: 7, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: { ...at, strength: SEAT_HOLD } });
+    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: activeLayout.sceneR, charge: -60, colorindex: 7, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: { ...at, strength: SEAT_HOLD } });
     // A ( ) applies to the word with its body, not to the word alone
     // (creator, 2026-10-30): it is tied to an outline of the two, and what
     // it is (a scope, an argument) is left to the line.
@@ -1205,8 +1354,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   }
   if (slots.charge) {
     const id = `${path}:charge`;
-    nodes.push({ id, identity: id, name: slots.charge, kind: kind("charge"), r: 12, charge: -80, colorindex: 11, x: heart.x - 50, y: heart.y + 40, anchor: { x: heart.x - 60, y: heart.y + 30, strength: 0.15 } });
-    hold(id, "charges", 0.5, 11);
+    const chargeColor = chargeColorIndex(slots.charge, palette);
+    const offsetX = Math.max(38, reach.r + 18);
+    const offsetY = Math.max(26, Math.round(reach.r * 0.95));
+    nodes.push({ id, identity: id, name: slots.charge, kind: kind("charge"), r: 12, charge: -80, colorindex: chargeColor, x: heart.x - offsetX, y: heart.y + offsetY, anchor: { x: heart.x - offsetX - 8, y: heart.y + offsetY - 6, strength: 0.15 } });
+    hold(id, "charges", 0.5, chargeColor);
   }
   return { nodes, links, regions, root: wordId };
 }
@@ -1227,25 +1379,49 @@ let previousProjectedLine = "";
 const LINE_MAX_W = 620;
 const LINE_FOOT = 24;
 
+let lastProjectionDevice = "";
+
+/** Number of explicit written reference links (`@target`, `~"#anchor"`, `part.>`) on the last projection. */
+export let lastProjectedRefCount = 0;
+
 /** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
 export function projectLineAnatomy(line: string): number {
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
-  const w = Math.min(width * 0.92, LINE_MAX_W);
-  const top = height * 0.08;
-  const anatomy = lineAnatomy(line, { x: (width - w) / 2, y: top, w, h: height - top - LINE_FOOT });
+  const coarse = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+  const profile = stageBoxForLine(
+    { width, height, coarse, layoutMode: layoutMode(), ...readSafeInsets() },
+    expressionShapeOf(line),
+  );
+  if (typeof document !== "undefined") {
+    document.body.dataset.device = profile.device;
+  }
+  const prevLayout = activeLayout;
+  activeLayout = profile;
+  let anatomy: Anatomy;
+  try {
+    anatomy = lineAnatomy(line, profile.box);
+  } finally {
+    activeLayout = prevLayout;
+  }
   const echoes = resonate(anatomy.nodes);
+  const refs = linkNodeReferences(anatomy.nodes, [...anatomy.links, ...echoes], ANATOMY_KIND, RELATION_COLORINDEX.refers);
+  lastProjectedRefCount = refs.length;
   const existing = getNodeCollection();
   const previousAnatomy = existing.filter(node => isAnatomy(node.kind));
   const retainedNodes = existing.filter(node => !isAnatomy(node.kind));
-  carryAcrossEdit(previousAnatomy, anatomy.nodes, previousProjectedLine, line);
+  // When crossing device bands (e.g. phone portrait ↔ landscape), re-seat cleanly instead of keeping stale coordinates.
+  if (!lastProjectionDevice || lastProjectionDevice === profile.device) {
+    carryAcrossEdit(previousAnatomy, anatomy.nodes, previousProjectedLine, line);
+  }
+  lastProjectionDevice = profile.device;
   previousProjectedLine = line;
   // A pinned word holds its place in any line that says it; a line that does not gets a faint mark there (identity-pins.ts).
   anatomy.nodes.push(...applyPins(anatomy.nodes, width, height, ANATOMY_KIND, line));
   const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
   replaceNodeCollection([...retainedNodes, ...projected]);
-  replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind)), ...anatomy.links, ...echoes]);
+  replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind)), ...anatomy.links, ...echoes, ...refs]);
   spwashi.regions = [...(spwashi.regions ?? []).filter(region => !region.id.startsWith("anatomy")), ...anatomy.regions];
   treeRedrawn();
   return projected.length;

@@ -103,15 +103,23 @@ export function currentMark(regions: FactshiftRegion[], width: number, height: n
   if (!box) return { x: center[0], y: center[1], name: 'center' }
   const right = width - box.right
   const below = height - box.bottom
-  // Stage right is the reader's left.
-  if (Math.max(box.left, right) >= WINGS_MIN) {
+  // Stage right is the reader's left. Short landscape screens get wings slightly sooner.
+  const wingsMin = height <= 520 && width > height ? 104 : WINGS_MIN
+  if (Math.max(box.left, right) >= wingsMin) {
+    const midY = Math.max(40, Math.min(height - 46, (box.top + box.bottom) / 2))
     return box.left >= right
-      ? { x: box.left / 2, y: height / 2, name: 'the wings, stage right' }
-      : { x: box.right + right / 2, y: height / 2, name: 'the wings, stage left' }
+      ? { x: box.left / 2, y: midY, name: 'the wings, stage right' }
+      : { x: box.right + right / 2, y: midY, name: 'the wings, stage left' }
   }
   // A phone's line fills the stage, so what is loose waits in whatever is left below it,
-  // clear of the bottom focal/held-expressions chrome on narrow viewports.
-  const bottomGuard = width <= 640 ? 64 : 24
+  // clear of the bottom focal/held-expressions chrome on narrow or short viewports.
+  const bottomGuard = height <= 520 && width > height
+    ? 46
+    : width <= 520
+      ? 76
+      : width <= 820
+        ? 62
+        : 28
   const usableBelow = below - bottomGuard
   if (usableBelow >= BAND_MIN) return { x: width / 2, y: box.bottom + usableBelow / 2, name: 'down center' }
   return { x: center[0], y: center[1], name: 'center' }

@@ -1,12 +1,22 @@
 // Debug's "kept" face: what this canvas keeps, by how far it reaches. This
-// visit holds the registers runs write (session-context.ts); this page holds
-// what was saved for the address; this browser holds what was made here and
-// how the canvas is liked (ts/memory/catalog.ts names each). Every row says
-// how much it holds, and forget lets it go on a second press. What happened
-// to leave these is the other face (happened.ts).
+// visit holds the registers runs write, remembered part cells (`part` lens),
+// and active semantic contours (session-context.ts, contour-memory.ts); this
+// page holds what was saved for the address; this browser holds what was made
+// here and how the canvas is liked (ts/memory/catalog.ts names each). Every
+// row says how much it holds, and forget lets it go on a second press. What
+// happened to leave these is the other face (happened.ts).
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { forgetRow, readMemory, type MemoryGroup, type MemoryRow } from "../../../ts/memory/catalog";
-import { forgetSessionRegisters, sessionMemory } from "../../../ts/spw/session-context";
+import { formatEvictionSummary, formatMemoryPressure } from "../../../ts/spw/register-memory";
+import {
+  forgetSessionParts,
+  forgetSessionRegisters,
+  sessionPartKeys,
+  sessionRegisterPressure,
+  settleSessionRegisters,
+} from "../../../ts/spw/session-context";
+import { getHeldLine } from "../spw/held-line";
+import { getCurrentSpwPath, getSpwNode } from "../spw/spw-tree";
 import { pressedTwice } from "../../ui/press-twice";
 
 const REACHES: Array<[MemoryGroup | "visit", string]> = [
@@ -17,11 +27,22 @@ const REACHES: Array<[MemoryGroup | "visit", string]> = [
   ["other", "also kept"],
 ];
 const VISIT_ID = "visit:registers";
+const VISIT_PARTS_ID = "visit:parts";
+const VISIT_CONTOURS_ID = "visit:contours";
 
 let shown: MemoryRow[] = [];
 
 function pageKey(): string {
   return ensureSpwashiInterface().storage.parameterKey || "";
+}
+
+function activeSource(): string {
+  const path = getCurrentSpwPath();
+  const doc = path ? getSpwNode(path)?.source : "";
+  if (doc && doc.trim()) return doc;
+  const runSource = ensureSpwashiInterface().workbench?.getLatestRun()?.source;
+  if (runSource && runSource.trim()) return runSource;
+  return getHeldLine() || "";
 }
 
 function panel(): HTMLElement | null {
@@ -35,8 +56,38 @@ function say(text: string): void {
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
-function rowHtml(id: string, what: string, amount: string): string {
-  return `<li><span class="memory-what">${escape(what)}</span><span class="memory-amount">${escape(amount)}</span><button type="button" data-forget="${escape(id)}" aria-label="Forget ${escape(what)}" title="Forget ${escape(what)}">forget</button></li>`;
+const countWord = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+function rowHtml(id: string, what: string, amount: string, extraAction = ""): string {
+  const forgetBtn = `<button type="button" data-forget="${escape(id)}" aria-label="Forget ${escape(what)}" title="Forget ${escape(what)}">forget</button>`;
+  const actions = extraAction ? `<span class="memory-actions">${extraAction}${forgetBtn}</span>` : forgetBtn;
+  return `<li><span class="memory-what">${escape(what)}</span><span class="memory-amount">${escape(amount)}</span>${actions}</li>`;
+}
+
+function visitRows(): string[] {
+  const items: string[] = [];
+  const workbench = ensureSpwashiInterface().workbench;
+  const pressure = sessionRegisterPressure();
+  if (pressure && pressure.cells) {
+    const trim = pressure.overBudget || pressure.evictableFacetCells > 0
+      ? `<button type="button" data-trim-memory aria-label="Enforce visit register memory budget" title="Enforce visit register memory budget">trim</button>`
+      : "";
+    items.push(rowHtml(VISIT_ID, "registers kept between runs", formatMemoryPressure(pressure), trim));
+  }
+  const source = activeSource();
+  const partKeys = sessionPartKeys();
+  if (partKeys.length) {
+    const stale = source && workbench?.staleParts ? workbench.staleParts(source).length : 0;
+    const amount = stale ? `${countWord(partKeys.length, "part", "parts")} · ${stale} stale` : countWord(partKeys.length, "part", "parts");
+    items.push(rowHtml(VISIT_PARTS_ID, "parts remembered in register bank", amount));
+  }
+  const contours = workbench?.contours?.active() ?? [];
+  if (contours.length) {
+    const stale = source ? workbench?.contours?.stale(source).length ?? 0 : 0;
+    const amount = stale ? `${countWord(contours.length, "contour", "contours")} · ${stale} stale` : countWord(contours.length, "contour", "contours");
+    items.push(rowHtml(VISIT_CONTOURS_ID, "expanded semantic contours", amount));
+  }
+  return items;
 }
 
 /** Paint the face from what is kept now. Cheap; mode-debug.ts calls it while the face is shown. */
@@ -49,7 +100,7 @@ export function paintKept(): void {
   } catch {
     // The visit can still hold registers when browser storage is unavailable.
   }
-  const visit = sessionMemory();
+  const visit = visitRows();
   shown = reading?.rows ?? [];
   const otherPages = reading?.otherPages;
   if (otherPages?.items) {
@@ -57,7 +108,7 @@ export function paintKept(): void {
   }
   const sections = REACHES.map(([group, heading]) => {
     const items = group === "visit"
-      ? (visit && visit.cells ? [rowHtml(VISIT_ID, "registers kept between runs", `${visit.cells} of ${visit.maxCells}`)] : [])
+      ? visit
       : shown.filter(row => row.group === group).map(row => rowHtml(row.id, row.what, row.amount));
     return items.length ? `<section class="memory-reach"><h3>${heading}</h3><ul>${items.join("")}</ul></section>` : "";
   }).join("");
@@ -70,6 +121,18 @@ function forget(id: string): void {
   if (id === VISIT_ID) {
     forgetSessionRegisters();
     say("forgot the registers this visit kept; the next run starts empty");
+    paintKept();
+    return;
+  }
+  if (id === VISIT_PARTS_ID) {
+    const removed = forgetSessionParts();
+    say(`forgot ${countWord(removed, "remembered part", "remembered parts")}; run registers stay`);
+    paintKept();
+    return;
+  }
+  if (id === VISIT_CONTOURS_ID) {
+    ensureSpwashiInterface().workbench?.contours?.clear();
+    say("cleared active semantic contours for this visit");
     paintKept();
     return;
   }
@@ -89,6 +152,13 @@ export function initKept(): void {
   const element = panel();
   // Forget asks twice: the first press says what it will forget, the second does it.
   element?.addEventListener("click", (event) => {
+    const trim = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-trim-memory]");
+    if (trim) {
+      const summary = formatEvictionSummary(settleSessionRegisters());
+      say(summary ? `memory budget enforced: ${summary}` : "within memory budget; nothing dropped");
+      paintKept();
+      return;
+    }
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-forget]");
     if (!button) return;
     if (!pressedTwice(button, "forget? press again")) {

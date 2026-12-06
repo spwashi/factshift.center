@@ -15,6 +15,14 @@
 //   nested forces how strongly each depth feels its laws and its pairs: alike
 //                 at every depth, or softer by a step for each body inside a
 //                 body, so the same figure repeats at a smaller scale.
+import { isLayoutMode, type LayoutMode } from '../../../ts/simulation/layout-profile';
+import {
+  isContrastMode,
+  isPaletteMode,
+  type ContrastMode,
+  type PaletteMode,
+} from '../../../ts/simulation/expression-palette';
+
 const KEY = 'factshift.reading.';
 
 function read(name: string): string {
@@ -34,10 +42,28 @@ function write(name: string, value: string): void {
   }
 }
 
+const initialLayout = (): LayoutMode => {
+  const raw = read('layout');
+  return isLayoutMode(raw) ? raw : 'auto';
+};
+
+const initialPalette = (): PaletteMode => {
+  const raw = read('palette');
+  return isPaletteMode(raw) ? raw : 'operator';
+};
+
+const initialContrast = (): ContrastMode => {
+  const raw = read('contrast');
+  return isContrastMode(raw) ? raw : 'auto';
+};
+
 const choices = {
   labels: read('labels') !== 'hidden',
   particles: read('particles') === 'on',
   nested: Number(read('nested')) || 1,
+  layout: initialLayout(),
+  palette: initialPalette(),
+  contrast: initialContrast(),
 };
 
 /** Container labels show on the page through one attribute (region-rects.scss). */
@@ -48,11 +74,15 @@ function paintLabels(): void {
 
 export const containerLabelsShown = (): boolean => choices.labels;
 
-export function toggleContainerLabels(): boolean {
-  choices.labels = !choices.labels;
+export function setContainerLabels(shown: boolean): boolean {
+  choices.labels = shown;
   write('labels', choices.labels ? '' : 'hidden');
   paintLabels();
   return choices.labels;
+}
+
+export function toggleContainerLabels(): boolean {
+  return setContainerLabels(!choices.labels);
 }
 
 export const particlesOn = (): boolean => choices.particles;
@@ -63,12 +93,16 @@ function paintParticles(): void {
   else delete document.body.dataset.particles;
 }
 
-/** Turn the particle reading on or off; the caller draws the held line again. */
-export function toggleParticles(): boolean {
-  choices.particles = !choices.particles;
+export function setParticles(on: boolean): boolean {
+  choices.particles = on;
   write('particles', choices.particles ? 'on' : '');
   paintParticles();
   return choices.particles;
+}
+
+/** Turn the particle reading on or off; the caller draws the held line again. */
+export function toggleParticles(): boolean {
+  return setParticles(!choices.particles);
 }
 
 // Nested forces, in plain words: each step is the share a body inside a body
@@ -79,23 +113,72 @@ const NESTED = [
   { share: 0.3, word: 'faint' },
 ] as const;
 
+export type NestedChoiceWord = (typeof NESTED)[number]['word'];
+
 const nestedAt = (): number => Math.max(0, NESTED.findIndex(step => step.share === choices.nested));
 
 /** The share of strength a body at `depth` keeps: 1 at the top, the step's share for each level in. */
 export const depthShare = (depth: number): number => choices.nested ** Math.max(0, depth);
 
+/** The current nested-force word. */
+export const nestedWord = (): NestedChoiceWord => NESTED[nestedAt()].word;
+
 /** The word a press of the row leads to. */
 export const nextNestedWord = (): string => NESTED[(nestedAt() + 1) % NESTED.length].word;
 
+export function setNestedWord(word: NestedChoiceWord): NestedChoiceWord {
+  const found = NESTED.find(step => step.word === word) ?? NESTED[0];
+  choices.nested = found.share;
+  write('nested', found.share === 1 ? '' : String(found.share));
+  return found.word;
+}
+
 export function stepNested(): string {
   const next = NESTED[(nestedAt() + 1) % NESTED.length];
-  choices.nested = next.share;
-  write('nested', next.share === 1 ? '' : String(next.share));
-  return next.word;
+  return setNestedWord(next.word);
+}
+
+/** Held-line positioning mode: auto adapts to viewport and expression shape. */
+export const layoutMode = (): LayoutMode => choices.layout;
+
+export function setLayoutMode(next: LayoutMode): LayoutMode {
+  choices.layout = isLayoutMode(next) ? next : 'auto';
+  write('layout', choices.layout === 'auto' ? '' : choices.layout);
+  if (choices.layout === 'auto') delete document.body.dataset.layout;
+  else document.body.dataset.layout = choices.layout;
+  return choices.layout;
+}
+
+/** Expression color scheme: canonical operator colors, uniform role colors, or slotHash resonance. */
+export const paletteMode = (): PaletteMode => choices.palette;
+
+export function setPaletteMode(next: PaletteMode): PaletteMode {
+  choices.palette = isPaletteMode(next) ? next : 'operator';
+  write('palette', choices.palette === 'operator' ? '' : choices.palette);
+  document.body.dataset.palette = choices.palette;
+  return choices.palette;
+}
+
+/** Stroke and contrast boost: auto follows `prefers-contrast: more`. */
+export const contrastMode = (): ContrastMode => choices.contrast;
+
+function paintContrast(): void {
+  if (choices.contrast === 'auto') delete document.body.dataset.contrast;
+  else document.body.dataset.contrast = choices.contrast;
+}
+
+export function setContrastMode(next: ContrastMode): ContrastMode {
+  choices.contrast = isContrastMode(next) ? next : 'auto';
+  write('contrast', choices.contrast === 'auto' ? '' : choices.contrast);
+  paintContrast();
+  return choices.contrast;
 }
 
 /** Apply what this browser kept, once the page is there. */
 export function initReading(): void {
   paintLabels();
   paintParticles();
+  document.body.dataset.palette = choices.palette;
+  if (choices.layout !== 'auto') document.body.dataset.layout = choices.layout;
+  paintContrast();
 }

@@ -193,16 +193,26 @@
   details summary {
     cursor: pointer;
   }
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-bottom: .3rem;
+  }
   button {
-    margin-top: .4rem;
-    min-width: 44px;
-    min-height: 44px;
-    padding: .15rem .6rem;
+    margin-top: .25rem;
+    min-width: 36px;
+    min-height: 36px;
+    padding: .15rem .55rem;
     background: none;
     color: var(--accent-color-main);
     border: thin solid var(--accent-color-main);
     font: inherit;
     cursor: pointer;
+    @media (pointer: coarse) {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 }
 

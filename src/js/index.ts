@@ -8,6 +8,7 @@ import { getHeldLine, setHeldLine } from "./modes/spw/held-line";
 import { initSpwInterpret } from "./modes/spw/spw-interpret";
 import { initSpwTalk } from "./modes/spw/spw-talk";
 import { initReading } from "./modes/spw/reading";
+import { initCanvasSettings } from "./ui/canvas-settings";
 import {initUi} from "./init/ui";
 import {initRoot} from "./init/root";
 import {initSvgEvents} from "./simulation/events";
@@ -77,6 +78,8 @@ export async function app(): Promise<void> {
   initFrameRefresh();
   // How this browser reads the line: brace labels, particles, nested forces (reading.ts).
   initReading();
+  // Kept `.spw` settings expression/document (`factshift.settings`) and device-class redraws.
+  initCanvasSettings();
   initHashGestures();
   // Back and forward walk the concepts held this visit; a swipe in from either edge steps them.
   initConceptHistory(getHeldLine, (line) => setHeldLine(line, { address: false }));

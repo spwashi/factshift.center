@@ -43,6 +43,8 @@ export interface ContourInference {
   scene?: PartScene
   refs?: PartReference[]
   edges: ContourEdge[]
+  /** Compiled parts disclosed while inferring, ready for runtime part-memory. */
+  compiled: CompiledPart[]
   parses: number
 }
 
@@ -67,6 +69,8 @@ export interface ContourExpansionResult {
   spawnedNodes: FactshiftSimulationNode[]
   spawnedLinks: FactshiftSimulationLink[]
   edges: ContourEdge[]
+  /** Compiled parts disclosed by this expansion, ready for runtime part-memory. */
+  compiled: CompiledPart[]
   parses: number
 }
 
@@ -77,6 +81,8 @@ export interface ContourReductionResult {
   card: string
   selector: string
   hash?: string
+  /** Compiled parts disclosed while reducing, ready for runtime part-memory. */
+  compiled: CompiledPart[]
 }
 
 export interface ContourMemorySnapshot {
@@ -97,6 +103,8 @@ export interface ContourMemory {
   isStale(source: string, keyOrId: string): boolean
   /** All active expansions whose remembered hash no longer matches `source`. */
   stale(source: string): ContourExpansionRecord[]
+  /** Cached PartTable for `source`, shared across contour and zero-parse staleness checks. */
+  partTableOf(source: string, path?: string): PartTable
   /** Current disclosure depth (number of active contour expansions) for a key. */
   depthOf(key: string): number
   /** Serializable snapshot for `factshift.contours` storage. */
@@ -124,16 +132,9 @@ function compileOne(table: PartTable, key: string, reading: PartReading): Compil
   return hits.find(p => p.key === key) ?? hits[0] ?? null
 }
 
-/**
- * Hash a part key without forcing a semantic body parse when the reader exposes
- * zero-parse `PartTable.hashOf`, falling back cleanly on older reader cuts.
- */
+/** Hash a part key without forcing a semantic body parse via zero-parse `PartTable.hashOf`. */
 function hashOfPart(table: PartTable, key: string): string | undefined {
-  const withHash = table as PartTable & { hashOf?: (selectorOrKey: string) => string | null }
-  if (typeof withHash.hashOf === 'function') {
-    return withHash.hashOf(key) ?? undefined
-  }
-  return compileOne(table, key, 'body')?.hash
+  return table.hashOf(key) ?? undefined
 }
 
 function orbitPosition(origin: { x: number; y: number }, index: number, total: number, radius = EXPANSION_RADIUS): { x: number; y: number } {
@@ -196,6 +197,7 @@ export function inferContour(source: string, key: string, path?: string, existin
   }
 
   const ref: PartRef = { key: opened.key, name: opened.name, kind: opened.kind, line: opened.line }
+  const compiled = [opened, modePart, scenePart, conceptPart].filter((part): part is CompiledPart => Boolean(part))
   return {
     part: ref,
     selector: opened.selector,
@@ -204,6 +206,7 @@ export function inferContour(source: string, key: string, path?: string, existin
     scene: scenePart?.scene,
     refs: conceptPart?.refs,
     edges,
+    compiled,
     parses: table.parses,
   }
 }
@@ -226,9 +229,8 @@ export function expandContourNode(
   if (!target) return null
   const modePart = slot === 'mode' ? target : compileOne(table, target.key, 'mode')
   const partHash = hashOfPart(table, target.key)
-  const childCount = slot === 'opened'
-    ? target.parts?.length ?? 0
-    : (compileOne(table, target.key, 'opened')?.parts?.length ?? 0)
+  const openedPart = slot === 'opened' ? target : compileOne(table, target.key, 'opened')
+  const childCount = openedPart?.parts?.length ?? 0
   const parentId = `contour:${target.key}`
   const summary = compactSummary(
     { key: target.key, name: target.name, kind: target.kind, line: target.line },
@@ -331,12 +333,14 @@ export function expandContourNode(
     at: Date.now(),
   }
 
+  const compiled = [...new Set([openedPart, modePart, target].filter((part): part is CompiledPart => Boolean(part)))]
   return {
     record,
     parentNode,
     spawnedNodes,
     spawnedLinks,
     edges,
+    compiled,
     parses: table.parses - parsesBefore,
   }
 }
@@ -373,6 +377,7 @@ export function reduceContourNodes(
     vy: 0,
   }
 
+  const compiled = [modePart, conceptPart, bodyPart].filter((part): part is CompiledPart => Boolean(part))
   return {
     summaryNode,
     removedNodeIds: [...record.spawnedNodeIds],
@@ -380,6 +385,7 @@ export function reduceContourNodes(
     card,
     selector: bodyPart?.selector ?? record.selector,
     hash: bodyPart?.hash ?? record.hash,
+    compiled,
   }
 }
 
@@ -445,6 +451,9 @@ export function createContourMemory(limit = 32): ContourMemory {
         if (!currentHash || currentHash !== rec.hash) out.push(rec)
       }
       return out
+    },
+    partTableOf(source, path) {
+      return tableFor(source, path)
     },
     depthOf(key) {
       let count = 0

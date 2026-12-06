@@ -301,6 +301,8 @@ export interface PartTableOptions {
 export interface PartTable {
   readonly parts: PartRef[];
   compile(selector: string | PartSelector): CompiledPart[];
+  /** Zero-parse body hash for a part selector or key, or null when missing. */
+  hashOf(selectorOrKey: string): string | null;
   at(offset: number): PartRef | null;
   readonly parses: number;
 }
@@ -313,6 +315,80 @@ export function partTable(source: string, options?: PartTableOptions): PartTable
 export function compileParts(source: string, selector: string | PartSelector, options?: PartTableOptions): CompiledPart[];
 export function writePartValue(value: PartValue): string;
 export function formatPartCard(part: CompiledPart): string;
+
+export const SETTINGS_LINE_SCHEMA: 'spw.settings-line/1';
+export type SettingWord =
+  | {
+      kind: 'number';
+      range: readonly [number, number];
+      says?: string;
+      marks?: readonly string[];
+      integer?: boolean;
+      units?: Readonly<Record<string, number>>;
+    }
+  | { kind: 'choice'; choices: readonly string[]; says?: string; marks?: readonly string[] }
+  | {
+      kind: 'quantity';
+      dimension: string;
+      range?: readonly [number, number];
+      says?: string;
+      marks?: readonly string[];
+    }
+  | { kind: 'text'; says?: string; marks?: readonly string[] };
+export type SettingsVocabulary = Readonly<Record<string, SettingWord>>;
+export interface SettingsTerm {
+  mark: string;
+  word: string;
+  value: string;
+  start: number;
+  end: number;
+}
+export type SettingsProblemKind =
+  | 'no_line'
+  | 'unread'
+  | 'unknown_word'
+  | 'not_a_number'
+  | 'not_a_unit'
+  | 'wrong_dimension'
+  | 'not_a_derivation'
+  | 'unknown_reference'
+  | 'cycle'
+  | 'not_a_choice'
+  | 'clamped'
+  | 'repeated'
+  | 'other_mark';
+export interface SettingsProblem {
+  problem: SettingsProblemKind;
+  word: string;
+  at: number;
+  written?: string;
+  used?: number | string;
+}
+export interface SettingsLine {
+  schema: 'spw.settings-line/1';
+  head: { mark: string; word: string; mode: string } | null;
+  terms: SettingsTerm[];
+  values: Record<string, number | string>;
+  quantities: Record<string, QuantityResult>;
+  derivations: Record<string, unknown>;
+  written: Record<string, string>;
+  problems: SettingsProblem[];
+}
+export function settingNumber(
+  written: string,
+  units?: Readonly<Record<string, number>>,
+): { value: number } | { problem: 'not_a_number' | 'not_a_unit' };
+export function readSettingsTerms(
+  source: string,
+  start: number,
+  end: number,
+): { terms: SettingsTerm[]; unread: Array<{ text: string; at: number }> };
+export function readSettingsLine(text: string, vocabulary: SettingsVocabulary): SettingsLine;
+export function writeSettingsLine(
+  head: string,
+  values: Readonly<Record<string, number | string>>,
+  vocabulary: SettingsVocabulary,
+): string;
 
 export const ACT_MARKS: readonly string[];
 export const PIVOTS_SCHEMA: string;

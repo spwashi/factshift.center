@@ -16,13 +16,16 @@
 // never the verb). The tones are the canvas's: parts as its orange part
 // nodes, the concept as its olive node, the word in the ink.
 import { readLine, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
+import { markToneType } from "../../../ts/simulation/expression-palette";
 import { bindingOf, formOf } from "./line-forms";
 
 const MARKS = /^[~?!*.^#@&=%$]+/;
+const PARTICLE_PREFIX = /^(?:#>|#:|#!|~#)/;
 const ROOMS = ["mode", "body", "scene", "concept"] as const;
 type Room = (typeof ROOMS)[number];
 const PAIR: Record<Room, string> = { mode: "[ ]", body: "{ }", scene: "( )", concept: "< >" };
-const CLOSER: Record<string, string> = { "[": "]", "{": "}", "(": ")", "<": ">" };
+const CLOSER: Record<string, string> = { "[": "]", "{": "}", "(": ")", "<": ">", "((": "))", "<<": ">>" };
+const CLOSE_CHARS = new Set(["]", "}", ")", ">"]);
 
 /** A node of the reading, by its span in the text: what a selection can be (line-edit.ts). */
 export type Region = {
@@ -52,15 +55,18 @@ function paintReading(reading: SlotReading, offset: number, depth: number, paint
     paintReading(reading.compound.left, offset, depth, paint, top);
     paintReading(reading.compound.right, offset, depth, paint, top);
     const at = offset + reading.compound.at;
-    mark(paint, at, at + reading.compound.mark.length, "join");
+    const joinType = markToneType(reading.compound.mark);
+    mark(paint, at, at + reading.compound.mark.length, joinType ? `join op-${joinType}` : "join");
     paint.regions.push({ start: at, end: at + reading.compound.mark.length, name: `${reading.compound.mark} ${reading.compound.bond}`, depth, joint: "between", kind: "join" });
     return;
   }
   const word = reading.word;
   if (word.text) {
-    const marks = word.text.startsWith("#>") ? "#>" : (word.text.match(MARKS)?.[0] ?? "");
+    const particle = word.text.match(PARTICLE_PREFIX)?.[0] ?? "";
+    const marks = particle || (word.text.match(MARKS)?.[0] ?? "");
     const start = offset + word.start;
-    mark(paint, start, start + marks.length, "mark");
+    const opType = markToneType(marks);
+    mark(paint, start, start + marks.length, opType ? `mark op-${opType}` : "mark");
     mark(paint, start + marks.length, offset + word.end, depth ? "part" : "word");
     if (marks) paint.regions.push({ start, end: start + marks.length, name: `mark ${marks}`, depth, joint: depth ? top : "mark", kind: "mark" });
     const bare = word.text.slice(marks.length);
@@ -91,16 +97,48 @@ function paintReading(reading: SlotReading, offset: number, depth: number, paint
   }
 }
 
-/** The closers a line still owes, innermost first; ~> is a seam, not a closer. */
-function owed(line: string): string {
+/**
+ * The closers a line still owes, innermost first.
+ * Ignores quoted strings (`"`, `'`, `` ` ``), ignores `>` when part of `~>`, `->`, or `#>`,
+ * and pairs double bounds `<< >>` and `(( ))` cleanly.
+ */
+export function owed(line: string): string {
   const open: string[] = [];
+  let quote: string | null = null;
   for (let at = 0; at < line.length; at += 1) {
     const char = line[at];
-    if (CLOSER[char]) open.push(char);
-    else if (char === ">" && line[at - 1] === "~") continue;
-    else if (Object.values(CLOSER).includes(char) && CLOSER[open[open.length - 1]] === char) open.pop();
+    const next = line[at + 1];
+    const prev = line[at - 1];
+    if (quote) {
+      if (char === "\\") at += 1;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") {
+      quote = char;
+      continue;
+    }
+    if ((char === "<" && next === "<") || (char === "(" && next === "(")) {
+      open.push(char + next);
+      at += 1;
+      continue;
+    }
+    if ((char === ">" && next === ">") || (char === ")" && next === ")")) {
+      const top = open[open.length - 1];
+      if (top && CLOSER[top] === char + next) {
+        open.pop();
+        at += 1;
+        continue;
+      }
+    }
+    if (char === ">" && (prev === "~" || prev === "-" || prev === "#")) continue;
+    if (char === "[" || char === "{" || char === "(" || char === "<") {
+      open.push(char);
+    } else if (CLOSE_CHARS.has(char) && CLOSER[open[open.length - 1]] === char) {
+      open.pop();
+    }
   }
-  return open.reverse().map(char => CLOSER[char]).join("");
+  return open.reverse().map(token => CLOSER[token]).join("");
 }
 
 export interface Painted {
@@ -129,7 +167,8 @@ export function readPaint(text: string): Painted {
       const binding = bindingOf(said);
       if (binding) {
         const name = from + binding.marks.length;
-        mark(paint, from, name, "mark");
+        const bindType = markToneType(binding.marks);
+        mark(paint, from, name, bindType ? `mark op-${bindType}` : "mark");
         mark(paint, name, name + binding.name.length, "name");
         mark(paint, name + binding.name.length, from + binding.head.length, "seam");
         paint.regions.push({ start: from, end: from + binding.head.trimEnd().length, name: `${binding.name} ${binding.op}`, depth: 0, joint: "", kind: "mark" });

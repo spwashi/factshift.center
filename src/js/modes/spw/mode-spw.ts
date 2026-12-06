@@ -29,9 +29,11 @@ import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { setSpwashiItem } from "../../spwashi/storage";
 import {
   prepareSessionRegisters,
+  rememberSessionParts,
   settleSessionRegisters,
   renderSpwSelectionContext,
 } from "../../../ts/spw/session-context";
+import { formatEvictionSummary } from "../../../ts/spw/register-memory";
 import {
   clearSpwPrime,
   primeSpwPrompt,
@@ -41,8 +43,10 @@ import { loadSpwText } from "./spw-talk";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
 import { setHeldLine } from "./held-line";
+import { lastProjectedRefCount } from "./line-anatomy";
 import { initSpwOperatorField } from "./operator-field";
 import { submitDomainNovelty } from "../../ui/domain-enhancements";
+import { applyCanvasSettingsSource, isSettingsSource } from "../../ui/canvas-settings";
 import { recordRun } from "../../ui/effect-ledger";
 
 // Whether a run shows the runtime's trace on the canvas in place of the line.
@@ -261,21 +265,39 @@ export function initializeSpwParseField(): void {
     // trace (its stages and registers as nodes) is the trace toggle's.
     if (!isRuntimeTraceShown()) {
       const lines = trimmedSource.split('\n').map(line => line.trim()).filter(Boolean);
+      const settingsReceipt = isSettingsSource(trimmedSource)
+        ? applyCanvasSettingsSource(trimmedSource, { persist: true })
+        : null;
       clearWorkbenchRuntimeProjection();
       if (lines.length > 1) {
         loadSpwText(trimmedSource, 'input');
       } else {
         setHeldLine(lines[0]);
       }
-      let status = 'on the canvas';
+      let status = settingsReceipt ? settingsReceipt.receipt : 'on the canvas';
+      if (!settingsReceipt && lastProjectedRefCount > 0) {
+        status += ` · ${lastProjectedRefCount} ref${lastProjectedRefCount === 1 ? '' : 's'}`;
+      }
       if (workbench) {
         const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
         const run = workbench.runSession(trimmedSource, { registers });
-        settleSessionRegisters();
+        if (workbench.contours) {
+          const table = workbench.contours.partTableOf(trimmedSource);
+          const staleBefore = workbench.staleParts ? workbench.staleParts(trimmedSource).length : 0;
+          if (table.parts.length) {
+            const found = table.parts.flatMap(ref => table.compile(ref.key));
+            if (found.length) rememberSessionParts(found, { source: 'factshift.run' });
+          }
+          if (staleBefore > 0) status += ` · refreshed ${staleBefore} stale`;
+        }
+        const trimmed = formatEvictionSummary(settleSessionRegisters());
         recordRun(run, traceShown);
         renderWorkbenchRuntime(run);
-        // A clean run says nothing more; issues are counted.
-        if (!run.result.success) status += ` · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
+        // A clean run says nothing more; issues and budget evictions are noted concisely.
+        if (!run.result.success && !settingsReceipt) {
+          status += ` · ${run.result.issues.length} issue${run.result.issues.length === 1 ? '' : 's'}`;
+        }
+        if (trimmed) status += ` · ${trimmed}`;
       }
       if (lines.length > 1) status += ` · ${lines.length} lines in thread`;
       setSpwPromptStatus(status);
@@ -287,7 +309,7 @@ export function initializeSpwParseField(): void {
     if (workbench) {
       const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
       const run = workbench.runSession(trimmedSource, { registers });
-      settleSessionRegisters();
+      const trimmed = formatEvictionSummary(settleSessionRegisters());
       recordRun(run, traceShown);
       renderWorkbenchRuntime(run);
 
@@ -297,9 +319,10 @@ export function initializeSpwParseField(): void {
         initFocalSquare();
         setSpwPromptStatus(
           (() => {
-            const registers = Object.keys(run.result.runtime.registers.entries).length;
+            const registerCount = Object.keys(run.result.runtime.registers.entries).length;
             const events = run.events.length;
-            return `steps · ${registers} register${registers === 1 ? '' : 's'} · ${events} event${events === 1 ? '' : 's'}`;
+            const base = `steps · ${registerCount} register${registerCount === 1 ? '' : 's'} · ${events} event${events === 1 ? '' : 's'}`;
+            return trimmed ? `${base} · ${trimmed}` : base;
           })(),
         );
         showSpwPrint();

@@ -20,6 +20,10 @@ import { lineAnatomy } from "./line-anatomy";
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { shapeOf } from "../mapfilter/shape";
 import { readLine } from "../../vendor/spw-reader/reader.min.js";
+import { layoutMode, paletteMode } from "./reading";
+import { mapGridForViewport } from "../../../ts/simulation/layout-profile";
+import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
+import { extractReferences } from "../../../ts/simulation/references";
 import type { FactshiftRegion, FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
 // "shape" gathers the lines built alike (~·[]{,}<>, mapfilter/shape.ts).
@@ -82,50 +86,85 @@ function clearMap(): void {
 /** Every line whole at once, each laid out in its own cell, and each cell a region the camera can frame. */
 function showWhole(entries: Array<{ line: string; frame: string }>, width: number, height: number): string {
   const spwashi = ensureSpwashiInterface();
-  const cols = Math.ceil(Math.sqrt(entries.length * (width / Math.max(height, 1))));
-  const rows = Math.ceil(entries.length / cols);
-  const margin = 40;
-  const cellW = (width - margin * 2) / cols;
-  const cellH = (height - margin * 2) / rows;
-  // Past four lines, each is drawn at the scale of a nested line, so the cells hold them.
-  const depth = entries.length > 4 ? 1 : 0;
+  const grid = mapGridForViewport(entries.length, { width, height, layoutMode: layoutMode() }, "whole");
+  const { cols, rows, marginX, marginTop, marginBottom, cellPad, depth } = grid;
+  const cellW = (width - marginX * 2) / cols;
+  const cellH = Math.max(110, (height - marginTop - marginBottom) / rows);
   const nodes: FactshiftSimulationNode[] = [];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
-  // A part that names another line of the file by its word (a song's
-  // {verse; chorus} and its .verse and ^chorus lines) is tied to that line's
-  // word: the file's structure across its cells, drawn only.
+  // Map both bare word heads and `#>` frame anchors to their first line index so
+  // both implicit part naming ({verse; chorus}) and explicit written references
+  // (@target, ~"#anchor", ~#anchor, part.>) link across cells.
   const heads = new Map<string, number>();
+  const frames = new Map<string, number>();
   const naming: FactshiftSimulationLink[] = [];
-  entries.forEach(({ line }, index) => {
-    const word = bareWord(readLineSlots(line).word);
+  const seenCross = new Set<string>();
+  entries.forEach(({ line, frame }, index) => {
+    const word = bareWord(readLineSlots(line).word).toLowerCase();
     if (word && !heads.has(word)) heads.set(word, index);
+    const frameKey = bareWord(frame).toLowerCase();
+    if (frameKey && !frames.has(frameKey)) frames.set(frameKey, index);
   });
   entries.forEach(({ line, frame }, index) => {
-    const x = margin + (index % cols) * cellW;
-    const y = margin + Math.floor(index / cols) * cellH;
+    const x = marginX + (index % cols) * cellW;
+    const y = marginTop + Math.floor(index / cols) * cellH;
     const previous = entries[index - 1];
     const title = `${frame && previous?.frame !== frame ? `#>${frame} · ` : ""}${headOf(line)}`;
     regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {}, fixed: true });
-    const anatomy = lineAnatomy(line, { x: x + 12, y: y + 22, w: cellW - 24, h: cellH - 34 }, `world:L${index}`, depth);
+    const anatomy = lineAnatomy(line, { x: x + cellPad, y: y + 22, w: Math.max(80, cellW - cellPad * 2), h: Math.max(76, cellH - 32) }, `world:L${index}`, depth);
     nodes.push(...anatomy.nodes);
     links.push(...anatomy.links);
     for (const node of anatomy.nodes) {
-      if (!/:part\d+$/.test(String(node.id))) continue;
-      const named = heads.get(bareWord(String(node.name ?? "")));
-      if (named !== undefined && named !== index) naming.push({ source: node.id!, target: `world:L${named}:word`, strength: 0, colorindex: 9, kind: "anatomy + names" });
+      const nodeId = String(node.id ?? "");
+      const text = String(node.name ?? "");
+      if (/:part\d+$/.test(nodeId)) {
+        const named = heads.get(bareWord(text).toLowerCase());
+        if (named !== undefined && named !== index) {
+          const targetId = `world:L${named}:word`;
+          const key = `${nodeId}->${targetId}:names`;
+          if (!seenCross.has(key)) {
+            seenCross.add(key);
+            naming.push({ source: nodeId, target: targetId, strength: 0, colorindex: 9, kind: "anatomy + names" });
+          }
+        }
+      }
+      for (const ref of extractReferences(text)) {
+        if (ref.kind === "path") continue;
+        const lookup = ref.target.toLowerCase();
+        const targetIndex = (ref.kind === "anchor" ? frames.get(lookup) : undefined)
+          ?? heads.get(lookup)
+          ?? frames.get(lookup)
+          ?? (lookup.includes(".") ? heads.get(lookup.split(".").pop()!) : undefined);
+        if (targetIndex === undefined || targetIndex === index) continue;
+        const targetId = `world:L${targetIndex}:word`;
+        const key = `${nodeId}->${targetId}:refers`;
+        if (seenCross.has(key)) continue;
+        seenCross.add(key);
+        naming.push({
+          source: nodeId,
+          target: targetId,
+          strength: 0,
+          colorindex: ref.kind === "perspective" ? 7 : ref.kind === "anchor" ? 12 : 8,
+          kind: "anatomy + refers",
+          refText: ref.raw,
+          refKind: ref.kind,
+        });
+      }
     }
     regions.push(...anatomy.regions.filter(region => !(region as { empty?: boolean }).empty).map(region => ({ ...region, fixed: true })));
   });
   // A tie lands only on a line drawn with a word (a set has none).
   const ids = new Set(nodes.map(node => String(node.id)));
-  links.push(...naming.filter(link => ids.has(String(link.target))));
+  const cross = naming.filter(link => ids.has(String(link.target)));
+  links.push(...cross);
   const kept = getNodeCollection().filter(node => !isMapId(node.id) && !String(node.kind ?? "").includes("anatomy"));
   replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
   replaceLinkCollection([...spwashi.links.filter((link: FactshiftSimulationLink) => !String(link.kind ?? "").includes("anatomy") && !isMapId(endId(link.source)) && !isMapId(endId(link.target))), ...links]);
   spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region) && !region.id.startsWith("anatomy")), ...regions];
   reinitSpwashi();
-  return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole`;
+  const refNote = cross.length ? ` · ${cross.length} tie${cross.length === 1 ? "" : "s"}` : "";
+  return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole${refNote}`;
 }
 
 /** Draw these lines (in file order) gathered by a feature; null takes the map away. */
@@ -169,18 +208,19 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
     return showWhole(entries, width, height);
   }
   const groups = [...group(entries.map((entry, index) => ({ ...entry, index })), entry => featureOf(entry.line, by, entry.frame))];
-  const cols = Math.ceil(Math.sqrt(groups.length));
-  const rows = Math.ceil(groups.length / cols);
-  const margin = 48;
-  const cellW = (width - margin * 2) / cols;
-  const cellH = (height - margin * 2) / rows;
+  const grid = mapGridForViewport(groups.length, { width, height, layoutMode: layoutMode() }, "cluster");
+  const { cols, rows, marginX, marginTop, marginBottom } = grid;
+  const cellW = (width - marginX * 2) / cols;
+  const cellH = Math.max(96, (height - marginTop - marginBottom) / rows);
+  const palette = paletteMode();
   const regions: FactshiftRegion[] = [];
   const nodes: FactshiftSimulationNode[] = [];
   groups.forEach(([key, members], at) => {
-    const x = margin + (at % cols) * cellW + 8;
-    const y = margin + Math.floor(at / cols) * cellH + 8;
-    const w = cellW - 16;
-    const h = cellH - 16;
+    const x = marginX + (at % cols) * cellW + 8;
+    const y = marginTop + Math.floor(at / cols) * cellH + 8;
+    const w = Math.max(64, cellW - 16);
+    const h = Math.max(64, cellH - 16);
+    const groupColor = by === "operator" ? (markColorIndex(key[0] ?? "") ?? ((at % 10) + 1)) : (at % 10) + 1;
     regions.push({ id: `map-cluster:${at}`, title: `${key} · ${members.length}`, x, y, width: w, height: h, effects: { gravityStrength: 0.03, friction: 0.9 }, fixed: true });
     members.forEach((member, step) => {
       // A small ring in the region's middle, so the lines settle apart.
@@ -188,14 +228,20 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
       const spread = Math.min(w, h) * 0.22 * (members.length > 1 ? 1 : 0);
       const cx = x + w / 2 + Math.cos(angle) * spread;
       const cy = y + h / 2 + Math.sin(angle) * spread;
+      const slots = readLineSlots(member.line);
+      const dotColor = palette === "role"
+        ? (at % 10) + 1
+        : by === "operator"
+          ? groupColor
+          : wordColorIndex(slots.word, slots.charge, palette, member.line);
       nodes.push({
         id: `map:${member.index}`,
         identity: `map:${member.index}`,
         name: headOf(member.line),
         kind: "map + line",
-        r: 12,
+        r: grid.device === "phone" ? 13 : 12,
         charge: -40,
-        colorindex: (at % 10) + 1,
+        colorindex: dotColor,
         x: cx,
         y: cy,
         anchor: { x: cx, y: cy, strength: 0.08 },

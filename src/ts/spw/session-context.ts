@@ -1,17 +1,29 @@
 import {
   descriptorForKey,
+  PART_LENS,
+  readRememberedPart,
   RegisterBank,
+  rememberedPartKeys,
+  rememberParts,
+  staleParts,
 } from 'spw-workbench/runtime'
 import { $register } from '@spwashi/spw-seed'
+import type { CompiledPart as SeedCompiledPart, PartTable as SeedPartTable } from '@spwashi/spw-seed'
 import type {
   EvictionPlan,
   MemoryBudget,
   MemoryPressureReport,
   RegisterDescriptor,
+  RegisterSnapshot,
   RegisterWriteOptions,
+  RememberedPartView,
+  RememberPartsOptions,
   RuntimePacket,
   RuntimeRecord,
+  RuntimeValue,
+  StalePartEntry,
 } from 'spw-workbench/runtime'
+import type { CompiledPart as ReaderCompiledPart, PartTable as ReaderPartTable } from '../../js/vendor/spw-reader/reader.min'
 
 import type {
   FactshiftOperatorPriming,
@@ -327,9 +339,55 @@ export function createSpwSessionRegisterBank(
 // the runtime's (soft caps in its own cost units); over it, early phases are
 // stripped first, then the coldest, least coupled cells, and the focus, the
 // default ", history 0–9 and marks are never dropped. A reload forgets.
-const SESSION_MEMORY: MemoryBudget = { maxCost: 512, maxCells: 64 }
+const DEFAULT_SESSION_MEMORY: Readonly<MemoryBudget> = { maxCost: 512, maxCells: 64 }
+let sessionMemoryBudget: MemoryBudget = { ...DEFAULT_SESSION_MEMORY }
 const SEEDED_KEY = /^(subject|spell)(:|$)/
 let sessionRegisters: RegisterBank | null = null
+
+const clampInt = (value: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, Math.round(value)))
+
+/** Read the current visit register bank budget (`maxCost`, `maxCells`). */
+export function getSessionMemoryBudget(): { maxCost: number; maxCells: number } {
+  return {
+    maxCost: sessionMemoryBudget.maxCost,
+    maxCells: sessionMemoryBudget.maxCells ?? DEFAULT_SESSION_MEMORY.maxCells ?? 64,
+  }
+}
+
+/** Update the visit register bank budget (e.g. from a `^memory{ %maxCells[96] }` settings line). */
+export function setSessionMemoryBudget(next: Partial<{ maxCost: number; maxCells: number }>): { maxCost: number; maxCells: number } {
+  const current = getSessionMemoryBudget()
+  sessionMemoryBudget = {
+    maxCost: typeof next.maxCost === 'number' && Number.isFinite(next.maxCost)
+      ? clampInt(next.maxCost, 64, 4096)
+      : current.maxCost,
+    maxCells: typeof next.maxCells === 'number' && Number.isFinite(next.maxCells)
+      ? clampInt(next.maxCells, 8, 256)
+      : current.maxCells,
+  }
+  sessionRegisters?.setMemoryBudget(sessionMemoryBudget)
+  return getSessionMemoryBudget()
+}
+
+export interface SessionMemorySummary {
+  cells: number
+  maxCells: number
+  estimatedCost: number
+  maxCost: number
+  overBudget: boolean
+  facetTotal: number
+  evictableFacetCells: number
+  parts: number
+}
+
+function ensureSessionRegisters(): RegisterBank {
+  if (!sessionRegisters) {
+    sessionRegisters = new RegisterBank()
+    sessionRegisters.setMemoryBudget(sessionMemoryBudget)
+  }
+  return sessionRegisters
+}
 
 /**
  * The visit's register bank, holding what earlier runs wrote, with this run's
@@ -340,11 +398,7 @@ export function prepareSessionRegisters(
   selectedNodes: FactshiftSimulationNode[],
   prime?: FactshiftOperatorPriming | null,
 ): RegisterBank {
-  if (!sessionRegisters) {
-    sessionRegisters = new RegisterBank()
-    sessionRegisters.setMemoryBudget(SESSION_MEMORY)
-  }
-  const registers = sessionRegisters
+  const registers = ensureSessionRegisters()
   // Release focus from any previously seeded selection/prime register so deleteCell can clear it cleanly.
   if (SEEDED_KEY.test(registers.getFocusKey())) {
     registers.focus($register`"`)
@@ -353,6 +407,79 @@ export function prepareSessionRegisters(
   if (selectedNodes.length > 0) seedSelectionRegisters(registers, selectedNodes)
   if (prime) seedPrimeRegisters(registers, prime, selectedNodes)
   return registers
+}
+
+/** Remember partially compiled parts inside the visit's RegisterBank under the `part` lens. */
+export function rememberSessionParts(
+  parts: ReadonlyArray<ReaderCompiledPart | SeedCompiledPart>,
+  options: RememberPartsOptions = {},
+): string[] {
+  if (!parts.length) return []
+  const registers = ensureSessionRegisters()
+  return rememberParts(registers, parts as readonly SeedCompiledPart[], options)
+}
+
+/** List remembered semantic part cells stale against a PartTable (zero-parse via hashOf) or part list. */
+export function staleSessionParts(
+  current: ReaderPartTable | SeedPartTable | ReadonlyArray<ReaderCompiledPart | SeedCompiledPart>,
+  options: { prefix?: string } = {},
+): StalePartEntry[] {
+  if (!sessionRegisters) return []
+  return staleParts(
+    sessionRegisters,
+    current as SeedPartTable | readonly SeedCompiledPart[],
+    options,
+  )
+}
+
+/** Inspect all disclosed slots currently remembered for a part key without mutating the bank. */
+export function readSessionPart(partKey: string, prefix = ''): RememberedPartView | undefined {
+  if (!sessionRegisters) return undefined
+  return readRememberedPart(sessionRegisters, partKey, prefix)
+}
+
+/** Non-mutating read of any register value in the visit bank (preserves read counts & eviction score). */
+export function peekSessionRegister(key?: string): RuntimeValue {
+  if (!sessionRegisters) return undefined
+  return key === undefined ? sessionRegisters.peek() : sessionRegisters.peek($register`${key}`)
+}
+
+/** Unprefixed keys of all `part`-lens cells currently kept in the visit's RegisterBank. */
+export function sessionPartKeys(prefix = ''): string[] {
+  if (!sessionRegisters) return []
+  return rememberedPartKeys(sessionRegisters, prefix)
+}
+
+/** Remove `part`-lens cells (optionally scoped by `prefix`) while keeping user-written registers. */
+export function forgetSessionParts(prefix = ''): number {
+  if (!sessionRegisters) return 0
+  const keys = sessionRegisters.keysForLens(PART_LENS).filter(key => !prefix || key.startsWith(prefix))
+  if (!keys.length) return 0
+  const focus = sessionRegisters.getFocusKey()
+  if (keys.includes(focus)) {
+    sessionRegisters.focus($register`"`)
+  }
+  let removed = 0
+  for (const key of keys) {
+    if (sessionRegisters.deleteCell(key)) removed += 1
+  }
+  return removed
+}
+
+/** Capture a lossless snapshot of the visit's RegisterBank, or null before the first write. */
+export function snapshotSessionRegisters(): RegisterSnapshot | null {
+  return sessionRegisters?.snapshot() ?? null
+}
+
+/** Restore the visit's RegisterBank from a snapshot, preserving the visit memory budget. */
+export function restoreSessionRegisters(snapshot: RegisterSnapshot): RegisterBank {
+  if (!sessionRegisters) {
+    sessionRegisters = RegisterBank.fromSnapshot(snapshot)
+  } else {
+    sessionRegisters.restore(snapshot)
+  }
+  sessionRegisters.setMemoryBudget(sessionMemoryBudget)
+  return sessionRegisters
 }
 
 /** After a run: let go of what the budget no longer holds. */
@@ -365,10 +492,20 @@ export function sessionRegisterPressure(): MemoryPressureReport | null {
   return sessionRegisters?.memoryPressure() ?? null
 }
 
-/** How full the visit's memory is, or null before the first run. */
-export function sessionMemory(): { cells: number; maxCells: number } | null {
+/** How full the visit's memory is, or null before the first run or remembered part. */
+export function sessionMemory(): SessionMemorySummary | null {
   if (!sessionRegisters) return null
-  return { cells: sessionRegisters.memoryPressure().cells, maxCells: SESSION_MEMORY.maxCells ?? 0 }
+  const report = sessionRegisters.memoryPressure()
+  return {
+    cells: report.cells,
+    maxCells: sessionMemoryBudget.maxCells ?? 0,
+    estimatedCost: report.estimatedCost,
+    maxCost: sessionMemoryBudget.maxCost,
+    overBudget: report.overBudget,
+    facetTotal: report.facetTotal,
+    evictableFacetCells: report.evictableFacetCells,
+    parts: rememberedPartKeys(sessionRegisters).length,
+  }
 }
 
 /** Forget every register the visit kept. */
