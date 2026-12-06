@@ -106,4 +106,13 @@ test('contour memory turns one node into many along slots and reduces back to a 
   // Direct pure helper expands opened parts (`key{`) cleanly too.
   const opened = expandContourNode(CONTOUR_SURFACE, 'concept', 'opened');
   assert.ok(opened && opened.spawnedNodes.length === 3);
+
+  // Contour memory caches the surface PartTable across repeated operations on the same source.
+  const cachedMemory = createContourMemory();
+  const first = cachedMemory.expand(CONTOUR_SURFACE, 'concept', 'mode', { x: 0, y: 0 });
+  const second = cachedMemory.expand(CONTOUR_SURFACE, 'concept', 'concept', { x: 0, y: 0 });
+  assert.ok(first && second);
+  assert.equal(second.parses, 0, 'reusing cached PartTable avoids re-parsing the same part');
+  assert.deepEqual(cachedMemory.stale(CONTOUR_SURFACE), []);
+  assert.equal(cachedMemory.stale(edited).length, 2);
 });

@@ -6,6 +6,7 @@ import { $register } from '@spwashi/spw-seed'
 import type {
   EvictionPlan,
   MemoryBudget,
+  MemoryPressureReport,
   RegisterDescriptor,
   RegisterWriteOptions,
   RuntimePacket,
@@ -344,6 +345,10 @@ export function prepareSessionRegisters(
     sessionRegisters.setMemoryBudget(SESSION_MEMORY)
   }
   const registers = sessionRegisters
+  // Release focus from any previously seeded selection/prime register so deleteCell can clear it cleanly.
+  if (SEEDED_KEY.test(registers.getFocusKey())) {
+    registers.focus($register`"`)
+  }
   registers.listKeys().filter(key => SEEDED_KEY.test(key)).forEach(key => registers.deleteCell(key))
   if (selectedNodes.length > 0) seedSelectionRegisters(registers, selectedNodes)
   if (prime) seedPrimeRegisters(registers, prime, selectedNodes)
@@ -353,6 +358,11 @@ export function prepareSessionRegisters(
 /** After a run: let go of what the budget no longer holds. */
 export function settleSessionRegisters(): EvictionPlan | null {
   return sessionRegisters?.enforceMemoryBudget() ?? null
+}
+
+/** Full runtime pressure report for the visit's register bank, or null before the first run. */
+export function sessionRegisterPressure(): MemoryPressureReport | null {
+  return sessionRegisters?.memoryPressure() ?? null
 }
 
 /** How full the visit's memory is, or null before the first run. */

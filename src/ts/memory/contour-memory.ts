@@ -95,6 +95,8 @@ export interface ContourMemory {
   active(): readonly ContourExpansionRecord[]
   /** Check whether a kept expansion is stale against updated source text. */
   isStale(source: string, keyOrId: string): boolean
+  /** All active expansions whose remembered hash no longer matches `source`. */
+  stale(source: string): ContourExpansionRecord[]
   /** Current disclosure depth (number of active contour expansions) for a key. */
   depthOf(key: string): number
   /** Serializable snapshot for `factshift.contours` storage. */
@@ -122,6 +124,18 @@ function compileOne(table: PartTable, key: string, reading: PartReading): Compil
   return hits.find(p => p.key === key) ?? hits[0] ?? null
 }
 
+/**
+ * Hash a part key without forcing a semantic body parse when the reader exposes
+ * zero-parse `PartTable.hashOf`, falling back cleanly on older reader cuts.
+ */
+function hashOfPart(table: PartTable, key: string): string | undefined {
+  const withHash = table as PartTable & { hashOf?: (selectorOrKey: string) => string | null }
+  if (typeof withHash.hashOf === 'function') {
+    return withHash.hashOf(key) ?? undefined
+  }
+  return compileOne(table, key, 'body')?.hash
+}
+
 function orbitPosition(origin: { x: number; y: number }, index: number, total: number, radius = EXPANSION_RADIUS): { x: number; y: number } {
   const count = Math.max(1, total)
   const angle = -Math.PI / 2 + (index / count) * Math.PI * 2
@@ -135,8 +149,8 @@ function orbitPosition(origin: { x: number; y: number }, index: number, total: n
  * Infer expressive references, stance notes, scene anchors, direct children,
  * and any bias edges around `key` in `source` using lazy partial compilation.
  */
-export function inferContour(source: string, key: string, path?: string): ContourInference | null {
-  const table = partTable(source, path ? { path } : undefined)
+export function inferContour(source: string, key: string, path?: string, existingTable?: PartTable): ContourInference | null {
+  const table = existingTable ?? partTable(source, path ? { path } : undefined)
   const opened = compileOne(table, key, 'opened')
   if (!opened) return null
   const modePart = compileOne(table, key, 'mode')
@@ -204,17 +218,22 @@ export function expandContourNode(
   slot: ExpansionSlot,
   origin: { x: number; y: number } = { x: 0, y: 0 },
   path?: string,
+  existingTable?: PartTable,
 ): ContourExpansionResult | null {
-  const table = partTable(source, path ? { path } : undefined)
+  const table = existingTable ?? partTable(source, path ? { path } : undefined)
+  const parsesBefore = table.parses
   const target = compileOne(table, key, slot)
   if (!target) return null
-  const bodyPart = compileOne(table, target.key, 'body')
   const modePart = slot === 'mode' ? target : compileOne(table, target.key, 'mode')
+  const partHash = hashOfPart(table, target.key)
+  const childCount = slot === 'opened'
+    ? target.parts?.length ?? 0
+    : (compileOne(table, target.key, 'opened')?.parts?.length ?? 0)
   const parentId = `contour:${target.key}`
   const summary = compactSummary(
     { key: target.key, name: target.name, kind: target.kind, line: target.line },
     modePart?.mode,
-    (slot === 'opened' ? target.parts : bodyPart?.parts)?.length ?? 0,
+    childCount,
     target.refs?.length ?? 0,
   )
 
@@ -305,7 +324,7 @@ export function expandContourNode(
     parentKey: target.key,
     slot,
     selector: target.selector,
-    hash: bodyPart?.hash,
+    hash: partHash,
     summary,
     card,
     spawnedNodeIds: spawnedNodes.map(n => String(n.id)),
@@ -318,7 +337,7 @@ export function expandContourNode(
     spawnedNodes,
     spawnedLinks,
     edges,
-    parses: table.parses,
+    parses: table.parses - parsesBefore,
   }
 }
 
@@ -330,8 +349,9 @@ export function reduceContourNodes(
   source: string,
   record: ContourExpansionRecord,
   origin: { x: number; y: number } = { x: 0, y: 0 },
+  existingTable?: PartTable,
 ): ContourReductionResult {
-  const table = partTable(source)
+  const table = existingTable ?? partTable(source)
   const bodyPart = compileOne(table, record.parentKey, 'body')
   const modePart = compileOne(table, record.parentKey, 'mode')
   const conceptPart = compileOne(table, record.parentKey, 'concept')
@@ -366,6 +386,17 @@ export function reduceContourNodes(
 /** Stateful cognitive memory tracking active expansions, disclosure depth, and hash staleness. */
 export function createContourMemory(limit = 32): ContourMemory {
   const records = new Map<string, ContourExpansionRecord>()
+  // Reuse the last PartTable across infer/expand/reduce/isStale calls on the same surface.
+  let cached: { source: string; path?: string; table: PartTable } | null = null
+
+  const tableFor = (source: string, path?: string): PartTable => {
+    if (cached && cached.source === source && cached.path === path) {
+      return cached.table
+    }
+    const table = partTable(source, path ? { path } : undefined)
+    cached = { source, path, table }
+    return table
+  }
 
   const findRecord = (keyOrId: string): ContourExpansionRecord | undefined => {
     if (records.has(keyOrId)) return records.get(keyOrId)
@@ -377,7 +408,7 @@ export function createContourMemory(limit = 32): ContourMemory {
 
   return {
     expand(source, key, slot, origin) {
-      const result = expandContourNode(source, key, slot, origin)
+      const result = expandContourNode(source, key, slot, origin, undefined, tableFor(source))
       if (!result) return null
       records.delete(result.record.id)
       records.set(result.record.id, result.record)
@@ -391,10 +422,10 @@ export function createContourMemory(limit = 32): ContourMemory {
       const rec = findRecord(keyOrId)
       if (!rec) return null
       records.delete(rec.id)
-      return reduceContourNodes(source, rec, origin)
+      return reduceContourNodes(source, rec, origin, tableFor(source))
     },
     infer(source, key, path) {
-      return inferContour(source, key, path)
+      return inferContour(source, key, path, tableFor(source, path))
     },
     active() {
       return [...records.values()].reverse()
@@ -402,8 +433,18 @@ export function createContourMemory(limit = 32): ContourMemory {
     isStale(source, keyOrId) {
       const rec = findRecord(keyOrId)
       if (!rec?.hash) return false
-      const current = compileOne(partTable(source), rec.parentKey, 'body')
-      return !current || current.hash !== rec.hash
+      const currentHash = hashOfPart(tableFor(source), rec.parentKey)
+      return !currentHash || currentHash !== rec.hash
+    },
+    stale(source) {
+      const table = tableFor(source)
+      const out: ContourExpansionRecord[] = []
+      for (const rec of records.values()) {
+        if (!rec.hash) continue
+        const currentHash = hashOfPart(table, rec.parentKey)
+        if (!currentHash || currentHash !== rec.hash) out.push(rec)
+      }
+      return out
     },
     depthOf(key) {
       let count = 0
@@ -422,6 +463,7 @@ export function createContourMemory(limit = 32): ContourMemory {
     },
     clear() {
       records.clear()
+      cached = null
     },
   }
 }
