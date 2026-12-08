@@ -246,6 +246,47 @@ test('the edge scrub keeps line scopes; the .spw tree stays in its explicit draw
   assert.deepEqual(rail.stops.map((stop) => stop.action.index), Array.from({ length: 12 }, (_, at) => 24 + at));
 });
 
+test('a document map keeps each occurrence of one expression, and a stop frames that cell', () => {
+  const doc = {
+    activeMenu: 'none',
+    openMode: '',
+    modeOrder: baseModes,
+    docThread: [
+      { index: 0, label: '~contact' },
+      { index: 1, label: '~contact', active: true },
+      { index: 2, label: '~contact' },
+    ],
+    bodyRegions: [
+      { id: 'anatomy:1', label: 'contact' },
+      { id: 'anatomy:2', label: 'contact' },
+    ],
+    documentMap: [
+      { index: 0, line: '~contact', frame: 'departure' },
+      { index: 1, line: '~contact', frame: 'arrival', active: true },
+      { index: 2, line: '~contact', frame: 'recollection' },
+    ],
+  };
+  const left = resolveEdgeScrub(doc, 'left');
+  assert.equal(left.plane, 'where · document map · cells');
+  assert.equal(left.badge, 'document map');
+  assert.deepEqual(left.stops.map((stop) => stop.action), [
+    { kind: 'frame-cell', index: 0 },
+    { kind: 'frame-cell', index: 1 },
+    { kind: 'frame-cell', index: 2 },
+  ]);
+  assert.equal(left.anchorIndex, 1);
+  assert.equal(left.stops[0].spw, '#>departure · ~contact');
+  assert.equal(left.stops[1].spw, '#>arrival · ~contact');
+  assert.equal(left.stops[2].spw, '#>recollection · ~contact');
+  assert.notEqual(left.stops[0].spw, left.stops[1].spw);
+  // The file's parts do not take the right edge while the map is the subject.
+  const right = resolveEdgeScrub(doc, 'right');
+  assert.notEqual(right.plane, 'how · {body} · parts');
+  // Without the map, the same thread is still the thread.
+  const { documentMap, ...thread } = doc;
+  assert.equal(resolveEdgeScrub(thread, 'left').plane, 'where · thread · lines');
+});
+
 test('scrubIndexForDelta cancels inside deadzone and clamps steps symmetrically', () => {
   assert.equal(scrubIndexForDelta(2, 5, 5, 32), -1);
   assert.equal(scrubIndexForDelta(2, 5, -5, 32), -1);

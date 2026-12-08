@@ -9,6 +9,7 @@
 //   copy as Spw       the whole run as Spw, to take elsewhere
 // (the creator, 2026-11-07: steps did not make sense interactively).
 import { OPERATORS } from "./operators";
+import { onTraceSteps, traceSteps } from "./trace-choice";
 import type { FactshiftWorkbenchRun } from "../../../ts/types/global";
 
 const LIT_MS = 900;
@@ -18,8 +19,7 @@ let lastRun: FactshiftWorkbenchRun | null = null;
 let chosenStage = -1;
 let chosenEvent = -1;
 
-const stepsChosen = (): boolean =>
-  document.querySelector('[data-action="spw-trace"][data-trace="on"]')?.getAttribute("aria-pressed") === "true";
+const stepsChosen = (): boolean => traceSteps();
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -75,7 +75,7 @@ function light(event: RunEvent): void {
 function panel(): HTMLElement | null {
   let element = document.querySelector<HTMLElement>("#spw-steps");
   if (element) return element;
-  const container = document.querySelector("#spw-container");
+  const container = document.querySelector("[data-role=debug-steps]");
   if (!container) return null;
   element = document.createElement("section");
   element.id = "spw-steps";
@@ -107,10 +107,7 @@ function panel(): HTMLElement | null {
     light(lastRun.events[chosenEvent]);
     element?.querySelector<HTMLElement>(`[data-event="${chosenEvent}"]`)?.focus();
   });
-  // The window's switch shows or puts away the steps at once, for the last run.
-  document.addEventListener("click", (event) => {
-    if ((event.target as Element | null)?.closest('[data-action="spw-trace"]')) requestAnimationFrame(render);
-  });
+  onTraceSteps(() => requestAnimationFrame(render));
   return element;
 }
 

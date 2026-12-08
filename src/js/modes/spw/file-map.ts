@@ -39,10 +39,17 @@ const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").start
 
 let shown: string[] = [];
 let feature: MapFeature | null = null;
+/** The cells on stage, in file order. Identical lines stay separate occurrences. */
+let occurrences: Array<{ index: number; line: string; frame: string }> = [];
 // The line held when the map opened, held again when it is put away.
 let returnTo = "";
 
 export const mapFeature = (): MapFeature | null => feature;
+
+/** Cells of the document map while every line is drawn. Empty for a grouping, and once a line is held. */
+export function documentMapOccurrences(): Array<{ index: number; line: string; frame: string }> {
+  return feature === "whole" ? occurrences.map(cell => ({ ...cell })) : [];
+}
 
 /** A word without its marks, as a file's lines name each other: .verse, ^chorus and verse are one name. */
 const bareWord = (word: string): string => word.replace(/^[~?!*.^#@&=%$]+/, "").replace(/^"(.*)"$/, "$1").trim();
@@ -179,6 +186,7 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
   if (feature === null && by) returnTo = getHeldLine();
   feature = by;
   if (!by) {
+    occurrences = [];
     clearMap();
     if (returnTo) hold(returnTo);
     else {
@@ -199,13 +207,15 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
   }
   if (!entries.length) {
     feature = null;
+    occurrences = [];
     return "no lines in the thread to map";
   }
   shown = entries.map(entry => entry.line);
+  occurrences = entries.map((entry, index) => ({ index, line: entry.line, frame: entry.frame }));
   // The map stands in for the line. The address keeps it, so a copy is still the scene.
   setHeldLine("", { address: true, title: false, retain: true });
   clearMap();
-  setTitleText(by === "whole" ? "the file, whole" : `map · by ${by}`);
+  setTitleText(by === "whole" ? "Document map" : `map · by ${by}`);
 
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
@@ -305,6 +315,7 @@ export function initFileMap(): void {
     event.stopImmediatePropagation();
     event.preventDefault();
     feature = null;
+    occurrences = [];
     clearMap();
     goIn(line);
   }, true);

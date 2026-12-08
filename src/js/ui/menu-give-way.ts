@@ -2,8 +2,8 @@
 // the open menu covers most of the stage, and the stage mark sows a batch at
 // the stage's middle, so ↑ more filled the stage behind the menu: the hand
 // asked for nodes and saw none arrive. When any new node's middle sits under
-// the menu's list, the menu closes, the batch is seen arriving seed by seed,
-// and the note beside the handle says what was sown. Where the batch lands
+// the menu's list, the menu closes, the batch is seen arriving one by one,
+// and the note beside the handle says where it was placed. Where the batch lands
 // clear of the menu (most desktops), the menu stays open for the next press.
 import { HOTKEY_OPTION } from "../util/toggle-interface-depth";
 import { toggleHotkeyMenu } from "../init/hotkeys/handlers/toggle-hotkey-menu";
@@ -27,7 +27,7 @@ export function giveWayTo(ids: string[]): void {
     if (!groups.length) return again();
     drawn += 1;
     const hidden = groups.some(group => {
-      // The middle, not the box: a seed scales in from its middle, so its box is a point on the first frame.
+      // The middle, not the box: a node scales in from its middle, so its box is a point on the first frame.
       const box = group.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;

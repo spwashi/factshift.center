@@ -234,10 +234,15 @@ export function initializeStoryMode(): void {
     return;
   }
   storyModeContainer.innerHTML = '';
+  const focus = document.createElement('p');
+  focus.className = 'story-focus';
+  focus.dataset.role = 'story-focus';
+  focus.textContent = '^story';
+  storyModeContainer.appendChild(focus);
   const buttonContainer        = document.createElement('div');
   buttonContainer.classList.add('action-group');
   const introduction = document.createElement('p');
-  introduction.textContent = 'Choose a demonstration, watch the prompt and canvas, then inspect its parse stages in Debug.';
+  introduction.textContent = 'A story runs a scene. It does not arrange the selection or tune the field. Inspect the run in debug.';
   storyModeContainer.appendChild(introduction);
   storyModeContainer.appendChild(buttonContainer);
   Object.entries(stories).forEach(([title, story]) => {
@@ -247,6 +252,7 @@ export function initializeStoryMode(): void {
     button.innerText = title;
     button.onclick   = () => {
       runStory(story);
+      focus.textContent = `^story{${title}}`;
     };
     const instruction = document.createElement('p');
     instruction.textContent = story.instruction;

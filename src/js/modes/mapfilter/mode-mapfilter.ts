@@ -19,7 +19,8 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import { readLineSlots } from "../spw/line-slots";
 import { yieldToFlow } from "../../ui/flow-yield";
 import { holdsLine, parseSelection, touchedSlots } from "./selection-algebra";
-import { describeSelection } from "./selection-words";
+import { describeSelection, selectionMark } from "./selection-words";
+import { withActs } from "../../ui/phrase.mjs";
 import { offerTakeBack } from "../../ui/tool-undo";
 import { getNodeCollection, setNodeCollection } from "../../simulation/nodes/management/collection";
 import { getLinkCollection, setLinkCollection } from "../../simulation/edges/management";
@@ -109,9 +110,6 @@ function insertToken(input: HTMLInputElement, token: string, caretBack = 0): voi
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-/** What the filter's line says before anything is typed. */
-const FILTER_HINT = 'keep the nodes whose lines match: type a word, or tap a piece below';
-
 function showCount(output: HTMLElement | null, shown: string): void {
   if (output && output.textContent !== shown) output.textContent = shown;
 }
@@ -166,18 +164,19 @@ export function initializeMapFilterMode(): void {
     mapResult = result;
     const cast = parseCast(castField.value);
     const scope = scopePlaces();
-    const scopeName = getSelectedNodes().length ? "Selection" : "Canvas";
+    const hand = selectionMark(getSelectedNodes().length);
     mapForm.dataset.slots = cast?.slot ?? '';
     const hits = cast ? scope.flatMap(place => {
       const next = castLine(place.line, cast);
       return next === null ? [] : [{ place, next }];
     }) : [];
     const count = hits.length;
-    const lines = `${scope.length} editable ${scope.length === 1 ? "line" : "lines"}`;
-    const status = !scope.length ? "no editable lines"
-      : cast ? `${count} of ${scope.length} ${scope.length === 1 ? "line" : "lines"} will change`
-      : castField.value.trim() ? `${lines} · use [slot]{from ~> to}` : lines;
-    showCount(castCount, `${result ? `${result} · ` : ""}${scopeName} · ${status}`);
+    const verb = !scope.length ? "no lines"
+      : cast ? `${count} of ${scope.length}`
+      : castField.value.trim() ? "needs [slot]{from ~> to}"
+      : `${scope.length} ${scope.length === 1 ? "line" : "lines"}`;
+    const status = withActs(hand, [verb]);
+    showCount(castCount, result ? `${result} ${status}` : status);
     const example = hits[0];
     if (castExample) {
       castExample.hidden = !example;
@@ -213,7 +212,9 @@ export function initializeMapFilterMode(): void {
     const slots = selection ? touchedSlots(selection) : [];
     filterForm.dataset.slots = slots.join(' ');
     if (!selection) {
-      showCount(filterCount, filterField.value.trim() ? 'not a filter yet' : FILTER_HINT);
+      showCount(filterCount, filterField.value.trim()
+        ? withActs(selectionMark(getSelectedNodes().length), ["not a filter yet"])
+        : selectionMark(getSelectedNodes().length));
       filterButton.disabled = true;
       filterButton.textContent = 'keep';
       light([]);
@@ -224,7 +225,7 @@ export function initializeMapFilterMode(): void {
     // The held line's own parts are the line, never filtered: with nothing else
     // on the canvas, say so rather than count nothing.
     if (!nodes.length) {
-      showCount(filterCount, `${describeSelection(selection)} · nothing to keep from yet: the filter keeps nodes you add, and the held line stays whole`);
+      showCount(filterCount, withActs(selectionMark(getSelectedNodes().length), [describeSelection(selection), "nothing to keep"]));
       filterButton.disabled = true;
       filterButton.textContent = 'keep';
       light([]);
@@ -232,7 +233,7 @@ export function initializeMapFilterMode(): void {
     }
     const hits = nodes.filter(node => holdsLine(lineOf(node), selection, held.has(String(node.id ?? ''))));
     // Said back in words, with what it would keep, as the matches light.
-    showCount(filterCount, `${describeSelection(selection)} · ${hits.length} of ${nodes.length}`);
+    showCount(filterCount, withActs(selectionMark(held.size), [describeSelection(selection), `${hits.length} of ${nodes.length}`]));
     // Keeping nothing would empty the canvas with no way back: keep waits for a match.
     filterButton.disabled = hits.length === 0;
     filterButton.textContent = hits.length ? `keep ${hits.length}` : 'keep';
@@ -324,7 +325,7 @@ export function initializeMapFilterMode(): void {
     setSelection(kept);
     setSpwashiItem('filter-query', filterField.value);
     clearAsked();
-    showCount(filterCount, `kept ${kept.length}: ${describeSelection(selection)}`);
+    showCount(filterCount, withActs(selectionMark(kept.length), [describeSelection(selection)]));
     filterButton.textContent = 'keep';
     tickSpwashi();
     yieldToFlow({

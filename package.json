@@ -2,6 +2,7 @@
   "name": "app.factshift.com",
   "version": "0.0.2-alpha",
   "private": true,
+  "type": "module",
   "main": "index.html",
   "license": "MIT",
   "scripts": {
@@ -9,7 +10,7 @@
     "build": "vite build",
     "serve": "vite preview --port 5050",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test test/*.test.mjs",
     "spw:dev": "npm --prefix .spw/_workbench run spw:dev",
     "spw:lsp": "npm --prefix .spw/_workbench run lsp"
   },

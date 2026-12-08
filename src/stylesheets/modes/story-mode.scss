@@ -5,6 +5,10 @@
   border: thin solid var(--standard-outline);
   background: var(--form-background);
   color: var(--mainmenu-text-color);
+  .story-focus {
+    margin: 0 0 .35rem;
+    font: .8rem/1.35 monospace;
+  }
   .action-group {
     display: flex;
     flex-direction: row;

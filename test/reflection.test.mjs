@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { axisSpan, reflectNodes, reflectPoints } from '../src/ts/simulation/reflection.ts';
+import { axisSpan, reflectNodes, reflectPoints, scaleNodes, scalePoints } from '../src/ts/simulation/reflection.ts';
 
 test('vertical and horizontal reflection preserve order, distances, and return on a second flip', () => {
   const points = [{ x: 10, y: 20 }, { x: 30, y: 80 }, { x: 70, y: 50 }];
@@ -54,4 +54,19 @@ test('the two reflections commute and keep a partially pinned axis pinned', () =
     { x: 50, y: 80, fx: 50, fy: null, vx: -3, vy: -4 },
     { x: 10, y: 20, fx: null, fy: 20, vx: 1, vy: 2 },
   ]);
+});
+
+test('scaling out and back returns the same places, and pins follow', () => {
+  const points = [{ x: 0, y: 0 }, { x: 40, y: 0 }];
+  const grown = scalePoints(points, 1.25);
+  assert.deepEqual(scalePoints(grown, 0.8), points);
+  const nodes = [
+    { x: 0, y: 0, fx: 0, fy: null },
+    { x: 40, y: 0, fx: null, fy: null },
+  ];
+  assert.equal(scaleNodes(nodes, 1.25), 'moved');
+  assert.equal(nodes[0].fx, nodes[0].x);
+  assert.equal(nodes[1].fx, null);
+  assert.equal(scaleNodes([{ x: 1, y: 1 }], 1.25), 'too-few');
+  assert.equal(scaleNodes([{ x: 0, y: 0 }, { x: 0, y: 0 }], 1.25), 'aligned');
 });

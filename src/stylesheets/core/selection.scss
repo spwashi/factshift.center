@@ -243,7 +243,7 @@ body[data-container-labels="hidden"] #stage-mark .stage-mark-name { display: non
   from { transform: scale(var(--from, .15)); opacity: .8; }
   to { transform: scale(1); opacity: 0; }
 }
-// A batch appears seed by seed, in the order it was sown.
+// A batch appears one by one, in the order it was placed.
 g.node-group[data-sown] > g.node-shape {
   transform-box: fill-box;
   transform-origin: center;

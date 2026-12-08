@@ -18,6 +18,7 @@
 #debug-mode-container {
   [data-role=memory]:not([hidden]), [data-role=happened]:not([hidden]) { display: grid; gap: .7rem; }
   // The switch between faces, as the Spw window's line | steps.
+  .debug-status { margin: 0 0 .35rem; font: .8rem/1.35 monospace; }
   .debug-faces { display: flex; gap: .25rem; }
   .debug-faces button[aria-pressed=true] { border-color: var(--accent-color-main, #f5deb3); color: var(--accent-color-main, #f5deb3); }
   .debug-run, .debug-visit { display: grid; gap: .4rem; }

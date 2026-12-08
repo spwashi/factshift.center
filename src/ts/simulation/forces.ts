@@ -24,6 +24,7 @@ import { pullOf, relationOf } from '../../js/simulation/edges/relations'
 import { homeOf, type Home } from './homes'
 import { currentMark, stageChanged, type StageMark } from './stage-mark'
 import { carryForce, flightForce } from './motion'
+import { stageExtent } from './node-extent'
 import { isHandLively } from '../../js/simulation/nodes/hand-feel'
 import { getSelectedNodes } from '../../js/simulation/selection'
 
@@ -170,7 +171,7 @@ function boundingBoxForce(
     * Math.max(alpha, FORCE_INTERACTION_DEFAULTS.boundingAlphaFloor)
 
   for (const node of nodes) {
-    const r = node.r ?? 5
+    const r = stageExtent(node)
     const x = node.x ?? 0
     const y = node.y ?? 0
     const mass = node.mass ?? 1
@@ -194,7 +195,7 @@ function boundingBoxForce(
       node.vy = (node.vy ?? 0) - (y - (height - margin - r)) * strength / mass
     }
 
-    // hard clamp inside stage bounds so loose nodes and labels never spill over the outer frame
+    // The painted circle and the collision body stay inside. A label wider than that body can still hang past the frame.
     const edgePad = r + 6
     const bottomPad = r + 18
     if (x < edgePad || x > width - edgePad) {

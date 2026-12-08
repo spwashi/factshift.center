@@ -57,6 +57,17 @@ test('identityOf and resonateNodes couple shared referents across marks and wall
   ];
   const links = resonateNodes(nodes);
   assert.equal(links.length, 2);
+  const triple = [
+    { id: '1', name: 'contact', kind: 'anatomy + part' },
+    { id: '2', name: '~contact', kind: 'anatomy + part' },
+    { id: '3', name: '<contact>', kind: 'anatomy + concept' },
+  ];
+  const cycle = resonateNodes(triple);
+  assert.deepEqual(cycle.map(link => [link.source, link.target]), [
+    ['1', '2'],
+    ['2', '3'],
+    ['3', '1'],
+  ]);
   assert.deepEqual(
     links.map(l => [l.source, l.target]),
     [

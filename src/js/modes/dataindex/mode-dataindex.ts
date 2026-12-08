@@ -2,6 +2,8 @@ import {getDataIndexForNumber, getDocumentDataIndex, setDocumentDataIndex} from 
 import { acknowledgeSpwashiLonging } from "../../spwashi/callbacks";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, onSelectionChange, setSelection } from "../../simulation/selection";
+import { selectionMark } from "../mapfilter/selection-words";
+import { withVerb } from "../../ui/phrase.mjs";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { recordActivation } from "../../ui/activation-trail";
 import { yieldToFlow } from "../../ui/flow-yield";
@@ -39,13 +41,16 @@ function renderColors(actionResult = ""): void {
   });
   const said = document.querySelector<HTMLElement>("[data-role=color-said]");
   const held = nodes.filter(node => colorOf(node) === current).length;
+  const mode = document.querySelector<HTMLElement>("[data-role=color-mode]");
+  if (mode) mode.textContent = `@color[${current}]`;
   if (said) {
-    said.textContent = actionResult || `@${current} · ${held} here · new nodes${solo !== null ? " · solo" : ""} · same color pulls`;
+    said.textContent = actionResult || `${selectionMark(getSelectedNodes().length)} @${current}`;
   }
   const soloButton = document.querySelector<HTMLButtonElement>("[data-color-act=solo]");
   soloButton?.setAttribute("aria-pressed", String(solo !== null));
-  const select = document.querySelector<HTMLButtonElement>("[data-color-act=select]");
-  if (select) select.disabled = held === 0;
+  document.querySelectorAll<HTMLButtonElement>("[data-color-act=select], [data-color-act=add]").forEach(button => {
+    button.disabled = held === 0;
+  });
 }
 
 function colorActs(container: HTMLElement): void {
@@ -54,10 +59,11 @@ function colorActs(container: HTMLElement): void {
   row.className = "color-acts";
   row.innerHTML = `<output data-role="color-said" aria-live="polite"></output>
     <span class="color-look" role="group" aria-label="Look, without recoloring">
-      <button type="button" data-color-act="select" title="Select every node of this color. Nothing is recolored.">select</button>
-      <button type="button" data-color-act="solo" aria-pressed="false" title="Dim every other color. A lens: nothing is rewritten.">solo</button>
+      <button type="button" data-color-act="select" title="Replace the selection with every node of this color. Nothing is recolored.">select</button>
+      <button type="button" data-color-act="add" title="Add every node of this color to the selection. Nothing is recolored.">add</button>
+      <button type="button" data-color-act="solo" aria-pressed="false" title="Dim the other layers. The selection stays. Nothing is rewritten.">solo</button>
     </span>
-    <button type="button" data-color-act="paint" disabled title="Write this color onto the selection. One color pulls; two colors push.">paint</button>`;
+    <button type="button" data-color-act="paint" disabled title="Write this layer onto the selection. One color pulls; two colors push.">paint</button>`;
   const paint = row.querySelector<HTMLButtonElement>("[data-color-act=paint]")!;
   const syncPaint = (selected: ReturnType<typeof getSelectedNodes>) => {
     paint.disabled = selected.length === 0;
@@ -68,19 +74,23 @@ function colorActs(container: HTMLElement): void {
     const act = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-color-act]")?.dataset.colorAct;
     const current = getDocumentDataIndex();
     let said = "";
-    if (act === "select") {
-      const nodes = getAllNodes().filter(node => colorOf(node) === current);
-      if (!nodes.length) return;
-      setSelection(nodes);
-      // The selection shows at once, not at the next redraw.
+    if (act === "select" || act === "add") {
+      const ofColor = getAllNodes().filter(node => colorOf(node) === current);
+      if (!ofColor.length) return;
+      const next = act === "add"
+        ? [...getSelectedNodes(), ...ofColor.filter(node => !getSelectedNodes().some(held => held.id === node.id))]
+        : ofColor;
+      setSelection(next);
       reinitSpwashi();
       requestAnimationFrame(applySolo);
-      said = `@${current} · ${nodes.length} selected`;
+      said = withVerb(selectionMark(next.length), `@${current}`);
     }
     else if (act === "solo") {
       solo = solo === null ? current : null;
       applySolo();
-      said = solo !== null ? `@${current} · solo · the rest dim` : "solo off";
+      said = solo !== null
+        ? withVerb(`@color[${current}]`, "solo")
+        : `@color[${current}]`;
     } else if (act === "paint") {
       const painted = getSelectedNodes();
       if (!painted.length) return;
@@ -90,7 +100,7 @@ function colorActs(container: HTMLElement): void {
       }
       reinitSpwashi();
       requestAnimationFrame(applySolo);
-      said = `painted @${current} · ${painted.length}`;
+      said = withVerb(selectionMark(painted.length), `@${current}`);
     } else {
       return;
     }

@@ -23,6 +23,11 @@ function sayAsk(ask: Ask): string {
   return parts.length ? `lines with ${parts.join(" and ")}` : "every line";
 }
 
+/** The nodes in hand. None is an empty selection, not a missing word. */
+export function selectionMark(count: number): string {
+  return count > 0 ? `selection[${count}]` : "selection[]";
+}
+
 /** A selection in words, as the filter says it back while it is typed. */
 export function describeSelection(selection: Selection): string {
   switch (selection.kind) {

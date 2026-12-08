@@ -18,6 +18,7 @@ import {
 import { getHeldLine } from "../spw/held-line";
 import { getCurrentSpwPath, getSpwNode } from "../spw/spw-tree";
 import { pressedTwice } from "../../ui/press-twice";
+import { escapeHtml } from "./text";
 
 const REACHES: Array<[MemoryGroup | "visit", string]> = [
   ["visit", "this visit"],
@@ -54,14 +55,12 @@ function say(text: string): void {
   if (said) said.textContent = text;
 }
 
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
-
 const countWord = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function rowHtml(id: string, what: string, amount: string, extraAction = ""): string {
-  const forgetBtn = `<button type="button" data-forget="${escape(id)}" aria-label="Forget ${escape(what)}" title="Forget ${escape(what)}">forget</button>`;
+  const forgetBtn = `<button type="button" data-forget="${escapeHtml(id)}" aria-label="Forget ${escapeHtml(what)}" title="Forget ${escapeHtml(what)}">forget</button>`;
   const actions = extraAction ? `<span class="memory-actions">${extraAction}${forgetBtn}</span>` : forgetBtn;
-  return `<li><span class="memory-what">${escape(what)}</span><span class="memory-amount">${escape(amount)}</span>${actions}</li>`;
+  return `<li><span class="memory-what">${escapeHtml(what)}</span><span class="memory-amount">${escapeHtml(amount)}</span>${actions}</li>`;
 }
 
 function visitRows(): string[] {

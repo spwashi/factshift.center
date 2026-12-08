@@ -1,8 +1,7 @@
-/* What a run did, under the line in the Spw window (workbench-steps.ts):
-   the stages as chips, the events as rows to step through, the registers
-   as a small table, the issues in words. One monospace voice, as the
-   window's. */
-#spw-container #spw-steps {
+/* What a run did, on the debug panel (workbench-steps.ts): the stages as
+   chips, the events as rows to step through, the registers as a small
+   table, the issues in words. */
+#debug-mode-container #spw-steps {
   grid-column: 1 / -1;
   display: grid;
   gap: .35rem;
@@ -46,7 +45,7 @@
   .steps-issues { display: grid; color: #e8a0a0; span { color: inherit; opacity: .7; } }
 }
 @media (pointer: coarse) {
-  #spw-container #spw-steps button { min-height: 36px; }
+  #debug-mode-container #spw-steps button { min-height: 36px; }
 }
 
 /* What Run will do, said while the prompt changes (spw-interpret.ts), quieter than a receipt. */

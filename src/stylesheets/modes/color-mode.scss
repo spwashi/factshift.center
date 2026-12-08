@@ -14,6 +14,10 @@
   width: min(24rem, calc(90vw - 3.5rem));
   box-sizing: border-box;
 }
+#color-mode-container .color-focus {
+  margin: var(--color-menu-inset) var(--color-menu-inset) 0;
+  font: .8rem/1.35 monospace;
+}
 #colors {
   margin: var(--color-menu-inset);
   border: thin solid var(--standard-outline);
@@ -96,4 +100,4 @@
   #colors .color-swatch { transition: none; }
 }
 /* Solo dims every other color: a lens, nothing changes. */
-g.node-group.color-dimmed { opacity: .18; }
+g.node-group.color-dimmed { opacity: .32; }

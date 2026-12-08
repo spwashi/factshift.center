@@ -1,6 +1,8 @@
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { setSelection } from "../../simulation/selection";
+import { selectionMark } from "./selection-words";
+import { withVerb } from "../../ui/phrase.mjs";
 import { regionLandmark, sayNearHandle } from "../../ui/handle-said";
 import { isHeldBody, membersOf } from "../spw/body-gestures";
 import { bodyPathOf, depthOfPath, setStratum } from "../spw/brace-folds";
@@ -57,7 +59,7 @@ export function initMapBraces(panel: HTMLElement): (() => void) | undefined {
     if (!nodes.length) return;
     setSelection(nodes);
     refresh();
-    sayNearHandle(`${region.fold.word || "·"}{…} · ${part} · ${nodes.length} selected`, {
+    sayNearHandle(`${region.fold.word || "·"}{…} ${withVerb(selectionMark(nodes.length), part)}`, {
       at: regionLandmark(region.id),
       kind: "body",
     });

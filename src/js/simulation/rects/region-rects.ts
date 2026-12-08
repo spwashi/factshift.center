@@ -3,6 +3,7 @@ import { forgetRegion, keepRegion } from "../../modes/spw/region-overrides";
 import { FLICK_PX, QUICK_MS, flickBody, isHeldBody, zoneOf, type Zone } from "../../modes/spw/body-gestures";
 import { handOn } from "../../ui/hand-on";
 import { isPinching, pinchedRecently, stageScale } from "../pinch";
+import { framedRegionId, onFramedRegion } from "../../modes/spw/tree-place";
 import type { FactshiftRegion } from "../../../ts/types/global";
 
 // The handle in a container's lower right corner that resizes it, and the
@@ -23,6 +24,36 @@ const TAB_H = 18;
 const TAB_INSET = 12;
 const LIP = 3;
 const isBody = (d: FactshiftRegion): boolean => /:definition$/.test(d.id) && !d.empty;
+const isFramed = (d: FactshiftRegion): boolean => Boolean(d.id) && d.id === framedRegionId();
+
+const NOT_BOUNDARY = ".region-lip, .region-tab, .region-fold-hit, .region-resize";
+
+/** The region's own perimeter. A rect already on the canvas, from before this class existed, is claimed here too. */
+function markBoundary(group: SVGGElement): void {
+  if (group.querySelector(":scope > rect.region-boundary")) return;
+  for (const rect of group.querySelectorAll<SVGRectElement>(":scope > rect")) {
+    if (rect.matches(NOT_BOUNDARY)) continue;
+    rect.classList.add("region-boundary");
+    return;
+  }
+}
+
+/** Attention on one perimeter. Nested regions keep their own boundaries, and only the framed one is marked. */
+function paintFramedBoundary(): void {
+  if (typeof document === "undefined") return;
+  const id = framedRegionId();
+  document.querySelectorAll<SVGGElement>("g.region-group").forEach(group => {
+    markBoundary(group);
+    const region = (group as SVGGElement & { __data__?: FactshiftRegion }).__data__;
+    group.classList.toggle("region-framed", Boolean(id) && region?.id === id);
+  });
+}
+
+// One listener for this module. A reload drops the previous one before adding the next.
+const framedSlot = globalThis as { __factshiftFramedBoundary?: () => void };
+framedSlot.__factshiftFramedBoundary?.();
+framedSlot.__factshiftFramedBoundary = onFramedRegion(paintFramedBoundary);
+paintFramedBoundary();
 const isScene = (d: FactshiftRegion): boolean => /:scene-region$/.test(d.id) && !d.empty;
 const isConcept = (d: FactshiftRegion): boolean => /:concept-region$/.test(d.id) && !d.empty;
 const isBinding = (d: FactshiftRegion): boolean => /:binding$/.test(d.id);
@@ -74,6 +105,7 @@ export function updateRegionRects(
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
           .classed('region-fixed', d => Boolean(d.fixed))
+          .classed('region-framed', isFramed)
           .classed('region-folded', d => Boolean(d.fold?.folded))
           .classed('region-body', isBody)
           .classed('region-scene', isScene)
@@ -85,6 +117,7 @@ export function updateRegionRects(
           .classed('region-label', isContainerLabel);
 
         group.append('rect')
+          .classed('region-boundary', true)
           .attr('x', d => d.x)
           .attr('y', d => d.y)
           .attr('width', d => d.width)
@@ -242,6 +275,7 @@ export function updateRegionRects(
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
           .classed('region-fixed', d => Boolean(d.fixed))
+          .classed('region-framed', isFramed)
           .classed('region-folded', d => Boolean(d.fold?.folded))
           .classed('region-body', isBody)
           .classed('region-scene', isScene)
@@ -251,13 +285,17 @@ export function updateRegionRects(
           .classed('region-reading', isReading)
           .classed('region-unread', isUnread)
           .classed('region-label', isContainerLabel);
-        update.select('rect')
+        update.each(function () { markBoundary(this as SVGGElement); });
+        // The rect keeps the region's latest appearance. Framing only adds a class, so taking that class off reveals these attributes without another tick.
+        update.select(':scope > rect.region-boundary')
           .attr('x', d => d.x)
           .attr('y', d => d.y)
           .attr('width', d => d.width)
           .attr('height', d => d.height)
           .attr('fill', d => d.fill || 'none')
           .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
+          .attr('stroke-width', 2)
+          .attr('stroke-dasharray', '6 3')
           .attr('rx', d => (isBody(d) ? 14 : isScene(d) ? 20 : isConcept(d) ? 6 : 0));
 
         update.select('.region-lip')

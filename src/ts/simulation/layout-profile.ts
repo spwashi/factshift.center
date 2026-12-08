@@ -8,14 +8,19 @@
 export type DeviceClass = 'phone' | 'compact' | 'landscape-short' | 'desktop' | 'wide'
 
 export type LayoutMode = 'auto' | 'stack' | 'row' | 'compact'
+/** Preferred size of the same layout: close packs in, room is the measure, wide opens it. */
+export type LayoutScale = 'close' | 'room' | 'wide'
 
 export const LAYOUT_MODES: readonly LayoutMode[] = ['auto', 'stack', 'row', 'compact']
+export const LAYOUT_SCALES: readonly LayoutScale[] = ['close', 'room', 'wide']
 
 export interface ViewportMetrics {
   width: number
   height: number
   coarse?: boolean
   layoutMode?: LayoutMode
+  /** Preferred size of a held line. Radii and its own gaps stay in proportion. Packing pitch is separate. `room` is 1. */
+  scale?: LayoutScale
   safeTop?: number
   safeBottom?: number
   safeLeft?: number
@@ -98,6 +103,16 @@ const clamp = (value: number, min: number, max: number): number =>
 
 export const isLayoutMode = (value: string): value is LayoutMode =>
   (LAYOUT_MODES as readonly string[]).includes(value)
+
+export const isLayoutScale = (value: string): value is LayoutScale =>
+  (LAYOUT_SCALES as readonly string[]).includes(value)
+
+/** One axis for every layout metaphor. `room` leaves the numbers as they are. */
+export function layoutScaleFactor(scale?: LayoutScale): number {
+  if (scale === 'close') return 0.82
+  if (scale === 'wide') return 1.22
+  return 1
+}
 
 /** Classify viewport into one of five ergonomic device bands. */
 export function classifyDevice(width: number, height: number): DeviceClass {
@@ -227,7 +242,8 @@ export function stageBoxForLine(
   )
 
   const compact = mode === 'compact' || device === 'phone' || device === 'landscape-short'
-  const rScale = mode === 'compact'
+  const preferred = layoutScaleFactor(viewport.scale)
+  const rScale = preferred * (mode === 'compact'
     ? 0.86
     : device === 'landscape-short'
       ? 0.82
@@ -237,7 +253,7 @@ export function stageBoxForLine(
           ? 0.94
           : device === 'wide'
             ? 1.04
-            : 1
+            : 1)
 
   const partFloor = coarse ? 14 : 12
   const wordFloor = coarse ? 26 : 24
@@ -258,7 +274,7 @@ export function stageBoxForLine(
         : full.hasScene && full.hasConcept
           ? 22
           : DEFAULT_LINE_LAYOUT.bandGap
-  const nestedBandGap = compact ? 9 : DEFAULT_LINE_LAYOUT.nestedBandGap
+  const nestedBandGap = Math.round((compact ? 9 : DEFAULT_LINE_LAYOUT.nestedBandGap) * preferred)
   const ringMinR = device === 'phone'
     ? Math.max(38, Math.round(44 + Math.min(full.partCount, 5) * 1.5))
     : device === 'landscape-short'
@@ -266,6 +282,7 @@ export function stageBoxForLine(
       : mode === 'compact'
         ? 44
         : DEFAULT_LINE_LAYOUT.ringMinR
+  const bandScaled = Math.round(bandGap * preferred)
   const pathStep = device === 'landscape-short'
     ? 18
     : device === 'phone' || mode === 'compact'
@@ -289,7 +306,7 @@ export function stageBoxForLine(
     coarse,
     box: { x, y: top, w, h: availH },
     stackCompound,
-    compoundGapY: device === 'landscape-short' ? 14 : device === 'phone' ? 18 : 24,
+    compoundGapY: Math.round((device === 'landscape-short' ? 14 : device === 'phone' ? 18 : 24) * preferred),
     compoundGapX: device === 'compact' ? 0.03 : DEFAULT_LINE_LAYOUT.compoundGapX,
     wordR,
     nestedWordR,
@@ -297,10 +314,10 @@ export function stageBoxForLine(
     sceneR,
     primedR,
     nestedPrimedR,
-    bandGap,
+    bandGap: bandScaled,
     nestedBandGap,
-    ringMinR,
-    pathStep,
+    ringMinR: Math.round(ringMinR * preferred),
+    pathStep: Math.round(pathStep * preferred),
     nestedMinW,
     nestedMaxW,
     definitionX,

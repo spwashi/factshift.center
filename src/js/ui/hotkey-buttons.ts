@@ -14,6 +14,9 @@ const titleOf = (title: FactshiftKeystrokeOption['title']): string =>
   (typeof title === 'function' ? title() : title) ?? '';
 const categoriesOf = (categories: FactshiftKeystrokeOption['categories']): string[] =>
   (typeof categories === 'function' ? categories() : categories) ?? [];
+/** A plain cluster name is a mode. An expression is already written, and is not wrapped again. */
+const categoryMark = (name: string): string =>
+  /[[\]{}()]/.test(name) || /^[#.=~@&>^!*?]/.test(name) ? name : `[${name}]`;
 
 const CHOICE_KEY = 'factshift.menu.';
 const SWIPE_PX = 30;
@@ -449,7 +452,7 @@ export function initHotkeyButtons(): void {
       } catch {
         // Ignore storage failure in private windows.
       }
-      said = '=menu{*} · all rows';
+      said = '=menu{*}';
       initHotkeyButtons();
     };
   }
@@ -480,7 +483,7 @@ export function initHotkeyButtons(): void {
     // The category is said once, on the first row of the run that shares it,
     // on the list's left edge; the rows under it are its cluster.
     const names = categoriesOf(option.categories);
-    const label = names.map(name => `[${name}]`).join(' ');
+    const label = names.map(categoryMark).join(' ');
     const ctg = li.appendChild(document.createElement('span'));
     ctg.className = 'keystroke-category';
     if (label !== lastLabel) {
@@ -488,7 +491,7 @@ export function initHotkeyButtons(): void {
       for (const name of names) {
         const word = ctg.appendChild(document.createElement('span'));
         word.dataset.category = name;
-        word.textContent = `[${name}]`;
+        word.textContent = categoryMark(name);
       }
     } else {
       ctg.setAttribute('aria-hidden', 'true');

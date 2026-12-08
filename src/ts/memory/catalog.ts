@@ -64,7 +64,7 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   { key: 'factshift.hand', group: 'habit', what: 'how a hand feels' },
   { key: 'factshift.names', group: 'habit', what: 'the word new nodes are named from' },
   { key: 'factshift.stage-mark', group: 'habit', what: 'where a node with no home rests' },
-  { key: 'factshift.spw-trace', group: 'habit', what: 'whether a run shows its steps' },
+  { key: 'factshift.spw-trace', group: 'habit', what: 'whether a run keeps its steps' },
   { key: 'factshift.menu.', prefix: true, group: 'habit', what: 'the verbs the [...] menu shows first' },
   { key: 'factshift.folds', group: 'habit', what: 'which node cards stay open', unit: ['card', 'cards'] },
   { key: 'factshift.feel-parameters', group: 'habit', what: 'whether the feel shows its parameters' },

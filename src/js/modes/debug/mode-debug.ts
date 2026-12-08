@@ -6,30 +6,51 @@ import { assignSpwashiCallbacks } from "../../spwashi/callbacks";
 import { onLedger } from "../../ui/effect-ledger";
 import { initHappened, paintHappened } from "./happened";
 import { clearKeptSaid, initKept, paintKept } from "./kept";
+import { debugFaceOf, debugStatus, type DebugFace } from "./status";
+import { onTraceSteps, setTraceSteps, traceSteps } from "../spw/trace-choice";
 
-type Face = "happened" | "kept";
-let face: Face = "happened";
+let face: DebugFace = "happened";
 
 const faces = () => [...document.querySelectorAll<HTMLButtonElement>("[data-action=debug-face]")];
 
 /** Paint the face shown. Cheap; only while the tool is open. */
 export function paintDebug(): void {
   if (document.body.dataset.mode !== "debug") return;
+  const status = document.querySelector<HTMLElement>("[data-role=debug-status]");
+  if (status) status.textContent = debugStatus(face);
   faces().forEach(button => button.setAttribute("aria-pressed", String(button.dataset.face === face)));
   const happened = document.querySelector<HTMLElement>("[data-role=happened]");
   const kept = document.querySelector<HTMLElement>("[data-role=memory]");
   if (happened) happened.hidden = face !== "happened";
   if (kept) kept.hidden = face !== "kept";
+  const steps = document.querySelector<HTMLElement>("[data-role=debug-steps]");
+  if (steps) steps.hidden = face !== "happened" || !traceSteps();
   if (face === "happened") paintHappened();
   else paintKept();
 }
 
+function initTraceChoice(): void {
+  const choices = [...document.querySelectorAll<HTMLButtonElement>("[data-action=spw-trace]")];
+  const show = () => choices.forEach(choice => {
+    choice.setAttribute("aria-pressed", String((choice.dataset.trace === "on") === traceSteps()));
+  });
+  show();
+  choices.forEach(choice => {
+    choice.addEventListener("click", () => setTraceSteps(choice.dataset.trace === "on"));
+  });
+  onTraceSteps(() => {
+    show();
+    paintDebug();
+  });
+}
+
 export function initializeDebugMode(): void {
+  initTraceChoice();
   initHappened();
   initKept();
   faces().forEach(button => {
     button.addEventListener("click", () => {
-      face = button.dataset.face === "kept" ? "kept" : "happened";
+      face = debugFaceOf(button.dataset.face);
       clearKeptSaid();
       paintDebug();
     });

@@ -26,12 +26,14 @@ import {
   containerLabelsShown,
   contrastMode,
   layoutMode,
+  layoutScale,
   nestedWord,
   paletteMode,
   particlesOn,
   setContainerLabels,
   setContrastMode,
   setLayoutMode,
+  setLayoutScale,
   setNestedWord,
   setPaletteMode,
   setParticles,
@@ -88,6 +90,7 @@ export function readLiveCanvasSettings(): CanvasSettings {
     particles: particlesOn(),
     nested: nestedWord(),
     layout: layoutMode(),
+    scale: layoutScale(),
     palette: paletteMode(),
     contrast: contrastMode(),
     maxCells: budget.maxCells,
@@ -216,6 +219,10 @@ export function applyCanvasSettingsSource(
   }
   if (patch.layout !== undefined) {
     setLayoutMode(patch.layout);
+    needsRedraw = true;
+  }
+  if (patch.scale !== undefined) {
+    setLayoutScale(patch.scale);
     needsRedraw = true;
   }
   if (patch.palette !== undefined) {

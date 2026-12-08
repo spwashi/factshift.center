@@ -26,7 +26,7 @@ import {
   type SettingsProblem,
   type SettingsVocabulary,
 } from '../../js/vendor/spw-reader/reader.min.js'
-import type { DeviceClass, LayoutMode } from '../simulation/layout-profile'
+import type { DeviceClass, LayoutMode, LayoutScale } from '../simulation/layout-profile'
 import type { ContrastMode, PaletteMode } from '../simulation/expression-palette'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
@@ -71,6 +71,7 @@ export const TIES_STOPS: ReadonlyArray<readonly [word: string, value: number]> =
 
 export const SCENE_CHOICES: readonly SceneWord[] = ['field', 'parlour', 'hall', 'carnival', 'hush']
 export const LAYOUT_CHOICES: readonly LayoutMode[] = ['auto', 'stack', 'row', 'compact']
+export const SCALE_CHOICES: readonly LayoutScale[] = ['close', 'room', 'wide']
 export const PALETTE_CHOICES: readonly PaletteMode[] = ['operator', 'role', 'resonance']
 export const CONTRAST_CHOICES: readonly ContrastMode[] = ['auto', 'normal', 'high']
 export const LABELS_CHOICES: readonly LabelsWord[] = ['shown', 'hidden']
@@ -121,6 +122,7 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   particles: { kind: 'choice', choices: PARTICLES_CHOICES, marks: ['='], says: 'braces as particles' },
   nested: { kind: 'choice', choices: NESTED_CHOICES, marks: ['='], says: 'nested body force falloff' },
   layout: { kind: 'choice', choices: LAYOUT_CHOICES, marks: ['='], says: 'held line geometry mode' },
+  scale: { kind: 'choice', choices: SCALE_CHOICES, marks: ['='], says: 'preferred scale of the layout' },
   palette: { kind: 'choice', choices: PALETTE_CHOICES, marks: ['='], says: 'expression color scheme' },
   contrast: { kind: 'choice', choices: CONTRAST_CHOICES, marks: ['='], says: 'stroke contrast boost' },
   maxCells: { kind: 'number', range: [8, 256], integer: true, marks: ['%'], says: 'visit register cell cap' },
@@ -137,6 +139,7 @@ export interface CanvasSettings {
   particles: boolean
   nested: NestedWord
   layout: LayoutMode
+  scale: LayoutScale
   palette: PaletteMode
   contrast: ContrastMode
   maxCells: number
@@ -153,6 +156,7 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   particles: false,
   nested: 'alike',
   layout: 'auto',
+  scale: 'room',
   palette: 'operator',
   contrast: 'auto',
   maxCells: 64,
@@ -379,6 +383,9 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'layout':
         patch.layout = val as LayoutMode
         break
+      case 'scale':
+        patch.scale = val as LayoutScale
+        break
       case 'palette':
         patch.palette = val as PaletteMode
         break
@@ -504,6 +511,7 @@ export function formatCanvasSettingsLine(
   add('particles', 'particles', settings.particles ? 'on' : 'off')
   add('nested', 'nested', settings.nested)
   add('layout', 'layout', settings.layout)
+  add('scale', 'scale', settings.scale)
   add('palette', 'palette', settings.palette)
   add('contrast', 'contrast', settings.contrast)
   add('maxCells', 'maxCells', settings.maxCells)
@@ -546,6 +554,7 @@ export function formatCanvasSettingsDoc(
     writeSettingsLine('^palette', {
       palette: settings.palette,
       layout: settings.layout,
+      scale: settings.scale,
       contrast: settings.contrast,
     }, FACTSHIFT_SETTINGS_VOCAB),
     writeSettingsLine('^memory', {
@@ -602,6 +611,7 @@ export function formatSettingsPatch(patch: Partial<CanvasSettings>): string {
   if (patch.particles !== undefined) parts.push(`particles ${patch.particles ? 'on' : 'off'}`)
   if (patch.nested !== undefined) parts.push(`nested ${patch.nested}`)
   if (patch.layout !== undefined) parts.push(`layout ${patch.layout}`)
+  if (patch.scale !== undefined) parts.push(`scale ${patch.scale}`)
   if (patch.palette !== undefined) parts.push(`palette ${patch.palette}`)
   if (patch.contrast !== undefined) parts.push(`contrast ${patch.contrast}`)
   if (patch.maxCells !== undefined) parts.push(`maxCells ${patch.maxCells}`)

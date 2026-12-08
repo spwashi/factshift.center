@@ -1,4 +1,4 @@
-// Where a node with no other home rests, and where new nodes are sown. The
+// Where a node with no other home rests, and where new nodes are placed. The
 // stage is a stage: it has nine marked areas, named as a stage manager names
 // them, from the actor's side, so stage right is on the reader's left and up
 // is away from the house. With a line held, the line has center stage and
@@ -132,16 +132,66 @@ export function nextMark(current: StageMark, width: number, height: number): Sta
   return all[(at + 1) % all.length]
 }
 
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+const HEX_DIRS: ReadonlyArray<readonly [number, number]> = [
+  [0, -1], [-1, 0], [-1, 1], [0, 1], [1, 0], [1, -1],
+]
 
 /**
- * The nth seat of a sunflower around a point (Vogel's model of phyllotaxis):
- * each seed turns a golden angle from the last and steps out by a square root,
- * so a batch of any size packs evenly, no two on one point, and the next batch
- * continues the same head.
+ * The nth seat of a hexagonal lattice around a point.
+ * 0 is the center. Ring k holds 6k sites. The ring index is lattice distance,
+ * not a constant Euclidean radius: corners of a ring sit farther from the
+ * center than the middles of its sides. Sites are walked in order, one index
+ * each, and the next batch continues the count.
  */
-export function sunflowerSeat(n: number, center: { x: number; y: number }, spacing: number): { x: number; y: number } {
-  const radius = spacing * Math.sqrt(n + 0.5)
-  const turn = n * GOLDEN_ANGLE
-  return { x: center.x + radius * Math.cos(turn), y: center.y + radius * Math.sin(turn) }
+export function latticeSeat(n: number, center: { x: number; y: number }, spacing: number): { x: number; y: number } {
+  if (n <= 0) return { x: center.x, y: center.y }
+  let ring = 1
+  let covered = 1
+  while (covered + 6 * ring <= n) {
+    covered += 6 * ring
+    ring += 1
+  }
+  let q = ring
+  let r = 0
+  let left = n - covered
+  for (const [dq, dr] of HEX_DIRS) {
+    const take = Math.min(ring, left)
+    q += dq * take
+    r += dr * take
+    left -= take
+    if (left === 0) break
+  }
+  return {
+    x: center.x + spacing * (q + r / 2),
+    y: center.y + spacing * (Math.sqrt(3) / 2) * r,
+  }
+}
+
+/** The next lattice seat that is not blocked and not already occupied.
+ *  Search starts at `start` and walks forward. It does not look backward for
+ *  an earlier gap. If every try is taken, the last seat is returned even when
+ *  it is still blocked or crowded.
+ */
+export function nextOpenSeat(
+  start: number,
+  center: { x: number; y: number },
+  spacing: number,
+  occupied: Array<{ x: number; y: number; r: number }>,
+  arrive: number,
+  blocked: (seat: { x: number; y: number }) => boolean,
+  tries = 400,
+): { x: number; y: number; at: number } {
+  let at = start
+  let seat = latticeSeat(at, center, spacing)
+  const crowded = (point: { x: number; y: number }) => occupied.some(body => {
+    const reach = body.r + arrive
+    const dx = point.x - body.x
+    const dy = point.y - body.y
+    return dx * dx + dy * dy < reach * reach
+  })
+  for (let n = 0; n < tries && (blocked(seat) || crowded(seat)); n += 1) {
+    at += 1
+    seat = latticeSeat(at, center, spacing)
+  }
+  return { x: seat.x, y: seat.y, at }
 }

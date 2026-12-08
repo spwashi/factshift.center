@@ -70,14 +70,17 @@ import { getAllNodes } from '../simulation/nodes/data/selectors/multiple';
 import { withNeighbors } from '../simulation/selection-grow';
 import { isStageMoved, resetStageView, zoomToBox } from '../simulation/pinch';
 import { canEnter, enterNode, frameParentName } from '../modes/spw/frame-page';
-import { swallowsTap } from './gesture-claim';
+import { refreshPullStarts, swallowsTap } from './gesture-claim';
 import { framedBy } from '../modes/spw/frame-address';
 import { canStepThread, holdThreadIndex, stepThread, threadLines, threadPlace } from '../modes/spw/spw-talk';
 import { framedBodyState, walkBodies } from '../modes/spw/body-gestures';
 import { framedRegionId } from '../modes/spw/tree-place';
+import { documentMapOccurrences } from '../modes/spw/file-map';
 import type { FactshiftSimulationNode } from '../../ts/types/global';
 
-// A refresh arms after a short pull down from the top of the frame: an installed
+// A refresh arms after a short pull down from the header, or from the band
+// just under it on empty stage. The body's top edge is not the header: the
+// title sits inside the page, so a swipe on it used to miss. An installed
 // canvas has no reload of the browser's, and a button in the header drew the eye
 // away from the canvas, so the pull is how a page is refreshed. The note says
 // "release to refresh" (and "unsaved changes" when there are some) before the
@@ -88,8 +91,7 @@ const STEP_LAND = 56;
 const SIDE_BAND = 44;
 const STEP_BAND = 72;
 const CLAIM = 12;
-/** How far below the stage's top edge a pull to refresh may start, between the side rails. */
-const TOP_BAND = 32;
+
 const CLICK_WINDOW_MS = 350;
 
 let startY = 0;
@@ -501,6 +503,10 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
     recentActivations: activation.recentActivations,
     docThread,
     bodyRegions,
+    documentMap: documentMapOccurrences().map(cell => ({
+      ...cell,
+      active: currentRegionId === `world-cell:${cell.index}`,
+    })),
     selectedLabels,
     selectedCount: selected.length,
     canConceptBack: canStepConcept(-1),
@@ -649,6 +655,14 @@ function executeScrubStop(stop: ScrubStop): void {
     case 'jump-thread':
       holdThreadIndex(action.index);
       return;
+    case 'frame-cell': {
+      const region = (ensureSpwashiInterface().regions ?? []).find(r => r.id === `world-cell:${action.index}`);
+      if (region) {
+        zoomToBox(region, 40);
+        sayNearHandle(stop.spw, { at: regionLandmark(region.id), kind: 'body' });
+      }
+      return;
+    }
     case 'jump-body': {
       const region = (ensureSpwashiInterface().regions ?? []).find(r => r.id === action.regionId);
       if (region) {
@@ -746,15 +760,23 @@ function initSidePull(): void {
         : null;
     const isMouse = event.pointerType === 'mouse';
     if (isMouse && (!side || event.altKey || event.button !== 0)) return;
-    // The top of the frame pulls down to refresh: anywhere in the header but its
-    // controls, or a band along the stage's top edge between the side rails.
+    // The top of the frame pulls down to refresh: the header itself (its title,
+    // not its controls), or a band just under the header on empty stage.
     const onControl = Boolean(target?.closest('button, a[href], input, select, textarea, form, [contenteditable]'));
-    const inHeader = event.clientY < stage.top && Boolean(target?.closest('header[data-region="header"]'));
+    const header = target?.closest('header[data-region="header"]');
+    const headerBox = header?.getBoundingClientRect() ?? null;
     if (onControl || target?.closest('nav, #held-expressions, #gesture-map, #verb-ring')) return;
-    if (inHeader && isMouse) return;
-    const inTopBand = !side && event.clientY >= stage.top && event.clientY <= stage.top + TOP_BAND
-      && Boolean(target?.closest('svg')) && !target?.closest('g.node-group, .region-resize');
-    const title = !isMouse && !onControl && (inHeader || inTopBand);
+    if (header && isMouse) return;
+    const title = !isMouse && refreshPullStarts({
+      clientY: event.clientY,
+      stageTop: stage.top,
+      headerTop: headerBox?.top ?? null,
+      headerBottom: headerBox?.bottom ?? null,
+      onControl,
+      onNode: Boolean(target?.closest('g.node-group, .region-resize')),
+      inSvg: Boolean(target?.closest('svg')),
+      side: Boolean(side),
+    });
     let pull = false;
     if (title) {
       pull = true;
@@ -796,7 +818,7 @@ function initSidePull(): void {
     if (!pulling && !across && !scrubPlan) {
       if (start.pull && !start.title && start.side && Math.abs(dy) > CLAIM && Math.abs(dy) > Math.abs(dx) * 1.5) {
         scrubPlan = resolveEdgeScrub(buildEdgeScrubSnapshot(), start.side);
-      } else if (start.pull && start.title && dy > CLAIM && dy > Math.abs(dx) * 2) {
+      } else if (start.pull && start.title && dy > CLAIM && dy > Math.abs(dx) * 1.25) {
         pulling = 'down';
         pullIntent = { id: 'frame:refresh', label: 'refresh', available: true };
         pullBadge = '';

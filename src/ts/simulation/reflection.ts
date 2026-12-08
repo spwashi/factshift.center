@@ -22,6 +22,32 @@ export function axisSpan(points: readonly Point[], axis: ReflectionAxis): number
   return high - low
 }
 
+/** Scale positions out from their own middle. `1.25` and its inverse `0.8` undo each other. */
+export function scalePoints(points: readonly Point[], factor: number): Point[] {
+  if (!points.length || !Number.isFinite(factor) || factor <= 0) return points.map(point => ({ ...point }));
+  const cx = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+  const cy = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+  return points.map(point => ({ x: cx + (point.x - cx) * factor, y: cy + (point.y - cy) * factor }));
+}
+
+/** Scale positions from their own middle, leaving each node's pin or loose state intact. */
+export function scaleNodes(nodes: MovingPoint[], factor: number): ReflectionResult {
+  if (nodes.length < 2) return 'too-few';
+  if (!Number.isFinite(factor) || factor <= 0 || factor === 1) return 'aligned';
+  if (nodes.some(node => !Number.isFinite(node.x) || !Number.isFinite(node.y))) return 'unplaced';
+  const places = nodes.map(node => ({ x: node.x as number, y: node.y as number }));
+  if (axisSpan(places, 'x') === 0 && axisSpan(places, 'y') === 0) return 'aligned';
+  const scaled = scalePoints(places, factor);
+  nodes.forEach((node, index) => {
+    const { x, y } = scaled[index];
+    node.x = x;
+    node.y = y;
+    if (node.fx != null) node.fx = x;
+    if (node.fy != null) node.fy = y;
+  });
+  return 'moved';
+}
+
 /** Reflect positions across the middle of their own bounds, without changing their order. */
 export function reflectPoints(points: readonly Point[], axis: ReflectionAxis): Point[] {
   if (!points.length) return []

@@ -63,6 +63,14 @@ export interface ScrubThreadItem {
   active?: boolean;
 }
 
+/** One cell of the document map: a line in its place, under the #> frame it falls in. */
+export interface ScrubMapCell {
+  index: number;
+  line: string;
+  frame?: string;
+  active?: boolean;
+}
+
 export interface ScrubBodyItem {
   id: string;
   label: string;
@@ -98,6 +106,8 @@ export interface EdgeScrubSnapshot {
   recentActivations?: ActivationEntry[];
   docThread?: ScrubThreadItem[];
   bodyRegions?: ScrubBodyItem[];
+  /** Cells of the document map, in file order. Each stop is one occurrence, so identical lines stay apart. */
+  documentMap?: ScrubMapCell[];
   selectedLabels?: string[];
   selectedCount?: number;
   canConceptBack?: boolean;
@@ -116,6 +126,7 @@ export type ScrubCommitAction =
   | { kind: 'focus-place'; id: string }
   | { kind: 'activate-entry'; entry: ActivationEntry }
   | { kind: 'jump-thread'; index: number }
+  | { kind: 'frame-cell'; index: number }
   | { kind: 'jump-body'; regionId: string }
   | { kind: 'frame-stage' }
   | { kind: 'set-stratum'; regionId: string; stratum: 0 | 1 | 2 }
@@ -251,7 +262,27 @@ function windowAround(count: number, at: number): number[] {
  * and through the line. One line or a framed body still takes the left alone.
  * The .spw tree belongs to its drawer; an edge scrub should not open a repo stub.
  */
+/** The document map's cells. Landing frames that occurrence; it does not hold the line. */
+function documentMapRail(cells: ScrubMapCell[]): RailPlan {
+  const shown = windowAround(cells.length, Math.max(0, cells.findIndex(cell => cell.active))).map(index => cells[index]);
+  const stops = shown.map((cell): ScrubStop => {
+    const frame = (cell.frame ?? '').trim();
+    const line = short(cell.line, frame ? 18 : 34);
+    return {
+      id: `cell:${cell.index}`,
+      label: '',
+      spw: frame ? `#>${short(frame, 12)} · ${line}` : line,
+      badge: frame ? `#>${short(frame, 10)}` : `#${cell.index + 1}`,
+      current: Boolean(cell.active),
+      action: { kind: 'frame-cell', index: cell.index },
+    };
+  });
+  return { plane: 'document map · cells', badge: 'document map', anchorIndex: anchorOf(stops), stops };
+}
+
 function documentRail(s: EdgeScrubSnapshot): RailPlan | null {
+  const cells = s.documentMap ?? [];
+  if (cells.length > 0) return documentMapRail(cells);
   const bodies = s.bodyRegions ?? [];
   const thread = s.docThread ?? [];
   // A long file or a wide line keeps the stops around the one the hand is on,
@@ -429,7 +460,7 @@ function placeRail(mode: string, places: ScrubPlaceItem[]): RailPlan | null {
  *   1. active overlay menu (`[…]` families or `@modes`)
  *   2. open tool's cards (or `@map`/`@filter` graph nodes)
  *   3. active stage multi-selection (`@sel[n]`)
- *   4. held expression's layers/bodies or multi-line thread
+ *   4. document map cells, else the held expression's layers/bodies or multi-line thread
  *   5. concept history, then canvas refresh
  */
 function whereRail(s: EdgeScrubSnapshot): RailPlan {
@@ -547,7 +578,7 @@ function howRail(s: EdgeScrubSnapshot): RailPlan {
   // A file of lines owns the left edge. Its held line's parts own the right,
   // unless a tool is open and already took this edge.
   const documentIsTheSubject = s.activeMenu === 'none' && (!s.toolOpen || !s.openMode || s.openMode === 'spw');
-  if (documentIsTheSubject) {
+  if (documentIsTheSubject && (s.documentMap?.length ?? 0) === 0) {
     const parts = linePartsRail(s);
     if (parts) return parts;
     // One line held, nothing else asked: the right edge reads the layer in hand, as the left walks the layers.

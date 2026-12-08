@@ -74,6 +74,14 @@ test('stageBoxForLine stacks compound expressions on phone portrait and widens t
     { isCompound: true, compoundSides: 2 },
   );
   assert.equal(forcedStack.stackCompound, true);
+
+  const room = stageBoxForLine({ width: 1280, height: 800 }, { partCount: 2 });
+  const wideScale = stageBoxForLine({ width: 1280, height: 800, scale: 'wide' }, { partCount: 2 });
+  const close = stageBoxForLine({ width: 1280, height: 800, scale: 'close' }, { partCount: 2 });
+  assert.ok(wideScale.wordR > room.wordR);
+  assert.ok(close.wordR < room.wordR);
+  assert.ok(wideScale.bandGap > room.bandGap);
+  assert.ok(close.ringMinR < room.ringMinR);
 });
 
 test('mapGridForViewport prevents crushed multi-column grids on narrow portrait phones', () => {

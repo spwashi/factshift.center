@@ -21,6 +21,7 @@ import {
   FLOW_STOPS,
   GATHER_STOPS,
   LAYOUT_CHOICES,
+  SCALE_CHOICES,
   PALETTE_CHOICES,
   SPACING_STOPS,
   TIES_STOPS,
@@ -28,9 +29,11 @@ import {
 import {
   contrastMode,
   layoutMode,
+  layoutScale,
   paletteMode,
   setContrastMode,
   setLayoutMode,
+  setLayoutScale,
   setPaletteMode,
 } from "../modes/spw/reading";
 import { getHeldLine, redrawHeldLine } from "../modes/spw/held-line";
@@ -180,6 +183,10 @@ export function syncPhysicsParams(): void {
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="layout"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === currentLayout));
   });
+  const currentScale = layoutScale();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="scale"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === currentScale));
+  });
   const currentPalette = paletteMode();
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="palette"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === currentPalette));
@@ -292,6 +299,19 @@ export function initPhysicsParams(): void {
       stack: 'Stack joined expressions vertically',
       row: 'Keep joined expressions side by side',
       compact: 'Tighter radii and band gaps',
+    },
+    true,
+  );
+  wireChoiceRow(
+    'scale',
+    'scale',
+    SCALE_CHOICES,
+    layoutScale,
+    setLayoutScale,
+    {
+      close: 'Draw a held line smaller. Radii and its own gaps stay in proportion. Packing pitch is unchanged',
+      room: 'The measure a held line was written at',
+      wide: 'Draw a held line larger, in the same proportions. Packing pitch is unchanged',
     },
     true,
   );

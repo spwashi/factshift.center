@@ -34,7 +34,7 @@ export function syncMotionState(): void {
   const play = document.querySelector<HTMLButtonElement>('#controls button.play');
   const alpha = simulation?.alpha() ?? 0;
   const warm = alpha > (simulation?.alphaMin() ?? 0.001);
-  if (state) state.textContent = paused ? 'paused' : warm ? `heat ${alpha.toFixed(2)}` : 'still';
+  if (state) state.textContent = paused ? 'paused' : warm ? `%heat[${alpha.toFixed(2)}]` : 'still';
   const saved = document.querySelector<HTMLElement>('[data-role=save-state]');
   if (saved) saved.textContent = saveStatus();
   if (play) {

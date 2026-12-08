@@ -21,6 +21,18 @@ import { glyphsOfClass } from '../../js/vendor/spw-reader/reader.min.js'
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from '../types/global'
 import type { SceneTune } from './scene-tune'
 
+/** Where an operational mark sits relative to the noun it serves. A lens sits beside; it does not frame. */
+export type MarkSeat = 'above' | 'center' | 'beside' | 'gloss' | 'bridge'
+
+export function markSeat(role: string): MarkSeat | null {
+  if (role === 'anchor-particle') return 'above'
+  if (role === 'focus-particle') return 'center'
+  if (role === 'lens-particle') return 'beside'
+  if (role === 'stance-particle') return 'gloss'
+  if (role === 'act-particle') return 'bridge'
+  return null
+}
+
 export type PhysicalNodeRole =
   | 'anchor-particle'
   | 'focus-particle'
@@ -125,14 +137,15 @@ export function orientOperationalParticles(
     const particleNode = roleA !== 'labeled' ? a : b
     const labeledNode = roleA === 'labeled' ? a : b
     const role = roleA !== 'labeled' ? roleA : roleB
+    const seat = markSeat(role)
 
     const px = particleNode.x ?? center.x
     const py = particleNode.y ?? center.y
     const lx = labeledNode.x ?? center.x
     const ly = labeledNode.y ?? center.y
 
-    switch (role) {
-      case 'anchor-particle': {
+    switch (seat) {
+      case 'above': {
         // #> holds an upstream pole above its linked labeled nodes; labeled nodes
         // settle into a band below the anchor rather than collapsing onto it.
         const targetY = py + ANCHOR_SPAN_Y
@@ -142,7 +155,7 @@ export function orientOperationalParticles(
         if (py > ly - ANCHOR_SPAN_Y * 0.5) nudge(particleNode, 0, -(ANCHOR_SPAN_Y * 0.35), pull * 0.4)
         break
       }
-      case 'focus-particle': {
+      case 'center': {
         // #! stays salient near center while fanning linked labeled nodes outward
         // along their radial direction from the focus.
         const dx = lx - px
@@ -156,15 +169,15 @@ export function orientOperationalParticles(
         nudge(labeledNode, targetX - lx, targetY - ly, pull)
         break
       }
-      case 'lens-particle': {
-        // #: frames its labeled node laterally (left side), moving only the lens
-        // so the labeled passage keeps its own vertical rhythm.
+      case 'beside': {
+        // #: sits to the left of its noun. It does not frame it. Only the lens
+        // moves, so the noun keeps its own vertical rhythm.
         const targetX = lx + LENS_SIDE_X
         const pull = LENS_PULL * tune.cohesion * alpha
         nudge(particleNode, targetX - px, ly - py, pull)
         break
       }
-      case 'stance-particle': {
+      case 'gloss': {
         // ~# orbits intimately beside its host noun as a gloss satellite;
         // only the stance moves, never displacing the noun it glosses.
         const targetX = lx + STANCE_OFFSET_X
@@ -173,7 +186,7 @@ export function orientOperationalParticles(
         nudge(particleNode, targetX - px, targetY - py, pull)
         break
       }
-      case 'act-particle': {
+      case 'bridge': {
         const list = bridgePeers.get(particleNode)
         if (list) list.push(labeledNode)
         else bridgePeers.set(particleNode, [labeledNode])

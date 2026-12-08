@@ -4,10 +4,19 @@ import { yieldToFlow } from "../../ui/flow-yield";
 import { getHeldLine, setHeldLine } from "../spw/held-line";
 import { feelWordFor } from "../../ui/physics-params";
 import { addressRows } from "./address-words";
+import { getSelectedNodes, onSelectionChange } from "../../simulation/selection";
+import { selectionMark } from "../mapfilter/selection-words";
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 /** The address as rows of names and words: what a link to this canvas carries. */
+function paintHand(): void {
+  const hand = document.querySelector<HTMLElement>("[data-role=query-selection]");
+  if (!hand) return;
+  const text = selectionMark(getSelectedNodes().length);
+  if (hand.textContent !== text) hand.textContent = text;
+}
+
 function paintAddress(): void {
   const rows = document.querySelector<HTMLElement>('[data-role=address-rows]');
   if (!rows) return;
@@ -49,6 +58,8 @@ export function initializeQuerystringMode(): void {
   }
 
   syncQuerystringMode();
+  paintHand();
+  onSelectionChange(paintHand);
   assignSpwashiCallbacks({
     onQueryMode: syncQuerystringMode,
   });

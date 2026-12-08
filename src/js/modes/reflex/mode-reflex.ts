@@ -3,6 +3,7 @@ import { recordEffect } from "../../ui/effect-ledger";
 import { cycleTieMode, getTieMode } from "../../simulation/nodes/link-confirm";
 import { getTapMode, toggleTapMode } from "../../simulation/nodes/tap-mode";
 import { sayNearHandle } from "../../ui/handle-said";
+import { withVerb } from "../../ui/phrase.mjs";
 import { setLastTool } from "../../ui/focal-actions";
 import { setDocumentMode } from "../index";
 import { getSpwashiSimulation } from "../../spwashi/simulation-state";
@@ -708,12 +709,12 @@ export function initializeReflexMode(): void {
           // The value that answers: the button's own (box on, decay 0.3),
           // else its card's (charge, size).
           const read = entryState ?? state;
-          const named = entryState ? label : title;
           const before = read?.() ?? '';
           void handler();
           refresh();
           const after = read?.() ?? '';
-          said.textContent = before !== after && (before || after) ? `${named} ${before} → ${after}` : `${title}: ${label}`;
+          const act = withVerb(title, label);
+          said.textContent = before !== after && (before || after) ? `${act} ${before} → ${after}` : act;
           recordEffect('reflex', said.textContent);
           setLastTool('reflex');
           if (document.body.dataset.mode === 'reflex') {
@@ -727,6 +728,11 @@ export function initializeReflexMode(): void {
       });
     }
   });
+  // Last in the DOM, so column-reverse puts it at the top: this tool tunes the field, not a selection.
+  const focus = reflexContainer.appendChild(document.createElement('p'));
+  focus.className = 'reflex-focus';
+  focus.dataset.role = 'reflex-focus';
+  focus.textContent = '!reflex @field';
   refresh();
 }
 

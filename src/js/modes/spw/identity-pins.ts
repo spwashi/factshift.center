@@ -59,31 +59,35 @@ export function resonateKeyOf(node: FactshiftSimulationNode): string {
   return SYMBOL_RE.test(key) ? key : "";
 }
 
-/** Link co-referential symbols across marks and container walls (~atp with atp, <omega> with omega). */
+/** Link co-referential symbols across marks and container walls (~atp with atp, <omega> with omega).
+ *  A pair is one couple. Three or more close into a cycle, so the first node seen is not the origin. */
 export function resonateNodes(nodes: FactshiftSimulationNode[], anatomyKind = "anatomy"): FactshiftSimulationLink[] {
   const byKey = new Map<string, FactshiftSimulationNode[]>();
   for (const node of nodes) {
     const key = resonateKeyOf(node);
     if (!key) continue;
-    if (!byKey.has(key)) byKey.set(key, []);
-    byKey.get(key)!.push(node);
+    const group = byKey.get(key);
+    if (group) group.push(node);
+    else byKey.set(key, [node]);
   }
   const links: FactshiftSimulationLink[] = [];
   for (const echoes of byKey.values()) {
     if (echoes.length < 2) continue;
-    echoes.forEach((node, index) => {
+    for (const node of echoes) {
       node.colorindex = 9;
       if (!String(node.kind ?? "").endsWith(" + resonant")) node.kind = `${node.kind ?? anatomyKind} + resonant`;
-      if (index) {
-        links.push({
-          source: echoes[index - 1].id!,
-          target: node.id!,
-          strength: 0.03,
-          colorindex: 9,
-          kind: `${anatomyKind} + resonance`,
-        });
-      }
-    });
+    }
+    const tie = (source: FactshiftSimulationNode, target: FactshiftSimulationNode) => {
+      links.push({
+        source: source.id!,
+        target: target.id!,
+        strength: 0.03,
+        colorindex: 9,
+        kind: `${anatomyKind} + resonance`,
+      });
+    };
+    for (let index = 1; index < echoes.length; index += 1) tie(echoes[index - 1], echoes[index]);
+    if (echoes.length > 2) tie(echoes[echoes.length - 1], echoes[0]);
   }
   return links;
 }

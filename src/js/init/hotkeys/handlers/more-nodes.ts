@@ -12,12 +12,12 @@ import { giveWayTo } from "../../../ui/menu-give-way";
  * canvas lets it go.
  */
 export function moreNodes() {
-  // A batch is sown on the open stage, so a camera framed on a body comes back out to show it.
+  // A batch is placed on the open stage, so a camera framed on a body comes back out to show it.
   if (framedRegionId()) resetStageView();
   const nodes = generateNodes();
   setSelection(nodes);
   refreshKeystrokeStates();
-  if (nodes.length) sayNearHandle(`sown ${nodes.length} · ${sownAt()}`);
+  if (nodes.length) sayNearHandle(`placed ${nodes.length} · ${sownAt()}`);
   // The open menu steps aside if the batch landed under it (menu-give-way.ts).
   giveWayTo(nodes.map(node => String(node.id)));
 }

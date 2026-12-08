@@ -109,9 +109,11 @@
   > li:focus-within {
     background: var(--keystroke-options-hover-background);
   }
-  /* An open row stands a shade off the ground, its verbs with it. */
+  /* An open row stands a shade off the ground, its verbs with it.
+     The bar is the row being addressed; the verbs under it are what is available. */
   > li[data-open] {
     background: #2b2b2b;
+    box-shadow: inset 2px 0 0 var(--accent-color-main);
   }
 
   /* The row's label is part of its press (hotkey-buttons.ts). */
@@ -281,8 +283,9 @@
      lighter than the row's own verb; the one the row shows keeps its weight
      and a full outline. */
   .keystroke-body {
-    margin: .35rem 0 .15rem;
-    padding: 0;
+    margin: .2rem 0 .4rem .35rem;
+    padding: .2rem 0 .15rem .65rem;
+    border-left: thin solid var(--menu-rule);
     list-style: none;
     cursor: default;
     > li {

@@ -23,5 +23,5 @@ export function stepReferenceTiming(): ReferenceTiming {
   return timing;
 }
 
-/** The choice as the menu says it: "deliberate · 750 ms". */
-export const referenceTimingWords = (value: ReferenceTiming = timing) => `${value} · ${choices[value]} ms`;
+/** The choice as the menu says it: `%hold[deliberate 750]`. */
+export const referenceTimingWords = (value: ReferenceTiming = timing) => `%hold[${value} ${choices[value]}]`;

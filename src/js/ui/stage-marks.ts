@@ -60,14 +60,14 @@ function ensureMark(): SVGGElement | null {
       .on("end", () => {
         showSpikes(false);
         warmLoose();
-        sayNearHandle(`the mark · ${stageMarkNow().name}`);
+        sayNearHandle(`@mark[${stageMarkNow().name}]`);
       }),
   );
   mark.addEventListener("dblclick", (event) => {
     event.stopPropagation();
     releaseMark();
     warmLoose();
-    sayNearHandle(`the mark · ${stageMarkNow().name}`);
+    sayNearHandle(`@mark[${stageMarkNow().name}]`);
   });
   return mark;
 }

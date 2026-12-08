@@ -23,10 +23,11 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { keptRegion } from "./region-overrides";
 import { isFolded, isParticled } from "./brace-folds";
+import { sceneLeans } from "./brace-posture";
 import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
 import { RELATIONS, RELATION_COLORINDEX } from "../../simulation/edges/relations";
-import { layoutMode, paletteMode, particlesOn } from "./reading";
+import { layoutMode, layoutScale, paletteMode, particlesOn } from "./reading";
 import {
   DEFAULT_LINE_LAYOUT,
   stageBoxForLine,
@@ -1073,8 +1074,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   // the expression passes beside the concept rather than through it; to the
   // right, clear of the focal square in the stage's lower left.
   const bands = bandsOf(slots);
-  const between = (bands.indexOf("concept") - bands.indexOf("scene")) * (bands.indexOf("concept") - bands.indexOf("word")) < 0;
-  const leans = Boolean(slots.concept) && between;
+  const leans = Boolean(slots.concept) && sceneLeans(bands);
   const geometry = (key: Slot): Place => {
     const span = plan.spans[key] ?? { y: 0, h: 0 };
     const across = key === "scene" && leans
@@ -1432,7 +1432,7 @@ export function projectLineAnatomy(line: string): number {
   const height = spwashi.parameters.height ?? window.innerHeight;
   const coarse = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
   const profile = stageBoxForLine(
-    { width, height, coarse, layoutMode: layoutMode(), ...readSafeInsets() },
+    { width, height, coarse, layoutMode: layoutMode(), scale: layoutScale(), ...readSafeInsets() },
     expressionShapeOf(line),
   );
   if (typeof document !== "undefined") {

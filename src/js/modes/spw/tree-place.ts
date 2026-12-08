@@ -14,8 +14,10 @@ export function setFramedRegion(id: string): void {
   listeners.forEach(listener => listener());
 }
 
-export function onFramedRegion(listener: () => void): void {
+/** Follow a change of which region the camera frames. The return drops that listener. */
+export function onFramedRegion(listener: () => void): () => void {
   listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 const redrawn = new Set<() => void>();

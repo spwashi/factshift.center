@@ -15,7 +15,7 @@
 //   nested forces how strongly each depth feels its laws and its pairs: alike
 //                 at every depth, or softer by a step for each body inside a
 //                 body, so the same figure repeats at a smaller scale.
-import { isLayoutMode, type LayoutMode } from '../../../ts/simulation/layout-profile';
+import { isLayoutMode, isLayoutScale, type LayoutMode, type LayoutScale } from '../../../ts/simulation/layout-profile';
 import {
   isContrastMode,
   isPaletteMode,
@@ -57,11 +57,17 @@ const initialContrast = (): ContrastMode => {
   return isContrastMode(raw) ? raw : 'auto';
 };
 
+const initialScale = (): LayoutScale => {
+  const raw = read('scale');
+  return isLayoutScale(raw) ? raw : 'room';
+};
+
 const choices = {
   labels: read('labels') !== 'hidden',
   particles: read('particles') === 'on',
   nested: Number(read('nested')) || 1,
   layout: initialLayout(),
+  scale: initialScale(),
   palette: initialPalette(),
   contrast: initialContrast(),
 };
@@ -149,6 +155,17 @@ export function setLayoutMode(next: LayoutMode): LayoutMode {
   return choices.layout;
 }
 
+/** Preferred scale of the layout metaphors. `room` is the measure. */
+export const layoutScale = (): LayoutScale => choices.scale;
+
+export function setLayoutScale(next: LayoutScale): LayoutScale {
+  choices.scale = isLayoutScale(next) ? next : 'room';
+  write('scale', choices.scale === 'room' ? '' : choices.scale);
+  if (choices.scale === 'room') delete document.body.dataset.scale;
+  else document.body.dataset.scale = choices.scale;
+  return choices.scale;
+}
+
 /** Expression color scheme: canonical operator colors, uniform role colors, or slotHash resonance. */
 export const paletteMode = (): PaletteMode => choices.palette;
 
@@ -180,5 +197,6 @@ export function initReading(): void {
   paintParticles();
   document.body.dataset.palette = choices.palette;
   if (choices.layout !== 'auto') document.body.dataset.layout = choices.layout;
+  if (choices.scale !== 'room') document.body.dataset.scale = choices.scale;
   paintContrast();
 }

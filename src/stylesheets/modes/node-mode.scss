@@ -30,6 +30,13 @@
      shaded band, small capitals on the left and its state or toggle on the
      right; a row's label is a dim divider with a hairline; the controls are
      outlined squares. */
+  .node-altitude {
+    margin: 0 0 .35rem;
+    font: .8rem/1.35 monospace;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  &[data-altitude="empty"] [data-group="arrange"] { opacity: .45; }
   .card-header {
     display: flex;
     justify-content: space-between;
@@ -111,6 +118,13 @@
     }
   }
   /* What is selected, in words, in the order it was chosen. */
+  .node-next {
+    margin: 0 0 .4rem;
+    font-size: .8rem;
+    line-height: 1.35;
+    text-align: center;
+    letter-spacing: .01em;
+  }
   .node-selection {
     margin: 0;
     min-height: 1.3em;

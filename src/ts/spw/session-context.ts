@@ -150,16 +150,23 @@ function nodeRecord(
   return record
 }
 
+function colorLayer(node: FactshiftSimulationNode): string | null {
+  const value = node.colorindex
+  const parsed = typeof value === 'number' ? value : Number.parseInt(String(value ?? '').split('-').reverse()[0] ?? '', 10)
+  return Number.isNaN(parsed) ? null : `@${parsed}`
+}
+
 function nodePacket(
   node: FactshiftSimulationNode,
   index: number,
 ): RuntimePacket {
+  const layer = colorLayer(node)
   return {
     kind: 'node',
     concept: node.kind,
     definition: summarizeNodeLabel(node, index),
     sourceRef: String(node.id ?? node.identity ?? `node:${index}`),
-    tags: ['factshift', 'selection', 'node'],
+    tags: layer ? ['factshift', 'selection', 'node', layer] : ['factshift', 'selection', 'node'],
     payload: nodeRecord(node, index),
   }
 }
@@ -171,7 +178,7 @@ function selectionPacket(
     kind: 'selection',
     concept: 'factshift-selection',
     mode: 'spw',
-    definition: `${selectedNodes.length} selected`,
+    definition: selectedNodes.length ? `selection[${selectedNodes.length}]` : 'selection[]',
     sourceRef: 'factshift:selected',
     tags: ['factshift', 'selection'],
     payload: selectedNodes.map((node, index) => nodePacket(node, index)),
@@ -267,14 +274,16 @@ function seedSelectionRegisters(
     )
   })
 
-  const focusedNode = selectedNodes[0]
-  if (focusedNode) {
+  // A selection of several nodes is the set. The workbench focus is that set.
+  // Only one held node is a single subject. The first member is not the focus of the rest.
+  const only = selectedNodes.length === 1 ? selectedNodes[0] : undefined
+  if (only) {
     registers.set(
       $register`subject:focus`,
-      nodePacket(focusedNode, 0),
+      nodePacket(only, 0),
       selectionWriteOptions('focus-subject', SUBJECT_FOCUS_DESCRIPTOR, {
-        nodeId: String(focusedNode.id ?? ''),
-        identity: focusedNode.identity ?? undefined,
+        nodeId: String(only.id ?? ''),
+        identity: only.identity ?? undefined,
       }),
     )
     registers.focus($register`subject:focus`)

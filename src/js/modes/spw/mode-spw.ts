@@ -48,40 +48,10 @@ import { initSpwOperatorField } from "./operator-field";
 import { submitDomainNovelty } from "../../ui/domain-enhancements";
 import { applyCanvasSettingsSource, isSettingsSource } from "../../ui/canvas-settings";
 import { recordRun } from "../../ui/effect-ledger";
+import { traceSteps } from "./trace-choice";
 
-// Whether a run shows the runtime's trace on the canvas in place of the line.
-const TRACE_KEY = 'factshift.spw-trace';
-let traceShown = (() => {
-  try {
-    return localStorage.getItem(TRACE_KEY) === '1';
-  } catch {
-    return false;
-  }
-})();
-// A run always holds its line on the canvas; steps show what it did beside
-// the line, in the window (workbench-steps.ts), never in its place.
+// A run always holds its line on the canvas. Steps are a debug reading.
 const isRuntimeTraceShown = (): boolean => false;
-
-// What run draws, as a two-way switch that names both: the line itself, or
-// the steps the runtime took to read it (its stages and registers as nodes).
-function initRuntimeTraceToggle(): void {
-  const choices = [...document.querySelectorAll<HTMLButtonElement>('[data-action="spw-trace"]')];
-  if (!choices.length) return;
-  const show = () => choices.forEach(choice => choice.setAttribute('aria-pressed', String((choice.dataset.trace === 'on') === traceShown)));
-  show();
-  choices.forEach(choice => {
-    choice.onclick = () => {
-      traceShown = choice.dataset.trace === 'on';
-      show();
-      try {
-        localStorage.setItem(TRACE_KEY, traceShown ? '1' : '0');
-      } catch {
-        // A private window keeps nothing; the choice holds for this visit.
-      }
-      setSpwPromptStatus(traceShown ? 'steps show beside the line' : 'the line alone');
-    };
-  });
-}
 
 type SpwToken = FactshiftSimulationNode & {
   identity: string
@@ -226,7 +196,6 @@ export function initializeSpwParseField(): void {
   syncSpwPrimeUi();
   renderSpwSelectionContext(getSelectedNodes());
   defaultSpwPromptStatus();
-  initRuntimeTraceToggle();
   // A run sets the mode its line names (none for most, which closes the
   // window); an operator's run keeps the window open for the next key.
   const runPrompt = (keepOpen = false): void => {
@@ -291,7 +260,7 @@ export function initializeSpwParseField(): void {
           if (staleBefore > 0) status += ` · refreshed ${staleBefore} stale`;
         }
         const trimmed = formatEvictionSummary(settleSessionRegisters());
-        recordRun(run, traceShown);
+        recordRun(run, traceSteps());
         renderWorkbenchRuntime(run);
         // A clean run says nothing more; issues and budget evictions are noted concisely.
         if (!run.result.success && !settingsReceipt) {
@@ -310,7 +279,7 @@ export function initializeSpwParseField(): void {
       const registers = prepareSessionRegisters(getSelectedNodes(), getSpwashiOperatorPriming());
       const run = workbench.runSession(trimmedSource, { registers });
       const trimmed = formatEvictionSummary(settleSessionRegisters());
-      recordRun(run, traceShown);
+      recordRun(run, traceSteps());
       renderWorkbenchRuntime(run);
 
       if (run.result.success) {
@@ -347,7 +316,7 @@ export function initializeSpwParseField(): void {
     showSpwPrint();
   };
   // With steps chosen the window stays open after a run, so its steps can be read.
-  button.onclick = () => runPrompt(traceShown);
+  button.onclick = () => runPrompt(traceSteps());
   // Actualizing an operator writes its line into the prompt and runs it, so it is
   // held on the canvas as any run is; the status keeps the * receipt in front.
   initSpwOperatorField(spwInput, (line, receipt) => {

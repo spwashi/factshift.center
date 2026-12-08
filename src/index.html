@@ -109,12 +109,6 @@
                     <!-- Where the caret stands, by its slot (line-paint.ts). -->
                     <span data-role="spw-at"></span>
                 </label>
-                <!-- What run draws: the line itself, or the steps the runtime
-                     took to read it (its stages and registers). -->
-                <div class="spw-draws" role="group" aria-label="Run draws">
-                    <button type="button" data-action="spw-trace" data-trace="off" aria-pressed="true" title="Run draws the line">line</button>
-                    <button type="button" data-action="spw-trace" data-trace="on" aria-pressed="false" title="Run draws the steps the runtime took to read the line">steps</button>
-                </div>
                 <!-- The line in one container, its front mark in a gutter: the
                      operator field opens from where an operator goes. -->
                 <div class="spw-line">
@@ -224,7 +218,7 @@
     </section>
     <section id="filter-mode-container" data-mode-panel="filter">
         <form data-role="filter-query">
-            <output id="filter-said" data-role="filter-count" aria-live="polite">keep the nodes whose lines match: type a word, or tap a piece below</output>
+            <output id="filter-said" data-role="filter-count" aria-live="polite">selection[]</output>
             <input id="node-filter-query"
                    data-role="filter-line"
                    type="text"
@@ -261,6 +255,7 @@
              the feel in the feel card's words (mode-querystring.ts,
              address-words.ts). Copy shares it; as text edits it. -->
         <div id="query-parameters" data-role="query-input">
+            <output class="address-hand" data-role="query-selection" aria-live="polite" title="Nodes selected on the canvas. The address below carries the held line.">selection[]</output>
             <p class="address-head">a link to this canvas carries</p>
             <dl data-role="address-rows"></dl>
             <div class="address-acts">
@@ -284,7 +279,8 @@
              the line at the foot says what the last press did, and undo puts
              back the last selection or arrangement (node-panel.ts,
              node-select-arrange.ts). -->
-        <div id="node-panel" data-role="node-panel">
+        <div id="node-panel" data-role="node-panel" data-altitude="empty">
+            <p class="node-altitude" data-role="node-altitude">.node{}</p>
             <div id="controls" data-role="simulation-controls">
                 <!-- By intent, top to bottom: make nodes, choose them, arrange
                      them, keep them, how the canvas feels, and its motion by
@@ -325,6 +321,7 @@
                 <details class="card" data-group="arrange" open>
                     <summary class="card-header">arrange <span class="node-panel-state" data-role="arrange-state"></span></summary>
                     <div class="card-body">
+                        <p class="node-next" data-role="arrange-next"></p>
                         <div class="action-group" role="group" aria-label="where they stand">
                             <button type="button" data-action="arrange-stay" title="Pin them where they stand">stay</button>
                             <button type="button" data-action="arrange-let-go" title="Let them go: each drifts back to its home">let go</button>
@@ -334,6 +331,10 @@
                             <button type="button" data-action="arrange-row" title="A row, in the order the line names them">row</button>
                             <button type="button" data-action="arrange-column" title="A column, in the order the line names them">column</button>
                             <button type="button" data-action="arrange-ring" title="A ring from the top, clockwise in the order the line names them">ring</button>
+                        </div>
+                        <div class="action-group" role="group" aria-label="scale their places">
+                            <button type="button" data-action="arrange-larger" title="Scale their places out from their middle, by 1.25. Pins stay pins.">×1.25</button>
+                            <button type="button" data-action="arrange-smaller" title="Scale their places in toward their middle, by 1.25. Pins stay pins.">÷1.25</button>
                         </div>
                         <div class="action-group" role="group" aria-label="reflect their positions">
                             <button type="button" data-action="arrange-flip-vertical" aria-label="Flip top to bottom" title="Reflect top and bottom around their middle; keep pins and the written line">↕ flip</button>
@@ -378,6 +379,7 @@
                         <div class="node-feel" data-param="link-pull"><span>ties</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="scene"><span>scene</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="layout"><span>layout</span><div class="action-group"></div></div>
+                        <div class="node-feel" data-param="scale"><span>scale</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="palette"><span>palette</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="contrast"><span>contrast</span><div class="action-group"></div></div>
                         <details class="node-feel-doc" data-role="settings-doc-fold">
@@ -408,6 +410,7 @@
         </div>
     </section>
     <section id="color-mode-container" data-mode-panel="color">
+        <p class="color-focus" data-role="color-mode">@color</p>
         <div id="colors" role="group" aria-label="Color palette">
             <button data-dataindex="spwashi-datum-0" class="color-swatch color-swatch--0" aria-label="Color 0"></button>
             <button data-dataindex="spwashi-datum-1" class="color-swatch color-swatch--1" aria-label="Color 1"></button>
@@ -431,10 +434,16 @@
         <!-- Behavior, and what it leaves: what happened (the last run in
              full, then this visit's effects, newest first) and what is kept,
              by reach, with forget on a second press (modes/debug/). -->
-        <div class="debug-faces" role="group" aria-label="What debug shows">
-            <button type="button" data-action="debug-face" data-face="happened" aria-pressed="true">happened</button>
-            <button type="button" data-action="debug-face" data-face="kept" aria-pressed="false">kept</button>
+        <p class="debug-status" data-role="debug-status">$debug[happened]</p>
+        <div class="debug-faces" role="group" aria-label="What a run keeps">
+            <button type="button" data-action="spw-trace" data-trace="off" aria-pressed="true" title="A run keeps its line">$line</button>
+            <button type="button" data-action="spw-trace" data-trace="on" aria-pressed="false" title="A run also keeps its stages, events, and registers">$steps</button>
         </div>
+        <div class="debug-faces" role="group" aria-label="What debug shows">
+            <button type="button" data-action="debug-face" data-face="happened" aria-pressed="true" title="The last run, then this visit">$happened</button>
+            <button type="button" data-action="debug-face" data-face="kept" aria-pressed="false" title="What the canvas keeps, by reach">$kept</button>
+        </div>
+        <div data-role="debug-steps"></div>
         <div data-role="happened" aria-label="What happened"></div>
         <div data-role="memory" aria-label="What this canvas keeps" hidden></div>
         <output data-role="memory-said" aria-live="polite"></output>
