@@ -1,11 +1,9 @@
-import type { BaseType, Selection } from "d3";
-
 import { getNodeText } from "../attr/colors";
 import { titleLines } from "../attr/title-lines";
 import { createTextDragBehavior } from "../handling/text";
+import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
-type NodeGroupSelection = Selection<SVGGElement, FactshiftSimulationNode, BaseType, unknown>;
 type TextLineDatum = {
   node: FactshiftSimulationNode
   i: number

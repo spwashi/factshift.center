@@ -1,12 +1,9 @@
-import type { BaseType, Selection } from "d3";
-
 import {
   createCircleDragBehavior,
   handleCircleInteraction,
 } from "../handling/circle";
+import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
-
-type NodeGroupSelection = Selection<SVGGElement, FactshiftSimulationNode, BaseType, unknown>;
 
 function getNodeColorIndexAttr(node: FactshiftSimulationNode): string | null {
   if (node.color) return null;

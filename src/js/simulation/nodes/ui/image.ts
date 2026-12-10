@@ -1,5 +1,3 @@
-import type { BaseType, Selection } from "d3";
-
 import { getNodeStrokeColor } from "../attr/colors";
 import {
   createImageDragBehavior,
@@ -7,9 +5,8 @@ import {
   handleImageNodeClick,
 } from "../handling/image";
 import { getSpwashiNodeImageHref } from "../../../spwashi/simulation-state";
+import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
-
-type NodeGroupSelection = Selection<SVGGElement, FactshiftSimulationNode, BaseType, unknown>;
 
 function getImageRadius(node: FactshiftSimulationNode): number {
   return node.image?.r ?? node.r ?? 0;

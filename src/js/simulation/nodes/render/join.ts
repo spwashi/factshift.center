@@ -1,10 +1,9 @@
-import type { BaseType, Selection } from "d3";
-
-import { getNodeColor, getNodeStrokeColor } from "../attr/colors";
+import { getNodeStrokeColor } from "../attr/colors";
 import { makeCircle, updateCircle } from "../ui/circle";
 import { makeImage, updateNodeImage } from "../ui/image";
 import { makeRect } from "../ui/rect";
 import { makeText, updateNodeTextSvg } from "../ui/text";
+import type { NodeEnterSelection, NodeGroupSelection } from "../ui/selection";
 import { nodeLabel } from "../attr/label";
 import { isAsked } from "../../asked";
 import { tieOf } from "../link-confirm";
@@ -15,9 +14,6 @@ type WrapperSelection = SimulationElements["wrapper"];
 
 // A frame's label is cut past this many characters, brackets included.
 const FRAME_LABEL_CHARS = 24;
-type NodeWrapperSelection = Selection<any, FactshiftSimulationNode, any, any>;
-type JoinSelection = Selection<any, FactshiftSimulationNode, any, any>;
-
 
 export function updateNodes(
   g: WrapperSelection,
@@ -31,7 +27,7 @@ export function updateNodes(
   wrapperSelection.join(enterNodes, updateJoinedNodes, removeNodes);
 }
 
-function enterNodes(enter: JoinSelection): NodeWrapperSelection {
+function enterNodes(enter: NodeEnterSelection): NodeGroupSelection {
   const outerG = enter.append('g')
     .classed('node-group', true)
     .attr('tabindex', 0)
@@ -50,11 +46,11 @@ function enterNodes(enter: JoinSelection): NodeWrapperSelection {
   const node = outerG.append('g').classed('node-shape', true);
   const text = outerG.append('g').classed('node-label', true);
 
-  makeImage(image as Parameters<typeof makeImage>[0]);
-  makeCircle(node as Parameters<typeof makeCircle>[0]);
-  makeRect(node as Parameters<typeof makeRect>[0]);
+  makeImage(image);
+  makeCircle(node);
+  makeRect(node);
   node.append('text').classed('node-frame-label', true);
-  makeText(text as Parameters<typeof makeText>[0]);
+  makeText(text);
 
   return outerG;
 }
@@ -65,7 +61,7 @@ function nodeTransform(d: FactshiftSimulationNode): string | null {
   return `rotate(${angle}, ${d.x ?? 0}, ${d.y ?? 0})`;
 }
 
-function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
+function updateJoinedNodes(outerG: NodeGroupSelection): NodeGroupSelection {
   outerG
     .classed('selected', d => !!d.selected)
     .classed('asked', isAsked)
@@ -81,13 +77,13 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
     .attr('aria-label', nodeLabel)
     .attr('transform', nodeTransform);
 
-  const update = outerG.select('g.node-shape');
-  const image = outerG.select('g.node-image');
-  const text = outerG.select('g.node-label');
+  const update = outerG.select<SVGGElement>('g.node-shape');
+  const image = outerG.select<SVGGElement>('g.node-image');
+  const text = outerG.select<SVGGElement>('g.node-label');
 
-  updateCircle(update as unknown as Parameters<typeof updateCircle>[0]);
-  updateNodeTextSvg(text as unknown as Parameters<typeof updateNodeTextSvg>[0]);
-  updateNodeImage(image as unknown as Parameters<typeof updateNodeImage>[0]);
+  updateCircle(update);
+  updateNodeTextSvg(text);
+  updateNodeImage(image);
 
   // A node with a [ ] mode wears it as a frame: a square around the circle,
   // labelled with the mode at its top edge. Other nodes keep an empty rect.
@@ -122,6 +118,6 @@ function updateJoinedNodes(outerG: NodeWrapperSelection): NodeWrapperSelection {
   return outerG;
 }
 
-function removeNodes(remove: NodeWrapperSelection): void {
+function removeNodes(remove: NodeGroupSelection): void {
   remove.remove();
 }
