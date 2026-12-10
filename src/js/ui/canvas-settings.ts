@@ -4,6 +4,7 @@
 import { FORCE_DEFAULTS } from '../../ts/simulation/force-config';
 import { SCENE_WORDS } from '../../ts/simulation/scene-tune';
 import { classifyDevice, type DeviceClass } from '../../ts/simulation/layout-profile';
+import { isInertiaMode, type InertiaMode } from '../../ts/simulation/inertia-modes.js';
 import {
   DEFAULT_CANVAS_SETTINGS,
   formatCanvasSettingsDoc,
@@ -73,6 +74,11 @@ function currentSceneWord(): SceneWord {
   }
 }
 
+export function currentInertiaMode(): InertiaMode {
+  const mode = getSpwashiForces().inertia;
+  return isInertiaMode(mode) ? mode : DEFAULT_CANVAS_SETTINGS.inertia;
+}
+
 /** Snapshot all live canvas settings as one typed record. */
 export function readLiveCanvasSettings(): CanvasSettings {
   const forces = getSpwashiForces();
@@ -86,6 +92,7 @@ export function readLiveCanvasSettings(): CanvasSettings {
     drag: forces.velocityDecay ?? FORCE_DEFAULTS.velocityDecay,
     centering: forces.centerStrength ?? FORCE_DEFAULTS.centerStrength,
     linkPull: forces.linkScale ?? 1,
+    inertia: currentInertiaMode(),
     labels: containerLabelsShown(),
     particles: particlesOn(),
     nested: nestedWord(),
@@ -175,6 +182,7 @@ export function applyCanvasSettingsSource(
       if (params.has('velocityDecay')) delete patch.drag;
       if (params.has('centerStrength')) delete patch.centering;
       if (params.has('linkPull')) delete patch.linkPull;
+      if (params.has('inertia')) delete patch.inertia;
     } catch {
       // Ignore URL parsing issues.
     }
@@ -207,6 +215,13 @@ export function applyCanvasSettingsSource(
     forces.linkScale = patch.linkPull;
     if (!options.respectUrl) writeUrlParam('linkPull', patch.linkPull === 1 ? null : String(patch.linkPull));
     needsReinit = true;
+  }
+  if (patch.inertia !== undefined) {
+    needsReinit ||= patch.inertia !== currentInertiaMode();
+    forces.inertia = patch.inertia;
+    // A kept document can supply different values on different devices. A
+    // Feel-panel choice, by contrast, is an explicit override in this URL.
+    if (!options.respectUrl) writeUrlParam('inertia', options.persist ? null : patch.inertia);
   }
   if (patch.labels !== undefined) setContainerLabels(patch.labels);
   if (patch.particles !== undefined) {
@@ -267,6 +282,7 @@ export function resetCanvasSettings(): string {
     formatCanvasSettingsLine({ ...DEFAULT_CANVAS_SETTINGS }),
     { persist: false, record: false },
   );
+  writeUrlParam('inertia', null);
   recordEffect('settings', 'reset canvas settings to defaults');
   return result.applied ? 'settings reset to defaults' : 'settings already at defaults';
 }

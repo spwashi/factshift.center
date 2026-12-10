@@ -1,4 +1,8 @@
 import type { FactshiftSimulationNode } from '../types/global'
+import type { InertiaMode } from './inertia-modes.js'
+
+export { INERTIA_MODES, isInertiaMode } from './inertia-modes.js'
+export type { InertiaMode } from './inertia-modes.js'
 
 // Inertia by axis. A held line is laid out on two axes, and each carries an
 // order: down the stage, its slots in the order written and each body below
@@ -23,12 +27,7 @@ import type { FactshiftSimulationNode } from '../types/global'
 // is capped in time, and a slow return would stop short of rest). Friction is
 // the field's, so a heavy node never coasts or overshoots.
 //
-// Read on the address as ?inertia=role (rows, columns).
-
-export type InertiaMode = 'off' | 'role' | 'rows' | 'columns'
-export const INERTIA_MODES: readonly InertiaMode[] = ['off', 'role', 'rows', 'columns']
-export const isInertiaMode = (value: unknown): value is InertiaMode =>
-  typeof value === 'string' && (INERTIA_MODES as readonly string[]).includes(value)
+// Read on the address as ?inertia=role, or set with =inertia[role] in Spw.
 
 /** How many times heavier a held axis is than a free one. */
 export const HELD_AXIS = 3

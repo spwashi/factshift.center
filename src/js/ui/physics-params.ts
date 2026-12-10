@@ -16,6 +16,7 @@ import { getSpwashiForces } from "../spwashi/parameters";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { FORCE_DEFAULTS } from "../../ts/simulation/force-config";
 import { SCENE_WORDS } from "../../ts/simulation/scene-tune";
+import { INERTIA_MODES } from "../../ts/simulation/inertia-modes.js";
 import {
   CONTRAST_CHOICES,
   FLOW_STOPS,
@@ -39,6 +40,7 @@ import {
 import { getHeldLine, redrawHeldLine } from "../modes/spw/held-line";
 import {
   applyCanvasSettingsSource,
+  currentInertiaMode,
   currentSettingsDoc,
   currentSettingsLine,
   onCanvasSettingsChanged,
@@ -179,6 +181,10 @@ export function syncPhysicsParams(): void {
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="scene"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === scene));
   });
+  const inertia = currentInertiaMode();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="inertia"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === inertia));
+  });
   const currentLayout = layoutMode();
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="layout"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === currentLayout));
@@ -288,6 +294,32 @@ export function initPhysicsParams(): void {
     }
   };
 
+  wireChoiceRow(
+    'inertia',
+    'axis inertia',
+    INERTIA_MODES,
+    currentInertiaMode,
+    mode => { applyCanvasSettingsSource(`^canvas{ =inertia[${mode}] }`, { record: false }); },
+    {
+      off: 'Let both axes respond normally',
+      role: 'Resist movement on the axes that carry each part’s written relation',
+      rows: 'Resist vertical movement to hold rows',
+      columns: 'Resist horizontal movement to hold columns',
+    },
+    false,
+  );
+  const inertiaScrub = document.querySelector<HTMLButtonElement>('[data-inertia-scrub]');
+  const feelCard = inertiaScrub?.closest('details');
+  if (inertiaScrub && feelCard && !inertiaScrub.onclick) {
+    inertiaScrub.onclick = () => {
+      const armed = inertiaScrub.getAttribute('aria-pressed') !== 'true';
+      inertiaScrub.setAttribute('aria-pressed', String(armed));
+      sayInNodePanel(armed ? 'Right edge previews axis inertia for held lines. Release to apply.' : 'Right edge returned to Feel controls.');
+    };
+    feelCard.addEventListener('toggle', () => {
+      if (!feelCard.open) inertiaScrub.setAttribute('aria-pressed', 'false');
+    });
+  }
   wireChoiceRow(
     'layout',
     'layout',

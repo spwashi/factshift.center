@@ -13,6 +13,7 @@ import {
 } from "../util/toggle-interface-depth";
 import { setLastTool, syncFocalActions } from "./focal-actions";
 import type { ActiveMenu } from "./frame-context";
+import { inertiaScrubOwnsPointer } from "./frame-refresh";
 import { sayNearHandle } from "./handle-said";
 import { refreshKeystrokeStates } from "./keystroke-states";
 import { recordEffect } from "./effect-ledger";
@@ -124,6 +125,8 @@ export function initStageTouchYield(): void {
   stageTouchWired = true;
 
   document.body.addEventListener('pointerdown', (event: PointerEvent) => {
+    // The frame already claimed this press for the open Feel card's rail.
+    if (inertiaScrubOwnsPointer(event.pointerId)) return;
     const activeMenu = activeMenuNow();
     const openMode = document.body.dataset.mode || '';
     if (activeMenu === 'none' && !openMode) return;

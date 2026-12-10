@@ -17,11 +17,11 @@
 // practiced hand's way along the nearest dimension, so each stop keeps room to
 // be read. A card or control stop is its mark and name (#select, !all): the
 // plane names whose they are and the rail counts them, and the focal lens says
-// the whole line once the scrub lands (tool-steps.ts). This module stays free
-// of value imports so node tests load it alone.
+// the whole line once the scrub lands (tool-steps.ts).
 
 import type { ActivationEntry } from "./activation-trail";
 import type { ActiveMenu } from "./frame-context";
+import { INERTIA_MODES, type InertiaMode } from '../../ts/simulation/inertia-modes.js';
 
 export type ScrubSide = 'left' | 'right';
 
@@ -94,6 +94,8 @@ export interface EdgeScrubSnapshot {
   toolOpen?: boolean;
   /** The open tool's cards, in the order ↑ ↓ walks them (tool-steps.ts railCards). */
   toolCards?: ScrubCardItem[];
+  /** Axis inertia explicitly armed in the open Feel card. */
+  inertiaScrub?: InertiaMode;
   /** For map and filter: the lines the next cast or filter reaches. */
   places?: ScrubPlaceItem[];
   swatches?: ScrubSwatchItem[];
@@ -123,6 +125,7 @@ export type ScrubCommitAction =
   | { kind: 'select-swatch'; color: number }
   | { kind: 'step-card'; mode: string; index: number }
   | { kind: 'press-control'; mode: string; card: number; index: number }
+  | { kind: 'set-inertia'; value: InertiaMode }
   | { kind: 'focus-place'; id: string }
   | { kind: 'activate-entry'; entry: ActivationEntry }
   | { kind: 'jump-thread'; index: number }
@@ -567,6 +570,21 @@ function howRail(s: EdgeScrubSnapshot): RailPlan {
   }
 
   if (s.activeMenu !== 'hotkey' && s.toolOpen && s.openMode) {
+    if (s.openMode === 'node' && s.inertiaScrub !== undefined) {
+      const current = s.inertiaScrub;
+      return {
+        plane: 'axis inertia · held lines',
+        badge: 'held lines',
+        anchorIndex: INERTIA_MODES.indexOf(current),
+        stops: INERTIA_MODES.map((value): ScrubStop => ({
+          id: `inertia:${value}`,
+          label: '',
+          spw: `=inertia[${value}]`,
+          current: value === current,
+          action: { kind: 'set-inertia', value },
+        })),
+      };
+    }
     if (s.openMode === COLOR_TOOL && (s.swatches?.length ?? 0) > 0) {
       const { stops, anchor } = swatchStops(s.swatches!, s.activeSwatch ?? s.lastSwatch);
       return { plane: '@color · swatches', badge: '@color[0..12]', anchorIndex: anchor, stops };

@@ -17,7 +17,7 @@
 // parse, validate (reporting unknown words, invalid choices, and clamped
 // numbers without silent drops), and round-trip cleanly.
 //
-// Pure: imports only `reader.min.js` and type-only definitions.
+// Pure: imports the pinned reader and the canvas settings vocabulary.
 import {
   readSettingsLine,
   SETTINGS_LINE_SCHEMA,
@@ -28,6 +28,7 @@ import {
 } from '../../js/vendor/spw-reader/reader.min.js'
 import type { DeviceClass, LayoutMode, LayoutScale } from '../simulation/layout-profile'
 import type { ContrastMode, PaletteMode } from '../simulation/expression-palette'
+import { INERTIA_MODES, isInertiaMode, type InertiaMode } from '../simulation/inertia-modes.js'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
 export const SETTINGS_SCHEMA = SETTINGS_LINE_SCHEMA
@@ -118,6 +119,7 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   centering: { kind: 'number', range: [0, 1], marks: ['%'], says: 'center pull strength' },
   ties: { kind: 'choice', choices: TIES_STOPS.map(s => s[0]), marks: ['='], says: 'link pull scale in words' },
   linkPull: { kind: 'number', range: [0.1, 6], marks: ['%'], says: 'link pull multiplier' },
+  inertia: { kind: 'choice', choices: INERTIA_MODES, marks: ['='], says: 'axis inertia for a held line' },
   labels: { kind: 'choice', choices: LABELS_CHOICES, marks: ['='], says: 'container labels' },
   particles: { kind: 'choice', choices: PARTICLES_CHOICES, marks: ['='], says: 'braces as particles' },
   nested: { kind: 'choice', choices: NESTED_CHOICES, marks: ['='], says: 'nested body force falloff' },
@@ -135,6 +137,7 @@ export interface CanvasSettings {
   drag: number
   centering: number
   linkPull: number
+  inertia: InertiaMode
   labels: boolean
   particles: boolean
   nested: NestedWord
@@ -152,6 +155,7 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   drag: 0.52,
   centering: 0.05,
   linkPull: 1,
+  inertia: 'off',
   labels: true,
   particles: false,
   nested: 'alike',
@@ -371,6 +375,9 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'linkPull':
         if (typeof val === 'number') patch.linkPull = val
         break
+      case 'inertia':
+        if (isInertiaMode(val)) patch.inertia = val
+        break
       case 'labels':
         patch.labels = val === 'shown'
         break
@@ -450,6 +457,11 @@ export function parseSettingsDocument(
   for (const block of [...baseBlocks, ...deviceBlocks]) {
     applyParsedBlock(block.parsed, patch)
   }
+  // An inertia override that loses its device match gives way to the default
+  // when the document has no matching or base value for that setting.
+  if (patch.inertia === undefined && blocks.some(block => block.parsed.head && isInertiaMode(block.parsed.values.inertia))) {
+    patch.inertia = DEFAULT_CANVAS_SETTINGS.inertia
+  }
 
   return {
     schema: SETTINGS_SCHEMA,
@@ -506,6 +518,7 @@ export function formatCanvasSettingsLine(
   const ties = !numeric ? exactStop(TIES_STOPS, settings.linkPull) : null
   if (ties) add('linkPull', 'ties', ties)
   else add('linkPull', 'linkPull', settings.linkPull)
+  add('inertia', 'inertia', settings.inertia)
 
   add('labels', 'labels', settings.labels ? 'shown' : 'hidden')
   add('particles', 'particles', settings.particles ? 'on' : 'off')
@@ -542,6 +555,7 @@ export function formatCanvasSettingsDoc(
   physics[gather ? 'gather' : 'centering'] = gather ?? settings.centering
   const ties = !numeric ? exactStop(TIES_STOPS, settings.linkPull) : null
   physics[ties ? 'ties' : 'linkPull'] = ties ?? settings.linkPull
+  physics.inertia = settings.inertia
 
   const lines = [
     '#:settings',
@@ -607,6 +621,7 @@ export function formatSettingsPatch(patch: Partial<CanvasSettings>): string {
     const word = exactStop(TIES_STOPS, patch.linkPull)
     parts.push(word ? `ties ${word}` : `linkPull ${patch.linkPull}`)
   }
+  if (patch.inertia !== undefined) parts.push(`inertia ${patch.inertia}`)
   if (patch.labels !== undefined) parts.push(`labels ${patch.labels ? 'shown' : 'hidden'}`)
   if (patch.particles !== undefined) parts.push(`particles ${patch.particles ? 'on' : 'off'}`)
   if (patch.nested !== undefined) parts.push(`nested ${patch.nested}`)

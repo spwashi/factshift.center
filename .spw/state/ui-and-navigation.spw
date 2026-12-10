@@ -43,3 +43,15 @@
 ^"use_when"{
   ~#note: "Start here when a feature changes mode switching, focus movement, menu state, or keyboard behavior."
 }
+
+^"canvas_scope_study"{
+  ~#operation: "align"
+  ~#fixity: "tending"
+  ~#physics: "Axis inertia holds relationships across or down the canvas. Nested force falloff follows brace depth. These are independent controls. Begin with the existing canvas settings and keep axis inertia off unless chosen."
+  ~#scope: "A conceptual viewport can name the document, held line, body, or node in focus. It is separate from camera zoom and device conditions. Preview the scope and its effect before adding scope-specific writes."
+  ~#navigation: "Use the document map for relationships between lines, the thread for written order, and the depth rail for bodies within the held line. Keep the document and its return point in view while stepping."
+  ~#title: "Compare the written heading, a structural summary, and the focused part as display strategies. Keep the full source and identity stable while testing each strategy."
+  ~#gestures: "A tap selects or opens the named target. A swipe steps along an announced axis. A scrub previews ordered stops and can return to its origin before release. A pinch changes scale at the target claimed when the gesture starts. Compare these meanings on the frame, canvas, node, brace, and focal square before changing recognizers."
+  ~#edge_settings: "The Axis inertia row in Feel can arm its existing choices on the right edge. The rail previews the value and scope together, then presses the matching Feel button once on release. Returning to the starting stop or canceling leaves the setting alone. Closing Feel disarms the rail. The left edge keeps its ordinary navigation."
+  ~#particles: "The body rail's as-particles reading gives brace pairs a charge and a visible mark. Compare the garden as parts, as charged brace pairs, and with boundary marks drawn from the same positions without adding simulation nodes. Measure movement and settling after the same drag, then inspect which boundaries remain legible at rest."
+}

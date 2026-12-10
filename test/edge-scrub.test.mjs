@@ -101,6 +101,21 @@ test('with nothing stepped, a rail starts above its first stop, so a scrub down 
   assert.equal(right.stops[scrubIndexForDelta(right.anchorIndex, right.stops.length, 32, 32)].spw, '!add');
 });
 
+test('armed inertia gives the right edge one scoped setting without changing the left rail', () => {
+  const snap = { activeMenu: 'none', openMode: 'node', toolOpen: true, modeOrder: baseModes, toolCards: nodeCards };
+  const armed = { ...snap, inertiaScrub: 'role' };
+  const right = resolveEdgeScrub(armed, 'right');
+  assert.equal(right.plane, 'how · axis inertia · held lines');
+  assert.equal(right.anchorIndex, 1);
+  assert.deepEqual(right.stops.map(stop => stop.spw), ['=inertia[off]', '=inertia[role]', '=inertia[rows]', '=inertia[columns]']);
+  assert.deepEqual(right.stops[2].action, { kind: 'set-inertia', value: 'rows' });
+  assert.equal(scrubIndexForDelta(right.anchorIndex, right.stops.length, 0), -1);
+  assert.deepEqual(resolveEdgeScrub(armed, 'left'), resolveEdgeScrub(snap, 'left'));
+  for (const state of [{ ...armed, toolOpen: false }, { ...armed, activeMenu: 'hotkey' }, { ...armed, openMode: 'spw' }]) {
+    assert.ok(resolveEdgeScrub(state, 'right').stops.every(stop => stop.action.kind !== 'set-inertia'));
+  }
+});
+
 test('a map or a filter walks the lines it reaches on the left', () => {
   const snap = {
     activeMenu: 'none',

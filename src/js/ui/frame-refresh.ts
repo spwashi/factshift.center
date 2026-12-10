@@ -41,6 +41,7 @@ import {
   type ScrubStop,
 } from './edge-scrub';
 import { getActivationSnapshot } from './activation-trail';
+import { currentInertiaMode } from './canvas-settings';
 import { isToolOpen, pressControlAt, railCards, stepToCard } from './tool-steps';
 import { scopePlaces } from '../modes/mapfilter/places';
 import { reinitSpwashi } from '../spwashi/simulation-state';
@@ -403,8 +404,15 @@ let scrubRail: HTMLElement | null = null;
  * on <html>, where the frame's swipe would otherwise also act on release
  * (closing the tool, clearing the selection, or refreshing).
  */
-let claimedPointer: number | null = null;
-export const frameOwnsPointer = (id: number) => id === claimedPointer;
+let claimedPointer: { id: number; side: ScrubSide | null } | null = null;
+export const frameOwnsPointer = (id: number) => id === claimedPointer?.id;
+export const inertiaScrubOwnsPointer = (id: number) =>
+  frameOwnsPointer(id) && claimedPointer?.side === 'right' && inertiaScrubIsArmed();
+
+function inertiaScrubIsArmed(): boolean {
+  return document.body.dataset.mode === 'node' && isToolOpen() && currentActiveMenu() !== 'hotkey'
+    && Boolean(document.querySelector('details[data-group="feel"][open] [data-inertia-scrub][aria-pressed="true"]'));
+}
 
 function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
   const activeMenu = currentActiveMenu();
@@ -492,6 +500,7 @@ function buildEdgeScrubSnapshot(): EdgeScrubSnapshot {
     activeHotkeyMembers,
     toolOpen,
     toolCards,
+    inertiaScrub: inertiaScrubIsArmed() ? currentInertiaMode() : undefined,
     places,
     swatches,
     activeSwatch: currentColor,
@@ -599,6 +608,11 @@ function executeScrubStop(stop: ScrubStop): void {
     case 'press-control':
       // Pressed and left stepped, as a tap would; a field is stepped, not pressed.
       if (document.body.dataset.mode === action.mode) pressControlAt(action.card, action.index);
+      return;
+    case 'set-inertia':
+      if (inertiaScrubIsArmed() && currentInertiaMode() !== action.value) {
+        document.querySelector<HTMLButtonElement>(`.node-feel[data-param="inertia"] button[data-word="${action.value}"]`)?.click();
+      }
       return;
     case 'focus-place': {
       const node = getAllNodes().find(each => String(each.id ?? '') === action.id);
@@ -791,7 +805,7 @@ function initSidePull(): void {
       }
     }
     start = { id: event.pointerId, x: event.clientX, y: event.clientY, pull, title: Boolean(title), side, mouse: isMouse };
-    claimedPointer = pull ? event.pointerId : null;
+    claimedPointer = pull ? { id: event.pointerId, side } : null;
     if (!title && side) frameTimer = setTimeout(() => handOn('frame', { x: event.clientX, y: event.clientY }), referenceHoldMs());
     pulling = null;
     pullIntent = null;
@@ -919,7 +933,7 @@ export function initFrameRefresh(): void {
     surfaceLabel: () => resolveCurrentFrame().surfaceLabel,
     accept: (event) => {
       if (event.target !== frame) return false;
-      if (event instanceof PointerEvent && event.pointerId === claimedPointer) return false;
+      if (event instanceof PointerEvent && frameOwnsPointer(event.pointerId)) return false;
       if (event instanceof PointerEvent) {
         startX = event.clientX;
         startY = event.clientY;

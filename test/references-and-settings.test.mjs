@@ -114,6 +114,18 @@ test('parseSettingsDocument surfaces unknown words, invalid choices, and clamped
   assert.match(text, /unknown mystery/);
 });
 
+test('axis inertia uses the document base when a device override no longer matches', () => {
+  const base = '^canvas{ =inertia[rows] }';
+  const override = '^canvas[phone]{ =inertia[role] }';
+  const document = `#:settings\n${base}\n${override}`;
+  assert.equal(parseSettingsDocument(document, { device: 'phone' }).patch.inertia, 'role');
+  assert.equal(parseSettingsDocument(document, { device: 'desktop' }).patch.inertia, 'rows');
+  assert.equal(parseSettingsDocument(override, { device: 'desktop' }).patch.inertia, 'off');
+  assert.equal(parseSettingsDocument('^canvas{ =nested[softer] }').patch.inertia, undefined);
+  assert.equal(parseSettingsDocument('^canvas{ =inertia[diagonal] }').problems[0].problem, 'not_a_choice');
+  assert.equal(formatSettingsPatch({ inertia: 'columns' }), 'inertia columns');
+});
+
 test('settings lines and multi-section .spw documents round-trip cleanly via writeSettingsLine', () => {
   const custom = mergeCanvasSettings(
     { ...DEFAULT_CANVAS_SETTINGS },
@@ -123,6 +135,7 @@ test('settings lines and multi-section .spw documents round-trip cleanly via wri
       drag: 0.35,
       centering: 0.2,
       linkPull: 2,
+      inertia: 'columns',
       labels: false,
       particles: true,
       nested: 'softer',
