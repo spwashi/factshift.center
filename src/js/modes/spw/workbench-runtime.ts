@@ -338,7 +338,9 @@ function collectRuntimeSemantics(run: FactshiftWorkbenchRun): RuntimeSemantics {
       const affinity = entry.meta.descriptor.containerAffinity;
       semantics.containerKeys[affinity].push(key);
 
-      for (const valence of entry.meta.valence) {
+      // The runtime may write a bound value here (meaning = make puts "make");
+      // only the five valences have a column.
+      for (const valence of entry.meta.valence.filter(isRuntimeValence)) {
         semantics.valenceCounts[valence] += 1;
         const current = semantics.valenceByAffinity[affinity][valence] ?? 0;
         semantics.valenceByAffinity[affinity][valence] = current + 1;
@@ -938,13 +940,14 @@ function registerPlacements(
 function normalizeValenceWeights(
   valences: RuntimeValence[],
 ): Partial<Record<RuntimeValence, number>> {
-  const total = valences.length;
+  const known = valences.filter(isRuntimeValence);
+  const total = known.length;
   if (total <= 0) {
     return {};
   }
 
   const counts = emptyValenceCounts();
-  for (const valence of valences) {
+  for (const valence of known) {
     counts[valence] += 1;
   }
 

@@ -60,6 +60,9 @@ function paintReading(reading: SlotReading, offset: number, depth: number, paint
     paint.regions.push({ start: at, end: at + reading.compound.mark.length, name: `${reading.compound.mark} ${reading.compound.bond}`, depth, joint: "between", kind: "join" });
     return;
   }
+  // A valence written before the word (bane[bone]{limit}) is the line's
+  // charge, not its word: toned as a mark, so it is not left bare.
+  if (reading.chargeSpan) mark(paint, offset + reading.chargeSpan.start, offset + reading.chargeSpan.end, "mark charge");
   const word = reading.word;
   if (word.text) {
     const particle = word.text.match(PARTICLE_PREFIX)?.[0] ?? "";

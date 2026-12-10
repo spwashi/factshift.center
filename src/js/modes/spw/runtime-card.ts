@@ -218,6 +218,21 @@ function matchingPartKey(node: FactshiftSimulationNode, source: string): string 
   return exact?.key ?? null;
 }
 
+/**
+ * Where the node is written in the held line, by column (1-based, inclusive),
+ * with the text there. Only when that text is the node's own, so a node read
+ * from somewhere else (a binding's value, a frame) never names wrong columns.
+ */
+export function writtenAt(node: Pick<FactshiftSimulationNode, 'name' | 'span'>, line: string): [string, string] | null {
+  const span = node.span;
+  if (!span || span.end <= span.start || span.end > line.length) return null;
+  const text = line.slice(span.start, span.end);
+  const bare = String(node.name ?? '').replace(/^[<([]|[>)\]]$/g, '');
+  if (!bare || !text.includes(bare)) return null;
+  const cols = span.end - span.start > 1 ? `columns ${span.start + 1}–${span.end}` : `column ${span.end}`;
+  return ['written', `${cols} · ${quote(text, 24)}`];
+}
+
 function rowsFor(node: FactshiftSimulationNode, line: string): {
   rows: Array<[string, string]>;
   refs: Array<{ ref: ExtractedReference; target: FactshiftSimulationNode | null }>;
@@ -406,7 +421,10 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   // each shows as its braces.
   role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
 
-  const { rows, refs, partKey, source } = rowsFor(node, line);
+  const found = rowsFor(node, line);
+  const { refs, partKey, source } = found;
+  const written = writtenAt(node, line);
+  const rows = written ? [written, ...found.rows] : found.rows;
   const actions = document.createElement('div');
   actions.className = 'card-actions';
 

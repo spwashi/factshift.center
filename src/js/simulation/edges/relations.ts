@@ -99,16 +99,22 @@ export function relationOf(link: FactshiftSimulationLink): Relation {
   return 'other';
 }
 
-// A join's own dash, by what it does: potential holds a path open (dashed),
-// ascension lifts (dotted); perspective and subject bind (solid).
-const BOND_DASH: Record<string, string> = { potential: '7 5', ascension: '2 4' };
+// A join's own stroke, by what it does: potential holds a path open (dashed),
+// ascension lifts (dotted), perspective is a sight line from where the left
+// side is read (thin, dash and dot), and subject binds the two as a pair
+// (solid). So a@b and a&b no longer draw alike.
+const BOND_LOOK: Record<string, { dash: string; width?: number }> = {
+  potential: { dash: '7 5' },
+  ascension: { dash: '2 4' },
+  perspective: { dash: '9 3 2 3', width: 1.5 },
+};
 
 /** The pull a link exerts: its relation's, or, for a link from elsewhere, its own strength. */
 export function pullOf(link: FactshiftSimulationLink): Pull {
   const relation = relationOf(link);
   if (relation === 'bond') {
-    const bond = String((link as { bond?: string }).bond ?? '');
-    return { ...RELATIONS.bond, dash: BOND_DASH[bond] ?? RELATIONS.bond.dash };
+    const look = BOND_LOOK[String((link as { bond?: string }).bond ?? '')];
+    return look ? { ...RELATIONS.bond, dash: look.dash, width: look.width ?? RELATIONS.bond.width } : RELATIONS.bond;
   }
   // A drawn tie pulls when both ends wear one color, and pushes when they don't.
   // The color is the layer; recoloring a node changes the pull on the next tick.

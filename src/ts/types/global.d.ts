@@ -305,6 +305,8 @@ export interface FactshiftParameters {
     alphaTarget?: number
     alphaDecay?: number
     velocityDecay?: number
+    /** Which axis each node of the held line holds (simulation/inertia.ts): off, role, rows, columns */
+    inertia?: string
     centerStrength?: number
     centerPos?: {
       x?: number

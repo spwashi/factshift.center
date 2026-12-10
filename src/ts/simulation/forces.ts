@@ -24,6 +24,7 @@ import { pullOf, relationOf } from '../../js/simulation/edges/relations'
 import { homeOf, type Home } from './homes'
 import { currentMark, stageChanged, type StageMark } from './stage-mark'
 import { carryForce, flightForce } from './motion'
+import { inertiaForce, isInertiaMode } from './inertia'
 import { stageExtent } from './node-extent'
 import { isHandLively } from '../../js/simulation/nodes/hand-feel'
 import { getSelectedNodes } from '../../js/simulation/selection'
@@ -547,6 +548,15 @@ export function initializeForces(): void {
     simulation.force('pairs', alpha => pairForce(charged, byId, alpha, depthShare))
   } else {
     simulation.force('pairs', null)
+  }
+
+  // Inertia by axis divides what every other force did this tick, so it is
+  // set again here, last, whichever forces came and went above (inertia.ts).
+  simulation.force('inertia', null)
+  const inertia = state.parameters.forces.inertia
+  if (isInertiaMode(inertia) && inertia !== 'off') {
+    const keep = 1 - getVelocityDecay(state)
+    simulation.force('inertia', alpha => inertiaForce(nodes, alpha, inertia, keep))
   }
 
   simulation.restart()
