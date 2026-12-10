@@ -6,26 +6,33 @@ import { homeOfNode } from "../../../ts/simulation/forces";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 const SVG = "http://www.w3.org/2000/svg";
-let tether: SVGGElement | null = null;
 
-function ensureTether(): SVGGElement | null {
-  if (tether?.isConnected) return tether;
+/** The tether's group and the three parts drawn in it, kept by name as they are made. */
+type Tether = { g: SVGGElement; line: SVGLineElement; mark: SVGCircleElement; text: SVGTextElement };
+let tether: Tether | null = null;
+
+function ensureTether(): Tether | null {
+  if (tether?.g.isConnected) return tether;
   const layer = document.querySelector<SVGGElement>(".simulation-edges")?.parentElement;
   if (!layer) return null;
-  tether = document.createElementNS(SVG, "g");
-  tether.id = "home-tether";
-  tether.setAttribute("aria-hidden", "true");
-  tether.append(document.createElementNS(SVG, "line"), document.createElementNS(SVG, "circle"), document.createElementNS(SVG, "text"));
-  layer.append(tether);
+  const g = document.createElementNS(SVG, "g");
+  g.id = "home-tether";
+  g.setAttribute("aria-hidden", "true");
+  const line = document.createElementNS(SVG, "line");
+  const mark = document.createElementNS(SVG, "circle");
+  const text = document.createElementNS(SVG, "text");
+  g.append(line, mark, text);
+  layer.append(g);
+  tether = { g, line, mark, text };
   return tether;
 }
 
 /** Draw the line from the node to its home; `throwing` lights it. */
 export function showTether(node: FactshiftSimulationNode, throwing = false): void {
-  const g = ensureTether();
-  if (!g) return;
+  const parts = ensureTether();
+  if (!parts) return;
+  const { g, line, mark, text } = parts;
   const home = homeOfNode(node, { placed: false });
-  const [line, mark, text] = g.children as unknown as [SVGLineElement, SVGCircleElement, SVGTextElement];
   const x = node.x ?? 0;
   const y = node.y ?? 0;
   line.setAttribute("x1", String(x));
@@ -44,5 +51,5 @@ export function showTether(node: FactshiftSimulationNode, throwing = false): voi
 }
 
 export function hideTether(): void {
-  if (tether) tether.style.display = "none";
+  if (tether) tether.g.style.display = "none";
 }
