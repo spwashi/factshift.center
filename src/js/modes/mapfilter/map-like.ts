@@ -11,7 +11,8 @@ import { getSelectedNodes, setSelection } from "../../simulation/selection";
 import { onHeldLine } from "../spw/held-line";
 import { allPlaces, castingHeld, placeOf, slotPlaces, type Place } from "./places";
 import { differences, formDifference, shapeOf, sharedHolding, type Shape } from "./shape";
-import type { FactshiftSimulationNode } from "../../../ts/types/global";
+import { boundDatum } from "../../util/bound-datum";
+import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
 type Read = { place: Place; shape: Shape };
 type Liked = { ids: Set<string>; seedId: string; kind: string };
@@ -169,7 +170,7 @@ export function initMapLike(panel: HTMLElement, onLiked: () => void): MapLike | 
       }
     }
     document.querySelectorAll<SVGGElement>("g.region-group").forEach(group => {
-      const id = (group as SVGGElement & { __data__?: { id?: string } }).__data__?.id;
+      const id = boundDatum<FactshiftRegion>(group)?.id;
       const value = id ? lit.get(id) : undefined;
       if (value) group.setAttribute("data-lit", value);
       else if (group.hasAttribute("data-lit")) group.removeAttribute("data-lit");

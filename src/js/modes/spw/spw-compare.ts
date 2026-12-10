@@ -14,6 +14,7 @@ import { compareLines, sayCompare, SLOT_SIGN, type SlotChange, type SlotName } f
 import { clearKept, compareWith, forgetLine, keepLine, keptLines, keptOf, onKept, perspectiveOf, referenceLine } from "./spw-kept";
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { editLine } from "./line-slots";
+import { boundDatum } from "../../util/bound-datum";
 import type { FactshiftRegion } from "../../../ts/types/global";
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
@@ -82,8 +83,8 @@ export function lightSlot(slot: SlotName | null): void {
   for (const group of svg.querySelectorAll<SVGGElement>("g.node-group")) {
     group.classList.toggle("lit", Boolean(slot) && reaches(slot!, group.dataset.nodeId ?? ""));
   }
-  for (const group of svg.querySelectorAll<SVGGElement & { __data__?: FactshiftRegion }>("g.region-group")) {
-    group.classList.toggle("lit", Boolean(slot) && reaches(slot!, group.__data__?.id ?? ""));
+  for (const group of svg.querySelectorAll<SVGGElement>("g.region-group")) {
+    group.classList.toggle("lit", Boolean(slot) && reaches(slot!, boundDatum<FactshiftRegion>(group)?.id ?? ""));
   }
 }
 

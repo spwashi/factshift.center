@@ -4,6 +4,7 @@ import { FLICK_PX, QUICK_MS, flickBody, isHeldBody, zoneOf, type Zone } from "..
 import { handOn } from "../../ui/hand-on";
 import { isPinching, pinchedRecently, stageScale } from "../pinch";
 import { framedRegionId, onFramedRegion } from "../../modes/spw/tree-place";
+import { boundDatum } from "../../util/bound-datum";
 import type { FactshiftRegion } from "../../../ts/types/global";
 
 // The handle in a container's lower right corner that resizes it, and the
@@ -44,7 +45,7 @@ function paintFramedBoundary(): void {
   const id = framedRegionId();
   document.querySelectorAll<SVGGElement>("g.region-group").forEach(group => {
     markBoundary(group);
-    const region = (group as SVGGElement & { __data__?: FactshiftRegion }).__data__;
+    const region = boundDatum<FactshiftRegion>(group);
     group.classList.toggle("region-framed", Boolean(id) && region?.id === id);
   });
 }

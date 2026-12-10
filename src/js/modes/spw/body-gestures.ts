@@ -37,6 +37,7 @@ import { keepRegion } from "./region-overrides";
 import { framedRegionId } from "./tree-place";
 import { upHref } from "./frame-address";
 import { bodyFlick } from "../../ui/compass";
+import { boundDatum } from "../../util/bound-datum";
 
 /** Quick is under this long from touch to lift. */
 export const QUICK_MS = 280;
@@ -61,8 +62,8 @@ export const isHeldBody = (region: FactshiftRegion | undefined): region is Facts
 /** The innermost body under a point on screen, if any. */
 export function bodyAt(clientX: number, clientY: number): FactshiftRegion | null {
   for (const element of document.elementsFromPoint(clientX, clientY)) {
-    const group = element.closest?.("g.region-group.region-body") as (Element & { __data__?: FactshiftRegion }) | null;
-    if (isHeldBody(group?.__data__)) return group!.__data__!;
+    const region = boundDatum<FactshiftRegion>(element.closest?.("g.region-group.region-body"));
+    if (isHeldBody(region)) return region;
   }
   return null;
 }

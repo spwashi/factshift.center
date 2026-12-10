@@ -10,6 +10,7 @@
 // shows the words beside the handle the first TAUGHT times it answers in this
 // browser, and is trusted after that.
 import { expire } from './ephemeral';
+import { boundDatum } from '../util/bound-datum';
 
 let note: HTMLOutputElement | null = null;
 let hide: ReturnType<typeof setTimeout> | undefined;
@@ -60,7 +61,7 @@ export const nodeLandmark = (id: unknown): Element | null =>
 /** A region's group on the stage, by its id (regions carry their data, not an attribute). */
 export function regionLandmark(id: unknown): Element | null {
   for (const group of document.querySelectorAll('g.region-group')) {
-    if ((group as Element & { __data__?: { id?: unknown } }).__data__?.id === id) return group;
+    if (boundDatum<{ id?: unknown }>(group)?.id === id) return group;
   }
   return null;
 }

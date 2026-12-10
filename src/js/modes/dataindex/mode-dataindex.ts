@@ -7,6 +7,7 @@ import { withVerb } from "../../ui/phrase.mjs";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { recordActivation } from "../../ui/activation-trail";
 import { yieldToFlow } from "../../ui/flow-yield";
+import { boundDatum } from "../../util/bound-datum";
 
 // The color tool as perspectives (@). A color is a layer new nodes take.
 // A swatch stands taller as more nodes wear it; the law does not: nodes of one
@@ -21,8 +22,8 @@ const swatchColor = (button: HTMLElement): number => Number.parseInt(String(butt
 let solo: number | null = null;
 
 function applySolo(): void {
-  document.querySelectorAll<SVGGElement & { __data__?: { colorindex?: unknown } }>("g.node-group").forEach(group => {
-    group.classList.toggle("color-dimmed", solo !== null && colorOf(group.__data__ ?? {}) !== solo);
+  document.querySelectorAll<SVGGElement>("g.node-group").forEach(group => {
+    group.classList.toggle("color-dimmed", solo !== null && colorOf(boundDatum<{ colorindex?: unknown }>(group) ?? {}) !== solo);
   });
 }
 

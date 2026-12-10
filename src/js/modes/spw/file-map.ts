@@ -24,6 +24,7 @@ import { layoutMode, paletteMode } from "./reading";
 import { mapGridForViewport } from "../../../ts/simulation/layout-profile";
 import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
 import { extractReferences } from "../../../ts/simulation/references";
+import { boundDatum } from "../../util/bound-datum";
 import type { FactshiftRegion, FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
 // "shape" gathers the lines built alike (~·[]{,}<>, mapfilter/shape.ts).
@@ -284,8 +285,7 @@ let goIn: ((line: string) => void) | null = null;
  */
 export function initFileMap(): void {
   document.addEventListener("click", (event) => {
-    const regionGroup = (event.target as Element | null)?.closest?.("g.region-group") as (Element & { __data__?: FactshiftRegion }) | null;
-    const region = regionGroup?.__data__;
+    const region = boundDatum<FactshiftRegion>((event.target as Element | null)?.closest?.("g.region-group"));
     const foldPath = region?.fold && (event.target as Element).closest?.(".region-fold-hit") ? bodyPathOf(region.id) : null;
     if (region?.fold && foldPath !== null) {
       event.stopImmediatePropagation();

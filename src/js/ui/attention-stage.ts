@@ -159,9 +159,8 @@ function follow(): void {
   const ring = stage?.querySelector<HTMLElement>(".attention-ring");
   const box = stageBox();
   if (!ring || !box) return;
-  // A node's label can be cut short on screen; its name is on the data the simulation bound to it.
-  const nameOf = (g: SVGGElement) => String((g as unknown as { __data__?: { name?: string } }).__data__?.name ?? "");
-  const node = [...document.querySelectorAll<SVGGElement>("#simulation g.node-group")].find((g) => isAttentionTitle(nameOf(g)));
+  // A node's label can be cut short on screen; the join writes its whole name to data-node-name.
+  const node = [...document.querySelectorAll<SVGGElement>("#simulation g.node-group")].find((g) => isAttentionTitle(g.dataset.nodeName ?? ""));
   const at = node?.getBoundingClientRect();
   if (at && at.width) {
     ring.style.left = `${at.left + at.width / 2 - box.left}px`;
