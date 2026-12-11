@@ -8,6 +8,7 @@ import {
 } from "./forces";
 import { selectNodesInRect } from "./nodes/data/selectors/multiple";
 import { getNodeCollection } from "./nodes/management/collection";
+import { writtenOrder } from "./written-order";
 import { tickSpwashi } from "../spwashi/simulation-state";
 
 // ── selection state ──────────────────────────────────────────────
@@ -81,9 +82,9 @@ export function undoSelection(): FactshiftSimulationNode[] | null {
   return null;
 }
 
-/** Cycle selection along canvas nodes relative to the active anchor. */
+/** Cycle selection along canvas nodes relative to the active anchor, in the order the line is written. */
 export function stepSelection(by: -1 | 1): FactshiftSimulationNode | null {
-  const all = getNodeCollection();
+  const all = writtenOrder(getNodeCollection());
   if (!all.length) return null;
   const anchor = selectionState.nodes[0];
   const currentIdx = anchor ? all.indexOf(anchor) : -1;
