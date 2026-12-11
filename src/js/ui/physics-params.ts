@@ -48,6 +48,7 @@ import {
   resetCanvasSettings,
 } from "./canvas-settings";
 import { sayInNodePanel } from "./node-panel";
+import { rememberNodeAct } from "./node-select-arrange";
 
 interface Feel {
   key: string;
@@ -235,6 +236,14 @@ export function initPhysicsParams(): void {
         reinitSpwashi();
         syncPhysicsParams();
         sayInNodePanel(`${name} ${say(before)} → ${say(value)}`);
+        // The foot's undo takes the step back, as it takes back a selection.
+        rememberNodeAct(feel.name, () => {
+          feel.write(before);
+          writeAddress(feel, before);
+          reinitSpwashi();
+          syncPhysicsParams();
+          return `${name} back to ${say(before)}`;
+        });
       };
     }
   }
@@ -258,6 +267,12 @@ export function initPhysicsParams(): void {
         reinitSpwashi();
         syncPhysicsParams();
         sayInNodePanel(`scene ${before} → ${word}. ${spec.says}`);
+        rememberNodeAct('scene', () => {
+          writeScene(before);
+          reinitSpwashi();
+          syncPhysicsParams();
+          return `scene back to ${before}`;
+        });
       };
     }
   }
@@ -290,6 +305,12 @@ export function initPhysicsParams(): void {
         if (redraw && getHeldLine()) redrawHeldLine();
         syncPhysicsParams();
         sayInNodePanel(`${label} ${before} → ${word}`);
+        rememberNodeAct(label, () => {
+          write(before);
+          if (redraw && getHeldLine()) redrawHeldLine();
+          syncPhysicsParams();
+          return `${label} back to ${before}`;
+        });
       };
     }
   };

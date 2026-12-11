@@ -13,9 +13,13 @@
    motion, each under a centered label and a rule; the motion card carries the
    simulation's state, and the line at the foot says what the last press did
    (node-panel.ts), beside its undo. */
+/* One width whatever it says: the panel hangs from its handle, so a line that
+   widened it, or appeared under the buttons, moved them from under a second
+   press (a second region press landed on neighbors). */
 #node-panel {
   display: flex;
   flex-direction: column;
+  width: 22rem;
   min-width: 16rem;
   border: thin solid var(--standard-outline);
   background: var(--form-background);
@@ -118,12 +122,19 @@
     }
   }
   /* What is selected, in words, in the order it was chosen. */
+  /* Room for two lines, and for the span below the buttons even before
+     there is a span to say, so the select row above stays put. */
   .node-next {
+    min-height: calc(2 * 1.35em);
     margin: 0 0 .4rem;
     font-size: .8rem;
     line-height: 1.35;
     text-align: center;
     letter-spacing: .01em;
+    overflow-wrap: anywhere;
+  }
+  [data-role=arrange-span] {
+    min-height: 1.35em;
   }
   .node-selection {
     margin: 0;

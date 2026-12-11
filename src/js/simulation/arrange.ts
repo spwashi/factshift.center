@@ -235,8 +235,12 @@ export function keepPlaces(nodes: FactshiftSimulationNode[]): Kept[] {
 
 /** Glide the nodes back to where they stood, pinned as they were. */
 export function putBack(kept: Kept[], after?: () => void): void {
-  const onCanvas = new Set(getAllNodes());
-  const live = kept.filter(each => onCanvas.has(each.node));
+  // By id: a redraw of the held line (a layout's step) makes new nodes for the same parts.
+  const onCanvas = new Map(getAllNodes().map(node => [node.id, node]));
+  const live = kept.flatMap(each => {
+    const node = onCanvas.get(each.node.id);
+    return node ? [{ ...each, node }] : [];
+  });
   glide(live.map(each => ({ node: each.node, x: each.x ?? 0, y: each.y ?? 0 })), () => {
     for (const each of live) {
       each.node.fx = each.fx;

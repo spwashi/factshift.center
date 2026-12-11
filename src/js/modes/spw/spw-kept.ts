@@ -65,21 +65,34 @@ function freeColor(): number {
   return PERSPECTIVES.find(color => !used.has(color)) ?? PERSPECTIVES[state.kept.length % PERSPECTIVES.length];
 }
 
-/** Keep a line (once); past the limit the oldest that is not the reference goes. Returns it kept. */
-export function keepLine(raw: string): KeptLine | null {
+/** What keeping did: whether the line is newly kept, and which kept lines went to make room. */
+export interface Keeping {
+  kept: KeptLine | null;
+  added: boolean;
+  letGo: string[];
+}
+
+/** Keep a line (once); past the limit the oldest that is not the reference goes, and is named. */
+export function keep(raw: string): Keeping {
   const line = raw.trim();
-  if (!line) return null;
+  if (!line) return { kept: null, added: false, letGo: [] };
   const known = keptOf(line);
-  if (known) return known;
+  if (known) return { kept: known, added: false, letGo: [] };
   const kept = { line, color: freeColor() };
-  let lines = [...state.kept, kept];
+  const lines = [...state.kept, kept];
+  const letGo: string[] = [];
   while (lines.length > LIMIT) {
     const at = lines.findIndex(each => each.line !== state.reference);
-    lines.splice(at, 1);
+    letGo.push(...lines.splice(at, 1).map(each => each.line));
   }
   state = { ...state, kept: lines };
   save();
-  return kept;
+  return { kept, added: true, letGo };
+}
+
+/** Keep a line (once). Returns it kept. */
+export function keepLine(raw: string): KeptLine | null {
+  return keep(raw).kept;
 }
 
 /** Let one kept line go; if it was the reference, nothing is compared. */
@@ -97,9 +110,10 @@ export function clearKept(): void {
   save();
 }
 
-/** Compare the held line with this one (kept, if it was not), or with nothing. */
-export function compareWith(line: string): void {
-  const kept = line ? keepLine(line) : null;
-  state = { ...state, reference: kept?.line ?? "" };
+/** Compare the held line with this one (kept, if it was not), or with nothing. Says what keeping did. */
+export function compareWith(line: string): Keeping {
+  const keeping = line ? keep(line) : { kept: null, added: false, letGo: [] };
+  state = { ...state, reference: keeping.kept?.line ?? "" };
   save();
+  return keeping;
 }

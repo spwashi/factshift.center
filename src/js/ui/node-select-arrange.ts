@@ -11,7 +11,7 @@
 //            resizes what is under it, else the selection, else everything.
 //
 // Every press says what it did in the foot line, and undo puts back the last
-// selection or arrangement, then the one before. The tool's primed act is the
+// selection, arrangement or step of a feel, then the one before. The tool's primed act is the
 // last press again (tool-primed.ts), so → on the lens after region keeps
 // widening, and after neighbors keeps reaching.
 import type { FactshiftSimulationNode } from "../../ts/types/global";
@@ -74,6 +74,12 @@ function remember(name: string, undo: () => string): void {
   if (undos.length > KEEP_UNDOS) undos.shift();
 }
 
+/** A press on another card that the foot's undo takes back: a feel's step (physics-params.ts). */
+export function rememberNodeAct(name: string, undo: () => string): void {
+  remember(name, undo);
+  syncSoon();
+}
+
 /** Choose these nodes; undo chooses again what was chosen before. */
 function choose(nodes: FactshiftSimulationNode[], said: string, name: string): void {
   const before = [...getSelectedNodes()];
@@ -81,8 +87,12 @@ function choose(nodes: FactshiftSimulationNode[], said: string, name: string): v
   render();
   refreshKeystrokeStates();
   remember(name, () => {
-    const onCanvas = new Set(getAllNodes());
-    const again = before.filter(node => onCanvas.has(node));
+    // By id, so a redraw between the press and its undo (a layout's step) still finds them.
+    const onCanvas = new Map(getAllNodes().map(node => [node.id, node]));
+    const again = before.flatMap((node): FactshiftSimulationNode[] => {
+      const now = onCanvas.get(node.id);
+      return now ? [now] : [];
+    });
     setSelection(again);
     render();
     refreshKeystrokeStates();
@@ -115,7 +125,7 @@ const SELECT: Record<string, () => void> = {
   },
   "select-region": () => {
     const wider = widerRegion(getSelectedNodes());
-    if (!wider) return sayInNodePanel("the whole canvas is selected");
+    if (!wider) return sayInNodePanel("nothing wider to add");
     choose(wider.nodes, `${wider.name}: ${names(wider.nodes)}`, "region");
   },
 };
@@ -290,7 +300,7 @@ function syncSelectArrange(): void {
     "select-none": chosen.length > 0,
     "select-opposite": all.length > 0,
     "select-neighbors": chosen.length > 0 && getAllLinks().length > 0,
-    "select-region": chosen.length > 0 && chosen.length < all.length,
+    "select-region": chosen.length > 0 && widerRegion(chosen) !== null,
     "arrange-stay": nodes.some(node => !(node.placed && node.fx != null)),
     "arrange-let-go": nodes.some(pinned),
     "arrange-together": nodes.length > 1,

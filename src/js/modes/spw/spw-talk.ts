@@ -25,7 +25,7 @@ import { getNodeCollection } from "../../simulation/nodes/management/collection"
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { bindingOf, formOf, isBlockForm } from "./line-forms";
 import { compareWith, keptOf, onKept, perspectiveOf, referenceLine } from "./spw-kept";
-import { initSpwCompare } from "./spw-compare";
+import { initSpwCompare, keepingSaid } from "./spw-compare";
 import { isConceptMove } from "../../ui/concept-history";
 import { MAP_FEATURES, initFileMap, mapFeature, showFileMap } from "./file-map";
 import { arrivalOf, frameOf, isPlacing } from "./file-subject";
@@ -487,10 +487,11 @@ function thread(): HTMLDetailsElement | null {
     const row = rows[Number(target.dataset.hold ?? target.dataset.add ?? target.dataset.compare)];
     if (!row) return;
     if (target.dataset.compare !== undefined) {
-      // ⇆ compares the held line with this row's (it is kept to compare with); again stops.
+      // ⇆ compares the held line with this row's (it is kept to compare with); again stops,
+      // and the line stays kept. The receipt says when comparing kept it, or let an old one go.
       const off = referenceLine() === row.line;
-      compareWith(off ? "" : row.line);
-      say(off ? "not comparing" : "compared with this line · walk the thread past it");
+      const keeping = compareWith(off ? "" : row.line);
+      say(off ? "not comparing · the line stays kept" : `compared with this line${keepingSaid(keeping)} · walk the thread past it`);
       return;
     }
     if (target.dataset.hold !== undefined) hold(row.line);

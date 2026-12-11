@@ -11,7 +11,7 @@
 // canvas, with the rest of the canvas dimmed; a row's ← lights what it would
 // change before it changes it.
 import { compareLines, sayCompare, SLOT_SIGN, type SlotChange, type SlotName } from "./line-compare";
-import { clearKept, compareWith, forgetLine, keepLine, keptLines, keptOf, onKept, perspectiveOf, referenceLine } from "./spw-kept";
+import { clearKept, compareWith, forgetLine, keep, keptLines, keptOf, onKept, perspectiveOf, referenceLine, type Keeping } from "./spw-kept";
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { editLine } from "./line-slots";
 import { boundDatum } from "../../util/bound-datum";
@@ -24,10 +24,19 @@ const PAIRED: Partial<Record<SlotName, [string, string]>> = { mode: ["[", "]"], 
 const said = (slot: SlotName, text: string) => (PAIRED[slot] && text ? `${PAIRED[slot]![0]}${text}${PAIRED[slot]![1]}` : text);
 
 /** The head of a line, as a chip says it: a binding's name, else its marked word. */
-function headOf(line: string): string {
+export function headOf(line: string): string {
   const head = /^\s*([~?!*.^#@&=%$]*[^\s[{(<=:]*)/.exec(line)?.[1] ?? "";
   // A head that is marks only (?["…"], #[episode]) is said with what follows it.
   return short(/^[~?!*.^#@&=%$]*$/.test(head) ? line.trim() : head, 22);
+}
+
+/**
+ * What a compare or keep did to the kept lines, for its receipt: comparing
+ * keeps the line, and past eight kept lines the oldest goes, so say both.
+ */
+export function keepingSaid(keeping: Keeping): string {
+  const went = keeping.letGo.map(headOf).join(", ");
+  return `${keeping.added ? " · now kept" : ""}${went ? ` · ${went} let go for room` : ""}`;
 }
 
 /** Lines with the same head are recognized by the first slot that distinguishes them. */
@@ -139,25 +148,25 @@ function onClick(event: MouseEvent): void {
     // The reference is held, and the line that was held becomes the reference.
     const wasOpen = document.querySelector<HTMLDetailsElement>(".spw-compare-ends")?.open;
     const hadFocus = document.activeElement === target;
-    compareWith(held);
+    const keeping = compareWith(held);
     setHeldLine(reference);
     const ends = document.querySelector<HTMLDetailsElement>(".spw-compare-ends");
     if (wasOpen && ends) ends.open = true;
     if (hadFocus) document.querySelector<HTMLButtonElement>('#spw-compare [data-compare="swap"]')?.focus({ preventScroll: true });
-    say(`holding ${headOf(reference)} · compared with ${headOf(held)}`);
+    say(`holding ${headOf(reference)} · compared with ${headOf(held)}${keepingSaid(keeping)}`);
     return;
   }
   if (target.dataset.compare === "off") {
     compareWith("");
     lightSlot(null);
-    say("not comparing");
+    say(reference ? `not comparing · ${headOf(reference)} stays kept` : "not comparing");
     return;
   }
   if (target.dataset.ref !== undefined) {
     const kept = keptLines()[Number(target.dataset.ref)];
     if (!kept) return;
     compareWith(kept.line === reference ? "" : kept.line);
-    say(kept.line === reference ? "not comparing" : `compared with ${headOf(kept.line)}`);
+    say(kept.line === reference ? `not comparing · ${headOf(kept.line)} stays kept` : `compared with ${headOf(kept.line)}`);
     return;
   }
   if (target.dataset.forget !== undefined) {
@@ -168,9 +177,9 @@ function onClick(event: MouseEvent): void {
   if (target.dataset.keep !== undefined && held) {
     // The first line kept is compared with at once: keep one, walk to another.
     const first = !referenceLine();
-    keepLine(held);
+    const went = keepingSaid({ ...keep(held), added: false });
     if (first) compareWith(held);
-    say(first ? `kept ${headOf(held)} · edit it, or walk to another line, to compare` : `kept ${headOf(held)}`);
+    say(first ? `kept ${headOf(held)}${went} · edit it, or walk to another line, to compare` : `kept ${headOf(held)}${went}`);
     return;
   }
   if (target.dataset.keptClear !== undefined) {
