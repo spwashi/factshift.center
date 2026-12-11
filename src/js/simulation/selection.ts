@@ -17,7 +17,7 @@ const selectionState = {
   ids: new Set<NonNullable<FactshiftSimulationNode["id"]>>(),
   nodes: [] as FactshiftSimulationNode[],
   rectElement: null as SVGRectElement | null,
-  origin: { x: 0, y: 0 },
+  rectStart: { x: 0, y: 0 },
   dragging: false,
   dragOrigin: { x: 0, y: 0 },
 };
@@ -193,10 +193,14 @@ export function toggleNodeSelection(node: FactshiftSimulationNode): void {
 
 // ── rectangle selection ──────────────────────────────────────────
 
+function stageContent(svg: SVGSVGElement): SVGGraphicsElement {
+  return svg.querySelector<SVGGElement>('.simulation-content') ?? svg;
+}
+
 export function createSelectionRect(svg: SVGSVGElement): SVGRectElement {
   const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
   rect.classList.add("selection-rect");
-  svg.appendChild(rect);
+  stageContent(svg).appendChild(rect);
   selectionState.rectElement = rect;
   return rect;
 }
@@ -206,73 +210,60 @@ export function removeSelectionRect(): void {
   selectionState.rectElement = null;
 }
 
+function projectPoint(x: number, y: number, inverse: DOMMatrix | undefined): { x: number; y: number } {
+  if (!inverse) return { x, y };
+  const projected = new DOMPoint(x, y).matrixTransform(inverse);
+  return { x: projected.x, y: projected.y };
+}
+
 export function svgPoint(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } {
-  const pt = svg.createSVGPoint();
-  pt.x = clientX;
-  pt.y = clientY;
   // The stage's content may be zoomed and panned (pinch.ts): read its own CTM.
-  const content = svg.querySelector<SVGGElement>('.simulation-content');
-  const ctm = (content ?? svg).getScreenCTM();
-  if (ctm) {
-    const transformed = pt.matrixTransform(ctm.inverse());
-    return { x: transformed.x, y: transformed.y };
-  }
-  return { x: clientX, y: clientY };
+  return projectPoint(clientX, clientY, stageContent(svg).getScreenCTM()?.inverse());
+}
+
+function rectBounds(svg: SVGSVGElement, e: MouseEvent) {
+  // Both corners use the current inverse, even if the camera moves during a drag.
+  const inverse = stageContent(svg).getScreenCTM()?.inverse();
+  const start = selectionState.rectStart;
+  const from = projectPoint(start.x, start.y, inverse);
+  const to = projectPoint(e.clientX, e.clientY, inverse);
+  return {
+    x: Math.min(from.x, to.x),
+    y: Math.min(from.y, to.y),
+    width: Math.abs(from.x - to.x),
+    height: Math.abs(from.y - to.y),
+  };
 }
 
 export function beginRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
-  const pt = svgPoint(svg, e.clientX, e.clientY);
-  selectionState.origin.x = pt.x;
-  selectionState.origin.y = pt.y;
-
-  const rect = createSelectionRect(svg);
-  rect.setAttribute("x", String(pt.x));
-  rect.setAttribute("y", String(pt.y));
-  rect.setAttribute("width", "0");
-  rect.setAttribute("height", "0");
+  selectionState.rectStart = { x: e.clientX, y: e.clientY };
+  createSelectionRect(svg);
+  updateRectSelection(svg, e);
 }
 
 export function updateRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
   const rect = selectionState.rectElement;
   if (!rect) return;
 
-  const pt = svgPoint(svg, e.clientX, e.clientY);
-  const ox = selectionState.origin.x;
-  const oy = selectionState.origin.y;
-
-  const x = Math.min(ox, pt.x);
-  const y = Math.min(oy, pt.y);
-  const w = Math.abs(pt.x - ox);
-  const h = Math.abs(pt.y - oy);
-
+  const { x, y, width, height } = rectBounds(svg, e);
   rect.setAttribute("x", String(x));
   rect.setAttribute("y", String(y));
-  rect.setAttribute("width", String(w));
-  rect.setAttribute("height", String(h));
+  rect.setAttribute("width", String(width));
+  rect.setAttribute("height", String(height));
 }
 
-export function finishRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
-  const rect = selectionState.rectElement;
-  if (!rect) return;
-
-  const pt = svgPoint(svg, e.clientX, e.clientY);
-  const ox = selectionState.origin.x;
-  const oy = selectionState.origin.y;
-
-  const x = Math.min(ox, pt.x);
-  const y = Math.min(oy, pt.y);
-  const w = Math.abs(pt.x - ox);
-  const h = Math.abs(pt.y - oy);
-
+export function finishRectSelection(svg: SVGSVGElement, e: MouseEvent): boolean {
+  if (!selectionState.rectElement) return false;
   removeSelectionRect();
 
-  // ignore tiny accidental drags (< 4px)
-  if (w < 4 && h < 4) {
+  // Ignore tiny accidental drags at any magnification.
+  const { x, y } = selectionState.rectStart;
+  if (Math.abs(e.clientX - x) < 4 && Math.abs(e.clientY - y) < 4) {
     if (!e.shiftKey) clearSelection();
-    return;
+    return false;
   }
 
-  const hits = selectNodesInRect({ x, y, width: w, height: h });
+  const hits = selectNodesInRect(rectBounds(svg, e));
 
   if (e.shiftKey) {
     // additive selection
@@ -282,6 +273,7 @@ export function finishRectSelection(svg: SVGSVGElement, e: MouseEvent): void {
   } else {
     setSelection(hits);
   }
+  return true;
 }
 
 // ── group drag ───────────────────────────────────────────────────

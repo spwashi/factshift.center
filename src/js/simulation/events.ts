@@ -205,7 +205,15 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
 
   window.addEventListener('mouseup', (e: MouseEvent) => {
     if (interaction === 'selecting') {
-      finishRectSelection(svgEl, e);
+      if (finishRectSelection(svgEl, e)) {
+        // A drag that begins and ends on the same node can still fire its click.
+        const cancelClick = (click: MouseEvent) => {
+          click.preventDefault();
+          click.stopImmediatePropagation();
+        };
+        svgEl.addEventListener('click', cancelClick, { capture: true, once: true });
+        setTimeout(() => svgEl.removeEventListener('click', cancelClick, true), 0);
+      }
       logMainEvent('rect-select:end');
     } else if (interaction === 'group-dragging') {
       endGroupDrag(e);
