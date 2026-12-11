@@ -290,6 +290,19 @@ h1[data-expression] {
   }
 }
 
+/* Under a thumb every control in the corner box is at least the 24px a target
+   needs, as its arrows already were: the box stays pocket chrome, a little
+   taller, its chips no longer 16px strips stacked closer than a fingertip. */
+@media (pointer: coarse) {
+  /* A button centres its words in the height it is given; the link is a box. */
+  #held-expressions button { min-height: 24px; }
+  #held-expressions .held-plane-bar a[data-up] {
+    display: inline-block;
+    padding-block: 0;
+    line-height: 22px;
+  }
+}
+
 // The shortcuts list and the expression drawer share the right-hand corner.
 @media (max-width: 40rem) {
   body[data-interface-depth="hotkey-menu"] #held-expressions { display: none; }
