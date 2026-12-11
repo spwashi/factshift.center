@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
   isOperationalParticle,
   nodePhysicalRole,
@@ -11,6 +13,7 @@ import {
   inferContour,
 } from '../src/ts/memory/contour-memory.ts';
 import { parse, SPW_PARSER_BUILD } from '../src/js/vendor/spw-reader/reader.min.js';
+import readerRelease from '../src/js/vendor/spw-reader/release.json' with { type: 'json' };
 
 const CONTOUR_SURFACE = [
   '#>contour_field',
@@ -23,8 +26,12 @@ const CONTOUR_SURFACE = [
   '?inference[open]{ cue: @signals }',
 ].join('\n');
 
-test('reader vendor bundle carries workbench 5eb26150 and latest lexer/hashOf semantics', () => {
-  assert.equal(SPW_PARSER_BUILD.commit, '5eb261507448');
+test('the vendored reader matches its release and preserves contour tokens', () => {
+  const reader = readFileSync(new URL('../src/js/vendor/spw-reader/reader.min.js', import.meta.url));
+  assert.equal(SPW_PARSER_BUILD.commit, readerRelease.workbench_revision.slice(0, 12));
+  assert.equal(SPW_PARSER_BUILD.release, readerRelease.release);
+  assert.equal(reader.length, readerRelease.bytes);
+  assert.equal(createHash('sha256').update(reader).digest('hex'), readerRelease.sha256);
 
   const glued = parse('#>contour_field->inference', { eventPolicy: 'none' });
   assert.equal(glued.success, true);

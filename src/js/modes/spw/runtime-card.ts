@@ -1,22 +1,6 @@
-// A node of the held line, selected alone, says what each of the runtime's
-// stages made of it, in the runtime's own terms:
-//
-//   desugar    what the desugar rewrote, only when it rewrote something
-//   parse      the construct its text parsed into, and what holds it (an
-//              Identifier in a Body); "inside" when the runtime holds the text
-//              within something larger (a dotted name the canvas splits)
-//   normalize  the frame it normalizes to: id, around { }, scope ( ),
-//              capsule < >, ref @, defer ~, text, and how many arguments a
-//              container carries
-//   interpret  the value the interpreter gave it
-//   register   a register it touched (a perspective's observer), with its role,
-//              phase, liminality and provenance
-//
-// A line that fails says, per stage, what stopped it.
-//
-// It opens a moment after the tap, so a double-tap's rename never flashes it,
-// and closes on a tap anywhere else. Its enter goes into the node: a page
-// with the node as its frame (frame-page.ts).
+// A selected node opens its actions after the rename gesture has had time to
+// land. The source disclosure reads the held line at the node's authored
+// offset. It also shows evidence already available from the visit's run.
 import { ensureSpwashiInterface } from '../../spwashi/interface';
 import { getSelectedNodes, setSelection } from '../../simulation/selection';
 import { getNodeCollection, NODE_MANAGER, replaceNodeCollection } from '../../simulation/nodes/nodes';
@@ -35,6 +19,7 @@ import { extractReferences, resolveReferenceNode, type ExtractedReference } from
 import { partColorIndex } from '../../../ts/simulation/expression-palette';
 import { RELATION_COLORINDEX, type Relation } from '../../simulation/edges/relations';
 import { paletteMode } from './reading';
+import type { NormalizationFocus, ONFNode } from '@spwashi/spw-seed';
 import type { ExpansionSlot } from '../../../ts/memory/contour-memory';
 import type {
   FactshiftSimulationLink,
@@ -44,14 +29,9 @@ import type {
 
 const OPEN_AFTER_MS = 340;
 
-type Construct = { type: string; start: number; end: number; text: string; path: string[]; top: number };
-type Onf = { sigil?: string; args?: Onf[]; frames?: { reg?: string; value?: unknown } };
-
 let card: HTMLElement | null = null;
 let pending: ReturnType<typeof setTimeout> | undefined;
-let cached: { line: string; run: FactshiftWorkbenchRun } | null = null;
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const quote = (text: string, max = 40) => JSON.stringify(text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 function activeSourceFor(line: string): string {
@@ -63,107 +43,29 @@ function activeSourceFor(line: string): string {
   return line;
 }
 
-function runOf(line: string): FactshiftWorkbenchRun | null {
-  const workbench = ensureSpwashiInterface().workbench;
-  if (!workbench) return null;
-  // Reuse the visit's real run when it matches this line so cross-run registers show.
-  const latest = workbench.getLatestRun();
-  if (latest && latest.source.trim() === line.trim()) return latest;
-  if (cached?.line === line) return cached.run;
-  cached = { line, run: workbench.runSession(line) };
-  return cached.run;
-}
-
-/** Every construct the parse made, with its source span and the path down to it. */
-function constructsOf(ast: unknown, line: string): Construct[] {
-  const found = new Map<string, Construct>();
-  const walk = (value: unknown, path: string[]): void => {
-    if (Array.isArray(value)) {
-      value.forEach(each => walk(each, path));
-      return;
-    }
-    if (!isRecord(value)) return;
-    let next = path;
-    const span = value.span as { start?: { offset?: number }; end?: { offset?: number } } | undefined;
-    if (typeof value.type === 'string' && typeof span?.start?.offset === 'number' && typeof span.end?.offset === 'number') {
-      const [start, end] = [span.start.offset, span.end.offset];
-      next = [...path, value.type];
-      const key = `${value.type}:${start}:${end}`;
-      if (!found.has(key)) found.set(key, { type: value.type, start, end, text: line.slice(start, end), path: next, top: -1 });
-    }
-    for (const [key, child] of Object.entries(value)) if (key !== 'span' && key !== 'token') walk(child, next);
-  };
-  walk(ast, []);
-  const all = [...found.values()];
-  // The line's own pieces sit two down (Seed › Sequence or Prose › piece); in
-  // source order, each is the ONF argument and the value at its index.
-  const pieces = all.filter(each => each.path.length === 3).sort((a, b) => a.start - b.start);
-  for (const each of all) {
-    each.top = pieces.findIndex(piece => piece.start <= each.start && each.end <= piece.end);
-  }
-  return all;
-}
-
 const roleOf = (node: FactshiftSimulationNode) => String(node.kind ?? '').split(' + ')[1] ?? '';
-const ROLE_CONSTRUCT: Record<string, string> = { part: 'Body', scene: 'Scope', concept: 'Capsule' };
 
-/** Where a word stands alone in the line: not inside a longer name. */
-function standalone(line: string, text: string): number[] {
-  const at: number[] = [];
-  const edge = (char: string | undefined) => !char || !/[\w-]/.test(char);
-  for (let i = line.indexOf(text); i >= 0; i = line.indexOf(text, i + 1)) {
-    if (edge(line[i - 1]) && edge(line[i + text.length])) at.push(i);
-  }
-  return at;
-}
-
-/** The construct a node's text parsed into, or, failing that, the smallest one holding it. */
-function constructFor(node: FactshiftSimulationNode, constructs: Construct[], line: string): { construct?: Construct; within: boolean } {
-  const text = String(node.name ?? '');
-  if (!text) return { within: false };
-  const prefer = ROLE_CONSTRUCT[roleOf(node)];
-  const rank = (each: Construct) => (prefer && each.path.includes(prefer) ? 0 : 1) * 1000 - each.path.length;
-  const exact = constructs.filter(each => each.text === text).sort((a, b) => rank(a) - rank(b));
-  if (exact.length) return { construct: exact[0], within: false };
-  const spots = standalone(line, text);
-  const holding = constructs
-    .filter(each => spots.some(at => each.start <= at && at + text.length <= each.end))
-    .sort((a, b) => rank(a) - rank(b) || (a.end - a.start) - (b.end - b.start));
-  return { construct: holding[0], within: Boolean(holding[0]) };
-}
-
-// The delimiter or operator each frame comes from, as the line wrote it.
 const FRAME_FROM: Record<string, string> = { around: '{ }', scope: '( )', capsule: '< >', ref: '@', defer: '~' };
 const CONTAINERS = new Set(['around', 'scope', 'capsule']);
+const UNMAPPED: Record<Extract<NormalizationFocus, { status: 'unmapped' }>['reason'], string> = {
+  'incomplete-structure': 'The reader could only recover part of this structure.',
+  'preparation-changed-text': 'Preparation changed the text, so this offset cannot be followed.',
+  'outside-source': 'The offset is outside the held line.',
+  'no-source-node': 'The reader found no construct at this offset.',
+  'no-onf-argument': 'This construct has no surviving argument.',
+};
 
-/** A normal form in words: its frame, where the line wrote it, its value, and a container's arguments. */
-function describeOnf(onf: Onf | undefined): string {
-  const reg = onf?.frames?.reg;
-  if (!onf || !reg) return 'none';
-  const value = onf.frames?.value;
-  const args = onf.args?.length ?? 0;
+function describeOnf(onf: ONFNode | undefined): string {
+  if (!onf) return '';
+  const reg = onf.frames.reg ?? '';
+  const value = onf.frames.value;
+  const args = onf.args.length;
   return [
     reg,
-    FRAME_FROM[reg] ?? (onf.sigil && onf.sigil !== '_' ? onf.sigil : ''),
-    value === undefined ? '' : JSON.stringify(value),
-    CONTAINERS.has(reg) ? `· ${args ? `${args} argument${args === 1 ? '' : 's'}` : 'no arguments'}` : '',
+    FRAME_FROM[reg] ?? (onf.sigil === '_' ? '' : onf.sigil),
+    typeof value === 'string' ? quote(value) : value === undefined ? '' : describeValue(value),
+    CONTAINERS.has(reg) ? `· ${args} argument${args === 1 ? '' : 's'}` : '',
   ].filter(Boolean).join(' ');
-}
-
-// Steps of the parse that every piece passes through, left out of its path.
-const PASSING = new Set(['Seed', 'Sequence', 'Expression']);
-
-/** A construct in words: its type and text, then what holds it, innermost first. */
-function describeConstruct(construct: Construct, within: boolean): string {
-  const holders = construct.path.slice(0, -1).filter(type => !PASSING.has(type)).reverse();
-  return [`${within ? 'inside ' : ''}${construct.type} ${quote(construct.text)}`, ...holders.map(type => `in ${type}`)].join(', ');
-}
-
-/** The ONF for a construct: its piece's argument, or the argument inside it that carries the same text. */
-function onfFor(construct: Construct, onf: Onf | undefined): Onf | undefined {
-  const piece = onf?.args?.[construct.top];
-  const inner = piece?.args?.find(arg => arg.frames?.value === construct.text);
-  return inner ?? piece;
 }
 
 function describeValue(value: unknown): string {
@@ -218,63 +120,71 @@ function matchingPartKey(node: FactshiftSimulationNode, source: string): string 
   return exact?.key ?? null;
 }
 
-/**
- * Where the node is written in the held line, by column (1-based, inclusive),
- * with the text there. Only when that text is the node's own, so a node read
- * from somewhere else (a binding's value, a frame) never names wrong columns.
- */
-export function writtenAt(node: Pick<FactshiftSimulationNode, 'name' | 'span'>, line: string): [string, string] | null {
+type TraceRow = [string, string | HTMLElement];
+
+function authoredSpan(node: FactshiftSimulationNode, line: string) {
   const span = node.span;
-  if (!span || span.end <= span.start || span.end > line.length) return null;
-  const text = line.slice(span.start, span.end);
+  if (!span || span.start < 0 || span.end <= span.start || span.end > line.length) return null;
+  // Nodes projected from a binding or another frame can have an unrelated range.
   const bare = String(node.name ?? '').replace(/^[<([]|[>)\]]$/g, '');
-  if (!bare || !text.includes(bare)) return null;
-  const cols = span.end - span.start > 1 ? `columns ${span.start + 1}–${span.end}` : `column ${span.end}`;
-  return ['written', `${cols} · ${quote(text, 24)}`];
+  if (!bare || !line.slice(span.start, span.end).includes(bare)) return null;
+  return span;
 }
 
-function rowsFor(node: FactshiftSimulationNode, line: string): {
-  rows: Array<[string, string]>;
-  refs: Array<{ ref: ExtractedReference; target: FactshiftSimulationNode | null }>;
-  partKey: string | null;
-  source: string;
-} {
-  const source = activeSourceFor(line);
-  const allNodes = getNodeCollection();
-  const refs = extractReferences(String(node.name ?? '')).map(ref => ({
-    ref,
-    target: resolveReferenceNode(ref, allNodes, String(node.id ?? '')),
-  }));
+function markedSource(line: string, { start, end }: { start: number; end: number }): HTMLElement {
+  const code = document.createElement('code');
+  const mark = document.createElement('mark');
+  mark.textContent = line.slice(start, Math.min(start + 36, end)) + (end - start > 36 ? '…' : '');
+  const left = Math.max(0, start - 12);
+  const right = Math.min(line.length, end + 12);
+  code.append(left ? '…' : '', line.slice(left, start), mark, line.slice(end, right), right < line.length ? '…' : '');
+  code.title = end - start > 1 ? `Columns ${start + 1}–${end}` : `Column ${end}`;
+  return code;
+}
+
+function traceRows(
+  node: FactshiftSimulationNode,
+  line: string,
+  source: string,
+  partKey: string | null,
+  refs: Array<{ ref: ExtractedReference; target: FactshiftSimulationNode | null }>,
+): TraceRow[] {
+  const rows: TraceRow[] = [];
   const workbench = ensureSpwashiInterface().workbench;
-  const partKey = matchingPartKey(node, source);
-  const run = runOf(line);
-  if (!run) return { rows: [['runtime', 'not loaded']], refs, partKey, source };
-  if (!run.result.success) {
-    return {
-      rows: run.result.issues.slice(0, 3).map(issue => [issue.stage, issue.message] as [string, string]),
-      refs,
-      partKey,
-      source,
-    };
-  }
-  const rows: Array<[string, string]> = [];
-  const desugar = run.precipitates.find(each => each.stage === 'desugar');
-  if (desugar && typeof desugar.input === 'string' && typeof desugar.output === 'string' && desugar.input !== desugar.output) {
-    rows.push(['desugar', `${quote(desugar.input, 24)} → ${quote(desugar.output, 24)}`]);
-  }
-  const runtime = run.result.runtime;
-  const { construct, within } = constructFor(node, constructsOf(runtime.ast, line), line);
-  if (!construct) {
-    rows.push(['parse', 'no piece with this text']);
+  const span = authoredSpan(node, line);
+  if (span) {
+    rows.push(['written', markedSource(line, span)]);
+    const data = workbench?.inspectSource(line, span.start)?.data;
+    const focus = data?.focus;
+    if (focus?.source) {
+      const { start, end } = focus.source.span;
+      const columns = end.offset - start.offset > 1 ? `columns ${start.offset + 1}–${end.offset}` : `column ${end.offset}`;
+      rows.push(['parse', `${focus.source.node} · ${columns}`]);
+    }
+    if (focus?.status === 'mapped') {
+      for (const { path } of focus.onf) {
+        const frame = path.reduce<ONFNode | undefined>((parent, index) => parent?.args[index], data?.onf);
+        const address = path.map(index => `args[${index}]`).join('.') || 'root';
+        rows.push(['normalize', `${describeOnf(frame)} · ${address}`]);
+      }
+    } else if (focus?.status === 'unmapped') {
+      rows.push(['normalize', UNMAPPED[focus.reason]]);
+    }
   } else {
-    rows.push(['parse', describeConstruct(construct, within)]);
-    rows.push(['normalize', describeOnf(onfFor(construct, runtime.onf as Onf))]);
-    const values = Array.isArray(runtime.value) ? runtime.value : [runtime.value];
-    rows.push(['interpret', describeValue(construct.top >= 0 ? values[construct.top] : runtime.value)]);
+    rows.push(['written', 'No source range for this node.']);
   }
-  const bare = String(node.name ?? '').replace(/^[<(]|[>)]$/g, '');
-  const register = registerFor(bare, run);
-  if (register) rows.push(['register', register]);
+
+  const run = workbench?.getLatestRun();
+  if (run?.source === line) {
+    if (run.result.success) {
+      rows.push(['line result', describeValue(run.result.runtime.value)]);
+      const bare = String(node.name ?? '').replace(/^[<(]|[>)]$/g, '');
+      const register = bare && registerFor(bare, run);
+      if (register) rows.push(['register', register]);
+    } else {
+      for (const issue of run.result.issues.slice(0, 3)) rows.push([issue.stage, issue.message]);
+    }
+  }
 
   // Non-mutating visit-memory readout (`bank.peek` via `readPart` / `peekRegister`).
   if (partKey && workbench?.readPart) {
@@ -305,7 +215,7 @@ function rowsFor(node: FactshiftSimulationNode, line: string): {
     }).join(', ');
     rows.push(['refers', described]);
   }
-  return { rows, refs, partKey, source };
+  return rows;
 }
 
 const endId = (end: unknown): string =>
@@ -401,11 +311,19 @@ export function closeRuntimeCard(): void {
 export const isHeldLineNode = (node: FactshiftSimulationNode): boolean =>
   String(node.kind ?? '').startsWith(ANATOMY_KIND);
 
+function positionCard(element: HTMLElement, at: { x: number; y: number }): void {
+  const { width, height } = element.getBoundingClientRect();
+  const bottomPad = window.innerWidth <= 520 ? 72 : 12;
+  element.style.left = `${Math.min(Math.max(at.x - width / 2, 8), Math.max(8, window.innerWidth - width - 8))}px`;
+  element.style.top = `${Math.min(Math.max(at.y - height - 14, 8), Math.max(8, window.innerHeight - height - bottomPad))}px`;
+}
+
 export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
   const line = getHeldLine();
   if (!line || !isHeldLineNode(node)) return;
   closeRuntimeCard();
-  card = document.body.appendChild(document.createElement('div'));
+  const element = document.body.appendChild(document.createElement('div'));
+  card = element;
   card.id = 'runtime-card';
   card.setAttribute('role', 'status');
   const head = card.appendChild(document.createElement('header'));
@@ -421,10 +339,13 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   // each shows as its braces.
   role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
 
-  const found = rowsFor(node, line);
-  const { refs, partKey, source } = found;
-  const written = writtenAt(node, line);
-  const rows = written ? [written, ...found.rows] : found.rows;
+  const source = activeSourceFor(line);
+  const partKey = matchingPartKey(node, source);
+  const allNodes = getNodeCollection();
+  const refs = extractReferences(String(node.name ?? '')).map(ref => ({
+    ref,
+    target: resolveReferenceNode(ref, allNodes, String(node.id ?? '')),
+  }));
   const actions = document.createElement('div');
   actions.className = 'card-actions';
 
@@ -485,21 +406,28 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
 
   if (actions.childElementCount) card.appendChild(actions);
 
-  if (rows.length) {
-    const fold = card.appendChild(document.createElement('details'));
-    const summary = fold.appendChild(document.createElement('summary'));
-    summary.textContent = '?';
-    const list = fold.appendChild(document.createElement('dl'));
-    for (const [term, detail] of rows) {
-      list.appendChild(document.createElement('dt')).textContent = term;
-      list.appendChild(document.createElement('dd')).textContent = detail;
+  const fold = card.appendChild(document.createElement('details'));
+  fold.appendChild(document.createElement('summary')).textContent = 'Source trace';
+  fold.addEventListener('toggle', () => {
+    if (card !== element) return;
+    if (getHeldLine() !== line) {
+      closeRuntimeCard();
+      return;
     }
-  }
-  const { width, height } = card.getBoundingClientRect();
-  const bottomPad = window.innerWidth <= 520 ? 72 : 12;
-  card.style.left = `${Math.min(Math.max(at.x - width / 2, 8), Math.max(8, window.innerWidth - width - 8))}px`;
-  card.style.top = `${Math.min(Math.max(at.y - height - 14, 8), Math.max(8, window.innerHeight - height - bottomPad))}px`;
-  setTimeout(() => document.addEventListener('pointerdown', onOutside, true), 0);
+    if (fold.open && fold.childElementCount === 1) {
+      const rows = traceRows(node, line, source, partKey, refs);
+      const list = fold.appendChild(document.createElement('dl'));
+      for (const [term, detail] of rows) {
+        list.appendChild(document.createElement('dt')).textContent = term;
+        list.appendChild(document.createElement('dd')).append(detail);
+      }
+    }
+    positionCard(element, at);
+  });
+  positionCard(element, at);
+  setTimeout(() => {
+    if (card === element) document.addEventListener('pointerdown', onOutside, true);
+  }, 0);
 }
 
 /** After a tap: once a double-tap can no longer follow, a node selected alone shows its card. */

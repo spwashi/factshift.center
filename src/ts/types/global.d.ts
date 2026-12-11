@@ -3,6 +3,7 @@ import type {
   SimulationLinkDatum,
   SimulationNodeDatum,
 } from 'd3'
+import type { SourceNormalizeProduct } from '@spwashi/spw-seed'
 import type {
   AnyPrecipitate,
   RegisterEvent,
@@ -504,6 +505,7 @@ export interface FactshiftWorkbenchRun {
 
 export interface FactshiftWorkbenchAdapter {
   parseForDiagnostics(source: string): WorkbenchDiagnostics
+  inspectSource(source: string, at: number): SourceNormalizeProduct | undefined
   runPipeline(source: string): RunSpwResult
   runSession(source: string, options?: RunSpwOptions): FactshiftWorkbenchRun
   getLatestRun(): FactshiftWorkbenchRun | null

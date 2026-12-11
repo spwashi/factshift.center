@@ -1,4 +1,5 @@
 import { parse, type CompiledPart, type ParseResult } from 'spw-workbench/parser'
+import { produceNormalizedSourceProducts, SOURCE_NORMALIZE_PRODUCT } from '@spwashi/spw-seed'
 import {
   collectPrecipitates,
   projectionToSpw,
@@ -79,6 +80,10 @@ export function installWorkbench(
   const adapter: FactshiftWorkbenchAdapter = {
     parseForDiagnostics(source) {
       return diagnosticsFromSource(source)
+    },
+    inspectSource(source, at) {
+      const products = produceNormalizedSourceProducts(source, { at, eventPolicy: 'none' })
+      return products.find(product => product.product === SOURCE_NORMALIZE_PRODUCT)
     },
     runPipeline(source) {
       return rememberRun(source).result

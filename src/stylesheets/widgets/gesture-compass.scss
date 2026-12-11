@@ -144,6 +144,7 @@
 #runtime-card {
   position: fixed;
   z-index: 960;
+  box-sizing: border-box;
   max-width: min(24rem, calc(100vw - 1rem));
   padding: .4rem .6rem .5rem;
   background: #222;
@@ -189,6 +190,10 @@
   dd {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  mark {
+    background: var(--accent-color-main);
+    color: #222;
   }
   details summary {
     cursor: pointer;
