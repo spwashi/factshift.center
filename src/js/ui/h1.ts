@@ -80,6 +80,10 @@ export function setTitleText(text: string): void {
   const form = header.querySelector('#h1-form');
   [...header.childNodes].filter(node => node !== form).forEach(node => node.remove());
   header.insertBefore(document.createTextNode(shown), form);
+  // The tab and the browser's history name the line as the heading does: its
+  // head and shape, not the whole payload (a file's manifest ran to 54,233
+  // characters). The payload stays on the heading (data-payload) and in the address.
+  document.title = shown;
   showTitleHash(text);
   // attention.productions as the title rolls the canvas into its viewfinder; another title lifts it.
   stageForTitle(text);
