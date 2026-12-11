@@ -157,10 +157,10 @@ function frameHeldReading(): void {
 /** A node's name sits under its circle. */
 const LABEL_ROOM = 22;
 
-function hold(line: string, address = true): void {
+function hold(line: string, address = true, step = false): void {
   holding = true;
   // Another line of the thread is not the entered node: its frame stays behind (held-line.ts).
-  setHeldLine(line, { leaveFrame: true, address });
+  setHeldLine(line, { leaveFrame: true, address, step });
   holding = false;
   render();
   // The held reading shows whole: a realistic line can read taller than the
@@ -307,7 +307,7 @@ export function stepThread(by: -1 | 1): boolean {
     sayNearHandle(by < 0 ? `the first line${of}` : `the last line${of}`);
     return false;
   }
-  hold(row.line);
+  hold(row.line, true, true);
   saidPlace(next, order.length, row.line);
   return true;
 }
@@ -333,7 +333,7 @@ export function holdThreadIndex(index: number): boolean {
   const order = steppableRows();
   const row = order[index];
   if (!row) return false;
-  hold(row.line);
+  hold(row.line, true, true);
   saidPlace(index, order.length, row.line);
   return true;
 }
@@ -345,7 +345,7 @@ export function stepThreadToEdge(direction: -1 | 1): boolean {
   const next = direction < 0 ? 0 : order.length - 1;
   const row = order[next];
   if (!row || row.line === getHeldLine()) return false;
-  hold(row.line);
+  hold(row.line, true, true);
   saidPlace(next, order.length, row.line);
   return true;
 }
@@ -494,7 +494,7 @@ function thread(): HTMLDetailsElement | null {
       say(off ? "not comparing · the line stays kept" : `compared with this line${keepingSaid(keeping)} · walk the thread past it`);
       return;
     }
-    if (target.dataset.hold !== undefined) hold(row.line);
+    if (target.dataset.hold !== undefined) hold(row.line, true, true);
     else addToHeld(row.line);
   });
   element.addEventListener("change", (event) => {

@@ -82,7 +82,7 @@ export async function app(): Promise<void> {
   initCanvasSettings();
   initHashGestures();
   // Back and forward walk the concepts held this visit; a swipe in from either edge steps them.
-  initConceptHistory(getHeldLine, (line) => setHeldLine(line, { address: false }));
+  initConceptHistory(getHeldLine, (line) => setHeldLine(line, { address: false, step: true }));
   initSpwInterpret();
 
   // progressive enhancement

@@ -16,14 +16,16 @@ import { stageHref } from "./stage-address";
 let heldLine = '';
 /** The last line the stage was holding, so a stand-in (the map) does not forget it. */
 let retainedLine = '';
-const listeners = new Set<(line: string, before: string) => void>();
+/** `step`: the line was reached by walking a list (history, a file's lines), not held anew. */
+export interface HeldHow { step: boolean }
+const listeners = new Set<(line: string, before: string, how: HeldHow) => void>();
 
 export function getHeldLine(): string {
   return heldLine;
 }
 
-/** Follow the held line: called with the new line and the one it replaced. */
-export function onHeldLine(listener: (line: string, before: string) => void): void {
+/** Follow the held line: called with the new line, the one it replaced, and how it came. */
+export function onHeldLine(listener: (line: string, before: string, how: HeldHow) => void): void {
   listeners.add(listener);
 }
 
@@ -39,8 +41,9 @@ export function currentStageHref(): string {
  * (frame-page.ts saveIntoFrame) would write the stepped-to line into the
  * entered node's place in its parent. An edit of the entered line keeps them.
  * `retain`: an empty line stands in (the map) and the address keeps the line.
+ * `step`: a walk through history or a file's lines reached it (HeldHow).
  */
-export function setHeldLine(line: string, { project = true, address = true, title = true, leaveFrame = false, retain = false } = {}): void {
+export function setHeldLine(line: string, { project = true, address = true, title = true, leaveFrame = false, retain = false, step = false } = {}): void {
   const before = heldLine;
   heldLine = line;
   if (line) retainedLine = line;
@@ -71,7 +74,7 @@ export function setHeldLine(line: string, { project = true, address = true, titl
     projectLineAnatomy(line);
     reinitSpwashi();
   }
-  listeners.forEach(listener => listener(line, before));
+  listeners.forEach(listener => listener(line, before, { step }));
 }
 
 /**

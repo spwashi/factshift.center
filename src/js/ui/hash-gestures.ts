@@ -7,15 +7,16 @@
 //   ↑            copy a link to the line this stage is holding
 //   ↓            keep this page as a frame (stage/frame.ts)
 //
-// The lines held are one cursor in this browser (document-place.ts), the most recent last.
+// The lines held are one cursor in this browser (document-place.ts), in the order first held.
 // ← → step that cursor. They do not rewrite a line. The note leaves on --ephemeral-hold.
 import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { currentStageHref, getHeldLine, onHeldLine, setHeldLine } from '../modes/spw/held-line';
 import { listFrames, loadFrame, saveFrame } from '../../ts/stage/frame';
-import { canStepDocument, documentPlace, peekDocument, rememberLine, stepDocument } from './document-place';
+import { canStepDocument, documentPlace, peekDocument, rememberLine, stepDocument, visitLine } from './document-place';
 import { expire } from './ephemeral';
 import { landmarkAnswers } from './handle-said';
+import { isConceptMove } from './concept-history';
 
 // Stepping restores a held line. That restoration must not move the line to
 // the end of the document cursor (document-place.ts).
@@ -82,12 +83,18 @@ export function initHashGestures(): void {
   if (!hash || hash.dataset.gestures) return;
   hash.dataset.gestures = '';
 
-  // Every line held is kept, once, the most recent last. Stepping does not reorder them.
+  // Every line held is kept, once, in the order first held. Stepping does not reorder them.
   const held = getHeldLine();
   if (held && documentPlace().line !== held) rememberLine(held);
-  onHeldLine(line => {
+  onHeldLine((line, before, how) => {
     if (stepping || !line) return;
-    rememberLine(line);
+    // A step back in history or along a file only moves the cursor, so ← here keeps going the same way.
+    if (how.step) {
+      visitLine(line);
+      return;
+    }
+    // An edit inside one concept takes the place of the line it edits.
+    rememberLine(line, before && !isConceptMove(before, line) ? before : '');
   });
 
   const drawer = document.querySelector<HTMLDetailsElement>('[data-role=saved-frames]');
