@@ -1,0 +1,23 @@
+# FactShift physics shaders
+
+#:shader
+~#says: "One statement, read under another physics. ?shader=<name> reads a line under one; a run's ^node lines are rules on top; none is the physics as written."
+
+~"./crux.spw"
+~"./keystone.spw"
+~"./ledger.spw"
+
+^"rules"{
+  ~#source: "../../src/ts/simulation/physics-shader.ts"
+  ~#form: "^node[role operator \"word\"]{ %salience[n], =color[name], %value[n], %act[n], =toward[side], %pull[n] }"
+  ~#channels: "shows: salience, scale, color · weighs: value, mass, hold · acts: act, room · sits: toward, pull"
+  ~#cascade: "every matching rule, in the order written; a later rule wins a value. A file first, then a run's rules."
+  ~#commas: "terms apart by commas, so each is a node when the rule is held"
+}
+
+^"operators_and_nodes"{
+  ~#field: "In the field an operator acts on the node it leads: ? opens, ! makes room, * weighs, . settles, ^ lifts, ~ loosens, @ leans in, # rings, & gathers, = seats, % levels, $ grounds (operator-physics.ts)."
+  ~#mode: "A mode keeps each act and turns its gain (%act), and lends any node what an operator would give it: salience, as ! draws the eye, or value, as * weighs. crux lends the reader's lens salience and what is read weight; keystone quiets wonder so a definition's questions stay near."
+  ~#color: "A colour is an operator's name: =color[wonder] paints as ? paints, so a mode can paint a node in an operator's colour without the node saying it."
+  ~#rule: "In a rule's own line the operators are the program's parts: ^ lifts node into a head, [ ] picks what it reads, % measures a channel, = sets a choice. Held, each term is a node led by its operator and wearing its value as its lens; more and less step it, and the line below reads again."
+}

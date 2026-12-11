@@ -1,0 +1,9 @@
+#:shader
+~#says: "A definition settling. What is defined shows and weighs most, in the middle; its parts draw close and quiet, and its questions stay near."
+
+^node[word]{ %salience[1.4], %value[3], =color[value], =toward[center], %pull[0.5] }
+^node[concept]{ %salience[1.3], %value[2.5], =color[value], =toward[center], %pull[0.4] }
+^node[part]{ %salience[0.8], %value[1.6], %room[0.6] }
+^node[mode]{ %salience[0.9], =color[perspective] }
+^node[scene]{ %salience[0.6], =color[ground], =toward[bottom], %pull[0.4] }
+^node[wonder]{ %salience[1.1], %act[0.5] }

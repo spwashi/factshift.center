@@ -1,6 +1,7 @@
 // What Run will do with what is in the prompt, said before it is pressed. A
 // prompt line is a setting (charge=-100), a command (home), a superpower
-// (!prune) or a line of Spw, read in that order (process-line.ts); a line with
+// (!prune), a rule for how lines read (^node[part]{ %scale[2] }, physics-shaders.ts)
+// or a line of Spw, read in that order (process-line.ts); a line with
 // braces or a join is always Spw. Run holds the first line of Spw on the canvas
 // and does the rest. The status says so while the prompt changes, and a run's
 // own receipt replaces it.
@@ -8,10 +9,11 @@ import { patternsAndHandlers } from "./handlers/_";
 import { commands } from "./commands/_";
 import { endRunAsLines, holdNextRunAsLines } from "./process-line";
 import type { SpwHandlerMap } from "./types";
+import { isRuleLine } from "../../../ts/simulation/physics-shader";
 
 const DELAY_MS = 150;
 
-type Reading = { kind: "line" | "setting" | "command" | "superpower"; says: string };
+type Reading = { kind: "line" | "setting" | "command" | "superpower" | "rule"; says: string };
 
 /** One prompt line, as process-line.ts will take it. */
 export function interpretLine(line: string): Reading | null {
@@ -26,6 +28,10 @@ export function interpretLine(line: string): Reading | null {
     return { kind: "setting", says: `sets ${name} to ${values}` };
   }
   if (Object.prototype.hasOwnProperty.call(commands, text)) return { kind: "command", says: `the command ${text}` };
+  if (isRuleLine(text)) {
+    const selector = text.match(/^\^node\[([^\]]*)\]/)?.[1]?.trim();
+    return { kind: "rule", says: /^\^node(?:\[[^\]]*\])?\{\s*\}$/.test(text) ? "clears the rules" : `reads ${selector || "every node"} by a rule` };
+  }
   return { kind: "line", says: "holds the line" };
 }
 
@@ -35,9 +41,11 @@ export function interpretPrompt(value: string): string {
   if (!readings.length) return "";
   if (readings.length === 1) return `run ${readings[0].says}`;
   const lines = readings.filter(each => each.kind === "line").length;
-  const others = readings.filter(each => each.kind !== "line");
+  const rules = readings.filter(each => each.kind === "rule").length;
+  const others = readings.filter(each => each.kind !== "line" && each.kind !== "rule");
   const parts = [
     lines ? (lines > 1 ? `holds the first of ${lines} lines` : "holds the line") : "",
+    rules ? `${rules === 1 ? "a rule" : `${rules} rules`} for how it reads` : "",
     others.length ? `${others.length === 1 ? others[0].says : `${others.length} commands and settings`}` : "",
   ].filter(Boolean);
   return `run ${parts.join(" · ")}`;

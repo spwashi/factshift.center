@@ -133,6 +133,8 @@ function transferNodeState(before: FactshiftSimulationNode, node: FactshiftSimul
   if (typeof before.r === "number" && before.r !== node.r) {
     node.r = before.r;
     node.mass = undefined;
+    // The size carries with the shader factor it was given under, so a reading under another shader starts from it.
+    node.shaded = before.shaded;
   }
 }
 

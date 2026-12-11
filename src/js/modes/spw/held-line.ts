@@ -1,7 +1,9 @@
 // The line of Spw held on the canvas. It arrives from the address (?spw=),
 // and every structural edit on the canvas (a rename, a node moved into a
 // container, a reorder, a spawned slot) rewrites it here: the title, the
-// heading, the corner box, the address and the anatomy follow.
+// heading, the corner box, the address and the anatomy follow. A rule held
+// (^node[…]{…}) is a rule in hand: its edits reprogram the canvas, and the
+// line it reads is drawn below it (physics-shaders.ts, line-anatomy.ts).
 import { projectLineAnatomy } from "./line-anatomy";
 import { showHeldExpressions } from "../../ui/held-expressions";
 import { setSpwashiItem } from "../../spwashi/storage";
@@ -12,6 +14,7 @@ import { regionLandmark, sayNearHandle } from "../../ui/handle-said";
 import { bodyPathOf, clearFolds, foldsAway, setFold, toggleFold } from "./brace-folds";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { stageHref } from "./stage-address";
+import { holdRule } from "./physics-shaders";
 
 let heldLine = '';
 /** The last line the stage was holding, so a stand-in (the map) does not forget it. */
@@ -46,6 +49,8 @@ export function currentStageHref(): string {
 export function setHeldLine(line: string, { project = true, address = true, title = true, leaveFrame = false, retain = false, step = false } = {}): void {
   const before = heldLine;
   heldLine = line;
+  // A rule held, or edited on the canvas, is the visit's rule now (physics-shaders.ts), before anything is drawn.
+  if (line !== before) holdRule(line, before);
   if (line) retainedLine = line;
   else if (!retain) retainedLine = '';
   setSpwashiItem('parameters.spw-parse-field', line);

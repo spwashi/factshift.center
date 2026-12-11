@@ -149,6 +149,12 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   // ── geometry ──────────────────────────────────────────────────
   /** Circle radius in simulation units */
   r?: number
+  /** The factor a physics shader scaled r by, so the next reading starts from the size before it (physics-shader.ts) */
+  shaded?: number
+  /** How much a physics shader has it show: its title grows with it and below 1 it fades (text.ts, join.ts) */
+  salience?: number
+  /** How hard the operators it leads with act on it; 1 is the field (operator-physics.ts) */
+  act?: number
   /** Z-order depth (higher = in front, 0 = default plane) */
   z?: number
   /** Per-node charge override for force layout */

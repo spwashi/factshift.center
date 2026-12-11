@@ -20,7 +20,8 @@ const wordOf = (node: FactshiftSimulationNode) => String(node.name ?? node.ident
 
 /** Whether this node, carried, could join the held line. */
 export function isFreeForLine(node: FactshiftSimulationNode): boolean {
-  return Boolean(getHeldLine()) && !isAnatomy(node) && Boolean(wordOf(node));
+  // The line a rule in hand reads is drawn, not free: it does not drop into the rule (line-anatomy.ts).
+  return Boolean(getHeldLine()) && !isAnatomy(node) && !String(node.id ?? "").startsWith("reading:") && Boolean(wordOf(node));
 }
 
 /** What a node under a carried free node would take it as: "into" for a word of the line. */

@@ -69,6 +69,7 @@ function updateJoinedNodes(outerG: NodeGroupSelection): NodeGroupSelection {
     .attr('data-word-pin', d => (d.wordPin ? '' : null))
     .attr('data-absent', d => (d.absent ? '' : null))
     .attr('data-tie', d => tieOf(d.id))
+    .style('--salience', d => (d.salience === undefined ? null : String(d.salience)))
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
     .attr('data-node-form', d => d.form ?? null)

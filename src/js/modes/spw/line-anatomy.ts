@@ -12,6 +12,8 @@
 // reader (line-slots.ts, seed's line/); the names are the workbench's: mode,
 // definition, concept, scene, and @ as perspective.
 import { applyPins, carryAcrossEdit, resonateNodes } from "./identity-pins";
+import { readingLine, shadeLine } from "./physics-shaders";
+import { isRuleLine } from "../../../ts/simulation/physics-shader";
 import { readLine } from "../../vendor/spw-reader/reader.min.js";
 import { treeRedrawn } from "./tree-place";
 import {
@@ -1425,6 +1427,48 @@ let lastProjectionDevice = "";
 /** Number of explicit written reference links (`@target`, `~"#anchor"`, `part.>`) on the last projection. */
 export let lastProjectedRefCount = 0;
 
+/** The line a rule in hand reads: drawn as a held line is, but none of the held line's verbs or edits reach it. */
+export const READING_KIND = "reading";
+const isReading = (kind: unknown): boolean => String(kind ?? "").split(" + ").includes(READING_KIND);
+/** The share of the stage a rule in hand takes above the line it reads, and the gap between them. */
+const RULE_SHARE = 0.34;
+const RULE_GAP = 0.04;
+let previousReadingLine = "";
+
+/** A held line's nodes and links, kinded as the line a rule reads instead. */
+function asReading<T extends object>(items: T[]): T[] {
+  for (const item of items) {
+    const kinded = item as { kind?: unknown };
+    kinded.kind = String(kinded.kind ?? "").split(" + ").map(part => (part === ANATOMY_KIND ? READING_KIND : part)).join(" + ");
+  }
+  return items;
+}
+
+/**
+ * The line a rule in hand reads, laid out below the rule in its own band and read under the
+ * visit's rules, carried from its last drawing so a step of a rule moves it and does not redraw it.
+ */
+function readUnderRules(reading: string, viewport: Parameters<typeof stageBoxForLine>[0], above: Box, existing: FactshiftSimulationNode[]): Anatomy {
+  const profile = stageBoxForLine(viewport, expressionShapeOf(reading));
+  const top = above.y + above.h * (RULE_SHARE + RULE_GAP);
+  const box = { x: profile.box.x, w: profile.box.w, y: top, h: above.y + above.h - top };
+  const prevLayout = activeLayout;
+  activeLayout = profile;
+  let read: Anatomy;
+  try {
+    read = lineAnatomy(reading, box, READING_KIND);
+  } finally {
+    activeLayout = prevLayout;
+  }
+  asReading(read.nodes);
+  asReading(read.links);
+  carryAcrossEdit(existing.filter(node => isReading(node.kind)), read.nodes, previousReadingLine, reading);
+  previousReadingLine = reading;
+  shadeLine(read.nodes, read.regions, box);
+  read.regions.push({ id: `${READING_KIND}:frame`, title: "read under the rules", x: box.x - 8, y: box.y - 8, width: box.w + 16, height: box.h + 16, fill: "none", stroke: "rgba(245, 222, 179, 0.22)", effects: {}, outline: true });
+  return read;
+}
+
 /** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
 export function projectLineAnatomy(line: string): number {
   const spwashi = ensureSpwashiInterface();
@@ -1438,11 +1482,14 @@ export function projectLineAnatomy(line: string): number {
   if (typeof document !== "undefined") {
     document.body.dataset.device = profile.device;
   }
+  // A rule in hand (physics-shaders.ts) takes the top of the stage, and the line it reads the rest.
+  const reading = readingLine(line);
+  const lineBox = reading ? { ...profile.box, h: profile.box.h * RULE_SHARE } : profile.box;
   const prevLayout = activeLayout;
   activeLayout = profile;
   let anatomy: Anatomy;
   try {
-    anatomy = lineAnatomy(line, profile.box);
+    anatomy = lineAnatomy(line, lineBox);
   } finally {
     activeLayout = prevLayout;
   }
@@ -1451,19 +1498,30 @@ export function projectLineAnatomy(line: string): number {
   lastProjectedRefCount = refs.length;
   const existing = getNodeCollection();
   const previousAnatomy = existing.filter(node => isAnatomy(node.kind));
-  const retainedNodes = existing.filter(node => !isAnatomy(node.kind));
+  const retainedNodes = existing.filter(node => !isAnatomy(node.kind) && !isReading(node.kind));
   // When crossing device bands (e.g. phone portrait ↔ landscape), re-seat cleanly instead of keeping stale coordinates.
   if (!lastProjectionDevice || lastProjectionDevice === profile.device) {
     carryAcrossEdit(previousAnatomy, anatomy.nodes, previousProjectedLine, line);
   }
+  // Under a shader (?shader=, or a run's ^node rules) the same line reads with its own scale, colour and
+  // seats (physics-shaders.ts): after the carry, so a size or place a hand gave is where it starts. A rule
+  // is drawn as written: the rules read the line it reads, not the rule.
+  if (!isRuleLine(line)) shadeLine(anatomy.nodes, anatomy.regions, profile.box);
+  const read = reading
+    ? readUnderRules(reading, { width, height, coarse, layoutMode: layoutMode(), scale: layoutScale(), ...readSafeInsets() }, profile.box, existing)
+    : null;
   lastProjectionDevice = profile.device;
   previousProjectedLine = line;
   // A pinned word holds its place in any line that says it; a line that does not gets a faint mark there (identity-pins.ts).
   anatomy.nodes.push(...applyPins(anatomy.nodes, width, height, ANATOMY_KIND, line));
-  const projected = anatomy.nodes.map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
+  const projected = [...anatomy.nodes, ...(read?.nodes ?? [])].map((node, index) => NODE_MANAGER.processNode(node, retainedNodes.length + index));
   replaceNodeCollection([...retainedNodes, ...projected]);
-  replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind)), ...anatomy.links, ...echoes, ...refs]);
-  spwashi.regions = [...(spwashi.regions ?? []).filter(region => !region.id.startsWith("anatomy")), ...anatomy.regions];
+  replaceLinkCollection([...spwashi.links.filter(link => !isAnatomy(link.kind) && !isReading(link.kind)), ...anatomy.links, ...echoes, ...refs, ...(read?.links ?? [])]);
+  spwashi.regions = [
+    ...(spwashi.regions ?? []).filter(region => !region.id.startsWith("anatomy") && !region.id.startsWith(READING_KIND)),
+    ...anatomy.regions,
+    ...(read?.regions ?? []),
+  ];
   treeRedrawn();
   return projected.length;
 }

@@ -1,0 +1,9 @@
+#:shader
+~#says: "Each slot in its column, in the order a line is read, all shown alike: who, then what it holds, then where it goes. Operators barely move a column."
+
+^node{ %act[0.3] }
+^node[word]{ =color[value], =toward[left], %pull[0.6], %value[2] }
+^node[mode]{ =color[perspective], =toward[top], %pull[0.5] }
+^node[part]{ =color[ground] }
+^node[scene]{ =color[substrate], =toward[bottom], %pull[0.5] }
+^node[concept]{ =color[wonder], =toward[right], %pull[0.6], %value[2] }

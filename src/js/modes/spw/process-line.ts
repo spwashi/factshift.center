@@ -12,6 +12,8 @@ export function holdNextRunAsLines(): void {
 export function endRunAsLines(): void {
   asLines = false;
 }
+/** Whether this run reads its prompt as Spw only: a rule (`^node{…}`) is then held as nodes, not taken. */
+export const holdingAsLines = (): boolean => asLines;
 
 export function processLine(line: string, sideEffects: SpwSideEffects): boolean {
   if (asLines) {

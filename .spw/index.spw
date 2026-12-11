@@ -6,3 +6,4 @@
 ~"./features/index.spw"
 ~"./surfaces/publish.spw"
 ~"./substrates/structural.spw"
+~"./shaders/index.spw"

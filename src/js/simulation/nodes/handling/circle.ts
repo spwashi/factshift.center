@@ -7,7 +7,7 @@ import { identityOf, pinWord } from "../../../modes/spw/identity-pins";
 import { ensureSpwashiInterface } from "../../../spwashi/interface";
 import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
 import { openSiteOnTap, sayTapToOpen } from "../site-nodes";
-import { applyLineVerb, lineVerbsFor } from "../line-verbs";
+import { applyLineVerb, isRuleTerm, lineVerbsFor, previewRuleTerm, stepRuleTerm } from "../line-verbs";
 import { getDragMode, linksNodesOnDrop } from "../drag-mode";
 import { offerTie } from "../link-confirm";
 import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
@@ -503,6 +503,8 @@ export function createCircleDragBehavior() {
   // Whether the ring's grow or shrink has changed the node's size, so letting
   // go elsewhere puts the size back; nothing else does.
   let ringResized = false;
+  // On a term of a rule in hand, the reach past the ring is how many notches its value steps.
+  let ringNotches = 1;
 
   return drag<SVGCircleElement, FactshiftSimulationNode>()
       .on('start', (event: CircleDragEvent, node: FactshiftSimulationNode) => {
@@ -576,7 +578,10 @@ export function createCircleDragBehavior() {
           if (!at) return;
           const verb = trackVerbRing(at.x, at.y);
           // Grow and shrink take more the farther past the ring, live.
-          if (verb === 'grow' || verb === 'shrink') {
+          if ((verb === 'grow' || verb === 'shrink') && isRuleTerm(node)) {
+            ringNotches = Math.max(1, Math.round(1 + reachPastRing(at.x, at.y) / AMOUNT_STEP));
+            sayAmount(verb, previewRuleTerm(node, verb === 'grow' ? 1 : -1, ringNotches));
+          } else if (verb === 'grow' || verb === 'shrink') {
             const steps = 1 + reachPastRing(at.x, at.y) / AMOUNT_STEP;
             const factor = verb === 'grow' ? 1 + 0.1 * steps : Math.max(0.1, 1 - 0.1 * steps);
             node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
@@ -725,7 +730,12 @@ export function createCircleDragBehavior() {
         if (ringOpen) {
           ringOpen = false;
           const verb = releaseVerbRing() as NodeVerb | '';
-          if (verb === 'grow' || verb === 'shrink') {
+          if ((verb === 'grow' || verb === 'shrink') && isRuleTerm(node)) {
+            // A term of a rule in hand: its value steps, and the line it reads is read again.
+            markGestureFound(`node:${verb}`);
+            stepRuleTerm(node, verb === 'grow' ? 1 : -1, ringNotches);
+            ringNotches = 1;
+          } else if (verb === 'grow' || verb === 'shrink') {
             // Already at the size the reach gave it.
             markGestureFound(`node:${verb}`);
             node.collisionRadius = (node.r ?? 20) * 1.3;

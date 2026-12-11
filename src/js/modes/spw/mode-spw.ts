@@ -42,11 +42,14 @@ import {
 import { loadSpwText } from "./spw-talk";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 import type { SpwInputResult } from "./types";
-import { setHeldLine } from "./held-line";
+import { redrawHeldLine, setHeldLine } from "./held-line";
 import { lastProjectedRefCount } from "./line-anatomy";
 import { initSpwOperatorField } from "./operator-field";
 import { submitDomainNovelty } from "../../ui/domain-enhancements";
 import { applyCanvasSettingsSource, isSettingsSource } from "../../ui/canvas-settings";
+import { readingLine, rulesReceipt, takeRules } from "./physics-shaders";
+import { isRuleLine } from "../../../ts/simulation/physics-shader";
+import { holdingAsLines } from "./process-line";
 import { recordRun } from "../../ui/effect-ledger";
 import { traceSteps } from "./trace-choice";
 
@@ -220,8 +223,17 @@ export function initializeSpwParseField(): void {
     const textToParse = runtimeSource;
     setSpwashiItem('parameters.spw-parse-field', textToParse);
 
-    const trimmedSource = textToParse.trim();
+    // A run's `^node[…]{…}` lines are rules for how the canvas reads a line (physics-shaders.ts):
+    // taken, not held, and the line on the canvas is read again under them.
+    const ruled = holdingAsLines() ? null : takeRules(textToParse.trim());
+    const trimmedSource = ruled ? ruled.rest : textToParse.trim();
     const workbench = spwashi.workbench;
+    if (ruled && !trimmedSource) {
+      redrawHeldLine();
+      setSpwPromptStatus(ruled.receipt);
+      showSpwPrint();
+      return;
+    }
     if (!trimmedSource) {
       defaultSpwPromptStatus();
       showSpwPrint();
@@ -244,6 +256,11 @@ export function initializeSpwParseField(): void {
         setHeldLine(lines[0]);
       }
       let status = settingsReceipt ? settingsReceipt.receipt : 'on the canvas';
+      if (ruled) status = `${ruled.receipt} · ${status}`;
+      // Held as a line, a rule is a rule in hand: its terms step, and the line below reads again.
+      else if (!settingsReceipt && lines.length === 1 && isRuleLine(lines[0])) {
+        status = `rule in hand${readingLine(lines[0]) ? ', the line it reads below' : ''} · ${rulesReceipt()}`;
+      }
       if (!settingsReceipt && lastProjectedRefCount > 0) {
         status += ` · ${lastProjectedRefCount} ref${lastProjectedRefCount === 1 ? '' : 's'}`;
       }

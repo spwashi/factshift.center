@@ -24,6 +24,9 @@
 //   #!  focus    pulls the eye: it leans toward the middle and keeps room
 //   #:  lens     marks a passage without changing it: no force
 //   ~#  stance   a gloss laid beside its noun: no force
+//
+// A node's own gain (node.act, from a physics shader's %act) scales every act
+// it leads with: 2 acts twice as hard, 0 is still. Unset, it is 1, the field.
 import type { FactshiftSimulationNode } from '../types/global'
 import type { SceneTune } from './scene-tune'
 import { glyphsOfClass } from '../../js/vendor/spw-reader/reader.min.js'
@@ -120,13 +123,16 @@ function applyRingDetent(node: FactshiftSimulationNode, center: { x: number; y: 
   node.vy = (node.vy ?? 0) + (center.y + r * Math.sin(quant) - (node.y ?? center.y)) * DETENT * scale * alpha
 }
 
+/** How hard a node's acts move it: its shader's gain, else the field's 1. */
+const gainOf = (node: FactshiftSimulationNode): number => node.act ?? 1
+
 function applyCentroidCohesion(subjects: FactshiftSimulationNode[], alpha: number, scale = 1): void {
   if (subjects.length < 2) return
   const sx = subjects.reduce((sum, n) => sum + (n.x ?? 0), 0) / subjects.length
   const sy = subjects.reduce((sum, n) => sum + (n.y ?? 0), 0) / subjects.length
   for (const node of subjects) {
-    node.vx = (node.vx ?? 0) + (sx - (node.x ?? 0)) * COHESION * scale * alpha
-    node.vy = (node.vy ?? 0) + (sy - (node.y ?? 0)) * COHESION * scale * alpha
+    node.vx = (node.vx ?? 0) + (sx - (node.x ?? 0)) * COHESION * scale * gainOf(node) * alpha
+    node.vy = (node.vy ?? 0) + (sy - (node.y ?? 0)) * COHESION * scale * gainOf(node) * alpha
   }
 }
 
@@ -134,7 +140,7 @@ function applyBaselineLevel(measured: FactshiftSimulationNode[], alpha: number, 
   if (measured.length < 2) return
   const baseline = measured.reduce((sum, n) => sum + (n.y ?? 0), 0) / measured.length
   for (const node of measured) {
-    node.vy = (node.vy ?? 0) + (baseline - (node.y ?? 0)) * LEVEL * scale * alpha
+    node.vy = (node.vy ?? 0) + (baseline - (node.y ?? 0)) * LEVEL * scale * gainOf(node) * alpha
   }
 }
 
@@ -148,7 +154,7 @@ function applyActionRoom(pushers: FactshiftSimulationNode[], nodes: FactshiftSim
       const distance = Math.hypot(dx, dy)
       const room = ROOM + (pusher.r ?? 0) + (other.r ?? 0)
       if (!distance || distance >= room) continue
-      const push = ((room - distance) / room) * PUSH * scale * alpha * room * 0.05
+      const push = ((room - distance) / room) * PUSH * scale * gainOf(pusher) * alpha * room * 0.05
       other.vx = (other.vx ?? 0) + (dx / distance) * push
       other.vy = (other.vy ?? 0) + (dy / distance) * push
     }
@@ -184,34 +190,36 @@ export function operatorForce(
   for (const node of nodes) {
     if (node.fx != null || node.fy != null) continue
     const { acts, particle } = readLead(node)
+    const gain = gainOf(node)
+    if (!gain) continue
     switch (particle) {
       case '#>':
-        applyAnchorShare(node, alpha, ANCHOR_HOLD)
-        node.vx = (node.vx ?? 0) * anchorMass
-        node.vy = (node.vy ?? 0) * anchorMass
+        applyAnchorShare(node, alpha, ANCHOR_HOLD * gain)
+        node.vx = (node.vx ?? 0) * anchorMass ** gain
+        node.vy = (node.vy ?? 0) * anchorMass ** gain
         break
       case '#!':
-        applyCenterPull(node, center, alpha, FOCUS_LEAN)
+        applyCenterPull(node, center, alpha, FOCUS_LEAN * gain)
         focused.push(node)
         break
       default: break
     }
     for (const act of acts) switch (act) {
-      case '.': node.vy = (node.vy ?? 0) + settle * alpha; break
-      case '^': node.vy = (node.vy ?? 0) - lift * alpha; break
+      case '.': node.vy = (node.vy ?? 0) + settle * gain * alpha; break
+      case '^': node.vy = (node.vy ?? 0) - lift * gain * alpha; break
       case '*':
-        node.vx = (node.vx ?? 0) * heavy
-        node.vy = (node.vy ?? 0) * heavy
+        node.vx = (node.vx ?? 0) * heavy ** gain
+        node.vy = (node.vy ?? 0) * heavy ** gain
         break
       case '$':
-        node.vx = (node.vx ?? 0) * mass
-        node.vy = (node.vy ?? 0) * mass + settle * 0.55 * alpha
+        node.vx = (node.vx ?? 0) * mass ** gain
+        node.vy = (node.vy ?? 0) * mass ** gain + settle * 0.55 * gain * alpha
         break
-      case '~': applyAnchorShare(node, alpha, -LOOSE); break
-      case '=': applyAnchorShare(node, alpha, 1); break
-      case '@': applyCenterPull(node, center, alpha, LEAN); break
-      case '?': applyCenterPull(node, center, alpha, -WONDER * tune.wonder); break
-      case '#': applyRingDetent(node, center, alpha, tune.wonder); break
+      case '~': applyAnchorShare(node, alpha, -LOOSE * gain); break
+      case '=': applyAnchorShare(node, alpha, gain); break
+      case '@': applyCenterPull(node, center, alpha, LEAN * gain); break
+      case '?': applyCenterPull(node, center, alpha, -WONDER * tune.wonder * gain); break
+      case '#': applyRingDetent(node, center, alpha, tune.wonder * gain); break
       case '&': subjects.push(node); break
       case '%': measured.push(node); break
       case '!': pushers.push(node); break

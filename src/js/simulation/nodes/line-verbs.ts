@@ -8,6 +8,10 @@
 //   down-right  rename it in place (spin)
 // Every act rewrites the line byte for byte through editLine, and the canvas,
 // title and address follow (held-line.ts).
+//   In a rule in hand (^node[…]{ %salience[1.4], =color[action] }) a term's
+// word is led by its operator and wears its value as its lens: there, up and
+// down step the value (more, less; the next choice, the one before), and the
+// rule reprograms the line it reads (physics-shaders.ts).
 import { editLine, segmentsOf } from "../../modes/spw/line-anatomy";
 import { flipWordMarks } from "../../modes/spw/line-slots";
 import { OPERATORS } from "../../modes/spw/operators";
@@ -18,6 +22,7 @@ import { actOperatorOnce } from "./operator-tap";
 import { liftPending } from "./link-confirm";
 import { NODE_VERBS, type RingVerb } from "./verb-ring";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
+import { isRuleLine, SHADER_VOCAB, stepTerm } from "../../../ts/simulation/physics-shader";
 
 export type LineVerb = "drop" | "earlier" | "later" | "turn" | "rename" | "mark" | "side";
 
@@ -64,6 +69,55 @@ function turnTarget(place: Place): "body" | "scene" | "concept" | null {
   return null;
 }
 
+/** A rule's term at this place: `%salience[1.4]` read from its word and its lens, with what kind of value it holds. */
+function termAt(place: Place): { term: string; kind: "number" | "choice" } | null {
+  if (place.role !== "word" || !place.parent.length || !isRuleLine(getHeldLine())) return null;
+  const slots = readPlace(place.parent)?.slots;
+  if (!slots?.word || !slots.mode) return null;
+  const term = `${slots.word}[${slots.mode}]`;
+  const entry = SHADER_VOCAB[slots.word.replace(/^[%=]/, "")];
+  return entry && stepTerm(term, 1) ? { term, kind: entry.kind === "number" ? "number" : "choice" } : null;
+}
+
+/** Whether this node is a term of the rule in hand, whose value its grow and shrink step. */
+export function isRuleTerm(node: FactshiftSimulationNode): boolean {
+  const place = placeOf(node);
+  return Boolean(place && termAt(place));
+}
+
+/** What a term would read after `notches` steps, without writing it: the handle says it while a hand reaches. */
+export function previewRuleTerm(node: FactshiftSimulationNode, direction: 1 | -1, notches = 1): string {
+  const place = placeOf(node);
+  const at = place && termAt(place);
+  if (!at) return "";
+  let term: string | null = at.term;
+  for (let step = 0; step < notches && term; step++) term = stepTerm(term, direction);
+  return term ?? at.term;
+}
+
+/**
+ * Step a term of the rule in hand `notches` notches, rewriting the rule; the rule in hand is the
+ * visit's rule (held-line.ts), so the line it reads is read again at once. False for any other node.
+ */
+export function stepRuleTerm(node: FactshiftSimulationNode, direction: 1 | -1, notches = 1): boolean {
+  const place = placeOf(node);
+  const at = place && termAt(place);
+  if (!place || !at) return false;
+  const stepped = previewRuleTerm(node, direction, notches);
+  const value = stepped.match(/\[([^\]]*)\]$/)?.[1];
+  const line = getHeldLine();
+  const next = value === undefined ? line : editLine(line, [...place.parent, ""], (_target, slots) => {
+    slots.mode = value;
+  });
+  if (next === line) {
+    sayNearHandle(`${at.term} is at the end of its range`);
+    return true;
+  }
+  setHeldLine(next);
+  sayNearHandle(`${at.term} → ${stepped}`);
+  return true;
+}
+
 /** The ring for a node of the held line, or null to keep the free node's ring. */
 export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingVerb> | null {
   const place = placeOf(node);
@@ -76,7 +130,10 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
   if (place.role === "side") {
     return [keep("select"), { verb: "side", label: "other side", angle: angleOf("z") }];
   }
-  const list: RingVerb[] = [keep("grow"), keep("shrink"), keep("select")];
+  const term = termAt(place);
+  const list: RingVerb[] = term
+    ? [{ ...keep("grow"), label: term.kind === "number" ? "more" : "next" }, { ...keep("shrink"), label: term.kind === "number" ? "less" : "before" }, keep("select")]
+    : [keep("grow"), keep("shrink"), keep("select")];
   list.push({ verb: "rename", label: "rename", angle: angleOf("spin") });
   const lead = (node.mark ?? String(node.name ?? "")).charAt(0);
   const sigil = OPERATORS.some(op => op.sigil === lead) ? lead : "";
@@ -105,6 +162,7 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
 
 /** Act a line verb on its node; false when the verb is not a line verb or the node is not the line's. */
 export function applyLineVerb(node: FactshiftSimulationNode, verb: string): boolean {
+  if ((verb === "grow" || verb === "shrink") && stepRuleTerm(node, verb === "grow" ? 1 : -1)) return true;
   const place = placeOf(node);
   if (verb === "operator") {
     actOperatorOnce(node);

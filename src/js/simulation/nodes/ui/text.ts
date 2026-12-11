@@ -21,7 +21,13 @@ type TextLineDatum = {
 const GAP = 4;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
+/** A title's size: its role's, grown or shrunk with how much a shader has it show (physics-shader.ts). */
 function titleSize(node: FactshiftSimulationNode): number {
+  const base = roleTitleSize(node);
+  return node.salience === undefined ? base : clamp(Math.round(base * Math.sqrt(node.salience)), 9, 24);
+}
+
+function roleTitleSize(node: FactshiftSimulationNode): number {
   if (node.text?.fontSize) return clamp(node.text.fontSize, 10, 20);
   const kind = String(node.kind ?? '');
   const nested = String(node.id ?? '').split(':').length > 2;

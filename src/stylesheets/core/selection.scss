@@ -209,6 +209,8 @@ g.node-group[data-word-pin] > g.node-shape circle {
   outline-offset: 2px;
 }
 g.node-group[data-absent] { opacity: .4; }
+/* A node a physics shader has show less fades with it, never past legible (physics-shader.ts). */
+g.node-group[style*="--salience"] { opacity: clamp(.4, var(--salience), 1); }
 g.node-group[data-absent] > g.node-shape circle { fill: none; stroke-dasharray: 2 3; }
 
 // ── the stage's marks (stage-marks.ts) ──────────────────────────
