@@ -63,6 +63,9 @@ export function rememberLine(line: string, edits = ''): void {
   keep();
 }
 
+/** Whether `line` is one of the lines kept here. */
+export const isKept = (line: string): boolean => lines.includes(line);
+
 /** A step through history or a file landed on `line`: the cursor moves to it if it is kept, and nothing is added. */
 export function visitLine(line: string): void {
   const kept = lines.indexOf(line);

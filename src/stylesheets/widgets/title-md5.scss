@@ -49,3 +49,24 @@ body:has(h1 > .h1-form--visible) {
 @media (prefers-reduced-motion: reduce) {
   #hash-said { transition: none; }
 }
+
+/* Off the hash's list (a step through history or a file held a line it does
+   not keep), the hash names the line its ← → start from (hash-gestures.ts).
+   Taps pass through to the canvas; the hash keeps its own target. */
+#title-md5[data-anchor]::after {
+  content: attr(data-anchor);
+  position: absolute;
+  top: calc(100% - .75rem);
+  left: 1rem;
+  font-size: .7rem;
+  white-space: nowrap;
+  color: rgba(245, 222, 179, .7);
+  pointer-events: none;
+}
+body:not([data-mode=null]):not([data-mode=""]):not([data-mode=nothing]) #title-md5[data-anchor]::after,
+body:has(h1 > .h1-form--visible) #title-md5[data-anchor]::after {
+  top: auto;
+  bottom: calc(100% - .75rem);
+  left: auto;
+  right: 1rem;
+}

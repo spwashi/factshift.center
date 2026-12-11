@@ -13,7 +13,8 @@ import { attachGestures, gestureKinds, type GestureMap } from './gestures';
 import { registerGestureKinds } from './gesture-found';
 import { currentStageHref, getHeldLine, onHeldLine, setHeldLine } from '../modes/spw/held-line';
 import { listFrames, loadFrame, saveFrame } from '../../ts/stage/frame';
-import { canStepDocument, documentPlace, peekDocument, rememberLine, stepDocument, visitLine } from './document-place';
+import { canStepDocument, documentPlace, isKept, peekDocument, rememberLine, stepDocument, visitLine } from './document-place';
+import { summarize } from '../modes/spw/line-summary';
 import { expire } from './ephemeral';
 import { landmarkAnswers } from './handle-said';
 import { isConceptMove } from './concept-history';
@@ -51,6 +52,20 @@ function say(text: string, kind?: string): void {
   });
 }
 
+/**
+ * A step through history or a file can hold a line this list does not keep.
+ * The list's cursor then waits on the line it last held, and ← → start there:
+ * the hash names that line and its place, so earlier has a visible start.
+ */
+function showAnchor(): void {
+  const hash = document.querySelector<HTMLElement>('#title-md5');
+  if (!hash) return;
+  const held = getHeldLine();
+  const place = documentPlace();
+  if (held && place.count && !isKept(held)) hash.dataset.anchor = `at ${summarize(place.line, 24)} · ${place.at + 1} of ${place.count}`;
+  else delete hash.dataset.anchor;
+}
+
 const short = (line: string) => (line.length > 34 ? `${line.slice(0, 33)}…` : line);
 const hashText = () => document.querySelector('#title-md5')?.textContent?.trim() || 'this page';
 
@@ -75,6 +90,7 @@ export function stepLines(by: number): void {
   stepping = true;
   setHeldLine(step.place.line);
   stepping = false;
+  showAnchor();
   say(`${by < 0 ? '←' : '→'} ${short(step.place.line)} · ${step.place.at + 1} of ${step.place.count}`, 'hash-step');
 }
 
@@ -87,14 +103,12 @@ export function initHashGestures(): void {
   const held = getHeldLine();
   if (held && documentPlace().line !== held) rememberLine(held);
   onHeldLine((line, before, how) => {
-    if (stepping || !line) return;
+    if (stepping) return;
     // A step back in history or along a file only moves the cursor, so ← here keeps going the same way.
-    if (how.step) {
-      visitLine(line);
-      return;
-    }
+    if (line && how.step) visitLine(line);
     // An edit inside one concept takes the place of the line it edits.
-    rememberLine(line, before && !isConceptMove(before, line) ? before : '');
+    else if (line) rememberLine(line, before && !isConceptMove(before, line) ? before : '');
+    showAnchor();
   });
 
   const drawer = document.querySelector<HTMLDetailsElement>('[data-role=saved-frames]');

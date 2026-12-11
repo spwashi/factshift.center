@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { documentPlace, peekDocument, rememberLine, stepDocument, visitLine } from "../src/js/ui/document-place.ts";
+import { documentPlace, isKept, peekDocument, rememberLine, stepDocument, visitLine } from "../src/js/ui/document-place.ts";
 
 // The caller says which line an edit replaces (hash-gestures.ts asks concept-history.ts).
 test("an edit takes the place of the line it edits", () => {
@@ -48,5 +48,7 @@ test("a step through history or a file visits a kept line and adds none", () => 
   assert.equal(documentPlace().line, "garden{soil, rain}");
   visitLine("a file's ninth line{}");
   assert.equal(documentPlace().count, before, "walking a file does not crowd out the lines held");
-  assert.equal(documentPlace().line, "garden{soil, rain}");
+  assert.equal(documentPlace().line, "garden{soil, rain}", "the cursor waits on the line it last held: the hash shows it as the anchor");
+  assert.equal(isKept("a file's ninth line{}"), false);
+  assert.equal(isKept("garden{soil, rain}"), true);
 });
