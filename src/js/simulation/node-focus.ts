@@ -65,7 +65,9 @@ export function nudgeFocusedNode(dx: number, dy: number, pin = false): boolean {
   const node = getFocusedNode();
   if (!node) return false;
 
-  if (pin) {
+  // A node told to stay moves its pin and stays: a push would let it go
+  // unasked, and only let go (node-select-arrange.ts) has an undo for that.
+  if (pin || node.fx != null || node.fy != null) {
     node.fx = (node.fx ?? node.x ?? 0) + dx * NUDGE_PX;
     node.fy = (node.fy ?? node.y ?? 0) + dy * NUDGE_PX;
     node.x = node.fx;
