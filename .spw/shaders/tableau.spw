@@ -1,0 +1,8 @@
+#:shader
+~#says: "A picture, held still. Operators rest and nothing burns, so colour carries the line: who is near is lit warm, the place cool and far, and every mark shows its full colour."
+
+^node{ %act[0], %vivid[1.3] }
+^node[word]{ %salience[1.3], =light[warm] }
+^node[mode]{ =light[warm] }
+^node[concept]{ =light[cool], %vivid[1.1] }
+^node[scene]{ %salience[0.85], =light[cool], %vivid[0.75] }

@@ -1,0 +1,6 @@
+#:shader
+~#says: "The move, lit. What is done now is lit warm and burns; who does it is lit; the rest waits, dim and cool, at the edge of the light."
+
+^node{ %salience[0.85], %vivid[0.45], =light[cool] }
+^node[word]{ %salience[1.25], %vivid[1.1], =light[warm] }
+^node[action]{ %salience[1.5], %vivid[1.5], =light[warm], %heat[1.4], %act[1.6] }

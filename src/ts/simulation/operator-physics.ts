@@ -27,12 +27,18 @@
 //
 // A node's own gain (node.act, from a physics shader's %act) scales every act
 // it leads with: 2 acts twice as hard, 0 is still. Unset, it is 1, the field.
+//
+// A node's heat (node.heat, a shader's %heat) keeps it moving about its way
+// while the field is warm, so a hot node settles last; the field's cooling
+// stills it, the scene scales it (tune.heat), and for a reader who asked for
+// less motion, or on a seat the layout pins, it moves nothing and shows as
+// light instead (physics-shader.ts).
 import type { FactshiftSimulationNode } from '../types/global'
 import type { SceneTune } from './scene-tune'
 import { glyphsOfClass } from '../../js/vendor/spw-reader/reader.min.js'
 
 /** Field: the physics as written. A scene tune scales these (scene-tune.ts). */
-const FIELD: SceneTune = { settle: 1, lift: 1, wonder: 1, heavy: 1, push: 1, cohesion: 1 }
+const FIELD: SceneTune = { settle: 1, lift: 1, wonder: 1, heavy: 1, push: 1, cohesion: 1, heat: 1 }
 
 const SETTLE = 2.4
 const LIFT = 2.4
@@ -58,6 +64,24 @@ const ANCHOR_MASS = 0.7
 /** A focus leans toward the middle twice as an @ does, and keeps this much room. */
 const FOCUS_LEAN = 2 * LEAN
 const FOCUS_ROOM = 0.5
+/** How far a unit of heat moves a node each tick at full warmth, and how fast its tremble turns. */
+const HEAT = 1.6
+const HEAT_TURN = 0.55
+
+const MOTION = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
+/** Whether this reader asked for less motion: heat then moves nothing. */
+export const stillAsked = (): boolean => MOTION?.matches ?? false
+
+/** The ticks this page has read, so a hot node's tremble turns as the field does. */
+let beat = 0
+
+/** Where in its tremble a hot node starts, from its id or name, so two hot nodes never move as one. */
+function phaseOf(node: Pick<FactshiftSimulationNode, 'id' | 'name'>): number {
+  const text = String(node.id ?? node.name ?? '')
+  let hash = 0
+  for (let at = 0; at < text.length; at++) hash = (hash * 31 + text.charCodeAt(at)) | 0
+  return ((hash >>> 0) % 6283) / 1000
+}
 
 const leadOf = (node: Pick<FactshiftSimulationNode, 'mark' | 'name'>): string => node.mark ?? String(node.name ?? '')
 const particleAt = (text: string, at: number): string | undefined => PARTICLES.find(p => text.startsWith(p, at))
@@ -168,14 +192,18 @@ function damp(base: number, heavy: number): number {
 
 /**
  * Each mark moves as it reads. `tune` is the scene: field is 1, and a held
- * line or the feel card’s word scales settle, lift, wonder, weight, push, and cohesion.
+ * line or the feel card’s word scales settle, lift, wonder, weight, push, cohesion and heat.
+ * `still` is a reader who asked for less motion: heat moves nothing for them.
  */
 export function operatorForce(
   nodes: FactshiftSimulationNode[],
   alpha: number,
   center: { x: number; y: number },
   tune: SceneTune = FIELD,
+  still: boolean = stillAsked(),
 ): void {
+  beat++
+  const heatGain = still ? 0 : HEAT * (tune.heat ?? 1)
   const pushers: FactshiftSimulationNode[] = []
   const subjects: FactshiftSimulationNode[] = []
   const measured: FactshiftSimulationNode[] = []
@@ -189,6 +217,12 @@ export function operatorForce(
 
   for (const node of nodes) {
     if (node.fx != null || node.fy != null) continue
+    // Heat: a hot node trembles about its way while the field is warm, its operators or none.
+    if (node.heat && heatGain) {
+      const phase = phaseOf(node)
+      node.vx = (node.vx ?? 0) + Math.cos(phase + beat * HEAT_TURN) * node.heat * heatGain * alpha
+      node.vy = (node.vy ?? 0) + Math.sin(phase * 1.7 + beat * HEAT_TURN * 1.3) * node.heat * heatGain * alpha
+    }
     const { acts, particle } = readLead(node)
     const gain = gainOf(node)
     if (!gain) continue

@@ -1,0 +1,10 @@
+#:shader
+~#says: "A feeling, held. The feeling shows most, warm as who feels it; what it is about waits, cool and dim as far things are, and what it asks for stays near and lit."
+
+^node{ %vivid[0.8] }
+^node[mode]{ %salience[1.6], =light[warm], %vivid[1.3], %heat[0.8] }
+^node[word]{ %salience[1.2], =light[warm] }
+^node[part]{ %salience[0.85], =light[cool], %vivid[0.6] }
+^node[concept]{ %salience[0.9], =light[cool], %vivid[0.6] }
+^node[scene]{ %salience[0.6], =light[cool], %vivid[0.45] }
+^node[wonder]{ %salience[1.15], =light[warm], %vivid[1.1], %act[0.6] }

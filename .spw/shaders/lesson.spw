@@ -1,0 +1,8 @@
+#:shader
+~#says: "One idea, taught. What is learned shows and weighs most; its questions are lit warm and stay restless, for the learner to answer; the lens and the setting step back."
+
+^node{ %vivid[0.85] }
+^node[concept]{ %salience[1.5], %vivid[1.3], %value[2] }
+^node[wonder]{ %salience[1.3], =light[warm], %vivid[1.4], %heat[0.6] }
+^node[mode]{ %salience[0.8], %vivid[0.6] }
+^node[scene]{ %salience[0.6], =light[cool], %vivid[0.5] }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { bareName, CHANNELS, carryFrames, composeShaders, isEmptyRule, isRuleLine, leadingMarkOf, leadOf, MARK_NAMES, readShader, SHADER_VOCAB, stepTerm, turnName, ruleMatches, shadeNodes, shadeOf } from '../src/ts/simulation/physics-shader.ts';
+import { bareName, CHANNELS, carryFrames, composeShaders, isEmptyRule, isRuleLine, leadingMarkOf, leadOf, MARK_NAMES, readShader, SHADER_VOCAB, stepTerm, turnName, ruleMatches, shadeNodes, shadeOf, vividOf } from '../src/ts/simulation/physics-shader.ts';
 import { markColorIndex } from '../src/ts/simulation/expression-palette.ts';
 import { operatorForce } from '../src/ts/simulation/operator-physics.ts';
 
@@ -258,4 +258,81 @@ test('a mode says what it is for in its first sentence, and the canvas turns thr
   assert.equal(turnName(names, 'ledger', 1), '', 'after the last shader, the physics as written');
   assert.equal(turnName(names, '', -1), 'ledger');
   assert.equal(turnName(names, 'gone', 1), 'crux', 'a name no file has turns as if from as written');
+});
+
+test('light is colour as a painter uses it: how vivid, warm or cool; what a reading does not say is its own', () => {
+  const [, part] = line();
+  shadeNodes([part], readShader('t', '^node[part]{ %vivid[0.5], =light[cool] }'), box);
+  assert.deepEqual([part.vivid, part.light], [0.5, 'cool']);
+  shadeNodes([part], readShader('t', '^node[part]{ =light[own], %vivid[1] }'), box);
+  assert.deepEqual([part.vivid, part.light], [undefined, undefined], 'its own light and vividness are nothing to write');
+  shadeNodes([part], readShader('t', '^node[part]{ =light[warm] }'), box);
+  assert.equal(part.light, 'warm');
+  shadeNodes([part], null, box);
+  assert.equal(part.light, undefined, 'taken back with the reading');
+});
+
+test('every heat has a light: a hot node is drawn more vivid unless %vivid says, and more for a reader who asked for less motion', () => {
+  assert.equal(vividOf({}), undefined);
+  assert.equal(vividOf({ heat: 2 }), 1.3);
+  assert.equal(vividOf({ heat: 2 }, true), 1.6);
+  assert.equal(vividOf({ heat: 2, vivid: 0.5 }), 0.5, '%vivid wins over what heat lends');
+  assert.equal(vividOf({ heat: 3 }, true), 1.9);
+  const [, part] = line();
+  shadeNodes([part], readShader('t', '^node[part]{ %heat[1] }'), box);
+  assert.deepEqual([part.heat, part.vivid], [1, 1.15]);
+  shadeNodes([part], readShader('t', '^node[part]{ %heat[1] }'), box, () => null, true);
+  assert.equal(part.vivid, 1.3);
+  const [word] = line();
+  shadeNodes([word], readShader('t', '^node[word]{ %heat[1] }'), box);
+  assert.equal(word.vivid, 1.3, 'a pinned seat cannot tremble, so its heat is light alone');
+  shadeNodes([part], null, box);
+  assert.deepEqual([part.heat, part.vivid], [undefined, undefined]);
+});
+
+test('a hot node keeps moving while the field is warm, its operators or none; a cool field or a reader asking for less motion stills it', () => {
+  const pushOf = (nodes, alpha, still = false) => {
+    const moving = nodes.map(node => ({ name: 'plain', x: 0, y: 0, vx: 0, vy: 0, ...node }));
+    operatorForce(moving, alpha, { x: 0, y: 0 }, undefined, still);
+    return moving.map(node => Math.hypot(node.vx, node.vy));
+  };
+  const [cold, warm, hot, still] = pushOf([{}, { heat: 1 }, { heat: 2 }, { heat: 1, act: 0 }], 1);
+  assert.equal(cold, 0, 'a cold node with no marks is not moved');
+  assert.ok(warm > 0);
+  assert.equal(Math.round(hot * 1000), Math.round(warm * 2000), 'twice the heat, twice the move');
+  assert.ok(still > 0, '%act[0] stills its operators, not its heat');
+  assert.deepEqual(pushOf([{ heat: 1 }], 0), [0], 'a cooled field stills it');
+  assert.deepEqual(pushOf([{ heat: 1 }], 1, true), [0], 'less motion asked for: heat moves nothing');
+  assert.deepEqual(pushOf([{ heat: 1, fx: 0, fy: 0 }], 1), [0], 'a pinned node stays');
+});
+
+test('the modes read one line for different uses: a feeling warms its lens, a lesson lights its question, a performance burns its move, a picture rests', () => {
+  const by = name => shaders.find(shader => shader.name === name);
+  const lens = () => ({ kind: 'anatomy + mode', name: 'tired', r: 20, x: 500, y: 200, anchor: { x: 500, y: 200, strength: 0.1 } });
+  const ember = [lens(), ...line()];
+  shadeNodes(ember, by('ember'), box, markColorIndex);
+  assert.equal(ember[0].light, 'warm');
+  assert.ok(ember[0].heat > 0 && ember[0].salience > 1.5, 'the feeling shows most, and is alive');
+  assert.equal(ember[4].light, 'cool', 'what it is about waits at a cool distance');
+  const lesson = line();
+  shadeNodes(lesson, by('lesson'), box, markColorIndex);
+  assert.ok(lesson[2].light === 'warm' && lesson[2].heat > 0 && lesson[2].vivid > 1, 'the question, lit and restless');
+  const move = { kind: 'anatomy + part', name: '!ship', r: 20, x: 450, y: 380, anchor: { x: 450, y: 380, strength: 0.1 } };
+  const spot = [...line(), move];
+  shadeNodes(spot, by('spotlight'), box, markColorIndex);
+  assert.ok(move.heat > 1 && move.light === 'warm' && move.vivid > 1);
+  assert.ok(spot[1].vivid < 1 && spot[1].light === 'cool', 'the rest waits, dim and cool');
+  const tableau = line();
+  shadeNodes(tableau, by('tableau'), box, markColorIndex);
+  assert.ok(tableau.every(node => node.act === 0 && node.heat === undefined && node.vivid > 1), 'operators rest, nothing burns, full colour');
+});
+
+test('a dot that only carries a [mode] is the mode, so a lens reads the same with particles or without; a framed word stays a word', () => {
+  const [lens] = readShader('t', '^node[mode]{ %salience[1.5] }').rules;
+  const [word] = readShader('t', '^node[word]{ %salience[1.2] }').rules;
+  const dot = { kind: 'anatomy + word', name: '·', frame: 'tired' };
+  assert.ok(ruleMatches(lens, { kind: 'anatomy + mode', name: 'tired' }), 'the particle reading draws it apart');
+  assert.ok(ruleMatches(lens, dot) && !ruleMatches(word, dot), 'me@[tired]{…}: the dot is the lens, not a word');
+  const framed = { kind: 'anatomy + word', name: 'attention', frame: 'clarity' };
+  assert.ok(ruleMatches(word, framed) && !ruleMatches(lens, framed), 'attention[clarity]{…}: the word stays what is read');
 });

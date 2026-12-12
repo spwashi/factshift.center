@@ -40,6 +40,31 @@
   }
 }
 
+// Light (physics-shader.ts, scene-tune.ts): a reading restates a slot's colour
+// as light and keeps its hue. --vivid scales its chroma (0 grey, 1 its own);
+// warm and cool mix a tint in, as a painter warms what is near and cools what
+// is far. A scene lights the whole stage the same way, under each node's own.
+:root {
+  --light-warm: #ffb36b;
+  --light-cool: #7ea7ff;
+}
+[data-light=warm] { --light-tint: var(--light-warm); --light-amount: 26%; }
+[data-light=cool] { --light-tint: var(--light-cool); --light-amount: 26%; }
+body[data-scene-light=warm] { --scene-tint: var(--light-warm); --scene-amount: 12%; }
+body[data-scene-light=cool] { --scene-tint: var(--light-cool); --scene-amount: 12%; }
+
+@supports (color: oklch(from red l c h)) {
+  @for $i from 0 through 12 {
+    [data-colorindex=spwashi-datum-#{$i}] {
+      fill: color-mix(in oklab,
+        color-mix(in oklab,
+          oklch(from var(--node-color-#{$i}) l calc(c * var(--vivid, 1) * var(--scene-vivid, 1)) h),
+          var(--light-tint, #808080) var(--light-amount, 0%)),
+        var(--scene-tint, #808080) var(--scene-amount, 0%));
+    }
+  }
+}
+
 // A mark's seat beside its word wears the language's colour for that mark, so
 // ? reads apart from ! and ~ apart from @ at a glance, as they do on spw.quest
 // and spwashi.com. The host carries the colours (factshift.center's shell

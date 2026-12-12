@@ -6,11 +6,15 @@
 ~"./crux.spw"
 ~"./keystone.spw"
 ~"./ledger.spw"
+~"./ember.spw"
+~"./lesson.spw"
+~"./spotlight.spw"
+~"./tableau.spw"
 
 ^"rules"{
   ~#source: "../../src/ts/simulation/physics-shader.ts"
-  ~#form: "^node[role operator \"word\"]{ %salience[n], =color[name], %value[n], %act[n], =toward[side], %pull[n] }"
-  ~#channels: "shows: salience, scale, color · weighs: value, mass, hold · acts: act, room · sits: toward, pull"
+  ~#form: "^node[role operator \"word\"]{ %salience[n], =color[name], %vivid[n], =light[warm], %value[n], %act[n], %heat[n], =toward[side], %pull[n] }"
+  ~#channels: "shows: salience, scale, color, vivid, light · weighs: value, mass, hold · acts: act, room, heat · sits: toward, pull"
   ~#cascade: "every matching rule, in the order written; a later rule wins a value. A file first, then a run's rules."
   ~#commas: "terms apart by commas, so each is a node when the rule is held"
 }
@@ -20,4 +24,13 @@
   ~#mode: "A mode keeps each act and turns its gain (%act), and lends any node what an operator would give it: salience, as ! draws the eye, or value, as * weighs. crux lends the reader's lens salience and what is read weight; keystone quiets wonder so a definition's questions stay near."
   ~#color: "A colour is an operator's name: =color[wonder] paints as ? paints, so a mode can paint a node in an operator's colour without the node saying it."
   ~#rule: "In a rule's own line the operators are the program's parts: ^ lifts node into a head, [ ] picks what it reads, % measures a channel, = sets a choice. Held, each term is a node led by its operator and wearing its value as its lens; more and less step it, and the line below reads again."
+}
+
+^"light_and_heat"{
+  ~#pair: "Every unit that reads carries a colour and an energy: an operator a hue and a force, a valence word a hue and a lean, a scene a light and a tune, a mode both, role by role."
+  ~#light: "Colour is light. The hue says what kind of act; %vivid says how much of it shows; =light[warm] draws a node near and =light[cool] sets it far, as a painter's air does."
+  ~#heat: "Energy is heat. %act is how hard a node's operators move it; %heat is how long it keeps moving while the field is warm, so a hot node settles last."
+  ~#coupling: "Every heat has a light: a hot node is drawn more vivid, and where heat cannot move it, for a reader who asked for less motion or on a seat the line holds still, its heat shows as light alone."
+  ~#levels: "A scene lights and tunes the stage, a mode each role, an operator its node; each multiplies the one around it, so hush dims even a vivid node."
+  ~#uses: "crux argues, keystone defines, ledger surveys, ember holds a feeling, lesson teaches, spotlight performs, tableau composes a picture."
 }

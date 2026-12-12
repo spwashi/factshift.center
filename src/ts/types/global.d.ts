@@ -155,6 +155,12 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   salience?: number
   /** How hard the operators it leads with act on it; 1 is the field (operator-physics.ts) */
   act?: number
+  /** How much colour a physics shader has it show, when not its own: 0 grey, 2 twice as vivid (join.ts, shine.scss) */
+  vivid?: number
+  /** Warm (near) or cool (far), when a physics shader lights it (join.ts, shine.scss) */
+  light?: 'warm' | 'cool'
+  /** How long it keeps moving while the field is warm (operator-physics.ts) */
+  heat?: number
   /** Z-order depth (higher = in front, 0 = default plane) */
   z?: number
   /** Per-node charge override for force layout */

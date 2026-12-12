@@ -8,6 +8,7 @@
 // so a link reads the same and a step back does not bring back older rules.
 import { carryFrames, composeShaders, isEmptyRule, isRuleLine, leadOf, readShader, shadeNodes, turnName, type ShadedNode, type Shader } from '../../../ts/simulation/physics-shader';
 import { markColorIndex } from '../../../ts/simulation/expression-palette';
+import { stillAsked } from '../../../ts/simulation/operator-physics';
 
 const files = import.meta.glob('../../../../.spw/shaders/*.spw', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
@@ -164,7 +165,8 @@ type Box = { x: number; y: number; w: number; h: number };
 
 /** Read a line's nodes under this visit's shader, painting marks with the canvas palette; frames go with their nodes. */
 export function shadeLine(nodes: ShadedNode[], regions: Array<{ id: string; x: number; y: number }>, box: Box): number {
-  const { changed, moved } = shadeNodes(nodes, activeShader(), box, markColorIndex);
+  // A reader who asked for less motion sees heat as light alone (vividOf).
+  const { changed, moved } = shadeNodes(nodes, activeShader(), box, markColorIndex, stillAsked());
   carryFrames(regions, moved);
   return changed;
 }

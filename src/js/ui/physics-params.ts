@@ -15,7 +15,7 @@
 import { getSpwashiForces } from "../spwashi/parameters";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { FORCE_DEFAULTS } from "../../ts/simulation/force-config";
-import { SCENE_WORDS } from "../../ts/simulation/scene-tune";
+import { SCENE_WORDS, sceneLight } from "../../ts/simulation/scene-tune";
 import { INERTIA_MODES } from "../../ts/simulation/inertia-modes.js";
 import {
   CONTRAST_CHOICES,
@@ -150,6 +150,15 @@ function sceneWord(): string {
   }
 }
 
+/** A scene's light on the whole stage (scene-tune.ts): body carries its tint and how vivid, as it carries the palette. */
+function lightScene(word: string): void {
+  const { tint, vivid } = sceneLight(word);
+  if (tint === 'own') delete document.body.dataset.sceneLight;
+  else document.body.dataset.sceneLight = tint;
+  if (vivid === 1) document.body.style.removeProperty('--scene-vivid');
+  else document.body.style.setProperty('--scene-vivid', String(vivid));
+}
+
 function writeScene(word: string): void {
   try {
     const url = new URL(window.location.href);
@@ -176,6 +185,7 @@ export function syncPhysicsParams(): void {
   const toggle = document.querySelector<HTMLButtonElement>('.node-feel-toggle');
   toggle?.setAttribute('aria-pressed', String(asParameters));
   const scene = sceneWord();
+  lightScene(scene);
   // The card's title says the feel now, so a folded card still reads it.
   const state = document.querySelector<HTMLElement>('[data-role=feel-state]');
   if (state) state.textContent = [...feels().map(feel => wordFor(feel, feel.read())), scene].join(' · ');

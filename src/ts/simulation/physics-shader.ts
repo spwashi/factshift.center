@@ -10,7 +10,10 @@
 //   ^node[wonder]{ %act[1.8] }
 //
 // A rule's [selector] names the nodes it reads: a role in the line (word,
-// part, concept, scene, mode or lens, charge, particle, literal, pairs), an
+// part, concept, scene, mode or lens, charge, particle, literal, pairs; a
+// line with no word, ana@[productive]{…}, wears its mode on a dot, and that
+// dot is the mode, as the particle reading draws it, so a lens reads the
+// same either way, while a word framed by its mode stays a word), an
 // operator a node leads with, by its mark (?) or the reader's name for it
 // (wonder), a node's own word in quotes ("quiet" is ?quiet, (quiet) or quiet),
 // or these together; an empty selector is every node. A node takes every rule
@@ -22,11 +25,20 @@
 //   shows   %salience  how much it shows: its size, its title, and below 1 it fades
 //           %scale     its size alone
 //           =color     a mark's colour, by name (wonder, action, anchor, …), or own
+//           %vivid     how much colour it shows: 0 grey, 1 its own, 2 twice as vivid
+//           =light     warm draws it near, cool sets it far, as a painter's air does
 //   weighs  %value     how much it weighs: its mass and how firmly its seat holds it
 //           %mass      its mass alone      %hold  its seat's hold alone
 //   acts    %act       how hard the operators it leads with act on it (operator-physics.ts)
 //           %room      how hard it pushes others away
+//           %heat      how long it keeps moving while the field is warm: hot settles last
 //   sits    =toward    a side of the line's box its seat leans to, %pull of the way
+//
+// Colour is light and energy is heat, and every heat has a light: a hot node
+// is drawn more vivid unless %vivid says otherwise, and where heat cannot move
+// it (a reader who asked for less motion, or a seat the layout pins, as a
+// line's word) its heat shows as light alone (vividOf). A scene lights and
+// tunes the whole stage the same way, under each node's own (scene-tune.ts).
 //
 // Operators and nodes meet here from both sides. In the field, the physics as
 // written, a node's leading operator acts on it (? opens, ! makes room, *
@@ -61,24 +73,31 @@ export function leadingMarkOf(text: string): string {
 export const TOWARD = ['center', 'top', 'bottom', 'left', 'right'] as const
 export type Toward = (typeof TOWARD)[number]
 
+/** A node's light: its own, warm (near) or cool (far). The tints are the stylesheet's (shine.scss). */
+export const LIGHTS = ['own', 'warm', 'cool'] as const
+export type Light = (typeof LIGHTS)[number]
+
 export const SHADER_VOCAB: SettingsVocabulary = Object.freeze({
   salience: { kind: 'number', range: [0.25, 4], marks: ['%'], says: 'how much it shows' },
   scale: { kind: 'number', range: [0.25, 4], marks: ['%'], says: 'its size alone' },
   color: { kind: 'choice', choices: ['own', ...Object.keys(MARK_NAMES)], marks: ['='], says: 'a mark\'s colour, by its name' },
+  vivid: { kind: 'number', range: [0, 2], marks: ['%'], says: 'how much colour it shows' },
+  light: { kind: 'choice', choices: [...LIGHTS], marks: ['='], says: 'warm draws it near, cool sets it far' },
   value: { kind: 'number', range: [0.2, 5], marks: ['%'], says: 'how much it weighs' },
   mass: { kind: 'number', range: [0.2, 5], marks: ['%'], says: 'its mass alone' },
   hold: { kind: 'number', range: [0, 4], marks: ['%'], says: 'its seat\'s hold alone' },
   act: { kind: 'number', range: [0, 3], marks: ['%'], says: 'how hard its operators act' },
   room: { kind: 'number', range: [0, 4], marks: ['%'], says: 'how hard it pushes others away' },
+  heat: { kind: 'number', range: [0, 3], marks: ['%'], says: 'how long it keeps moving' },
   toward: { kind: 'choice', choices: [...TOWARD], marks: ['='], says: 'a side to lean the seat toward' },
   pull: { kind: 'number', range: [0, 1], marks: ['%'], says: 'how much of the way' },
 })
 
 /** The four channels, each term in the one it belongs to: for a reader of a rule, and the receipt. */
 export const CHANNELS: Readonly<Record<'shows' | 'weighs' | 'acts' | 'sits', readonly string[]>> = Object.freeze({
-  shows: ['salience', 'scale', 'color'],
+  shows: ['salience', 'scale', 'color', 'vivid', 'light'],
   weighs: ['value', 'mass', 'hold'],
-  acts: ['act', 'room'],
+  acts: ['act', 'room', 'heat'],
   sits: ['toward', 'pull'],
 })
 
@@ -86,11 +105,14 @@ export interface ShadeValues {
   salience?: number
   scale?: number
   color?: string
+  vivid?: number
+  light?: Light
   value?: number
   mass?: number
   hold?: number
   act?: number
   room?: number
+  heat?: number
   toward?: Toward
   pull?: number
 }
@@ -247,7 +269,15 @@ export interface ShadedNode {
   salience?: number
   /** How hard its operators act on it (operator-physics.ts). */
   act?: number
+  /** How much colour it shows, when not its own; its stylesheet reads --vivid (join.ts, shine.scss). */
+  vivid?: number
+  /** Warm or cool, when not its own light (join.ts, shine.scss). */
+  light?: Light
+  /** How long it keeps moving while the field is warm (operator-physics.ts). */
+  heat?: number
   placed?: boolean
+  /** The [mode] a word wears as a frame, in the reading without particles (join.ts). */
+  frame?: string
   name?: unknown
   mark?: string
   r?: number
@@ -272,9 +302,16 @@ export function bareName(name: unknown): string {
   return unwrapped.slice(leadingMarkOf(unwrapped).length)
 }
 
+/** A dot that only carries a [mode]: a line with no word wears its mode there (line-anatomy.ts names it ·). */
+const lensDot = (node: ShadedNode): boolean =>
+  roleOf(node) === 'word' && Boolean(node.frame) && ['', '·'].includes(String(node.name ?? '').trim())
+
+/** Whether a node plays a role: its own, but a dot that only carries a mode plays the mode. */
+const plays = (node: ShadedNode, role: string): boolean => (lensDot(node) ? role === 'mode' : role === roleOf(node))
+
 /** Whether a rule reads this node: every role, operator and name it names must hold. */
 export function ruleMatches(rule: ShaderRule, node: ShadedNode): boolean {
-  if (rule.roles.length && !rule.roles.includes(roleOf(node))) return false
+  if (rule.roles.length && !rule.roles.some(role => plays(node, role))) return false
   if (rule.names.length && !rule.names.some(name => name === String(node.name ?? '').trim() || name === bareName(node.name))) return false
   if (!rule.marks.length) return true
   const lead = leadingMarkOf(node.mark ?? String(node.name ?? ''))
@@ -286,6 +323,21 @@ export function shadeOf(shader: Shader, node: ShadedNode): ShadeValues {
   const values: ShadeValues = {}
   for (const rule of shader.rules) if (ruleMatches(rule, node)) Object.assign(values, rule.values)
   return values
+}
+
+/** How much more vivid a unit of heat draws a node, and for a reader who asked for less motion, when heat is light alone. */
+const HEAT_LIGHT = 0.15
+const STILL_HEAT_LIGHT = 0.3
+
+/**
+ * How vivid a node is drawn: what %vivid says, else what its heat lends it (every heat has a
+ * light), else unset, its own colour. `still` is a reader who asked for less motion, for whom
+ * heat moves nothing and so shows brighter.
+ */
+export function vividOf(values: ShadeValues, still = false): number | undefined {
+  if (values.vivid !== undefined) return values.vivid
+  if (!values.heat) return undefined
+  return round(Math.min(2, 1 + values.heat * (still ? STILL_HEAT_LIGHT : HEAT_LIGHT)))
 }
 
 type Box = { x: number; y: number; w: number; h: number }
@@ -312,14 +364,15 @@ const massOf = (node: ShadedNode): number => node.mass ?? ((node.r ?? 20) ** 2) 
  * has carried over what a hand gave. A size is scaled from what it was before any shader (the
  * factor last used is kept on the node), so readings never compound and no shader undoes one.
  * A seat the layout gave is leaned; a place a hand gave holds, and a free node has no seat to
- * lean. `paint` gives a mark's palette slot. Says how many nodes changed, and how far each seat
- * it leaned went.
+ * lean. `paint` gives a mark's palette slot; `still` is a reader who asked for less motion (vividOf).
+ * Says how many nodes changed, and how far each seat it leaned went.
  */
 export function shadeNodes(
   nodes: ShadedNode[],
   shader: Shader | null,
   box: Box,
   paint: (mark: string) => number | null = () => null,
+  still = false,
 ): Shading {
   const moved = new Map<string, { dx: number; dy: number }>()
   let changed = 0
@@ -334,6 +387,15 @@ export function shadeNodes(
     else node.salience = shade.salience
     if (shade.act === undefined) delete node.act
     else node.act = shade.act
+    // Shows as light, acts as heat: what a reading gave last is taken back when this one does not say it.
+    // A pinned seat cannot tremble, so its heat shows as light alone, as for a reader who asked for less motion.
+    const vivid = vividOf(shade, still || (node.fx != null && node.fy != null))
+    if (vivid === undefined || vivid === 1) delete node.vivid
+    else node.vivid = vivid
+    if (shade.light === 'warm' || shade.light === 'cool') node.light = shade.light
+    else delete node.light
+    if (shade.heat) node.heat = shade.heat
+    else delete node.heat
     if (!Object.keys(shade).length) continue
     changed++
     if (node.collisionRadius !== undefined) node.collisionRadius *= size

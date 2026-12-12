@@ -70,6 +70,9 @@ function updateJoinedNodes(outerG: NodeGroupSelection): NodeGroupSelection {
     .attr('data-absent', d => (d.absent ? '' : null))
     .attr('data-tie', d => tieOf(d.id))
     .style('--salience', d => (d.salience === undefined ? null : String(d.salience)))
+    // A reading's light (physics-shader.ts): how vivid, and warm or cool; shine.scss draws it.
+    .style('--vivid', d => (d.vivid === undefined ? null : String(d.vivid)))
+    .attr('data-light', d => d.light ?? null)
     .attr('data-node-id', d => d.id ?? null)
     .attr('data-node-kind', d => d.kind ?? null)
     .attr('data-node-form', d => d.form ?? null)

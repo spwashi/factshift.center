@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tuneFrom } from '../src/ts/simulation/scene-tune.ts';
+import { sceneLight, tuneFrom } from '../src/ts/simulation/scene-tune.ts';
 import { operatorForce } from '../src/ts/simulation/operator-physics.ts';
 
 test('field with an empty line is the physics as written', () => {
@@ -31,4 +31,14 @@ test('carnival lifts an ascension mark harder than field', () => {
   operatorForce([field], 1, { x: 0, y: 0 }, tuneFrom('', 'field'));
   operatorForce([carnival], 1, { x: 0, y: 0 }, tuneFrom('=wap[bell]', 'carnival'));
   assert.ok(carnival.vy < field.vy);
+});
+
+test('a scene is a tune and a light: hush dims, cools and stills; carnival brightens and burns; field is its own light', () => {
+  assert.deepEqual(sceneLight('field'), { tint: 'own', vivid: 1 });
+  assert.deepEqual(sceneLight('nope'), sceneLight('field'));
+  assert.equal(sceneLight('parlour').tint, 'warm', 'close and warm, as it says');
+  assert.ok(sceneLight('hush').tint === 'cool' && sceneLight('hush').vivid < 1);
+  assert.ok(sceneLight('carnival').vivid > 1);
+  assert.ok(tuneFrom('', 'hush').heat < tuneFrom('', 'field').heat);
+  assert.ok(tuneFrom('', 'carnival').heat > tuneFrom('', 'field').heat);
 });

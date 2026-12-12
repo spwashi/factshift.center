@@ -41,7 +41,7 @@ export type PhysicalNodeRole =
   | 'act-particle'
   | 'labeled'
 
-const FIELD: SceneTune = { settle: 1, lift: 1, wonder: 1, heavy: 1, push: 1, cohesion: 1 }
+const FIELD: SceneTune = { settle: 1, lift: 1, wonder: 1, heavy: 1, push: 1, cohesion: 1, heat: 1 }
 
 /** Distance/strength constants for particle-to-labeled relational geometry. */
 const ANCHOR_SPAN_Y = 72
