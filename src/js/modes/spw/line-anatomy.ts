@@ -769,6 +769,12 @@ function planOf(line: string, width: number, depth: number, path: string): LineP
   return { wordY, height: below("height"), written: below("written") };
 }
 
+/** The document map can grow vertically instead of squeezing the line into a viewport. */
+export function expressionHeight(line: string, width: number, depth: number, path: string): number {
+  const plan = planOf(line, width, depth, path);
+  return Math.max(plan.height, plan.written);
+}
+
 // Outlines and region tones, keyed by role and backed by Spw CSS tokens.
 const OUTLINE_STROKE = "var(--spw-outline-stroke, rgba(245, 222, 179, 0.28))";
 const EXPRESSION_STROKE = "var(--spw-tone-scene, #a3bdd6)";

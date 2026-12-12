@@ -4,24 +4,25 @@
 // tap on a line goes in: its anatomy is held, slots and parts and all. The
 // thread's map button comes back out and steps through the features, then
 // off (TOOLS.md, what d3 offers here).
+import { documentOutline } from "./document-outline";
 import { enclosingBody, framedRegionId } from "./tree-place";
 import { group } from "d3";
 import { readLineSlots } from "./line-slots";
 import { FORM_NAMES, captionOf, formOf } from "./line-forms";
-import { foldHeldBody, getHeldLine, setHeldLine } from "./held-line";
+import { foldHeldBody, getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { bodyPathOf } from "./brace-folds";
 import { setTitleText } from "../../ui/h1";
 import { OPERATORS } from "./operators";
 import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
-import { frameIfOverflowing, resetStageView, zoomToBox } from "../../simulation/pinch";
-import { lineAnatomy } from "./line-anatomy";
+import { resetStageView, zoomToBox } from "../../simulation/pinch";
+import { expressionHeight, lineAnatomy } from "./line-anatomy";
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { shapeOf } from "../mapfilter/shape";
 import { readLine } from "../../vendor/spw-reader/reader.min.js";
 import { layoutMode, paletteMode, referencesWord } from "./reading";
-import { mapGridForViewport } from "../../../ts/simulation/layout-profile";
+import { expressionRows, mapGridForViewport } from "../../../ts/simulation/layout-profile";
 import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
 import { extractReferences } from "../../../ts/simulation/references";
 import { boundDatum } from "../../util/bound-datum";
@@ -82,9 +83,13 @@ function headOf(line: string): string {
   return head || line;
 }
 
+let removeOutline: (() => void) | undefined;
+
 /** Leave the map: its nodes and its regions go, the camera comes back, and the canvas is the line's again. */
 function clearMap(): void {
-  if (framedRegionId()) resetStageView();
+  removeOutline?.();
+  if (framedRegionId() || removeOutline) resetStageView();
+  removeOutline = undefined;
   const spwashi = ensureSpwashiInterface();
   replaceNodeCollection(getNodeCollection().filter(node => !isMapId(node.id)));
   replaceLinkCollection(spwashi.links.filter((link: FactshiftSimulationLink) => !isMapId(endId(link.source)) && !isMapId(endId(link.target))));
@@ -96,10 +101,12 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   const spwashi = ensureSpwashiInterface();
   const grid = mapGridForViewport(entries.length, { width, height, layoutMode: layoutMode() }, "whole");
   const { cols, rows, marginX, marginTop, marginBottom, cellPad, depth } = grid;
-  const minCellW = grid.device === "phone" ? 168 : 228;
+  const minCellW = grid.device === "phone" ? 288 : 336;
   const minCellH = grid.device === "phone" ? 136 : 168;
   const cellW = Math.max(minCellW, (width - marginX * 2) / cols);
-  const cellH = Math.max(minCellH, (height - marginTop - marginBottom) / rows);
+  const innerWidth = cellW - cellPad * 2;
+  const heights = entries.map(({ line }, index) => expressionHeight(line, innerWidth, depth, `world:L${index}`));
+  const layout = expressionRows(heights, cols, Math.max(minCellH, (height - marginTop - marginBottom) / rows), marginTop);
   const nodes: FactshiftSimulationNode[] = [];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
@@ -118,11 +125,22 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   });
   entries.forEach(({ line, frame }, index) => {
     const x = marginX + (index % cols) * cellW;
-    const y = marginTop + Math.floor(index / cols) * cellH;
+    const { y } = layout.rows[Math.floor(index / cols)];
+    const cellH = Math.max(minCellH, heights[index] + 64);
     const previous = entries[index - 1];
-    const title = `${frame && previous?.frame !== frame ? `#>${frame} · ` : ""}${headOf(line)}`;
+    const label = `${frame && previous?.frame !== frame ? `#>${frame} · ` : ""}${headOf(line)}`;
+    const limit = Math.floor((cellW - 48) / 8);
+    const title = `${index + 1} · ${label.length > limit ? label.slice(0, limit - 1) + "…" : label}`;
     regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {}, fixed: true });
-    const anatomy = lineAnatomy(line, { x: x + cellPad, y: y + 22, w: Math.max(80, cellW - cellPad * 2), h: Math.max(76, cellH - 32) }, `world:L${index}`, depth);
+    const anatomy = lineAnatomy(line, { x: x + cellPad, y: y + 40, w: innerWidth, h: cellH - 64 }, `world:L${index}`, depth);
+    // On a dense overview the simulation can pull labels across the next cell.
+    // Keep the planned seats unless the reader explicitly asks references to pull.
+    if (entries.length > 4 && referencesWord() !== "near") {
+      for (const node of anatomy.nodes) {
+        node.fx = node.x;
+        node.fy = node.y;
+      }
+    }
     nodes.push(...anatomy.nodes);
     links.push(...anatomy.links);
     for (const node of anatomy.nodes) {
@@ -175,9 +193,19 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region) && !region.id.startsWith("anatomy")), ...regions];
   reinitSpwashi();
   const totalW = cols * cellW;
-  const totalH = Math.ceil(entries.length / cols) * cellH;
+  const totalH = layout.height;
+  const bounds = { x: marginX, y: marginTop, width: totalW, height: totalH };
+  const fit = () => zoomToBox(bounds, 20, { top: 36, bottom: 88 }, 0);
+  if (entries.length > 1) {
+    removeOutline = documentOutline(occurrences, {
+      focus: focusCell,
+      read: enterCell,
+      fit,
+    });
+  }
+  const current = occurrences;
   requestAnimationFrame(() => {
-    frameIfOverflowing({ x: marginX, y: marginTop, width: totalW, height: totalH }, 20);
+    if (current === occurrences && !framedRegionId()) fit();
   });
   const refNote = cross.length ? ` · ${cross.length} tie${cross.length === 1 ? "" : "s"}` : "";
   return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole${refNote}`;
@@ -185,6 +213,8 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
 
 /** Draw these lines (in file order) gathered by a feature, a file's when `file` names it; null takes the map away. */
 export function showFileMap(lines: string[], by: MapFeature | null, hold: (line: string) => void, file = ""): string {
+  back?.remove();
+  back = undefined;
   if (feature === null && by) returnTo = getHeldLine();
   feature = by;
   if (!by) {
@@ -225,6 +255,7 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
   const height = spwashi.parameters.height ?? window.innerHeight;
   if (by === "whole") {
     goIn = hold;
+    restoreMap = () => showFileMap(lines, "whole", hold, file);
     return showWhole(entries, width, height);
   }
   const groups = [...group(entries.map((entry, index) => ({ ...entry, index })), entry => featureOf(entry.line, by, entry.frame))];
@@ -278,6 +309,36 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
 
 let goIn: ((line: string) => void) | null = null;
 
+let restoreMap: () => void;
+let back: HTMLButtonElement | undefined;
+
+function focusCell(index: number): void {
+  const cell = ensureSpwashiInterface().regions?.find(region => region.id === `world-cell:${index}`);
+  if (cell) zoomToBox(cell, 16, { top: 36, bottom: 88 }, 0);
+}
+
+function enterCell(index: number): void {
+  const line = shown[index];
+  if (!line || !goIn) return;
+  const whole = feature === "whole";
+  feature = null;
+  occurrences = [];
+  clearMap();
+  goIn(line);
+  if (whole) {
+    back = document.createElement("button");
+    back.id = "document-back";
+    back.textContent = `‹ Map · ${index + 1} / ${shown.length}`;
+    back.onclick = () => {
+      restoreMap();
+      focusCell(index);
+      document.querySelector<HTMLButtonElement>("#document-nav button")?.focus();
+    };
+    document.body.append(back);
+    back.focus({ preventScroll: true });
+  }
+}
+
 /**
  * A tap on a mapped line goes in: the map goes, and the line is held whole. A
  * tap on a cluster, or on a held line's own region, frames it with the camera;
@@ -286,6 +347,16 @@ let goIn: ((line: string) => void) | null = null;
  * (brace-folds.ts).
  */
 export function initFileMap(): void {
+  onHeldLine(line => {
+    if (!line) return;
+    back?.remove();
+    back = undefined;
+    if (feature) {
+      feature = null;
+      occurrences = [];
+      clearMap();
+    }
+  });
   document.addEventListener("click", (event) => {
     const region = boundDatum<FactshiftRegion>((event.target as Element | null)?.closest?.("g.region-group"));
     const foldPath = region?.fold && (event.target as Element).closest?.(".region-fold-hit") ? bodyPathOf(region.id) : null;
@@ -316,9 +387,6 @@ export function initFileMap(): void {
     if (!line) return;
     event.stopImmediatePropagation();
     event.preventDefault();
-    feature = null;
-    occurrences = [];
-    clearMap();
-    goIn(line);
+    enterCell(index);
   }, true);
 }

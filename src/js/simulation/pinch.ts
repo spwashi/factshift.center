@@ -103,7 +103,7 @@ function zoomAround(factor: number, at: { x: number; y: number }, from = view): 
   const box = svg?.getBoundingClientRect();
   const px = at.x - (box?.left ?? 0);
   const py = at.y - (box?.top ?? 0);
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, from.k * factor));
+  const k = Math.min(MAX_ZOOM, Math.max(Math.min(from.k, MIN_ZOOM), from.k * factor));
   view.x = px - ((px - from.x) * k) / from.k;
   view.y = py - ((py - from.y) * k) / from.k;
   view.k = k;
@@ -111,6 +111,7 @@ function zoomAround(factor: number, at: { x: number; y: number }, from = view): 
 }
 
 export function resetStageView(): void {
+  cancelAnimationFrame(framing);
   setFramedRegion("");
   view.k = 1;
   view.x = 0;
@@ -128,12 +129,12 @@ let framing = 0;
  * when motion is reduced. The first step of fractal zoom: a file map's
  * cluster, a line's region (file-map.ts).
  */
-export function zoomToBox(target: { id?: string; x: number; y: number; width: number; height: number }, pad = 24, inset: StageInset = NO_INSET): void {
+export function zoomToBox(target: { id?: string; x: number; y: number; width: number; height: number }, pad = 24, inset: StageInset = NO_INSET, minimum = MIN_ZOOM): void {
   setFramedRegion(target.id ?? "");
   const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
   if (!size || !target.width || !target.height) return;
-  const open = size.height - inset.top - inset.bottom;
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(size.width / (target.width + pad * 2), open / (target.height + pad * 2))));
+  const open = Math.max(1, size.height - inset.top - inset.bottom);
+  const k = Math.min(MAX_ZOOM, Math.max(minimum, Math.min(size.width / (target.width + pad * 2), open / (target.height + pad * 2))));
   easeView({
     k,
     x: size.width / 2 - k * (target.x + target.width / 2),

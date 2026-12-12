@@ -172,6 +172,8 @@ function boundingBoxForce(
     * Math.max(alpha, FORCE_INTERACTION_DEFAULTS.boundingAlphaFloor)
 
   for (const node of nodes) {
+    // Document cells extend beyond the viewport. Their anchors live in map coordinates.
+    if (String(node.id).startsWith("world:L")) continue
     const r = stageExtent(node)
     const x = node.x ?? 0
     const y = node.y ?? 0

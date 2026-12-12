@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   classifyDevice,
+  expressionRows,
   deviceMatchesSelector,
   mapGridForViewport,
   stageBottomGuard,
@@ -144,4 +145,11 @@ test('expression palette differentiates operators, particles, valences, bonds, a
   assert.equal(bodyRegionColors('garden', 'operator'), null);
   assert.ok(bodyRegionColors('^garden', 'operator')?.stroke.includes('--node-color-6'));
   assert.equal(bodyRegionColors('^garden', 'role'), null);
+});
+
+test('a tall expression makes room for its row without enlarging the next one', () => {
+  assert.deepEqual(expressionRows([80, 400, 120, 50, 80], 3, 200, 30), {
+    rows: [{ y: 30, height: 464 }, { y: 494, height: 200 }],
+    height: 664,
+  });
 });

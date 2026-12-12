@@ -361,3 +361,16 @@ export function mapGridForViewport(
 
   return { device, cols, rows, marginX, marginTop, marginBottom, cellPad, depth }
 }
+
+/** Each map row clears its tallest expression, leaving the title and bottom edge free. */
+export function expressionRows(heights: number[], columns: number, minimum: number, top: number) {
+  if (!Number.isInteger(columns) || columns < 1) throw new RangeError("Expected a positive column count")
+  const rows: { y: number; height: number }[] = []
+  let y = top
+  for (let i = 0; i < heights.length; i += columns) {
+    const height = Math.max(minimum, Math.max(...heights.slice(i, i + columns)) + 64)
+    rows.push({ y, height })
+    y += height
+  }
+  return { rows, height: y - top }
+}
