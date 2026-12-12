@@ -128,6 +128,10 @@ export function pullOf(link: FactshiftSimulationLink): Pull {
     const same = a !== null && a === b;
     return { ...RELATIONS.drawn, strength: same ? RELATIONS.drawn.strength : -RELATIONS.drawn.strength, dash: same ? '' : '4 3' };
   }
+  // A written reference (@name, ~#anchor, part.>) is drawn, not a force, until
+  // the reading draws what it names near (references.ts): then it pulls with its
+  // own strength, to a drawn tie's length.
+  if (relation === 'refers' && link.strength) return { ...RELATIONS.refers, distance: RELATIONS.drawn.distance, strength: link.strength };
   if (relation !== 'other') return RELATIONS[relation];
   return { ...RELATIONS.other, strength: link.strength ?? RELATIONS.other.strength };
 }

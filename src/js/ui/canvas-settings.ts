@@ -29,6 +29,10 @@ import {
   layoutMode,
   layoutScale,
   nestedWord,
+  depthWord,
+  referencesWord,
+  setDepthWord,
+  setReferencesWord,
   paletteMode,
   particlesOn,
   setContainerLabels,
@@ -96,6 +100,8 @@ export function readLiveCanvasSettings(): CanvasSettings {
     labels: containerLabelsShown(),
     particles: particlesOn(),
     nested: nestedWord(),
+    depth: depthWord(),
+    references: referencesWord(),
     layout: layoutMode(),
     scale: layoutScale(),
     palette: paletteMode(),
@@ -231,6 +237,14 @@ export function applyCanvasSettingsSource(
   if (patch.nested !== undefined) {
     setNestedWord(patch.nested);
     needsReinit = true;
+  }
+  if (patch.depth !== undefined) {
+    setDepthWord(patch.depth);
+    needsRedraw = true;
+  }
+  if (patch.references !== undefined) {
+    setReferencesWord(patch.references);
+    needsRedraw = true;
   }
   if (patch.layout !== undefined) {
     setLayoutMode(patch.layout);

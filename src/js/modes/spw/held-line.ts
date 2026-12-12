@@ -109,6 +109,11 @@ export function foldEveryBody(): void {
     }
   } else {
     clearFolds();
+    // What the menu's depth folded opens too, a level at a time (brace-folds.ts).
+    for (const region of drawnBodies()) {
+      const path = bodyPathOf(region.id);
+      if (path !== null && region.fold?.folded) setFold(path, region.fold.word, false);
+    }
   }
   redrawHeldLine();
 }

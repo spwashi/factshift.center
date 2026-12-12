@@ -29,7 +29,7 @@ import { sceneLeans } from "./brace-posture";
 import { summarize } from "./line-summary";
 import { localMarkOf } from "../../../ts/simulation/local-forces";
 import { RELATIONS, RELATION_COLORINDEX } from "../../simulation/edges/relations";
-import { layoutMode, layoutScale, paletteMode, particlesOn } from "./reading";
+import { layoutMode, layoutScale, paletteMode, particlesOn, referencesWord } from "./reading";
 import {
   DEFAULT_LINE_LAYOUT,
   stageBoxForLine,
@@ -1494,7 +1494,7 @@ export function projectLineAnatomy(line: string): number {
     activeLayout = prevLayout;
   }
   const echoes = resonate(anatomy.nodes);
-  const refs = linkNodeReferences(anatomy.nodes, [...anatomy.links, ...echoes], ANATOMY_KIND, RELATION_COLORINDEX.refers);
+  const refs = linkNodeReferences(anatomy.nodes, [...anatomy.links, ...echoes], ANATOMY_KIND, RELATION_COLORINDEX.refers, referencesWord());
   lastProjectedRefCount = refs.length;
   const existing = getNodeCollection();
   const previousAnatomy = existing.filter(node => isAnatomy(node.kind));

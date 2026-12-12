@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {
   extractReferences,
   linkNodeReferences,
+  REFERENCE_PULL,
   resolveReferenceNode,
 } from '../src/ts/simulation/references.ts';
+import { pullOf } from '../src/js/simulation/edges/relations.ts';
 import {
   DEFAULT_CANVAS_SETTINGS,
   formatCanvasSettingsDoc,
@@ -54,6 +56,30 @@ test('linkNodeReferences ties references to structural owners and deduplicates e
 
   const hit = resolveReferenceNode({ kind: 'perspective', raw: '@signals', target: 'signals' }, nodes, 'b:part0');
   assert.equal(hit?.id, 'a:word');
+});
+
+test('a written reference reads as the reading asks: drawn shows it, near pulls, hidden draws none', () => {
+  const nodes = [
+    { id: 'a:word', name: 'signals', kind: 'anatomy + word' },
+    { id: 'a:part0', name: 'cue: @signals', kind: 'anatomy + part' },
+  ];
+  const [drawn] = linkNodeReferences(nodes);
+  const [near] = linkNodeReferences(nodes, [], 'anatomy', 8, 'near');
+  assert.equal(drawn.strength, REFERENCE_PULL.drawn);
+  assert.equal(pullOf(drawn).strength, 0, 'drawn: a line, not a force');
+  assert.ok(pullOf(near).strength > 0 && pullOf(near).distance > 0, 'near: a pull, to a tie\'s length');
+  assert.equal(pullOf(near).dash, pullOf(drawn).dash, 'drawn the same either way');
+  assert.deepEqual(linkNodeReferences(nodes, [], 'anatomy', 8, 'hidden'), []);
+  assert.equal(pullOf({ source: 'a', target: 'b', kind: 'anatomy + refers', strength: 0 }).strength, 0, 'a map tie keeps its cells in place');
+});
+
+test('depth and references read from a settings line and round-trip', () => {
+  const { patch, problems } = parseSettingsDocument('^reading{ =depth[two] =references[near] }');
+  assert.equal(problems.length, 0);
+  assert.equal(patch.depth, 'two');
+  assert.equal(patch.references, 'near');
+  assert.equal(parseSettingsDocument('^reading{ =depth[deep] }').problems[0].problem, 'not_a_choice');
+  assert.equal(formatSettingsPatch({ depth: 'one', references: 'hidden' }), 'depth one · references hidden');
 });
 
 test('isSettingsSource recognizes ^canvas and #:settings documents without hijacking ordinary expressions', () => {
@@ -139,6 +165,8 @@ test('settings lines and multi-section .spw documents round-trip cleanly via wri
       labels: false,
       particles: true,
       nested: 'softer',
+      depth: 'two',
+      references: 'near',
       layout: 'compact',
       palette: 'resonance',
       contrast: 'high',

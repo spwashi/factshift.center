@@ -19,7 +19,7 @@ import { moreNodes } from "./handlers/more-nodes";
 import { clearCachedDocuments, resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
-import { containerLabelsShown, nextNestedWord, particlesOn, stepNested, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
+import { containerLabelsShown, depthWord, nextNestedWord, particlesOn, referencesWord, stepDepth, stepNested, stepReferences, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
 import { foldEveryBody, getHeldLine, redrawHeldLine, someBodyOpen } from "../../modes/spw/held-line";
 import { clearRules, physicsName, ruleCount, turnPhysics } from "../../modes/spw/physics-shaders";
 import { SPW_LINE_LIMIT, stageHref } from "../../modes/spw/stage-address";
@@ -173,6 +173,13 @@ const withNeighbors = (nodes: FactshiftSimulationNode[], relations?: readonly Re
 
 const referenceTies = ['refers', 'goes', 'names', 'accesses'] as const;
 const sequenceTies = ['follows', 'relays'] as const;
+
+// What the =references row says as it turns (reading.ts).
+const REFERENCE_SAYS = {
+  drawn: 'a written @name or ~#anchor is a line to what it names',
+  near: 'what a line names is drawn near the name',
+  hidden: 'the line reads by its structure alone',
+} as const;
 const hasNeighbors = (relations?: readonly Relation[]) =>
   hasSelection() && withNeighbors(selection(), relations).length > selection().length;
 
@@ -355,6 +362,10 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'reading', section: '=', spw: '=labels', categories: linePlace, title: 'box labels', state: () => (containerLabelsShown() ? 'shown' : 'hidden'), callback: toggleContainerLabels },
   { family: 'reading', section: '=', spw: '=particles', categories: linePlace, title: 'brace view', state: () => (particlesOn() ? 'particles' : 'boxes'), when: () => Boolean(getHeldLine()), callback: () => { toggleParticles(); redrawHeldLine(); } },
   { family: 'reading', section: '=', spw: '=fold', categories: linePlace, title: () => (someBodyOpen() ? 'collapse bodies' : 'expand bodies'), when: () => Boolean(getHeldLine()), callback: foldEveryBody },
+  // How deep a line is drawn (reading.ts, brace-folds.ts): a body past the depth is a card until opened or entered.
+  { family: 'reading', section: '=', spw: '=depth', categories: linePlace, title: 'depth', state: depthWord, when: () => Boolean(getHeldLine()), callback: () => { const word = stepDepth(); redrawHeldLine(); sayNearHandle(word === 'all' ? '=depth[all] · every body by its parts' : `=depth[${word}] · ${word} ${word === 'one' ? 'level' : 'levels'} open; deeper bodies fold until opened or entered`); } },
+  // How a written @name or ~#anchor reads (references.ts): a line, a line that draws near, or none.
+  { family: 'reading', section: '=', spw: '=references', categories: linePlace, title: 'references', state: referencesWord, when: () => Boolean(getHeldLine()), callback: () => { const word = stepReferences(); redrawHeldLine(); sayNearHandle(`=references[${word}] · ${REFERENCE_SAYS[word]}`); } },
   // The physics a line is read under (.spw/shaders, physics-shaders.ts): the same line, sized, weighed and seated another way.
   { family: 'reading', section: '=', spw: '=physics', categories: linePlace, title: 'physics', state: () => physicsName() || 'as written', when: () => Boolean(getHeldLine()), callback: () => { const { name, lead } = turnPhysics(); redrawHeldLine(); sayNearHandle(lead ? `=physics[${name}] · ${lead}` : `=physics[${name}]`); } },
   { family: 'reading', section: '.', spw: '.rules', categories: linePlace, title: 'clear rules', state: () => String(ruleCount()), when: () => Boolean(getHeldLine()) && ruleCount() > 0, callback: () => { const count = clearRules(); redrawHeldLine(); sayNearHandle(`.rules · ${count} put down${physicsName() ? ` · ${physicsName()} still reads` : ''}`); } },

@@ -8,6 +8,17 @@ import type { FactshiftSimulationLink, FactshiftSimulationNode } from '../types/
 
 export type ReferenceKind = 'perspective' | 'anchor' | 'path' | 'selector'
 
+/**
+ * How a line's written references read (reading.ts): drawn, a line from the
+ * name to what it names; near, a line that also draws what it names near;
+ * hidden, none, so the line reads by its structure alone.
+ */
+export const REFERENCE_READINGS = ['drawn', 'near', 'hidden'] as const
+export type ReferenceReading = (typeof REFERENCE_READINGS)[number]
+
+/** How hard a written reference pulls in each reading: drawn only shows it (relations.ts pullOf). */
+export const REFERENCE_PULL: Readonly<Record<ReferenceReading, number>> = Object.freeze({ drawn: 0, near: 0.12, hidden: 0 })
+
 export interface ExtractedReference {
   kind: ReferenceKind
   /** Exact text written in the expression (e.g. `@signals`, `~"#entry"`, `~"./seed.spw"`, `concept.>`). */
@@ -119,14 +130,17 @@ const isStructuralOwner = (node: FactshiftSimulationNode): boolean => {
 
 /**
  * Link nodes within a held line whose written references (`@target`, `~"#anchor"`,
- * `~#anchor`, `part.>`) resolve to another node in the same expression.
+ * `~#anchor`, `part.>`) resolve to another node in the same expression, as the
+ * reading asks: drawn, near (pulling), or hidden (none).
  */
 export function linkNodeReferences(
   nodes: readonly FactshiftSimulationNode[],
   existingLinks: readonly FactshiftSimulationLink[] = [],
   anatomyKind = 'anatomy',
   colorindex = 8,
+  reading: ReferenceReading = 'drawn',
 ): FactshiftSimulationLink[] {
+  if (reading === 'hidden') return []
   const targets = new Map<string, FactshiftSimulationNode[]>()
   for (const node of nodes) {
     if (!node.id) continue
@@ -174,7 +188,7 @@ export function linkNodeReferences(
       links.push({
         source: sourceId,
         target: targetId,
-        strength: 0.04,
+        strength: REFERENCE_PULL[reading],
         colorindex: ref.kind === 'perspective' ? 7 : ref.kind === 'anchor' ? 12 : colorindex,
         kind: `${anatomyKind} + refers`,
         refText: ref.raw,

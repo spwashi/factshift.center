@@ -20,7 +20,7 @@ import { lineAnatomy } from "./line-anatomy";
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { shapeOf } from "../mapfilter/shape";
 import { readLine } from "../../vendor/spw-reader/reader.min.js";
-import { layoutMode, paletteMode } from "./reading";
+import { layoutMode, paletteMode, referencesWord } from "./reading";
 import { mapGridForViewport } from "../../../ts/simulation/layout-profile";
 import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
 import { extractReferences } from "../../../ts/simulation/references";
@@ -139,7 +139,8 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
           }
         }
       }
-      for (const ref of extractReferences(text)) {
+      // Hidden references draw no tie; drawn or near, a map's cells keep their places (strength 0).
+      for (const ref of referencesWord() === "hidden" ? [] : extractReferences(text)) {
         if (ref.kind === "path") continue;
         const lookup = ref.target.toLowerCase();
         const targetIndex = (ref.kind === "anchor" ? frames.get(lookup) : undefined)

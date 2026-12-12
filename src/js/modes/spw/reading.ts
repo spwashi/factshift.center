@@ -15,7 +15,16 @@
 //   nested forces how strongly each depth feels its laws and its pairs: alike
 //                 at every depth, or softer by a step for each body inside a
 //                 body, so the same figure repeats at a smaller scale.
+//   depth         how many levels of bodies a line draws by their parts: all,
+//                 two or one. A body past them reads as written, a card, until
+//                 a hand opens it or the line is entered there, where it is
+//                 the top again (brace-folds.ts, frame-page.ts).
+//   references    how a written @name or ~#anchor reads: drawn, a line to what
+//                 it names; near, a line that draws it near; hidden, none
+//                 (references.ts).
 import { isLayoutMode, isLayoutScale, type LayoutMode, type LayoutScale } from '../../../ts/simulation/layout-profile';
+import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-reach';
+import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
 import {
   isContrastMode,
   isPaletteMode,
@@ -57,6 +66,11 @@ const initialContrast = (): ContrastMode => {
   return isContrastMode(raw) ? raw : 'auto';
 };
 
+const initialReferences = (): ReferenceReading => {
+  const raw = read('references');
+  return (REFERENCE_READINGS as readonly string[]).includes(raw) ? (raw as ReferenceReading) : 'drawn';
+};
+
 const initialScale = (): LayoutScale => {
   const raw = read('scale');
   return isLayoutScale(raw) ? raw : 'room';
@@ -66,6 +80,8 @@ const choices = {
   labels: read('labels') !== 'hidden',
   particles: read('particles') === 'on',
   nested: Number(read('nested')) || 1,
+  depth: reachOf(read('depth')),
+  references: initialReferences(),
   layout: initialLayout(),
   scale: initialScale(),
   palette: initialPalette(),
@@ -143,6 +159,37 @@ export function stepNested(): string {
   const next = NESTED[(nestedAt() + 1) % NESTED.length];
   return setNestedWord(next.word);
 }
+
+// Depth, in plain words: how many levels of bodies are drawn by their parts (depth-reach.ts).
+const depthAt = (): number => Math.max(0, DEPTHS.findIndex(step => step.reach === choices.depth));
+
+/** How many levels of bodies are drawn by their parts: a body this deep or deeper reads as written (brace-folds.ts). */
+export const depthReach = (): number => choices.depth;
+
+/** The current depth, in words: all, two or one. */
+export const depthWord = (): DepthWord => DEPTHS[depthAt()].word;
+
+export function setDepthWord(word: DepthWord): DepthWord {
+  choices.depth = reachOf(word);
+  write('depth', word === 'all' ? '' : word);
+  return depthWord();
+}
+
+/** Turn to the next depth (all, two, one, then all); the caller draws the held line again. */
+export const stepDepth = (): DepthWord => setDepthWord(DEPTHS[(depthAt() + 1) % DEPTHS.length].word);
+
+/** How a written reference reads: drawn, near or hidden. */
+export const referencesWord = (): ReferenceReading => choices.references;
+
+export function setReferencesWord(word: ReferenceReading): ReferenceReading {
+  choices.references = (REFERENCE_READINGS as readonly string[]).includes(word) ? word : 'drawn';
+  write('references', choices.references === 'drawn' ? '' : choices.references);
+  return choices.references;
+}
+
+/** Turn to the next reading of references (drawn, near, hidden, then drawn); the caller draws again. */
+export const stepReferences = (): ReferenceReading =>
+  setReferencesWord(REFERENCE_READINGS[(REFERENCE_READINGS.indexOf(choices.references) + 1) % REFERENCE_READINGS.length]);
 
 /** Held-line positioning mode: auto adapts to viewport and expression shape. */
 export const layoutMode = (): LayoutMode => choices.layout;

@@ -29,6 +29,8 @@ import {
 import type { DeviceClass, LayoutMode, LayoutScale } from '../simulation/layout-profile'
 import type { ContrastMode, PaletteMode } from '../simulation/expression-palette'
 import { INERTIA_MODES, isInertiaMode, type InertiaMode } from '../simulation/inertia-modes.js'
+import type { DepthWord } from '../simulation/depth-reach'
+import type { ReferenceReading } from '../simulation/references'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
 export const SETTINGS_SCHEMA = SETTINGS_LINE_SCHEMA
@@ -78,6 +80,9 @@ export const CONTRAST_CHOICES: readonly ContrastMode[] = ['auto', 'normal', 'hig
 export const LABELS_CHOICES: readonly LabelsWord[] = ['shown', 'hidden']
 export const PARTICLES_CHOICES: readonly ParticlesWord[] = ['on', 'off']
 export const NESTED_CHOICES: readonly NestedWord[] = ['alike', 'softer', 'faint']
+// The same words as depth-reach.ts DEPTHS and references.ts REFERENCE_READINGS, typed by them.
+export const DEPTH_CHOICES: readonly DepthWord[] = ['all', 'two', 'one']
+export const REFERENCES_CHOICES: readonly ReferenceReading[] = ['drawn', 'near', 'hidden']
 
 export const SETTINGS_HEADS = new Set([
   'canvas',
@@ -123,6 +128,8 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   labels: { kind: 'choice', choices: LABELS_CHOICES, marks: ['='], says: 'container labels' },
   particles: { kind: 'choice', choices: PARTICLES_CHOICES, marks: ['='], says: 'braces as particles' },
   nested: { kind: 'choice', choices: NESTED_CHOICES, marks: ['='], says: 'nested body force falloff' },
+  depth: { kind: 'choice', choices: DEPTH_CHOICES, marks: ['='], says: 'levels of bodies drawn by their parts' },
+  references: { kind: 'choice', choices: REFERENCES_CHOICES, marks: ['='], says: 'written references drawn, near or hidden' },
   layout: { kind: 'choice', choices: LAYOUT_CHOICES, marks: ['='], says: 'held line geometry mode' },
   scale: { kind: 'choice', choices: SCALE_CHOICES, marks: ['='], says: 'preferred scale of the layout' },
   palette: { kind: 'choice', choices: PALETTE_CHOICES, marks: ['='], says: 'expression color scheme' },
@@ -141,6 +148,8 @@ export interface CanvasSettings {
   labels: boolean
   particles: boolean
   nested: NestedWord
+  depth: DepthWord
+  references: ReferenceReading
   layout: LayoutMode
   scale: LayoutScale
   palette: PaletteMode
@@ -159,6 +168,8 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   labels: true,
   particles: false,
   nested: 'alike',
+  depth: 'all',
+  references: 'drawn',
   layout: 'auto',
   scale: 'room',
   palette: 'operator',
@@ -387,6 +398,12 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'nested':
         patch.nested = val as NestedWord
         break
+      case 'depth':
+        patch.depth = val as DepthWord
+        break
+      case 'references':
+        patch.references = val as ReferenceReading
+        break
       case 'layout':
         patch.layout = val as LayoutMode
         break
@@ -523,6 +540,8 @@ export function formatCanvasSettingsLine(
   add('labels', 'labels', settings.labels ? 'shown' : 'hidden')
   add('particles', 'particles', settings.particles ? 'on' : 'off')
   add('nested', 'nested', settings.nested)
+  add('depth', 'depth', settings.depth)
+  add('references', 'references', settings.references)
   add('layout', 'layout', settings.layout)
   add('scale', 'scale', settings.scale)
   add('palette', 'palette', settings.palette)
@@ -564,6 +583,8 @@ export function formatCanvasSettingsDoc(
       labels: settings.labels ? 'shown' : 'hidden',
       particles: settings.particles ? 'on' : 'off',
       nested: settings.nested,
+      depth: settings.depth,
+      references: settings.references,
     }, FACTSHIFT_SETTINGS_VOCAB),
     writeSettingsLine('^palette', {
       palette: settings.palette,
@@ -625,6 +646,8 @@ export function formatSettingsPatch(patch: Partial<CanvasSettings>): string {
   if (patch.labels !== undefined) parts.push(`labels ${patch.labels ? 'shown' : 'hidden'}`)
   if (patch.particles !== undefined) parts.push(`particles ${patch.particles ? 'on' : 'off'}`)
   if (patch.nested !== undefined) parts.push(`nested ${patch.nested}`)
+  if (patch.depth !== undefined) parts.push(`depth ${patch.depth}`)
+  if (patch.references !== undefined) parts.push(`references ${patch.references}`)
   if (patch.layout !== undefined) parts.push(`layout ${patch.layout}`)
   if (patch.scale !== undefined) parts.push(`scale ${patch.scale}`)
   if (patch.palette !== undefined) parts.push(`palette ${patch.palette}`)
