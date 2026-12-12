@@ -6,7 +6,7 @@
 // The visit's rules live here and the address follows them (?rules=, and
 // ?reads= while a rule is in hand), written into whichever entry is current,
 // so a link reads the same and a step back does not bring back older rules.
-import { carryFrames, composeShaders, isEmptyRule, isRuleLine, readShader, shadeNodes, type ShadedNode, type Shader } from '../../../ts/simulation/physics-shader';
+import { carryFrames, composeShaders, isEmptyRule, isRuleLine, leadOf, readShader, shadeNodes, turnName, type ShadedNode, type Shader } from '../../../ts/simulation/physics-shader';
 import { markColorIndex } from '../../../ts/simulation/expression-palette';
 
 const files = import.meta.glob('../../../../.spw/shaders/*.spw', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -23,6 +23,7 @@ for (const shader of SHADERS.values()) {
   if (shader.problems.length) console.warn(`[shader] ${shader.name}`, shader.problems);
 }
 
+const SHADER = 'shader';
 const RULES = 'rules';
 const READS = 'reads';
 const params = (): URLSearchParams => {
@@ -63,9 +64,47 @@ export function liveRules(): Shader | null {
   return parsed.shader;
 }
 
+/** The shader the address names, or '' for the physics as written. */
+export function physicsName(): string {
+  const name = params().get(SHADER) ?? '';
+  return SHADERS.has(name) ? name : '';
+}
+
 /** The shader this visit reads under: the file the address names (?shader=), then the visit's rules. */
 export function activeShader(): Shader | null {
-  return composeShaders(SHADERS.get(params().get('shader') ?? ''), liveRules());
+  return composeShaders(SHADERS.get(physicsName()), liveRules());
+}
+
+/**
+ * Turn to the next physics (as written, then each file in .spw/shaders) and write it into the
+ * current entry of the address, as the rules are; the caller draws the held line again.
+ * Returns the physics turned to and what it is for.
+ */
+export function turnPhysics(by: 1 | -1 = 1): { name: string; lead: string } {
+  const name = turnName([...SHADERS.keys()], physicsName(), by);
+  try {
+    const url = new URL(window.location.href);
+    if (name) url.searchParams.set(SHADER, name);
+    else url.searchParams.delete(SHADER);
+    history.replaceState(history.state, '', url);
+  } catch {
+    // The address could not be written; the next reading is as it was.
+  }
+  const shader = SHADERS.get(name);
+  // As written has no file, so it says nothing more than its name.
+  return { name: name || 'as written', lead: shader?.says ? leadOf(shader.says) : '' };
+}
+
+/** How many rules the visit holds. */
+export const ruleCount = (): number => programNow().length;
+
+/** Put every rule down, and the line a rule in hand reads; the address follows. Returns how many there were. */
+export function clearRules(): number {
+  const count = programNow().length;
+  program = [];
+  reads = '';
+  writeAddress();
+  return count;
 }
 
 const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;

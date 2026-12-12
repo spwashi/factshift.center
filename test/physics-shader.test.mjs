@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { bareName, CHANNELS, carryFrames, composeShaders, isEmptyRule, isRuleLine, leadingMarkOf, MARK_NAMES, readShader, SHADER_VOCAB, stepTerm, ruleMatches, shadeNodes, shadeOf } from '../src/ts/simulation/physics-shader.ts';
+import { bareName, CHANNELS, carryFrames, composeShaders, isEmptyRule, isRuleLine, leadingMarkOf, leadOf, MARK_NAMES, readShader, SHADER_VOCAB, stepTerm, turnName, ruleMatches, shadeNodes, shadeOf } from '../src/ts/simulation/physics-shader.ts';
 import { markColorIndex } from '../src/ts/simulation/expression-palette.ts';
 import { operatorForce } from '../src/ts/simulation/operator-physics.ts';
 
@@ -242,4 +242,20 @@ test('a rule\'s terms may stand apart by commas, so each is a node when the rule
   const [rule] = readShader('t', '^node[concept]{ %salience[1.4], =color[action] }').rules;
   assert.deepEqual(rule.values, { salience: 1.4, color: 'action' });
   assert.ok(isEmptyRule('^node{ }') && isEmptyRule('^node[part]{}') && !isEmptyRule('^node{ %act[1] }'));
+});
+
+test('a mode says what it is for in its first sentence, and the canvas turns through as written then each shader', () => {
+  for (const shader of shaders) {
+    const lead = leadOf(shader.says);
+    assert.ok(lead.length > 0 && lead.length <= 40 && /[.!?]$/.test(lead), `${shader.name}: "${lead}" is one short sentence`);
+  }
+  assert.equal(leadOf('Where readings part. Who reads shows most.'), 'Where readings part.');
+  assert.equal(leadOf('no stop at all'), 'no stop at all');
+  assert.equal(leadOf('3.5 is not a stop. This is.'), '3.5 is not a stop.', 'a decimal point is not the end of a sentence');
+  const names = ['crux', 'keystone', 'ledger'];
+  assert.equal(turnName(names, '', 1), 'crux');
+  assert.equal(turnName(names, 'crux', 1), 'keystone');
+  assert.equal(turnName(names, 'ledger', 1), '', 'after the last shader, the physics as written');
+  assert.equal(turnName(names, '', -1), 'ledger');
+  assert.equal(turnName(names, 'gone', 1), 'crux', 'a name no file has turns as if from as written');
 });

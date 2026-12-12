@@ -1,7 +1,7 @@
 # FactShift physics shaders
 
 #:shader
-~#says: "One statement, read under another physics. ?shader=<name> reads a line under one; a run's ^node lines are rules on top; none is the physics as written."
+~#says: "One statement, read under another physics. ?shader=<name> reads a line under one, and the reading menu's =physics turns through them; a run's ^node lines are rules on top, and .rules puts them down; none is the physics as written."
 
 ~"./crux.spw"
 ~"./keystone.spw"

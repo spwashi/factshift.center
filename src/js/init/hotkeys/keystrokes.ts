@@ -21,6 +21,7 @@ import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
 import { containerLabelsShown, nextNestedWord, particlesOn, stepNested, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
 import { foldEveryBody, getHeldLine, redrawHeldLine, someBodyOpen } from "../../modes/spw/held-line";
+import { clearRules, physicsName, ruleCount, turnPhysics } from "../../modes/spw/physics-shaders";
 import { SPW_LINE_LIMIT, stageHref } from "../../modes/spw/stage-address";
 import { bodyPathOf, foldsAway, setFold } from "../../modes/spw/brace-folds";
 import { isFocalPointHome, isLensShown, teachFocalGestures, toggleLens } from "../../ui/focal-point";
@@ -354,6 +355,9 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'reading', section: '=', spw: '=labels', categories: linePlace, title: 'box labels', state: () => (containerLabelsShown() ? 'shown' : 'hidden'), callback: toggleContainerLabels },
   { family: 'reading', section: '=', spw: '=particles', categories: linePlace, title: 'brace view', state: () => (particlesOn() ? 'particles' : 'boxes'), when: () => Boolean(getHeldLine()), callback: () => { toggleParticles(); redrawHeldLine(); } },
   { family: 'reading', section: '=', spw: '=fold', categories: linePlace, title: () => (someBodyOpen() ? 'collapse bodies' : 'expand bodies'), when: () => Boolean(getHeldLine()), callback: foldEveryBody },
+  // The physics a line is read under (.spw/shaders, physics-shaders.ts): the same line, sized, weighed and seated another way.
+  { family: 'reading', section: '=', spw: '=physics', categories: linePlace, title: 'physics', state: () => physicsName() || 'as written', when: () => Boolean(getHeldLine()), callback: () => { const { name, lead } = turnPhysics(); redrawHeldLine(); sayNearHandle(lead ? `=physics[${name}] · ${lead}` : `=physics[${name}]`); } },
+  { family: 'reading', section: '.', spw: '.rules', categories: linePlace, title: 'clear rules', state: () => String(ruleCount()), when: () => Boolean(getHeldLine()) && ruleCount() > 0, callback: () => { const count = clearRules(); redrawHeldLine(); sayNearHandle(`.rules · ${count} put down${physicsName() ? ` · ${physicsName()} still reads` : ''}`); } },
 
   // ── forces (bonk: kinetic dimension) ──
   { family: 'forces', section: '%', spw: '%link', shortcut: 'l', categories: forcePlace, title: 'link pull', state: forceState('link'), callback: () => toggleForce('link') },

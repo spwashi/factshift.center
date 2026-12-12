@@ -165,6 +165,19 @@ export function readShader(name: string, source: string): Shader {
   return shader
 }
 
+/** What a shader is for, in its first sentence: what the canvas says as it turns to it. */
+export function leadOf(says: string): string {
+  const first = says.match(/^.*?[.!?](?=\s|$)/)
+  return (first ? first[0] : says).trim()
+}
+
+/** The physics `by` steps from `current` among `names`, where '' (as written) comes first and the turn wraps. */
+export function turnName(names: readonly string[], current: string, by: 1 | -1): string {
+  const all = ['', ...names.filter(Boolean)]
+  const at = Math.max(0, all.indexOf(current))
+  return all[(at + by + all.length) % all.length]!
+}
+
 const EMPTY_RULE = /^\^node(?:\[[^\]]*\])?\{\s*\}$/
 
 /**

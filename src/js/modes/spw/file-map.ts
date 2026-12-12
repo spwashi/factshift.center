@@ -182,8 +182,8 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole${refNote}`;
 }
 
-/** Draw these lines (in file order) gathered by a feature; null takes the map away. */
-export function showFileMap(lines: string[], by: MapFeature | null, hold: (line: string) => void): string {
+/** Draw these lines (in file order) gathered by a feature, a file's when `file` names it; null takes the map away. */
+export function showFileMap(lines: string[], by: MapFeature | null, hold: (line: string) => void, file = ""): string {
   if (feature === null && by) returnTo = getHeldLine();
   feature = by;
   if (!by) {
@@ -216,7 +216,8 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
   // The map stands in for the line. The address keeps it, so a copy is still the scene.
   setHeldLine("", { address: true, title: false, retain: true });
   clearMap();
-  setTitleText(by === "whole" ? "Document map" : `map · by ${by}`);
+  // A file's map is titled for the file, so each file's map has its own hash and kept frames; the thread's is the document map.
+  setTitleText(by === "whole" ? (file ? `map · ${file}` : "Document map") : `map · by ${by}`);
 
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;

@@ -19,6 +19,7 @@
 // compares the held line with it (spw-compare.ts), so walking the thread
 // walks every line past one reference.
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
+import { redrawHeldExpressions } from "../../ui/held-expressions";
 import { ANATOMY_KIND, editLine } from "./line-anatomy";
 import { frameIfOverflowing } from "../../simulation/pinch";
 import { getNodeCollection } from "../../simulation/nodes/management/collection";
@@ -46,8 +47,12 @@ import {
   suggestPastedSpwPath,
 } from "./spw-tree";
 
-/** A kept line, where it came from, and the file it belongs to (its frame, else its source), so a step stays in one file. Rows kept before 2026-11-28 have no file and walk together. */
-type Row = { line: string; from: string; file?: string };
+/**
+ * A kept line, where it came from, and the file it belongs to (its frame, else its source), so a step stays in one file.
+ * Rows kept before 2026-11-28 have no file and walk together. `of` is how many lines the file says, so an edge the
+ * thread's limit cut can say how much of the file it keeps instead of calling it the file's last line.
+ */
+type Row = { line: string; from: string; file?: string; of?: number };
 
 const KEY = "factshift.talk";
 const LIMIT = 40;
@@ -176,6 +181,9 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
   // Each line keeps the file it came from, so ↑ ↓ walk this file and stop at its edges.
   const file = frameOf(expressions) || from;
   for (const expression of [...expressions].reverse()) add(expression, from, file);
+  const said = new Set(expressions.filter(expression => !isPlacing(expression))).size;
+  rows = rows.map(row => (row.file === file ? { ...row, of: said } : row));
+  keep();
   if (opts.ingest !== false) {
     const targetPath = from.startsWith('/') ? from : suggestPastedSpwPath(text);
     ingestSpwDocument(targetPath, text, from === 'pasted' ? 'pasted' : 'crawled');
@@ -195,7 +203,10 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
   const substantive = expressions.filter(expression => !isPlacing(expression));
   setTrailFile(frameOf(expressions), expressions, opts.snippet);
   if (!opts.snippet && substantive.length >= 2) {
-    const summary = showFileMap(expressions, "whole", line => hold(line, true));
+    // The map is titled for the file: its frame, or its path's last part; a paste or a typed run has neither.
+    const frame = frameOf(expressions);
+    const titled = frame ? `#>${frame}` : from.includes("/") ? from.split("/").filter(Boolean).at(-1) ?? "" : "";
+    const summary = showFileMap(expressions, "whole", line => hold(line, true), titled);
     render();
     sayNearHandle(`file · ${summary}`);
   } else {
@@ -275,10 +286,27 @@ const steppableRows = (): Row[] => {
   return content.length ? all.filter(row => !isPlacing(row.line) || row.line === getHeldLine()) : all;
 };
 
-/** Where the held line stands among the lines a step lands on, and how many there are. */
-export function threadPosition(): { at: number; of: number } {
+/** How much of the file in hand the thread keeps: the lines it says here, and how many the file says (0 when unknown). */
+const fileKept = (order: Row[]): { kept: number; said: number } => ({
+  kept: order.filter(row => !isPlacing(row.line)).length,
+  said: order.find(row => row.of)?.of ?? 0,
+});
+
+/** Where the held line stands among the lines a step lands on, how many there are, and how much of its file the thread keeps. */
+export function threadPosition(): { at: number; of: number; kept: number; said: number } {
   const order = steppableRows();
-  return { at: order.findIndex(row => row.line === getHeldLine()), of: order.length };
+  return { at: order.findIndex(row => row.line === getHeldLine()), of: order.length, ...fileKept(order) };
+}
+
+/**
+ * The edge a step stopped at, in words that stay true: the file's first line, its last, or, below the last line the
+ * thread keeps, how much of the file that is. A file is loaded first line newest, so the limit (LIMIT) cuts its end.
+ */
+function edgeOf(by: -1 | 1, order: Row[]): string {
+  const of = fileName(fileInHand());
+  const { kept, said } = fileKept(order);
+  if (by > 0 && said > kept) return `the thread keeps ${kept} of ${said} lines${of}`;
+  return by < 0 ? `the first line${of}` : `the last line${of}`;
 }
 
 /** Preview whether holding the line above (-1) or below (1) would land, and its concise label. */
@@ -288,7 +316,7 @@ export function canStepThread(by: -1 | 1): { can: boolean; label: string } {
   const { at } = threadPosition();
   const next = at < 0 ? (by > 0 ? 0 : order.length - 1) : at + by;
   const row = order[next];
-  if (!row) return { can: false, label: "" };
+  if (!row) return { can: false, label: edgeOf(by, order) };
   const shortLine = row.line.length > 26 ? `${row.line.slice(0, 25)}…` : row.line;
   const dirWord = by < 0 ? "line above" : "line below";
   return { can: true, label: `${dirWord} · ${shortLine}` };
@@ -303,8 +331,7 @@ export function stepThread(by: -1 | 1): boolean {
   const row = order[next];
   if (!row) {
     // The edge of the file in hand: another file's lines are on the hash's ← →, not past this one's last.
-    const of = fileName(fileInHand());
-    sayNearHandle(by < 0 ? `the first line${of}` : `the last line${of}`);
+    sayNearHandle(edgeOf(by, order));
     return false;
   }
   hold(row.line, true, true);
@@ -320,7 +347,7 @@ function saidPlace(at: number, of: number, line: string): void {
 }
 
 /** Where the held line is among the lines a step lands on, for the trail and the corner box. */
-export function threadPlace(): { at: number; of: number } {
+export function threadPlace(): { at: number; of: number; kept: number; said: number } {
   return threadPosition();
 }
 
@@ -554,15 +581,18 @@ export function initSpwTalk(): void {
     // the canvas) rewrites its row where it stands, so a file's lines keep
     // their order while each is worked; a new concept is a new row.
     const row = rows.findIndex(each => each.line === before);
-    if (!holding && line && row >= 0 && !isConceptMove(before, line) && !rows.some(each => each.line === line)) {
+    const joins = !holding && Boolean(line) && !rows.some(each => each.line === line);
+    if (joins && row >= 0 && !isConceptMove(before, line)) {
       rows = rows.map((each, index) => (index === row ? { ...each, line } : each));
       trailLineEdited(before, line);
       keep();
-    } else if (!holding && !rows.some(each => each.line === line)) {
+    } else if (joins) {
       // A line the thread holds already keeps its place: the order is the one walked.
       add(line, "typed");
     }
     render();
+    // The corner strip counted the thread before this line was in it (held-line.ts draws it first): count again.
+    if (joins) redrawHeldExpressions();
   });
   // A script carried by a link: #spw64=<base64url>, read once and taken off the address.
   const match = /^#spw64=([A-Za-z0-9_-]+)$/.exec(window.location.hash);

@@ -12,26 +12,31 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 2px;
-  opacity: 0.65;
-  transition: opacity var(--transition-fast);
 
-  &:hover,
-  &:focus-within { opacity: 0.95; }
+  &:hover button,
+  &:focus-within button { opacity: 0.95; }
 
+  /* Quiet at rest by its fade, never by its words: at .65 over the stage
+     a word still reads at 4.6:1 (AA for this size). */
   button {
     font-family: monospace;
     font-size: 0.65rem;
     padding: 0.15rem 0.3rem;
     background: #222;
-    color: #999;
+    color: #c8c8c8;
     border: 1px solid #444;
     cursor: pointer;
     white-space: nowrap;
+    opacity: 0.65;
+    transition: opacity var(--transition-fast);
 
+    /* The tool in hand never fades. Its tint sits on a dark base, not on the
+       stage, so every site's accent reads on it at AA (4.6:1 at the darkest). */
     &[data-active] {
+      opacity: 1;
       color: var(--accent-color-main);
       border-color: var(--accent-color-main);
-      background: rgba(245, 222, 179, 0.14);
+      background: color-mix(in srgb, var(--accent-color-main) 10%, #141414);
     }
   }
 

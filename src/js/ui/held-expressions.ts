@@ -90,6 +90,11 @@ function makeButton(className: string, text: string, title: string, onClick: () 
   return btn;
 }
 
+/** Draw the strip again as it stands: the thread it counts changed after it was drawn (spw-talk.ts). */
+export function redrawHeldExpressions(): void {
+  if (lastLines.length) showHeldExpressions(lastLines);
+}
+
 /**
  * Bottom-right Spw instrument: separates the three cognitive planes cleanly:
  *   1. Plane Bar: `^parent` / `^dir` · `@stage ×scale` · collapsible drawer toggle
@@ -201,19 +206,21 @@ export function showHeldExpressions(lines: string[]): void {
     lineBtn.append(code);
     specimenRow.append(lineBtn);
 
-    const { at, of } = threadPlace();
+    const { at, of, kept, said } = threadPlace();
     if (of >= 2) {
       const nav = document.createElement("span");
       nav.className = "held-thread-nav";
       const above = canStepThread(-1);
       const below = canStepThread(1);
-      const prevBtn = makeButton("held-step-btn", "↑", above.can ? above.label : "the first line", () => void stepThread(-1));
+      const prevBtn = makeButton("held-step-btn", "↑", above.label || "the first line", () => void stepThread(-1));
       prevBtn.disabled = !above.can;
       const count = document.createElement("span");
       count.className = "held-thread-count";
-      count.textContent = `${at < 0 ? "–" : at + 1} of ${of}`;
-      count.title = at < 0 ? "the held line is not in the thread" : `line ${at + 1} of ${of}`;
-      const nextBtn = makeButton("held-step-btn", "↓", below.can ? below.label : "the last line", () => void stepThread(1));
+      // A held line the thread does not keep is counted in words, not a dash.
+      count.textContent = at < 0 ? `outside · ${of}` : `${at + 1} of ${of}`;
+      const cut = said > kept ? `; the thread keeps ${kept} of the file's ${said}` : "";
+      count.title = at < 0 ? `The held line is not one of these ${of} lines: ↓ holds the first, ↑ the last${cut}` : `line ${at + 1} of ${of}${cut}`;
+      const nextBtn = makeButton("held-step-btn", "↓", below.label || "the last line", () => void stepThread(1));
       nextBtn.disabled = !below.can;
       nav.append(prevBtn, count, nextBtn);
       specimenRow.append(nav);
