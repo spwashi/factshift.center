@@ -1,13 +1,13 @@
 {
-  "what": "The workbench's browser reader, including partial compilation (partTable with zero-parse hashOf, compileParts, formatPartCard), dialect-aligned parseStream, bias edges (readBias), positional glyph classes, slot reading, spoken form, extended unclosed-bound recovery, glued-arrow particle boundaries, hyphenated boolean identifiers, and source-aware rests.",
-  "why": "Keep the canvas reader and runtime on Workbench 320515e0. The runtime evaluates the staged normalized form, and the source inspector reads the same preparation and normalization pipeline.",
-  "release": "2026.12.11-pre.1",
+  "what": "Workbench browser reader with verified formatting, form inspection, question folds and normalized source occurrences.",
+  "why": "Keep the canvas reader and runtime on the same revision for attached marks, perspective and form queries.",
+  "release": "2026.12.13-pre.1",
   "kind": "prerelease",
   "schema": "spw.parser-release/2",
-  "workbench_revision": "320515e052fc192de199bf52e36b6445270470ed",
+  "workbench_revision": "0ecd2af8d2188c09b888ac169e1ac32672657518",
   "file": "reader.min.js",
-  "bytes": 175159,
-  "sha256": "57be648384ae8e96815e3c8cef850bf6669b0a44ba855b48eb29585b579d5a80",
-  "cut_by": "npm run bundle:parser -- --pre --target 2026.12.11, from a clean checkout at the revision above",
+  "bytes": 203918,
+  "sha256": "de3a69adab2ffb88f9106bbaabc5d1a6fe6531f3e26d82105fea29e21bc29044",
+  "cut_by": "npm run bundle:parser -- --pre --target 2026.12.13, from a clean checkout at the revision above",
   "replace_with": "the dated release that carries the same revision, once one is published"
 }
