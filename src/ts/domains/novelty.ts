@@ -194,7 +194,7 @@ export const ECOSYSTEM_ENHANCEMENTS: Readonly<Record<string, DomainEnhancementPr
 const KNOWN_HOSTS = Object.keys(ECOSYSTEM_ENHANCEMENTS).sort((a, b) => b.length - a.length)
 
 function fromSpw64Safe(hash: string): string | null {
-  const clean = hash.replace(/^#?spw64=/, '').trim()
+  const clean = hash.replace(/^#?spw64=/, '').split('&focus=', 1)[0].trim()
   if (!/^[A-Za-z0-9_-]+$/.test(clean)) return null
   try {
     const base = clean.replace(/-/g, '+').replace(/_/g, '/')

@@ -1,3 +1,5 @@
+import { questFocus, editFocus } from "./quest-focus.js";
+import { SPW_PARSER_BUILD } from "../../vendor/spw-reader/reader.min.js";
 // The lines a conversation has held, in the Spw window: each line run, each
 // expression of a .spw file loaded, each script a link carried here, newest
 // first. Folded to one row ("lines · n") until opened. A row's verbs build on
@@ -174,10 +176,22 @@ function hold(line: string, address = true, step = false): void {
   requestAnimationFrame(frameHeldReading);
 }
 
-/** Load a .spw text: every top-level expression becomes a row, and the first is held. */
-export function loadSpwText(text: string, from: string, opts: { ingest?: boolean; snippet?: QuestSnippet } = {}): number {
+let carried: ReturnType<typeof questFocus> = null;
+
+/** Open the selected expression when the link identifies one complete row. */
+
+export function loadSpwText(text: string, from: string, opts: { ingest?: boolean; snippet?: QuestSnippet; focus?: string } = {}): number {
   const expressions = topLevelExpressions(text);
-  if (!expressions.length) return 0;
+  const focus = questFocus(text, opts.focus, expressions);
+  if (!expressions.length) {
+    if (focus) {
+      carried = focus;
+      render();
+      const panel = thread();
+      if (panel) panel.open = true;
+    }
+    return 0;
+  }
   // Each line keeps the file it came from, so ↑ ↓ walk this file and stop at its edges.
   const file = frameOf(expressions) || from;
   for (const expression of [...expressions].reverse()) add(expression, from, file);
@@ -202,7 +216,11 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
   const arrival = arrivalOf(expressions);
   const substantive = expressions.filter(expression => !isPlacing(expression));
   setTrailFile(frameOf(expressions), expressions, opts.snippet);
-  if (!opts.snippet && substantive.length >= 2) {
+  carried = focus;
+  if (carried?.line) {
+    hold(carried.line, false);
+    sayNearHandle(`held · line ${carried.number} · ${carried.role}`);
+  } else if (!opts.snippet && substantive.length >= 2) {
     // The map is titled for the file: its frame, or its path's last part; a paste or a typed run has neither.
     const frame = frameOf(expressions);
     const titled = frame ? `#>${frame}` : from.includes("/") ? from.split("/").filter(Boolean).at(-1) ?? "" : "";
@@ -210,11 +228,11 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
     render();
     sayNearHandle(`file · ${summary}`);
   } else {
-    hold(arrival.line, !opts.snippet);
+    hold(arrival.line, !opts.snippet && !carried);
     sayNearHandle(`held · ${arrival.why}`);
   }
-  const thread = document.querySelector<HTMLDetailsElement>("#spw-talk");
-  if (thread) thread.open = true;
+  const panel = thread();
+  if (panel) panel.open = true;
   say(`${expressions.length} from ${from}`);
   return expressions.length;
 }
@@ -408,7 +426,7 @@ function heldArc(line: string): string {
   const pivot = open ? `<a href="${QUEST}/pivot?line=${encodeURIComponent(line)}" target="_blank" rel="noopener" title="Turn one slot of this line on spw.quest">pivot</a>` : "";
   // The floor lays out one expression with a { } body; it says why it refuses any other.
   const rest = open && line.includes("{") ? `<a href="${QUEST}/physics?line=${encodeURIComponent(line)}" target="_blank" rel="noopener" title="Feel this line at rest on spw.quest">rest</a>` : "";
-  const edit = `<a href="${QUEST}/build#spw64=${toSpw64(line)}" target="_blank" rel="noopener" title="Edit this line on spw.quest">edit</a>`;
+  const edit = `<a data-edit href="${QUEST}/build#spw64=${toSpw64(line)}" target="_blank" rel="noopener" title="Edit this line on spw.quest">edit</a>`;
   const read = `<a href="${SITE_PARSER}?spw_source=${encodeURIComponent(line)}#literal-parser" target="_blank" rel="noopener" title="Read this line in the parser on spwashi.com">read</a>`;
   const doors = `<nav class="spw-quest" aria-label="Open this line">${pivot}${rest}${edit}<span class="spw-open-where">site</span>${read}</nav>`;
   return `${arc}${doors}`;
@@ -483,13 +501,22 @@ function thread(): HTMLDetailsElement | null {
   element.id = "spw-talk";
   container.append(element);
   element.addEventListener("click", (event) => {
-    if ((event.target as Element | null)?.closest("a")) return;
+    const link = (event.target as Element | null)?.closest("a");
+    if (link) {
+      if (link.hasAttribute("data-edit")) {
+        const line = getHeldLine();
+        const field = document.querySelector("#spw-parse-field");
+        link.href = `${QUEST}/build#spw64=${toSpw64(line)}${editFocus(line, field, SPW_PARSER_BUILD.commit)}`;
+      }
+      return;
+    }
     const target = (event.target as Element | null)?.closest<HTMLElement>("[data-hold], [data-add], [data-load], [data-map], [data-compare], [data-clear-thread]");
     if (!target) return;
     if (target.dataset.clearThread !== undefined) {
       // Clear lets the thread go but the held line, which is what the canvas shows.
       event.preventDefault();
       const held = getHeldLine();
+      carried = null;
       const gone = rows.filter(row => row.line !== held).length;
       rows = rows.filter(row => row.line === held);
       keep();
@@ -533,6 +560,13 @@ function thread(): HTMLDetailsElement | null {
   return element;
 }
 
+function returnSelection(): string {
+  if (!carried) return "";
+  const { source, start, end, number, role, token } = carried;
+  const selected = Array.from(source.slice(start, end));
+  return `<a href="${QUEST}/build#spw64=${toSpw64(source)}&amp;focus=${token}" target="_blank" rel="noopener">Return to Quest · line ${number} · ${escape(role)} <mark>${escape(selected.slice(0, 64).join(""))}${selected.length > 64 ? "…" : ""}</mark></a>`;
+}
+
 function render(): void {
   const element = thread();
   if (!element) return;
@@ -547,6 +581,7 @@ function render(): void {
   const scrolled = element.querySelector("ol")?.scrollTop ?? 0;
   const full = rows.length >= LIMIT ? " · full" : "";
   element.innerHTML = `<summary><span>lines · ${rows.length}${full}</span><span class="spw-talk-acts"><a href="${QUEST}/arcs/" target="_blank" rel="noopener" title="Which shapes of Spw are in season">arcs</a>${rows.length > 1 ? `<button type="button" data-clear-thread title="Let every line go but the held one">clear</button>` : ""}<button type="button" data-map aria-pressed="${map !== null}" title="The file, whole, or gathered by a feature. Again for the next.">${map === "whole" ? "Document map" : map ? `map: ${map}` : "map"}</button><button type="button" data-load title="Load a .spw file (or drop one on the page)">load .spw</button></span><input type="file" accept=".spw,.txt,text/plain" hidden></summary>
+    ${returnSelection()}
     <ol>${shown.map(({ row, index }, at) => {
       // A row says where it came from once, where a run from one place begins.
       const from = row.from !== "typed" && shown[at - 1]?.row.from !== row.from ? `<span>${escape(row.from)}</span>` : "";
@@ -582,6 +617,7 @@ export function initSpwTalk(): void {
     // their order while each is worked; a new concept is a new row.
     const row = rows.findIndex(each => each.line === before);
     const joins = !holding && Boolean(line) && !rows.some(each => each.line === line);
+    if (joins) carried = null;
     if (joins && row >= 0 && !isConceptMove(before, line)) {
       rows = rows.map((each, index) => (index === row ? { ...each, line } : each));
       trailLineEdited(before, line);
@@ -595,12 +631,12 @@ export function initSpwTalk(): void {
     if (joins) redrawHeldExpressions();
   });
   // A script carried by a link: #spw64=<base64url>, read once and taken off the address.
-  const match = /^#spw64=([A-Za-z0-9_-]+)$/.exec(window.location.hash);
+  const match = /^#spw64=([A-Za-z0-9_-]+)(?:&focus=([^&]*))?$/.exec(window.location.hash);
   if (match) {
     let keepSnippetAddress = false;
     try {
       const { source: text, snippet } = readQuestSnippet(fromSpw64(match[1]));
-      const loaded = loadSpwText(text, "a link", { snippet });
+      const loaded = loadSpwText(text, "a link", { snippet, focus: snippet ? undefined : match[2] });
       keepSnippetAddress = Boolean(loaded && snippet);
       // A shot sent from attention.productions plays as its dailies.
       const sent = readSentShot(text);
