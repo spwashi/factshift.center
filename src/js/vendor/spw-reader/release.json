@@ -1,13 +1,12 @@
 {
   "what": "Workbench browser reader with verified formatting, form inspection, question folds and normalized source occurrences.",
   "why": "Keep the canvas reader and runtime on the same revision for attached marks, perspective and form queries.",
-  "release": "2026.12.13-pre.1",
-  "kind": "prerelease",
+  "release": "2026.12.13",
+  "kind": "release",
   "schema": "spw.parser-release/2",
   "workbench_revision": "0ecd2af8d2188c09b888ac169e1ac32672657518",
   "file": "reader.min.js",
-  "bytes": 203918,
-  "sha256": "de3a69adab2ffb88f9106bbaabc5d1a6fe6531f3e26d82105fea29e21bc29044",
-  "cut_by": "npm run bundle:parser -- --pre --target 2026.12.13, from a clean checkout at the revision above",
-  "replace_with": "the dated release that carries the same revision, once one is published"
+  "bytes": 203892,
+  "sha256": "7cba0c3d1e66de898fd9799d387b3a4f8a1569882b8fc745dcf1e3fe3252ca73",
+  "cut_by": "npm run bundle:parser -- --release 2026.12.13, from a clean checkout at the revision above"
 }
