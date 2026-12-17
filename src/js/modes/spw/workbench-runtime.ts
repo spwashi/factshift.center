@@ -127,6 +127,23 @@ const VALENCE_META: Record<RuntimeValence, {
   },
 };
 
+// The runtime files registers by affinity, and some affinities are shared by
+// an operator and a container: a #name register is filed with [ ] frames, an
+// @name with ( ) scopes. A container's name alone would say #name is a mode,
+// so the label names the operators filed with it (the runtime's
+// OPERATOR_AFFINITIES), and a register reads as what it was written as.
+const OPERATORS_FILED_WITH: Partial<Record<ContainerAffinity, string>> = {
+  void: '! Action',
+  property: '= Set, . Subject',
+  perspective: '@ Perspective',
+  category: '# Resonance',
+};
+
+function affinityLabel(affinity: ContainerAffinity): string {
+  const operators = OPERATORS_FILED_WITH[affinity];
+  return operators ? `${CONTAINER_META[affinity].label}, with ${operators}` : CONTAINER_META[affinity].label;
+}
+
 const CONTAINER_META: Record<ContainerAffinity, {
   label: string;
   symbol: string;
@@ -591,7 +608,7 @@ function formatContainerDetail(
     .filter((value): value is string => Boolean(value));
 
   const lines = [
-    `${meta.symbol} ${meta.label}`,
+    `${meta.symbol} ${affinityLabel(affinity)}`,
     `registers: ${keys.length}`,
     `valence: ${valences.join(' ') || 'none'}`,
   ];
@@ -616,7 +633,7 @@ function formatValenceDetail(
         return null;
       }
 
-      return `- ${CONTAINER_META[affinity].symbol} ${CONTAINER_META[affinity].label}: ${count}`;
+      return `- ${CONTAINER_META[affinity].symbol} ${affinityLabel(affinity)}: ${count}`;
     })
     .filter((value): value is string => Boolean(value));
 
@@ -812,7 +829,7 @@ function containerNodes(
       id: anchor.id,
       identity: anchor.affinity,
       name: meta.symbol,
-      description: `${meta.label} (${anchor.keys.length} registers)`,
+      description: `${affinityLabel(anchor.affinity)} (${anchor.keys.length} registers)`,
       kind: runtimeKind(`container:${anchor.affinity}`),
       x: anchor.x,
       y: anchor.y,

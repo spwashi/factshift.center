@@ -14,6 +14,7 @@
 // rule reprograms the line it reads (physics-shaders.ts).
 import { editLine, segmentsOf } from "../../modes/spw/line-anatomy";
 import { flipWordMarks } from "../../modes/spw/line-slots";
+import { crossingSaid } from "../../modes/spw/open-forms";
 import { OPERATORS } from "../../modes/spw/operators";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
 import { renameNode } from "../editable-node";
@@ -179,7 +180,8 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
     const next = editLine(line, [...place.parent, ""], (_target, slots) => {
       const flipped = flipWordMarks(slots.word);
       if (flipped === slots.word) return;
-      said = `${slots.word} to ${flipped}`;
+      // Crossing changes what the mark does to its word; say how (open-forms.ts).
+      said = crossingSaid(slots.word, flipped);
       slots.word = flipped;
     });
     if (next === line) {

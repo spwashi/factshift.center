@@ -53,6 +53,8 @@ import type {
   FactshiftSimulationLink,
   FactshiftSimulationNode,
 } from "../../../ts/types/global";
+import { shownSlots, trailingMarksOf } from "./line-slots";
+import { actingMarks } from "./open-forms";
 
 export const ANATOMY_KIND = "anatomy";
 
@@ -750,7 +752,7 @@ function planOf(line: string, width: number, depth: number, path: string): LineP
   if (form.kind === "set" || form.kind === "path") return listPlan(form, width, depth, path);
   if (isValueForm(form)) return valuePlan(line, form, depth);
   const compound = compoundOf(line);
-  if (!compound) return planSlots(readLineSlots(line), width, depth, path);
+  if (!compound) return planSlots(shownSlots(readLineSlots(line)), width, depth, path);
   if (activeLayout.stackCompound && depth === 0) {
     const left = planOf(compound.left, width, depth, `${path}:a`);
     const right = planOf(compound.right, width, depth, `${path}:b`);
@@ -1060,7 +1062,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   const rawReading = readLine(trimmed);
   const spanAt = (range?: { start: number; end: number }) =>
     range ? { start: base + range.start, end: base + range.end } : undefined;
-  const slots = readLineSlots(line);
+  // An open container is drawn holding … (line-slots.ts, open-forms.ts).
+  const slots = shownSlots(readLineSlots(line));
   const kind = (role: string) => `${ANATOMY_KIND} + ${role}`;
   const wordId = `${path}:word`;
   // Where each slot sits follows the line: its slots stack in the order it
@@ -1126,11 +1129,14 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   // A mark glued to the name sits on the side it was written, not as a letter
   // of the name. The nearest mark is the closest seat. Tapping it crosses to
   // the other side (line-verbs.ts).
+  // Marks written after the whole expression (home{a}?) sit after the word too.
+  const trailing = trailingMarksOf(slots);
   const sides = splitMarks(slots.word);
+  sides.after = [...sides.after, ...trailing];
   if (sides.name && (sides.before.length || sides.after.length)) {
     nodes[0].name = sides.name;
-    // The word still moves and acts by the marks that lead it (operator-physics.ts).
-    nodes[0].mark = sides.before.join("");
+    // The word moves and acts by its outermost mark, written before it or after it (operator-physics.ts).
+    nodes[0].mark = actingMarks(sides.before, sides.after);
     const seatSide = (edge: "before" | "after", marks: string[]) => {
       const nearestFirst = edge === "before" ? [...marks].reverse() : marks;
       nearestFirst.forEach((mark, index) => {
@@ -1382,7 +1388,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   }
   // What no slot reads stays on the page as written, under the reading: the
   // canvas shows where its reading stops instead of dropping the rest.
-  if (slots.rest?.trim()) {
+  if (slots.rest?.trim() && !(trailing && sides.name)) {
     const filled = regions.filter(each => !each.empty);
     const bottom = Math.max(word.bottom, ...filled.map(each => each.y + each.height)) + OUTLINE_PAD;
     const restText = slots.rest.trim();

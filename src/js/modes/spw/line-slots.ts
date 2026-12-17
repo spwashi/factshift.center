@@ -27,6 +27,7 @@ import {
 } from "../../vendor/spw-reader/reader.min.js";
 import { sayInNodePanel } from "../../ui/node-panel";
 import { FORM_NAMES, bindingOf, formOf, isContour, isLineForm, type Form } from "./line-forms";
+import { isPostfixJoin, openFormOf, postfixMarksOf, type OpenForm } from "./open-forms";
 
 export interface LineSlots {
   charge: string;
@@ -41,6 +42,8 @@ export interface LineSlots {
   order?: SlotKey[];
   /** What no slot read, kept as written so a rewrite never drops it. */
   rest?: string;
+  /** A container the line opens and leaves open, its closer implied (open-forms.ts). */
+  open?: Pick<OpenForm, "slot" | "closers">;
 }
 
 const PAIRS = ["mode", "body", "scene", "concept"] as const;
@@ -62,8 +65,31 @@ function slotsOf(reading: SlotReading): LineSlots {
 
 /** One expression's slots; a body may hold whole expressions. A joined line's slots are its sides' (compoundOf). */
 export function readLineSlots(line: string): LineSlots {
-  return slotsOf(readLine(line.trim()));
+  // An open container is read with its closer implied: spwashi[ is spwashi with its mode open.
+  const open = openFormOf(line);
+  if (open) return { ...slotsOf(readLine(open.closed)), open: { slot: open.slot, closers: open.closers } };
+  const reading = readLine(line.trim());
+  // Marks after an expression are its postfix marks, not a join with a bare mark: remember{rain}~!.
+  if (reading.compound && isPostfixJoin(compoundSides(reading))) {
+    return { ...slotsOf(reading.compound.left), rest: reading.source.slice(reading.compound.left.end) };
+  }
+  return slotsOf(reading);
 }
+
+/** The slots the canvas draws: an open container with nothing in it yet holds …, for what is still to be said. Never written back. */
+export function shownSlots(slots: LineSlots): LineSlots {
+  const key = slots.open?.slot;
+  return key && !slots[key] ? { ...slots, [key]: "…" } : slots;
+}
+
+/** Marks written after the whole expression (home{a}?), seated after its word. */
+export const trailingMarksOf = (slots: LineSlots): string => postfixMarksOf(slots.rest);
+
+const compoundSides = (reading: SlotReading) => reading.compound && {
+  mark: reading.compound.mark,
+  spaced: reading.compound.spaced,
+  right: reading.source.slice(reading.compound.right.start, reading.compound.right.end),
+};
 
 /** Whether every character of a line was read into a slot. */
 export const readsWhole = (line: string): boolean => readLine(line.trim()).whole;
@@ -99,6 +125,9 @@ export function writeLineSlots(slots: LineSlots): string {
   };
   const written = new Set<SlotKey>(["word", ...lead]);
   const postOrder: SlotKey[] = [...(slots.order ?? []), "mode", "body", "scene", "concept"];
+  // An open container is written as it was: its opener, what it holds, no closer.
+  const open = slots.open?.slot;
+  if (open) wrap[open] = `${{ mode: "[", body: "{", scene: "(", concept: "<" }[open]}${slots[open]}`;
   const tail: string[] = [];
   for (const key of postOrder) {
     if (key === "word" || written.has(key)) continue;
@@ -151,8 +180,9 @@ export { readNumberForm as lineNumberForm, outline as lineOutline, roles as line
 export function compoundOf(line: string): { left: string; mark: string; bond: string; right: string; spaced: boolean; leftStart: number; rightStart: number } | null {
   const trimmed = line.trim();
   const pad = Math.max(0, line.indexOf(trimmed));
-  const { compound, source } = readLine(trimmed);
-  if (!compound) return null;
+  const reading = readLine(trimmed);
+  const { compound, source } = reading;
+  if (!compound || isPostfixJoin(compoundSides(reading))) return null;
   const rawLeft = source.slice(compound.left.start, compound.left.end);
   const rawRight = source.slice(compound.right.start, compound.right.end);
   const left = rawLeft.trim();
@@ -261,7 +291,20 @@ export function editLine(
   }
   const form = formOf(line);
   if (form.kind !== "line" && form.kind !== "header") return editWhole(line, form, segments, edit);
+  // An open container is edited with its closer implied. While what it holds
+  // is unchanged it stays open; once the edit fills it, it is written closed.
+  const open = openFormOf(line);
+  if (open) {
+    const edited = editLine(open.closed, segments, edit);
+    if (edited === open.closed) return line;
+    const held = (text: string) => readLineSlots(text)[open.slot];
+    const keepsOpen = edited.endsWith(open.closers) && held(edited) === held(open.closed);
+    const pad = line.slice(0, line.length - line.trimStart().length);
+    return pad + (keepsOpen ? edited.slice(0, -open.closers.length) : edited) + line.slice(line.trimEnd().length);
+  }
   let reading = readLine(line);
+  // Marks after the expression stay where they are; the edit reaches the expression.
+  if (reading.compound && isPostfixJoin(compoundSides(reading))) reading = reading.compound.left;
   let at = 0;
   for (;;) {
     const step = segments[at];
@@ -284,7 +327,7 @@ export function editLine(
   // slots that were read, and the rest would lose its place. A contour is
   // words the operation is about; the edit keeps those bytes and moves the slots.
   const tail = reading.rest.trim();
-  if (tail && !isContour(tail)) {
+  if (tail && !isContour(tail) && !postfixMarksOf(reading.rest)) {
     sayInNodePanel(`only part of ${reading.source.slice(reading.start, reading.end).trim()} reads as slots; edit it as text`);
     return line;
   }
