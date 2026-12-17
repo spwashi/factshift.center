@@ -5,6 +5,7 @@ import { makeRect } from "../ui/rect";
 import { makeText, updateNodeTextSvg } from "../ui/text";
 import type { NodeEnterSelection, NodeGroupSelection } from "../ui/selection";
 import { nodeLabel } from "../attr/label";
+import { clip } from "../../../util/fit-text";
 import { isAsked } from "../../asked";
 import { tieOf } from "../link-confirm";
 import type { SimulationElements } from "../../basic";
@@ -91,14 +92,15 @@ function updateJoinedNodes(outerG: NodeGroupSelection): NodeGroupSelection {
 
   // A node with a [ ] mode wears it as a frame: a square around the circle,
   // labelled with the mode at its top edge. Other nodes keep an empty rect.
-  // A long mode is cut like a title unless the node is selected; a node whose
-  // title already says its mode (a question, ?["…"]) sets frameTitle instead.
+  // A long mode is cut like a title, both brackets kept ([careful…observation]),
+  // unless the node is selected; a node whose title already says its mode (a
+  // question, ?["…"]) sets frameTitle instead.
   const frameHalf = (d: FactshiftSimulationNode): number => (d.r ?? 0) + 12;
   const frameLabel = (d: FactshiftSimulationNode): string => {
     if (!d.frame) return '';
     if (typeof d.frameTitle === 'string') return d.frameTitle;
     const label = `[${d.frame}]`;
-    return d.selected || label.length <= FRAME_LABEL_CHARS ? label : `[${d.frame.slice(0, FRAME_LABEL_CHARS - 3)}…]`;
+    return d.selected ? label : clip(label, FRAME_LABEL_CHARS);
   };
   update
       .select('rect')

@@ -48,6 +48,7 @@ import { linkNodeReferences } from "../../../ts/simulation/references";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isAccessPath, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
+import { clip } from "../../util/fit-text";
 import type {
   FactshiftRegion,
   FactshiftSimulationLink,
@@ -368,10 +369,13 @@ function lookOf(part: string, inner = Infinity): Look {
   const text = form.kind === "binding" || form.kind === "entry" || form.kind === "tags" || (form.kind === "prose" && form.quoted && said.length > PLAIN_WRAP.chars);
   // A body narrower than a title (a nested body beside another) wraps its
   // parts' phrases narrower, a line longer, so they stay inside it; a single
-  // word cannot wrap, and is better whole past the edge than cut.
+  // word cannot wrap, and is better whole past the edge than cut. A single
+  // word longer than a title takes the room its body has, up to its whole
+  // length, and is cut (title-lines.ts) only where the body has less.
   const base = form.kind === "entry" ? ENTRY_WRAP : text ? TEXT_WRAP : PLAIN_WRAP;
   const fits = Math.max(8, Math.floor((inner - 12) / (PART_TITLE * CHAR)));
-  const wrap = wrapOf(fits < base.chars && /\s/.test(said) ? { chars: fits, lines: base.lines + 1 } : base);
+  const oneWord = !/\s/.test(said) && said.length > base.chars && fits > base.chars;
+  const wrap = wrapOf(oneWord ? { ...base, chars: Math.min(said.length, fits) } : fits < base.chars && /\s/.test(said) ? { chars: fits, lines: base.lines + 1 } : base);
   const r = text ? TEXT_R : activeLayout.partR;
   const lines = titleLines(said, wrap);
   const chars = Math.max(...lines.map(line => line.length));
@@ -1198,7 +1202,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     const rawRegion = place(box, "definition", `${path}:definition`, "", geometry("definition"));
     const keptBody = keptRegion(`${path}:definition`);
     const fittedW = keptBody?.width ?? Math.min(rawRegion.width, Math.max(152, plan.body.w));
-    const ownerName = slots.word ? (slots.word.length > 18 ? `${slots.word.slice(0, 17)}…` : slots.word) : "";
+    const ownerName = slots.word ? clip(slots.word, 18) : "";
     const bodyTitle = plan.folded
       ? (ownerName ? `{ ${ownerName} · folded }` : "{ folded }")
       : ownerName

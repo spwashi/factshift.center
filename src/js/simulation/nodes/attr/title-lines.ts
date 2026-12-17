@@ -2,11 +2,15 @@
 // (ui/text.ts) and the layout that makes room for it (line-anatomy.ts), so a
 // wrapped title is measured as it is drawn.
 //
-// A node that does not ask to wrap keeps each written line, cut with an
-// ellipsis past `chars`. A node that does (a sentence, a field, a dated
-// entry) wraps at spaces to `chars` a line, up to `lines` in all, the last cut
-// with an ellipsis; shown whole (selected, or titles being named), it wraps
-// without a limit.
+// A node that does not ask to wrap keeps each written line, cut past
+// `chars`. A node that does (a sentence, a field, a dated entry) wraps at
+// spaces to `chars` a line, up to `lines` in all, the last saying as much of
+// the rest as fits; shown whole (selected, or titles being named), it wraps
+// without a limit. A cut keeps what tells one title from another
+// (util/fit-text.ts): a phrase its whole words, a joined name its head and
+// tail (seedlings…meadow), a ( ) or [ ] both of its ends.
+
+import { clip } from "../../../util/fit-text";
 
 export const TITLE_CHARS = 18;
 
@@ -14,8 +18,6 @@ export interface Wrap {
   chars: number;
   lines: number;
 }
-
-const cut = (line: string, chars: number): string => (line.length <= chars ? line : `${line.slice(0, chars - 1)}…`);
 
 /** Wrap one written line at spaces to `chars`; a word longer than that is cut unless `whole`. */
 function wrapLine(text: string, chars: number, whole: boolean): string[] {
@@ -31,17 +33,18 @@ function wrapLine(text: string, chars: number, whole: boolean): string[] {
     line = word;
   }
   if (line) out.push(line);
-  return whole ? out : out.map(each => cut(each, chars));
+  return whole ? out : out.map(each => clip(each, chars));
 }
 
 export function titleLines(text: string, wrap?: Wrap | null, whole = false): string[] {
   const written = text.split("\n");
-  if (!wrap) return written.map(line => (whole ? line : cut(line, TITLE_CHARS)));
+  if (!wrap) return written.map(line => (whole ? line : clip(line, TITLE_CHARS)));
   const lines = written.flatMap(line => wrapLine(line, wrap.chars, whole));
   if (whole || lines.length <= wrap.lines) return lines;
-  const kept = lines.slice(0, wrap.lines);
-  const last = kept[kept.length - 1];
-  kept[kept.length - 1] = last.length < wrap.chars ? `${last}…` : `${last.slice(0, wrap.chars - 1)}…`;
+  // The last line says as much of what is left as fits, ending after a whole word.
+  const kept = lines.slice(0, wrap.lines - 1);
+  const rest = lines.slice(wrap.lines - 1).join(" ");
+  kept.push(clip(rest, wrap.chars));
   return kept;
 }
 

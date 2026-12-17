@@ -7,6 +7,7 @@ import { registerGestureKinds } from "./gesture-found";
 import { canStepLines, stepLines } from "./hash-gestures";
 import { canStepThread, openSpwTreePath, stepThread, threadPlace } from "../modes/spw/spw-talk";
 import { summarize } from "../modes/spw/line-summary";
+import { fitInPlace } from "../util/fit-text";
 import {
   classifySpwInput,
   getCurrentSpwDir,
@@ -203,6 +204,8 @@ export function showHeldExpressions(lines: string[]): void {
     });
     const code = document.createElement("code");
     code.textContent = specText;
+    // Said again at the width the row gives it, once it is drawn (util/fit-text.ts).
+    fitInPlace(code, chars => summarize(primaryLine, chars));
     lineBtn.append(code);
     specimenRow.append(lineBtn);
 
@@ -323,9 +326,9 @@ export function showHeldExpressions(lines: string[]): void {
     extraList.hidden = lines.length <= 1;
     for (const line of lines.slice(1)) {
       const item = document.createElement("li");
-      item.append(
-        makeButton("held-extra-btn", summarize(line, 30), `Edit: ${line}`, () => openInSpw(line)),
-      );
+      const extra = makeButton("held-extra-btn", summarize(line, 30), `Edit: ${line}`, () => openInSpw(line));
+      fitInPlace(extra, chars => summarize(line, chars));
+      item.append(extra);
       extraList.append(item);
     }
     drawer.append(extraList);

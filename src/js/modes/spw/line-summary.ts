@@ -10,7 +10,13 @@
 //   3. then the outermost body keeps its first parts and an ellipsis, in its
 //      own separator (garden{seed, water, …});
 //   4. then the outermost body folds whole (garden[care]{…}(atlas));
-//   5. and only then is the text cut.
+//   5. then a fold drops the spaces around it ({ … } to {…}), and a slot the
+//      word wears, its [ ] or its ( ), says {…} too: the one that leaves the
+//      most standing first (garden[careful_observation]{…}(…));
+//   6. and only then is the text cut, after a whole word where it can be,
+//      every bracket it leaves open closed again (garden[care]{ seed, …}).
+// Statements written side by side in a body (#[episode]{ ~[scene]{…}
+// ![change]{…} }) count as its parts, so step 3 keeps the first of them.
 // Every byte not folded stays as written, so a summary still reads as Spw: a
 // title box, a held line's row or a still keeps the line's shape where a cut
 // at a character count would end it mid-word. Where it is drawn, the title
@@ -37,11 +43,39 @@ function readOrNull(text: string): SlotReading | null {
 
 const deepestOf = (bodies: Body[]): number => bodies.reduce((most, body) => Math.max(most, body.depth), -1);
 
+type Span = { start: number; end: number };
+
 interface Body {
   depth: number;
   innerStart: number;
   innerEnd: number;
-  parts: Array<{ start: number; end: number }>;
+  parts: Span[];
+}
+
+/**
+ * A part as the statements written in it: one, or several side by side
+ * (~[scene]{…} ![change]{…}), which the slot reader reads as one part and a
+ * tail. Each tail is read once, no more than MOST_TAILS times in all.
+ */
+function statementsOf(part: { start: number; end: number; reading?: SlotReading | null }, at: number, budget: { tails: number }): Span[] {
+  const spans: Span[] = [];
+  let start = at + part.start;
+  let base = at;
+  let reading = part.reading ?? null;
+  while (reading && budget.tails > 0) {
+    const tail = reading.rest ? reading.source.slice(reading.restStart, reading.restStart + reading.rest.length) : "";
+    const trimmed = tail.trim();
+    if (!trimmed) break;
+    budget.tails -= 1;
+    const next = readOrNull(trimmed);
+    if (!next || next.rest.trim().length >= trimmed.length) break;
+    spans.push({ start, end: base + reading.restStart });
+    base = base + reading.restStart + (tail.length - tail.trimStart().length);
+    start = base;
+    reading = next;
+  }
+  spans.push({ start, end: at + part.end });
+  return spans;
 }
 
 /**
@@ -63,7 +97,8 @@ function bodiesOf(reading: SlotReading, depth = 0, into: Body[] = [], at = 0, bu
   }
   const body = reading.slots.body;
   if (body && body.innerEnd > body.innerStart) {
-    into.push({ depth, innerStart: at + body.innerStart, innerEnd: at + body.innerEnd, parts: reading.parts.map(part => ({ start: at + part.start, end: at + part.end })) });
+    const statements = { tails: MOST_TAILS };
+    into.push({ depth, innerStart: at + body.innerStart, innerEnd: at + body.innerEnd, parts: reading.parts.flatMap(part => statementsOf(part, at, statements)) });
   }
   for (const part of reading.parts) if (part.reading) bodiesOf(part.reading, depth + 1, into, at, budget);
   const tail = reading.rest ? reading.source.slice(reading.restStart, reading.restStart + reading.rest.length) : "";
@@ -110,19 +145,50 @@ export function summaryAt(line: string, depth: number): string {
   return reading ? apply(text, bodiesOf(reading).filter(body => body.depth >= depth).map(fold)) : text;
 }
 
+/** Each fold without the spaces around it: { … } to {…}. */
+const tight = (said: string): string => said.replace(/([{[(])\s+…\s+([}\])])/g, `$1${FOLD}$2`);
+
+const CLOSES: Record<string, string> = { "{": "}", "[": "]", "(": ")" };
+const isWordChar = (ch: string | undefined): boolean => Boolean(ch && /[\p{L}\p{N}_]/u.test(ch));
+
+/**
+ * The text cut to `budget`, after a whole word where it can be, with every
+ * bracket and quote the cut leaves open closed again: garden[care]{ seed, …}.
+ */
+export function closedCut(text: string, budget: number): string {
+  if (text.length <= budget) return text;
+  if (budget <= 1) return budget === 1 ? FOLD : "";
+  for (const atWord of [true, false]) {
+    for (let end = Math.min(text.length - 1, budget - 1); end > 0; end -= 1) {
+      if (atWord && isWordChar(text[end - 1]) && isWordChar(text[end])) continue;
+      const head = text.slice(0, end).trimEnd();
+      if (!head) continue;
+      const open: string[] = [];
+      for (const ch of head) {
+        if (open.at(-1) === ch) open.pop();
+        else if (CLOSES[ch]) open.push(CLOSES[ch]);
+        else if (ch === '"' || ch === "`") open.push(ch);
+      }
+      const said = `${head.replace(/[\s,;]+$/, "")}${FOLD}${open.reverse().join("")}`;
+      if (said.length <= budget) return said;
+    }
+  }
+  return `${text.slice(0, budget - 1)}${FOLD}`;
+}
+
 /** As much of the line as fits in `budget` characters, folded from the inside out. */
 export function summarize(line: string, budget: number): string {
   const text = line.trim();
   if (text.length <= budget) return text;
-  const cut = (said: string): string => `${said.slice(0, Math.max(0, budget - 1))}${FOLD}`;
   const reading = readOrNull(text);
-  if (!reading) return cut(text);
+  if (!reading) return closedCut(text, budget);
+  const fits = (said: string): string | null => (said.length <= budget ? said : tight(said).length <= budget ? tight(said) : null);
   const bodies = bodiesOf(reading);
   const deepest = deepestOf(bodies);
   // The deepest bodies fold first.
   for (let depth = deepest; depth >= 1; depth -= 1) {
-    const said = apply(text, bodies.filter(body => body.depth >= depth).map(fold));
-    if (said.length <= budget) return said;
+    const said = fits(apply(text, bodies.filter(body => body.depth >= depth).map(fold)));
+    if (said) return said;
   }
   // The outermost bodies keep their first parts, each in its own separator, with what they held inside folded.
   const nested = bodies.filter(body => body.depth >= 1).map(fold);
@@ -133,10 +199,27 @@ export function summarize(line: string, budget: number): string {
     const tails = outer
       .filter(body => body.parts.length > keep)
       .map(body => ({ start: body.parts[keep - 1].end, end: body.innerEnd, with: `${text.slice(body.parts[keep - 1].end, body.parts[keep].start)}${FOLD}` }));
-    const said = apply(text, [...tails, ...nested]);
-    if (said.length <= budget) return said;
+    const said = fits(apply(text, [...tails, ...nested]));
+    if (said) return said;
   }
-  // Then each outermost body folds whole, and only then is the text cut.
-  const folded = apply(text, outer.map(fold));
-  return folded.length <= budget ? folded : cut(folded);
+  // Then each outermost body folds whole.
+  const outerFolds = outer.map(fold);
+  const folded = apply(text, outerFolds);
+  const whole = fits(folded);
+  if (whole) return whole;
+  // Then the slots the word wears ([ ], ( ), < >) fold too: one, the one that
+  // leaves the most standing, or all of them.
+  const slots = reading.compound
+    ? []
+    : Object.entries(reading.slots)
+        .filter(([key, span]) => key !== "body" && span && span.innerEnd > span.innerStart)
+        .map(([, span]) => ({ start: span!.innerStart, end: span!.innerEnd, with: FOLD }));
+  const each = slots
+    .map(slot => fits(apply(text, [...outerFolds, slot])))
+    .filter((said): said is string => Boolean(said))
+    .sort((a, b) => b.length - a.length);
+  if (each[0]) return each[0];
+  const bare = tight(apply(text, [...outerFolds, ...slots]));
+  // And only then is the text cut.
+  return closedCut(bare.length <= budget ? bare : tight(folded), budget);
 }
