@@ -11,7 +11,9 @@
 //   scalar      a number or a measure: 0.7, 84, 45rem.
 //   set         marks with a bracket of items: #[`a`, `b`][reg=set],
 //               $%[ring.reads, pill.reads, neither].
-//   path        a walk at the top of a statement: home ~> topics.
+//   path        a walk at the top of a statement: home ~> topics; a flow
+//               between what it connects, x -> y; or access read left to
+//               right, each step inside the one before: spwashi[29].count.
 //   entry       a dated entry in a stream: >>[2026-11-06 09:10] try — …
 //   reference   another file, or a place in one: ~"./chip.spw#ground".
 //   header      a file's frame: #>lab_notebook.
@@ -27,7 +29,7 @@ export type Form =
   | { kind: "prose"; text: string; quoted: boolean }
   | { kind: "scalar"; text: string }
   | { kind: "set"; marks: string; items: string[]; register: string }
-  | { kind: "path"; items: string[]; join?: "~>" | "." }
+  | { kind: "path"; items: string[]; join?: "~>" | "." | "->" }
   | { kind: "entry"; stamp: string; verb: string; text: string }
   | { kind: "reference"; mark: string; target: string }
   | { kind: "header"; name: string }
@@ -97,6 +99,57 @@ function splitTightDot(text: string): string[] {
   return items.map(item => item.trim()).filter(Boolean);
 }
 
+/**
+ * Steps of a flow joined by a top-level -> (x -> y, =seed{rain} -> ~ -> !),
+ * never inside a pair or a quote, and never the -> of <-> or -->.
+ */
+export function splitArrows(text: string): string[] {
+  const items: string[] = [];
+  let depth = 0;
+  let quote = "";
+  let start = 0;
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    if (quote) {
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "`" || char === '"') quote = char;
+    // An arrow's head closes nothing: step over it, whatever the depth.
+    else if ((char === "-" || char === "~" || char === "=") && text[at + 1] === ">") {
+      if (char === "-" && !depth && !"<-".includes(text[at - 1] ?? "")) {
+        items.push(text.slice(start, at));
+        start = at + 2;
+      }
+      at++;
+    } else if ("{[(<".includes(char)) depth++;
+    else if ("}])>".includes(char)) depth = Math.max(0, depth - 1);
+  }
+  items.push(text.slice(start));
+  return items.map(item => item.trim());
+}
+
+/** A step read inside the one before it: a name (count, count?) or a container (count[2], {x}). */
+const ACCESS_STEP = /^[~?!*^#@&=%$]*[\p{L}\p{N}_-]+[~?!*^#@&=%$]*$/u;
+
+/**
+ * Left to right is nested access in a context (creator, 2026-12-17): a
+ * container followed by .name reads name inside it, so spwashi[29].count is
+ * count read inside spwashi[29]. Stages that are each a container stay a
+ * crawl ({prepare}.{measure}).
+ */
+const isAccessChain = (items: string[]): boolean =>
+  items.length > 1 && /[{[(<]/.test(items[0]) && items.slice(1).every(item => /[{[(<]/.test(item) || ACCESS_STEP.test(item));
+
+/** Whether a path reads its steps one inside the next (spwashi[29].count), not as stages of a crawl. */
+export const isAccessPath = (form: Form): boolean =>
+  form.kind === "path" && form.join === "." && form.items.slice(1).some(item => !/[{[(<]/.test(item));
+
+const JOIN_TEXT = { ".": ".", "~>": " ~> ", "->": " -> " } as const;
+
+/** A path's items written back with its join. */
+export const joinedPath = (items: readonly string[], join: "~>" | "." | "->" = "~>"): string => items.join(JOIN_TEXT[join]);
+
 /** The binding at the head of a statement, if it is one: the head (marks, name, op) and its value, so head + value is the text. */
 export function bindingOf(text: string): Extract<Form, { kind: "binding" }> | null {
   const match = BINDING.exec(text);
@@ -137,6 +190,12 @@ export function formOf(raw: string): Form {
     // One item and no register is a mark with a mode (#[episode], ?["…"]): a line.
     if (items.length > 1 || set[3]) return { kind: "set", marks: set[1], items, register: set[3] ?? "" };
   }
+  // A flow binds loosest: =seed{rain} -> ~ -> ! is three steps, not a ~ join
+  // between arrows. A side that is itself a join leaves the line a line.
+  if (text.includes("->")) {
+    const items = splitArrows(text);
+    if (items.length > 1 && items.every(item => item && !readLine(item).compound)) return { kind: "path", items, join: "->" };
+  }
   if ((text.includes("~>") || text.includes(".")) && !readLine(text).compound) {
     if (text.includes("~>")) {
       const items = splitTop(text, "~>");
@@ -144,7 +203,7 @@ export function formOf(raw: string): Form {
     }
     if (text.includes(".")) {
       const items = splitTightDot(text);
-      if (items.length > 1 && items.every(item => /[{[(<]/.test(item))) {
+      if (isAccessChain(items)) {
         return { kind: "path", items, join: "." };
       }
     }
@@ -186,7 +245,7 @@ export function captionOf(text: string, form: Form = formOf(text)): string {
     case "entry": return `${form.stamp}\n${form.verb ? `${form.verb} — ` : ""}${form.text}`;
     case "reference": return `${form.mark}${shortTarget(form.target)}`;
     case "set": return `${form.marks}[${form.items.map(unquote).join(", ")}]`;
-    case "path": return form.items.join(form.join === "." ? "." : " ~> ");
+    case "path": return joinedPath(form.items, form.join);
     case "header": return `#>${form.name}`;
     case "tags": return form.tags.join(" ");
     default: return text.trim();

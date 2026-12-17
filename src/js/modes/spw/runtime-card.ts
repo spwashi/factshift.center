@@ -11,8 +11,11 @@ import { renameNode } from '../../simulation/editable-node';
 import { sayNearHandle, nodeLandmark } from '../../ui/handle-said';
 import { recordEffect } from '../../ui/effect-ledger';
 import { getHeldLine } from './held-line';
-import { ANATOMY_KIND } from './line-anatomy';
-import { canEnter, enterNode } from './frame-page';
+import { ANATOMY_KIND, editLine, segmentsOf, writeLineSlots } from './line-anatomy';
+import { trailingMarksOf } from './line-slots';
+import { canEnter, enterNode, modeOf } from './frame-page';
+import { OPERATORS } from './operators';
+import { WONDER_MARKS, wonderAt } from './wonder';
 import { getCurrentSpwPath, getSpwNode } from './spw-tree';
 import { identityOf } from './identity-pins';
 import { extractReferences, resolveReferenceNode, type ExtractedReference } from '../../../ts/simulation/references';
@@ -318,6 +321,23 @@ function positionCard(element: HTMLElement, at: { x: number; y: number }): void 
   element.style.top = `${Math.min(Math.max(at.y - height - 14, 8), Math.max(8, window.innerHeight - height - bottomPad))}px`;
 }
 
+/**
+ * A tapped ^, . or ? wonders into the expression it marks: the parser's
+ * reading of it, in a line (wonder.ts). Empty for any other node.
+ */
+function wonderOf(node: FactshiftSimulationNode, line: string): string {
+  const mark = String(node.name ?? '');
+  const role = roleOf(node);
+  if ((role !== 'before' && role !== 'after') || !WONDER_MARKS.has(mark)) return '';
+  // A seated mark's place is two segments under its expression's (word:after0).
+  const parent = segmentsOf(node.id).slice(0, -2);
+  let expression = '';
+  editLine(line, [...parent, ''], (_target, slots) => {
+    expression = writeLineSlots({ ...slots, rest: trailingMarksOf(slots) });
+  });
+  return wonderAt(expression, mark, OPERATORS.find(op => op.sigil === mark)?.name ?? '');
+}
+
 export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
   const line = getHeldLine();
   if (!line || !isHeldLineNode(node)) return;
@@ -339,6 +359,13 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   // each shows as its braces.
   role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
 
+  const wondered = wonderOf(node, line);
+  if (wondered) {
+    const said = card.appendChild(document.createElement('p'));
+    said.className = 'wonder';
+    said.textContent = wondered;
+  }
+
   const source = activeSourceFor(line);
   const partKey = matchingPartKey(node, source);
   const allNodes = getNodeCollection();
@@ -356,6 +383,17 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
     enter.title = `Enter ${node.name ?? node.id}`;
     enter.setAttribute('aria-label', String(node.name ?? node.id ?? ''));
     enter.addEventListener('click', () => enterNode(node));
+  }
+
+  // A word's [ ] is drawn as its frame; the card is where to step into it.
+  const mode = modeOf(node);
+  if (mode) {
+    const into = actions.appendChild(document.createElement('button'));
+    into.type = 'button';
+    into.textContent = `> ${mode.name}`;
+    into.title = `Enter ${mode.name}`;
+    into.setAttribute('aria-label', `enter ${mode.name}`);
+    into.addEventListener('click', () => enterNode(mode));
   }
 
   const resolvedRef = refs.find(entry => entry.target);
