@@ -12,6 +12,7 @@ import { onHeldLine } from "../spw/held-line";
 import { allPlaces, castingHeld, placeOf, slotPlaces, type Place } from "./places";
 import { differences, formDifference, shapeOf, sharedHolding, type Shape } from "./shape";
 import { boundDatum } from "../../util/bound-datum";
+import { clip } from "../../util/fit-text";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
 type Read = { place: Place; shape: Shape };
@@ -27,7 +28,7 @@ function nameOf({ place, shape }: Read): string {
   const word = readLine(place.line).word.text;
   // A word that is only its mark (?[…]) is named by its line.
   const name = place.slot ? place.line : /[^~?!*.^#@&=%$]/.test(word) ? word : place.line.trim() || shape.kind;
-  return name.length > 16 ? `${name.slice(0, 15)}…` : name;
+  return clip(name, 16);
 }
 
 const isMapOpen = (): boolean => document.body.dataset.mode === "map";

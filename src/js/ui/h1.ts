@@ -9,6 +9,7 @@ import {getNextUrlSearchParams}      from "../util/next-url";
 import {parse}                       from "../vendor/spw/parser/parse.mjs";
 import {compoundOf, readLineSlots}   from "../modes/spw/line-anatomy";
 import {summarize}                   from "../modes/spw/line-summary";
+import {charsAcross}                 from "../util/fit-text";
 import {setHeldLine}                 from "../modes/spw/held-line";
 import { stageForTitle } from "./attention-stage";
 import { dailiesForTitle } from "./attention-dailies";
@@ -45,24 +46,84 @@ function showTitleHash(text: string): void {
 
 // The title names the line; the line itself, its payload, stays whole in the
 // corner box, the prompt, the address, the title's editor and a copy of the
-// title, and it keys the hash and the kept frames. A line short enough to
-// read at a glance is its own title. A longer one is its fractal summary at
-// that width (line-summary.ts): its head always, then as much of its shape
-// as fits, the deepest bodies folded to {…} first, so a still shows which
-// slots the line fills (garden[care]{seed, …}(atlas)) where a cut said only
-// that there was more. A title that is not a line of Spw is shown as written,
-// up to TITLE_MOST.
+// title, and it keys the hash and the kept frames. A line that fits the room
+// the title has is its own title. A longer one is its fractal summary at that
+// room (line-summary.ts): its head always, then as much of its shape as fits,
+// the deepest bodies folded to {…} first, so a still shows which slots the
+// line fills (garden[care]{seed, …}(atlas)) where a cut said only that there
+// was more. A title that is not a line of Spw is shown as written, up to
+// TITLE_MOST.
+//
+// The room is the title's own: the width its box may take (its max-width, or
+// the window's on one line), at its face and its scale, over the lines it may
+// wrap to (two, three on a phone, where it is clamped to three; one on one
+// line). It is said again when that room changes: the window resized, the
+// title set on one line or scaled (title-layout.ts), or a held line giving it
+// its expression face (held-line.ts). TITLE_WHOLE is the least it is given.
 const TITLE_WHOLE = 32;
 
 // A title longer than a page can hold (a whole file's manifest held as one
 // line ran to 54,233 characters) is said at that width too, line or not.
 const TITLE_MOST = 400;
 
-function headOf(text: string): string {
+// What the title box keeps clear of on one line: the wonder button at the
+// window's left and the box's own padding, in rems.
+const ONE_LINE_CLEAR = 9.5;
+
+/** How many characters the title may say in the room its box has. */
+function titleRoom(header: HTMLElement): number {
+  if (typeof window === 'undefined' || !header.isConnected) return TITLE_WHOLE;
+  const style = getComputedStyle(header);
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const scale = parseFloat(style.getPropertyValue('--title-scale')) || 1;
+  const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  const oneLine = header.hasAttribute('data-title-one-line');
+  const most = parseFloat(style.maxWidth);
+  const box = oneLine || !Number.isFinite(most) ? window.innerWidth - ONE_LINE_CLEAR * rem : most;
+  const lines = oneLine ? 1 : window.matchMedia('(max-width: 40rem)').matches ? 3 : 2;
+  const perLine = charsAcross(header, (box - pad) / scale);
+  // A wrapped line breaks before the word that does not fit, so each line after the first gives back a few.
+  return Math.max(TITLE_WHOLE, perLine * lines - (lines - 1) * 4);
+}
+
+function headOf(text: string, room: number): string {
   const line = text.trim();
-  if (line.length <= TITLE_WHOLE) return text;
-  if (readsAsLine(line) || line.length > TITLE_MOST) return summarize(line, TITLE_WHOLE);
+  if (line.length <= room) return text;
+  if (readsAsLine(line) || line.length > TITLE_MOST) return summarize(line, Math.min(room, TITLE_MOST));
   return text;
+}
+
+/** Say the title in the room it has now: the heading, its tooltip and the tab. */
+function sayTitle(header: HTMLHeadingElement): void {
+  const text = titleText;
+  const shown = headOf(text, titleRoom(header));
+  if (shown !== text) header.title = text;
+  else header.removeAttribute('title');
+  const form = header.querySelector('#h1-form');
+  [...header.childNodes].filter(node => node !== form).forEach(node => node.remove());
+  header.insertBefore(document.createTextNode(shown), form);
+  // The tab and the browser's history name the line as the heading does: its
+  // head and shape, not the whole payload (a file's manifest ran to 54,233
+  // characters). The payload stays on the heading (data-payload) and in the address.
+  document.title = shown;
+}
+
+let watching = false;
+
+/** Say the title again whenever its room changes. */
+function watchTitleRoom(header: HTMLHeadingElement): void {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  let frame = 0;
+  const again = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const now = document.querySelector<HTMLHeadingElement>('h1');
+      if (now && titleText) sayTitle(now);
+    });
+  };
+  window.addEventListener('resize', again);
+  new MutationObserver(again).observe(header, { attributes: true, attributeFilter: ['data-expression', 'data-title-one-line', 'style'] });
 }
 
 /**
@@ -73,17 +134,9 @@ export function setTitleText(text: string): void {
   const header = document.querySelector<HTMLHeadingElement>('h1');
   if (!header) return;
   titleText = text;
-  const shown = headOf(text);
   header.dataset.payload = text;
-  if (shown !== text) header.title = text;
-  else header.removeAttribute('title');
-  const form = header.querySelector('#h1-form');
-  [...header.childNodes].filter(node => node !== form).forEach(node => node.remove());
-  header.insertBefore(document.createTextNode(shown), form);
-  // The tab and the browser's history name the line as the heading does: its
-  // head and shape, not the whole payload (a file's manifest ran to 54,233
-  // characters). The payload stays on the heading (data-payload) and in the address.
-  document.title = shown;
+  sayTitle(header);
+  watchTitleRoom(header);
   showTitleHash(text);
   // attention.productions as the title rolls the canvas into its viewfinder; another title lifts it.
   stageForTitle(text);

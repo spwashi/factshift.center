@@ -18,6 +18,7 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
 import { resetStageView, zoomToBox } from "../../simulation/pinch";
 import { expressionHeight, lineAnatomy } from "./line-anatomy";
+import { clip } from "../../util/fit-text";
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { shapeOf } from "../mapfilter/shape";
 import { readLine } from "../../vendor/spw-reader/reader.min.js";
@@ -76,7 +77,7 @@ function headOf(line: string): string {
   if (form.kind === "binding") return `${form.marks}${form.name} ${form.op}`;
   if (form.kind !== "line" && form.kind !== "header") {
     const caption = captionOf(line, form).split("\n")[0];
-    return caption.length > 24 ? `${caption.slice(0, 23)}…` : caption;
+    return clip(caption, 24);
   }
   const slots = readLineSlots(line);
   const head = `${slots.word}${slots.mode ? `[${slots.mode}]` : ""}`;
@@ -130,7 +131,7 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
     const previous = entries[index - 1];
     const label = `${frame && previous?.frame !== frame ? `#>${frame} · ` : ""}${headOf(line)}`;
     const limit = Math.floor((cellW - 48) / 8);
-    const title = `${index + 1} · ${label.length > limit ? label.slice(0, limit - 1) + "…" : label}`;
+    const title = `${index + 1} · ${clip(label, limit)}`;
     regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {}, fixed: true });
     const anatomy = lineAnatomy(line, { x: x + cellPad, y: y + 40, w: innerWidth, h: cellH - 64 }, `world:L${index}`, depth);
     // On a dense overview the simulation can pull labels across the next cell.
