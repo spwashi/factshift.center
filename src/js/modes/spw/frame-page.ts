@@ -73,9 +73,12 @@ export function modeOf(node: FactshiftSimulationNode): FactshiftSimulationNode |
   const line = getHeldLine();
   const at = [...segments.slice(0, -1), 'mode'];
   const mode = expressionAt(line, at);
-  // An open [ at the line's own level holds nothing yet, and is still there to enter.
+  // A written [ ] can be entered even empty (spwashi[]); an open [ at the
+  // line's own level holds nothing yet, and is still there to enter.
+  let written = false;
+  editLine(line, at, (_target, slots) => { written = Boolean(slots.order?.includes('mode')); });
   const open = segments.length === 1 && openFormOf(line)?.slot === 'mode';
-  if (!mode && !open) return null;
+  if (!mode && !written && !open) return null;
   return { id: `anatomy:${at.join(':')}`, name: `[${mode || '…'}${open ? '' : ']'}` } as FactshiftSimulationNode;
 }
 

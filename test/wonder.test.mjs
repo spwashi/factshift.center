@@ -33,3 +33,9 @@ test('an access link says the step is read inside the one before, and a.b in a b
   assert.match(describeLink(link('body')), /spwashi<&>/);
   assert.match(describeLink({ source: { name: 'x' }, target: { name: 'y' }, kind: 'anatomy + relays', arrow: '->' }), /^x -> y/);
 });
+
+test('a prefix mark under a postfix one is still read', () => {
+  assert.match(wonderAt('?x^', '?', 'wonder'), /^\? before x: wonder, read as probe\./);
+  assert.match(wonderAt('^spwashi[29]?', '^', 'integrate'), /^\^ before spwashi: integrate/);
+  assert.match(wonderAt('?x^', '^', 'integrate'), /^\^ after /);
+});
