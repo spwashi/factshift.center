@@ -13,7 +13,7 @@ import {
 
 const sidesOfJoin = line => {
   const { compound, source } = readLine(line);
-  return compound && { mark: compound.mark, spaced: compound.spaced, right: source.slice(compound.right.start, compound.right.end) };
+  return compound && { mark: compound.mark, spaced: compound.spaced, leftJoined: Boolean(compound.left.compound), right: source.slice(compound.right.start, compound.right.end) };
 };
 
 test('an open container leaves its closer implied', () => {
@@ -50,12 +50,16 @@ test('marks after an expression are its postfix marks, not unread text', () => {
   assert.equal(postfixMarksOf(readLine('[]!').rest), '!');
   assert.equal(postfixMarksOf(readLine('x -> y').rest), '');
   assert.equal(postfixMarksOf(' the garden'), '');
+  assert.equal(postfixMarksOf('? '), '?', 'a space after the marks is not a word');
+  assert.equal(postfixMarksOf(' ?'), '', 'a mark after a space stands apart');
 });
 
 test('a bare mark glued after an expression is postfix, not a join', () => {
   assert.equal(isPostfixJoin(sidesOfJoin('remember{rain}~!')), true);
   assert.equal(isPostfixJoin(sidesOfJoin('a~b')), false);
   assert.equal(isPostfixJoin(sidesOfJoin('a ~ b')), false);
+  assert.equal(isPostfixJoin(sidesOfJoin('a~b~!')), false, 'a join on the left keeps the line a join');
+  assert.equal(isPostfixJoin(sidesOfJoin('a{b}~!~?')), false);
 });
 
 test('glued prefix marks bind right to left, postfix marks left to right', () => {

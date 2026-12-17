@@ -86,17 +86,19 @@ export function openFormOf(line: string): OpenForm | null {
  * `remember{rain}~!`, `!` in `[]!`. Empty when the rest is not marks alone.
  */
 export function postfixMarksOf(rest: string | undefined): string {
-  const text = (rest ?? "").trim();
-  return text && rest === text && POSTFIX.test(text) && !text.includes(">") ? text : "";
+  // Glued to the expression: a mark after a space is a word of its own.
+  const text = (rest ?? "").trimEnd();
+  return text && !/^\s/.test(text) && POSTFIX.test(text) && !text.includes(">") ? text : "";
 }
 
 /**
  * A join whose right side is marks alone and touches its left is the left
  * side's postfix marks: `remember{rain}~!` is remember{rain} marked ~ then !,
- * not remember{rain} joined by ~ to a bare !. A spaced join stays a join.
+ * not remember{rain} joined by ~ to a bare !. A spaced join stays a join, and
+ * so does one whose left side is itself a join: `a~b~!` is read as it was.
  */
-export function isPostfixJoin(compound: { mark: string; right: string; spaced: boolean } | null | undefined): boolean {
-  if (!compound || compound.spaced) return false;
+export function isPostfixJoin(compound: { mark: string; right: string; spaced: boolean; leftJoined?: boolean } | null | undefined): boolean {
+  if (!compound || compound.spaced || compound.leftJoined) return false;
   return POSTFIX.test(compound.right.trim()) && !/[\p{L}\p{N}]/u.test(compound.right);
 }
 

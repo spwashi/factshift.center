@@ -86,6 +86,7 @@ export function shownSlots(slots: LineSlots): LineSlots {
 export const trailingMarksOf = (slots: LineSlots): string => postfixMarksOf(slots.rest);
 
 const compoundSides = (reading: SlotReading) => reading.compound && {
+  leftJoined: Boolean(reading.compound.left.compound),
   mark: reading.compound.mark,
   spaced: reading.compound.spaced,
   right: reading.source.slice(reading.compound.right.start, reading.compound.right.end),
@@ -304,7 +305,6 @@ export function editLine(
   }
   let reading = readLine(line);
   // Marks after the expression stay where they are; the edit reaches the expression.
-  if (reading.compound && isPostfixJoin(compoundSides(reading))) reading = reading.compound.left;
   let at = 0;
   for (;;) {
     const step = segments[at];
@@ -323,6 +323,13 @@ export function editLine(
     reading = next;
     at += 1;
   }
+  // Where the edited expression's postfix marks are written, so a crossing
+  // can move them (line-verbs.ts).
+  let tailAt = { start: reading.restStart, end: reading.restStart + reading.rest.length };
+  if (reading.compound && isPostfixJoin(compoundSides(reading))) {
+    tailAt = { start: reading.compound.left.end, end: reading.end };
+    reading = reading.compound.left;
+  }
   // A place read only in part is not rewritten: an edit could reach only the
   // slots that were read, and the rest would lose its place. A contour is
   // words the operation is about; the edit keeps those bytes and moves the slots.
@@ -333,6 +340,8 @@ export function editLine(
   }
 
   const before = slotsOf(reading);
+  const tailText = reading.source.slice(tailAt.start, tailAt.end);
+  if (postfixMarksOf(tailText)) before.rest = tailText;
   const slots: LineSlots = { ...before, lead: before.lead && [...before.lead] };
   const partsBefore = reading.parts.map(each => each.text);
   const parts = [...partsBefore];
@@ -351,6 +360,18 @@ export function editLine(
     const kept = parts.filter(each => each !== "");
     if (kept.length) change.parts = kept;
     else change.slots!.body = null;
+  }
+  // Postfix marks the edit moved or dropped (a crossing): set the tail as
+  // text first, then make the slot changes on that line.
+  const tailNow = slots.rest ?? "";
+  if (before.rest && postfixMarksOf(before.rest) && tailNow !== before.rest && (!tailNow.trim() || postfixMarksOf(tailNow))) {
+    const spacing = before.rest.slice(before.rest.trimEnd().length);
+    const retold = line.slice(0, tailAt.start) + tailNow.trimEnd() + spacing + line.slice(tailAt.end);
+    const final: LineSlots = { ...slots, rest: undefined };
+    return editLine(retold, segments, (_target, again, againParts) => {
+      Object.assign(again, final, { rest: again.rest });
+      againParts.splice(0, againParts.length, ...parts);
+    });
   }
   return writeLine(reading, change);
 }
