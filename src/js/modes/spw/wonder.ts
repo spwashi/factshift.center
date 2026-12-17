@@ -50,9 +50,13 @@ export function wonderAt(expression: string, mark: string, operatorName = ""): s
   const form = inspected.form;
   if (inspected.status !== "read" || !form) return "";
   if (form.sigil !== mark) {
-    // A mark nearer the name than another (! in ~!x, ~ in x~!) is read from itself inward.
-    const prefix = text.indexOf(mark);
-    const inner = prefix === 0 ? "" : /^[^\p{L}\p{N}{[(<]/u.test(text) && prefix > 0 ? text.slice(prefix) : text.slice(0, text.lastIndexOf(mark) + mark.length);
+    // A mark nearer the name than another (! in ~!x, ~ in x~!, ? in ?x^) is
+    // read once the outer mark, on whichever side it is written, is set aside.
+    const outer = form.sigil ?? "";
+    const inner = !outer ? ""
+      : form.frames?.fixity === "postfix" && text.endsWith(outer) ? text.slice(0, -outer.length)
+      : text.startsWith(outer) ? text.slice(outer.length)
+      : "";
     return inner && inner !== text ? wonderAt(inner, mark, operatorName) : "";
   }
   const own = inspected.bindings?.find(each => each.sigil === mark && each.word?.text);
