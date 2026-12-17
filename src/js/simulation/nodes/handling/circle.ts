@@ -9,7 +9,7 @@ import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
 import { openSiteOnTap, sayTapToOpen } from "../site-nodes";
 import { applyLineVerb, isRuleTerm, lineVerbsFor, previewRuleTerm, stepRuleTerm } from "../line-verbs";
 import { getDragMode, linksNodesOnDrop } from "../drag-mode";
-import { offerTie } from "../link-confirm";
+import { getTieMode, offerTie } from "../link-confirm";
 import { dropFreeIntoLine, dropFreeOnWord, freeTargetKind, isFreeForLine } from "../free-drop";
 import { getTapMode } from "../tap-mode";
 import { drag, type D3DragEvent } from "d3";
@@ -667,7 +667,7 @@ export function createCircleDragBehavior() {
             if (into) linkGroup.setAttribute('data-link-target', into);
             const who = sources.length > 1 ? `${sources.length} nodes` : String(node.name ?? 'it');
             const there = String(targetNode?.name ?? 'it');
-            sayNearHandle(into ? `let go to put ${who} into the line` : unlink ? `let go to unlink ${who} from ${there}` : `let go to link ${who} to ${there}`);
+            sayNearHandle(into ? `let go to put ${who} into the line` : getTieMode() === 'react' ? `let go to react ${who} with ${there}` : unlink ? `let go to unlink ${who} from ${there}` : `let go to link ${who} to ${there}`);
           }
         }
 

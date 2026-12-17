@@ -3,6 +3,9 @@
 //   prime   letting go holds the tie (~); ! writes it
 //   gather  letting go collects on the node; ! links them on its color,
 //           ^ writes them into the held line's body
+//   react   letting go of one free node on another reacts their names:
+//           where a free hand meets (reactions.ts) the two become one node
+//           named by the product; where none does, both stay as they were
 // A pending tie is a stance, not a page: the address stays.
 import { appendLinks, getLinkCollection } from "../edges/management/index";
 import { getAllNodes } from "./data/selectors/multiple";
@@ -10,17 +13,20 @@ import { editLine, joinParts, partsOf, readsWhole, separatorOf } from "../../mod
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
 import { reinitSpwashi, tickSpwashi } from "../../spwashi/simulation-state";
 import { sayNearHandle } from "../../ui/handle-said";
+import { removeNodeEdges } from "../edges/data/set";
+import { removeNodeFromCollection } from "./management/mutation";
+import { react, reactionSaid } from "../../../ts/simulation/reactions";
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-export type TieMode = "now" | "prime" | "gather";
+export type TieMode = "now" | "prime" | "gather" | "react";
 
-const ORDER: TieMode[] = ["now", "prime", "gather"];
+const ORDER: TieMode[] = ["now", "prime", "gather", "react"];
 const KEY = "factshift.tie";
 
 const readMode = (): TieMode => {
   try {
     const stored = localStorage.getItem(KEY);
-    if (stored === "prime" || stored === "gather" || stored === "now") return stored;
+    if (stored === "prime" || stored === "gather" || stored === "now" || stored === "react") return stored;
   } catch {
     // This visit keeps the choice.
   }
@@ -88,6 +94,7 @@ export function offerTie(sources: FactshiftSimulationNode[], target: FactshiftSi
   if (mode === "now") return false;
   const from = sources.filter(source => idOf(source) && idOf(source) !== idOf(target));
   if (!from.length) return true;
+  if (mode === "react") return reactDrop(from, target);
   if (mode === "prime") {
     pending = { kind: "prime", sourceIds: from.map(idOf), targetId: idOf(target) };
     sayNearHandle(`~ ${from.map(bare).join(" · ")}`);
@@ -98,6 +105,32 @@ export function offerTie(sources: FactshiftSimulationNode[], target: FactshiftSi
     sayNearHandle(`~ ${memberIds.length}`);
   }
   tickSpwashi();
+  return true;
+}
+
+/** A node the line or a reading draws is not free to react: its name is a place in that text. */
+const isFree = (node: FactshiftSimulationNode): boolean => !/^(anatomy|reading):/.test(idOf(node)) && Boolean(String(node.name ?? "").trim());
+
+/**
+ * One free node let go on another: their names react. The target takes the
+ * product as its name and the dropped node is gone, with its links. Nothing
+ * else changes, and nothing is linked when no reaction forms.
+ */
+function reactDrop(sources: FactshiftSimulationNode[], target: FactshiftSimulationNode): boolean {
+  const [source] = sources;
+  if (sources.length !== 1 || !isFree(source) || !isFree(target)) {
+    sayNearHandle("react takes one free node onto another");
+    return true;
+  }
+  const a = String(source.name).trim();
+  const b = String(target.name).trim();
+  const reaction = react(a, b);
+  sayNearHandle(reactionSaid(a, b, reaction));
+  if (reaction.product === null) return true;
+  target.name = reaction.product;
+  removeNodeFromCollection(source);
+  removeNodeEdges(source);
+  reinitSpwashi();
   return true;
 }
 

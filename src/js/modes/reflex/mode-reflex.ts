@@ -585,7 +585,8 @@ export function initializeReflexMode(): void {
                () => getDragMode(),
              ],
              // How a drop becomes a tie: now writes it, prime holds it (~),
-             // gather collects on the node until ! or ^.
+             // gather collects on the node until ! or ^, react combines two
+             // free nodes' names where a hand meets (reactions.ts).
              [
                'tie',
                () => {
