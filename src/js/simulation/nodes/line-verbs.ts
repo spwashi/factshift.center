@@ -13,7 +13,7 @@
 // down step the value (more, less; the next choice, the one before), and the
 // rule reprograms the line it reads (physics-shaders.ts).
 import { editLine, segmentsOf } from "../../modes/spw/line-anatomy";
-import { flipWordMarks } from "../../modes/spw/line-slots";
+import { flipWordMarks, splitMarks, trailingMarksOf } from "../../modes/spw/line-slots";
 import { crossingSaid } from "../../modes/spw/open-forms";
 import { OPERATORS } from "../../modes/spw/operators";
 import { getHeldLine, setHeldLine } from "../../modes/spw/held-line";
@@ -177,7 +177,22 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
   const line = getHeldLine();
   if (verb === "side") {
     let said = "";
+    // A mark seated after the word may be the whole expression's (home{a}?):
+    // its seats come after the word's own postfix marks (line-anatomy.ts).
+    const seat = /^after(\d+)$/.exec(segmentsOf(node.id).at(-1) ?? "");
     const next = editLine(line, [...place.parent, ""], (_target, slots) => {
+      const tail = trailingMarksOf(slots);
+      const { before, name, after } = splitMarks(slots.word);
+      if (tail && seat && Number(seat[1]) >= after.length) {
+        // Every postfix mark crosses together, nearest kept nearest; a word
+        // already marked before stays as written, as flipWordMarks keeps it.
+        if (before.length || !name) return;
+        const crossed = [...after, ...tail].reverse().join("") + name;
+        said = crossingSaid(slots.word + tail, crossed);
+        slots.word = crossed;
+        slots.rest = "";
+        return;
+      }
       const flipped = flipWordMarks(slots.word);
       if (flipped === slots.word) return;
       // Crossing changes what the mark does to its word; say how (open-forms.ts).
