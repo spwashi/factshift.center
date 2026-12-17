@@ -138,6 +138,9 @@ function sayFit(fit: Fit): void {
  * never fewer than `least`.
  */
 export function fitInPlace(el: HTMLElement, say: (chars: number) => string, least = 12): void {
+  // A row redrawn without a resize (stepping through held lines, the drawer
+  // toggled) leaves its old fit behind; let it go before taking the new one.
+  placed.forEach(old => { if (!old.el.isConnected) placed.delete(old); });
   const fit = { el, say, least };
   placed.add(fit);
   if (!wired && typeof window !== "undefined") {

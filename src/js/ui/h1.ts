@@ -79,9 +79,13 @@ function titleRoom(header: HTMLElement): number {
   const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
   const oneLine = header.hasAttribute('data-title-one-line');
   const most = parseFloat(style.maxWidth);
-  const box = oneLine || !Number.isFinite(most) ? window.innerWidth - ONE_LINE_CLEAR * rem : most;
+  // CSS scale draws the box smaller or larger but leaves where its text wraps
+  // alone, so its max-width is already in the title's own units; only room
+  // taken from the window is turned into them by the scale.
+  const fromWindow = oneLine || !Number.isFinite(most);
+  const box = fromWindow ? (window.innerWidth - ONE_LINE_CLEAR * rem) / scale : most;
   const lines = oneLine ? 1 : window.matchMedia('(max-width: 40rem)').matches ? 3 : 2;
-  const perLine = charsAcross(header, (box - pad) / scale);
+  const perLine = charsAcross(header, box - pad);
   // A wrapped line breaks before the word that does not fit, so each line after the first gives back a few.
   return Math.max(TITLE_WHOLE, perLine * lines - (lines - 1) * 4);
 }
