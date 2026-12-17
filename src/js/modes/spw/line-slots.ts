@@ -26,7 +26,7 @@ import {
   type SpokenReading,
 } from "../../vendor/spw-reader/reader.min.js";
 import { sayInNodePanel } from "../../ui/node-panel";
-import { FORM_NAMES, bindingOf, formOf, isContour, isLineForm, type Form } from "./line-forms";
+import { FORM_NAMES, bindingOf, formOf, isContour, isLineForm, joinedPath, type Form } from "./line-forms";
 import { isPostfixJoin, openFormOf, postfixMarksOf, type OpenForm } from "./open-forms";
 
 export interface LineSlots {
@@ -264,7 +264,7 @@ function editItems(line: string, form: Extract<Form, { kind: "set" | "path" }>, 
     const span = spans[changed[0]];
     return line.slice(0, span.start) + kept[changed[0]] + line.slice(span.end);
   }
-  if (form.kind === "path") return kept.join(form.join === "." ? "." : " ~> ");
+  if (form.kind === "path") return joinedPath(kept, form.join);
   return `${form.marks}[${kept.join(", ")}]${form.register ? `[${form.register}]` : ""}`;
 }
 

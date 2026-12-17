@@ -1,7 +1,10 @@
 // Entering a node opens a page with the node assumed as the frame. The page
 // holds the node's own expression as its line: a part as it is written
 // (software, or software{code} when it has a body), a word with its mode and
-// body (home{software.art.practice}), a scene's or a concept's inside. The
+// body (home{software.art.practice}), a scene's, a concept's or a mode's
+// inside. A [ ] opens a space to wonder about (creator, 2026-12-17), so it can
+// be entered too, open or closed: spwashi[ enters an empty page, and what is
+// written there fills the mode and closes it in the parent line. The
 // parent line waits in the address (frame-address.ts), and the corner box
 // leads back up.
 //
@@ -10,6 +13,7 @@
 // (home{software{code}.art.practice}). Going up without saving leaves the
 // parent as it was.
 import { editLine, readLineSlots, segmentsOf, writeLineSlots } from './line-anatomy';
+import { openFormOf } from './open-forms';
 import { getHeldLine } from './held-line';
 import { framedBy } from './frame-address';
 import { showHeldExpressions } from '../../ui/held-expressions';
@@ -17,7 +21,7 @@ import { isAttentionTitle, pushInto } from '../../ui/attention-stage';
 import type { FactshiftSimulationNode } from '../../../ts/types/global';
 
 const PLACEHOLDER = '·';
-const ENTERABLE = /^(word|scene|concept|part\d+)$/;
+const ENTERABLE = /^(word|mode|scene|concept|part\d+)$/;
 // The parent's own place and history stay with the parent.
 // A framed ?body= names a place in this page's line, not the entered node's; the parent keeps it in ?in=.
 const NOT_CARRIED = new Set(['spw', 'frame', 'in', 'title', 'body']);
@@ -32,7 +36,7 @@ function expressionAt(line: string, segments: string[]): string {
     const part = /^part(\d+)$/.exec(target);
     if (part) found = parts[Number(part[1])] ?? '';
     else if (target === 'word') found = writeLineSlots({ ...slots, charge: '', scene: '', concept: '' });
-    else if (target === 'scene' || target === 'concept') found = slots[target];
+    else if (target === 'scene' || target === 'concept' || target === 'mode') found = slots[target];
   });
   return found;
 }
@@ -51,10 +55,28 @@ function withExpressionAt(line: string, segments: string[], expression: string):
       if (inner.scene) slots.scene = inner.scene;
       if (inner.concept) slots.concept = inner.concept;
       if (inner.charge) slots.charge = inner.charge;
-    } else if (target === 'scene' || target === 'concept') {
+    } else if (target === 'scene' || target === 'concept' || target === 'mode') {
       slots[target] = expression;
     }
   });
+}
+
+/**
+ * A word's [ ] as a place to enter, or null when its word writes none. In the
+ * frame reading the mode is the word's frame, not a node of its own, so the
+ * word's card offers it (runtime-card.ts); read as particles it is its own node.
+ */
+export function modeOf(node: FactshiftSimulationNode): FactshiftSimulationNode | null {
+  const id = String(node.id ?? '');
+  const segments = segmentsOf(id);
+  if (!id.startsWith('anatomy:') || segments.at(-1) !== 'word') return null;
+  const line = getHeldLine();
+  const at = [...segments.slice(0, -1), 'mode'];
+  const mode = expressionAt(line, at);
+  // An open [ at the line's own level holds nothing yet, and is still there to enter.
+  const open = segments.length === 1 && openFormOf(line)?.slot === 'mode';
+  if (!mode && !open) return null;
+  return { id: `anatomy:${at.join(':')}`, name: `[${mode || '…'}${open ? '' : ']'}` } as FactshiftSimulationNode;
 }
 
 /** Go into a node: a page of its own, the node as its frame. */

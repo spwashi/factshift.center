@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captionOf, formOf, isBlockForm, isContour } from '../src/js/modes/spw/line-forms.ts';
+import { captionOf, formOf, isAccessPath, isBlockForm, isContour, splitArrows } from '../src/js/modes/spw/line-forms.ts';
 
 test('plain words read as prose, punctuation and all', () => {
   assert.equal(formOf('hello there').kind, 'prose');
@@ -63,4 +63,25 @@ test('isBlockForm recognizes scene-led expressions alongside other containers', 
   assert.equal(isBlockForm('(rehearsal)'), true);
   assert.equal(isBlockForm('{prepare}.{measure}'), true);
   assert.equal(isBlockForm('plain'), false);
+});
+
+test('left to right after a container is nested access, each step inside the one before', () => {
+  assert.deepEqual(formOf('spwashi[29].count'), { kind: 'path', items: ['spwashi[29]', 'count'], join: '.' });
+  assert.ok(isAccessPath(formOf('spwashi[29].count')));
+  assert.ok(isAccessPath(formOf('home{a}.b.c?')));
+  assert.ok(!isAccessPath(formOf('{prepare}.{measure}')), 'stages that are each a container stay a crawl');
+  assert.equal(formOf('spw.quest{guide}').kind, 'line', 'a dotted name before its container is one word');
+  assert.equal(formOf('home{a}.b c').kind, 'line', 'a step is one name, not a phrase');
+  assert.equal(captionOf('', formOf('spwashi[29].count')), 'spwashi[29].count');
+});
+
+test('-> is a flow between what it connects, and binds loosest', () => {
+  assert.deepEqual(formOf('x -> y'), { kind: 'path', items: ['x', 'y'], join: '->' });
+  assert.deepEqual(formOf('=seed{rain} -> ~ -> !'), { kind: 'path', items: ['=seed{rain}', '~', '!'], join: '->' });
+  assert.equal(captionOf('', formOf('x->y')), 'x -> y');
+  assert.equal(formOf('a ~ b -> c').kind, 'line', 'a side that is a join keeps the line a line');
+  assert.equal(formOf('a <-> b').kind, 'line');
+  assert.equal(formOf('x<a -> b>').kind, 'line', 'an arrow inside a pair is the pair\'s');
+  assert.equal(formOf('-> y').kind, 'line', 'an arrow needs something on each side');
+  assert.deepEqual(splitArrows('a{b ~> c} -> d'), ['a{b ~> c}', 'd']);
 });

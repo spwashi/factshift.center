@@ -198,6 +198,11 @@
   details summary {
     cursor: pointer;
   }
+  // A tapped ^, . or ? says how the parser reads what it marks (wonder.ts).
+  p.wonder {
+    margin: 0 0 .3rem;
+    overflow-wrap: anywhere;
+  }
   .card-actions {
     display: flex;
     flex-wrap: wrap;

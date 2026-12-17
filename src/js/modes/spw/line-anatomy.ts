@@ -46,7 +46,7 @@ import {
 } from "../../../ts/simulation/expression-palette";
 import { linkNodeReferences } from "../../../ts/simulation/references";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks, type LineSlots } from "./line-slots";
-import { captionOf, formOf, isBlockForm, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
+import { captionOf, formOf, isBlockForm, isAccessPath, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
 import type {
   FactshiftRegion,
@@ -530,8 +530,8 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     });
     return finish(lowest());
   }
-  if (separator.includes("~>")) {
-    // A path (a ~> b) rises from the lower left, one step a part.
+  if (separator.includes("~>") || separator === "->") {
+    // A path (a ~> b) or a flow (x -> y) rises from the lower left, one step a part.
     all.forEach(index => seats.push({
       index,
       x: PAD + widest / 2 + (inner - widest) * (n > 1 ? index / (n - 1) : 0.5),
@@ -906,7 +906,10 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
   const crawl = form.kind === "path" && form.join === ".";
-  const title = form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : crawl ? ". crawl" : "~> path";
+  // Read left to right, spwashi[29].count is count inside spwashi[29] (line-forms.ts).
+  const access = isAccessPath(form);
+  const flow = form.kind === "path" && form.join === "->";
+  const title = form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : access ? ". access" : crawl ? ". crawl" : flow ? "-> flow" : "~> path";
   const itemSpans: Array<{ start: number; end: number }> = [];
   let cursor = form.kind === "set" ? Math.max(0, rawLine.indexOf("[") + 1) : 0;
   for (const item of form.items) {
@@ -948,11 +951,14 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
     regions.push(...inner.regions);
     ids[block.index] = inner.root;
   }
-  // A path's items relay forward (~>), and a crawl's chain tightly (.), distinct from a semicolon sequence.
+  // A path's items relay forward (~>, or -> drawn between what it connects),
+  // and a crawl's chain tightly (.), distinct from a semicolon sequence. An
+  // access's link says each step is read inside the one before.
   if (form.kind === "path") {
     const rel = crawl ? "accesses" : "relays";
+    const said = access ? { within: "access" } : flow ? { arrow: "->" } : {};
     ids.forEach((id, index) => {
-      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: RELATIONS[rel].strength, colorindex: RELATION_COLORINDEX[rel], kind: kind(rel) });
+      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: RELATIONS[rel].strength, colorindex: RELATION_COLORINDEX[rel], kind: kind(rel), ...said });
     });
   }
   return { nodes, links, regions, root: ids[0] ?? `${path}:item0` };
@@ -1276,7 +1282,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
         if (!source || !target) continue;
         const alongRow = Math.abs((source.y ?? 0) - (target.y ?? 0)) < PART_R && (source.x ?? 0) < (target.x ?? 0);
         if (alongRow || relation === "relays") {
-          links.push({ source: childIds[index - 1], target: childIds[index], strength: RELATIONS[relation].strength, colorindex: RELATION_COLORINDEX[relation], kind: kind(relation) });
+          links.push({ source: childIds[index - 1], target: childIds[index], strength: RELATIONS[relation].strength, colorindex: RELATION_COLORINDEX[relation], kind: kind(relation), ...(relation === "accesses" ? { within: "body" } : {}) });
         }
       }
     }

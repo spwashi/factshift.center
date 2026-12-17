@@ -7,8 +7,10 @@
 //              part's anchor in its container sets where it sits
 //   defines    a word and its { } region          one thin solid line, drawn to
 //              (edges.ts; not a force)              the region's nearest edge
-//   accesses   a.b: b read on a, object access    short, light, thin solid
+//   accesses   a.b: b read on a, object access;   short, light, thin solid
+//              a[x].b: b read inside a[x]
 //   follows    a;b or a ~> b: the next in order   short, light, thin dashed
+//   relays     a ~> b or x -> y across a path      long, loose, dash-dot
 //   stages     the word staged in its scene        long, loose, dashed
 //   applies    ( ) to the expression it follows   dashed, drawn to an outline of
 //              (edges.ts; not a force)              the word with its body
@@ -148,9 +150,19 @@ export function describeLink(link: FactshiftSimulationLink): string {
   switch (relationOf(link)) {
     case 'holds': return `${t} is part of ${s}: it sits in ${s}'s definition`;
     case 'defines': return `${s} is defined by what ${t} holds`;
-    case 'accesses': return `${s}.${t}: ${t} is read on ${s}, as an object's member`;
+    case 'accesses': {
+      // Left to right is nested access in a context; in a { }, a.b may read as
+      // a<&>, a concept that has a subject (creator, 2026-12-17; spw-workbench's
+      // interpretation trials keep <&> on trial).
+      const within = String((link as { within?: string }).within ?? '');
+      if (within === 'access') return `${s}.${t}: ${t} is read inside ${s}, each step left to right inside the one before`;
+      if (within === 'body') return `${s}.${t}: ${t} is read on ${s}; in a { } it may read as ${s}<&>, a concept with a subject that ${t} fills`;
+      return `${s}.${t}: ${t} is read on ${s}, as an object's member`;
+    }
     case 'follows': return `${t} follows ${s}: the next step in order`;
-    case 'relays': return `${s} ~> ${t}: flows forward into ${t}`;
+    case 'relays': return (link as { arrow?: string }).arrow === '->'
+      ? `${s} -> ${t}: ${s} connects to ${t}, the arrow between them`
+      : `${s} ~> ${t}: flows forward into ${t}`;
     case 'binds': return `${s}: ${t} — bound key and value`;
     case 'stages': return `${s} is staged in ${t}: a loose tie`;
     // The part of speech is open (a scope where the word points to its body,
