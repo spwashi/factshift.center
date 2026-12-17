@@ -58,3 +58,29 @@ test('nothing forms without a hand, after a particle, or where the product would
   assert.equal(react('spwashi[', '29').product, null);
   assert.equal(reactionSaid('a', 'y', react('a', 'y')), 'a + y · no free hand meets');
 });
+
+test('a key\'s colon is an open hand: it takes its value, written with a space', () => {
+  assert.deepEqual(readReactant('role:').hands, { left: false, right: true });
+  const reaction = react('role:', 'developer');
+  assert.equal(reaction.product, 'role: developer');
+  assert.equal(reaction.stability, 'read');
+  assert.ok(reaction.notes.includes('key filled'));
+});
+
+test('a key and a closing value fill a mode, with the space and with charges cancelled', () => {
+  const reaction = react('spwashi[29, role:', 'developer]');
+  assert.equal(reaction.product, 'spwashi[29, role: developer]');
+  assert.equal(reaction.stability, 'read');
+  assert.deepEqual(reaction.notes, ['charges cancel', 'key filled']);
+  assert.equal(react('developer]', 'spwashi[29, role:').product, 'spwashi[29, role: developer]');
+});
+
+test('a key filled inside a bound still open stays an ion, waiting for its close', () => {
+  const reaction = react('spwashi[29, role:', 'developer');
+  assert.equal(reaction.product, 'spwashi[29, role: developer');
+  assert.equal(reaction.stability, 'ion');
+  assert.equal(reaction.waits, ']');
+  assert.equal(reactionSaid('spwashi[29, role:', 'developer', reaction), 'spwashi[29, role: + developer → spwashi[29, role: developer · key filled · still open: ]');
+  // An ion's close then completes it, as any charges cancel.
+  assert.equal(react('spwashi[29, role: developer', ']').product, 'spwashi[29, role: developer]');
+});

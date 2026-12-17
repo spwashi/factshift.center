@@ -10,12 +10,16 @@
 // a doubled act stays two acts, charges cancel, and a word and a dot the
 // lexer fuses into one word (a + .b gives a.b) are the one place the count
 // is not conserved.
+//   A key's colon (role:) is an open hand waiting for its value: role: and
+// developer give role: developer, written with the space every reader wants.
+// A key filled inside a bound still open stays an ion: spwashi[29, role: and
+// developer give spwashi[29, role: developer, still waiting for its ].
 import { glyphsOfClass, parse, spokenLine } from '../../js/vendor/spw-reader/reader.min.js'
 
 export type Stability = 'read' | 'ambiguous' | 'incomplete'
 
-type Kind = 'matter' | 'open' | 'close' | 'particle' | 'mark'
-type Role = 'matter' | 'open' | 'close' | 'particle' | 'join' | 'prefix' | 'postfix' | 'lone'
+type Kind = 'matter' | 'open' | 'close' | 'particle' | 'mark' | 'key'
+type Role = 'matter' | 'open' | 'close' | 'particle' | 'key' | 'join' | 'prefix' | 'postfix' | 'lone'
 
 export interface Atom { value: string; kind: Kind; role: Role }
 
@@ -26,7 +30,7 @@ export interface Reactant {
   atoms: Atom[]
   /** Open bounds less close bounds. */
   charge: number
-  /** A loose mark or an open bound at the edge, free to grip what comes next to it. */
+  /** A loose mark, a key's colon or an open bound at the edge, free to grip what comes next to it. */
   hands: { left: boolean; right: boolean }
   stability: Stability
   counts: Counts
@@ -35,7 +39,10 @@ export interface Reactant {
 export type Reaction =
   | {
     product: string
-    stability: Exclude<Stability, 'incomplete'>
+    /** read or ambiguous as the reader says; ion for a key filled inside a bound still open. */
+    stability: Exclude<Stability, 'incomplete'> | 'ion'
+    /** For an ion, the closes it still waits for, innermost first. */
+    waits: string
     /** a then b as dropped, or b then a. */
     order: 'ab' | 'ba'
     said: string
@@ -66,6 +73,7 @@ function kindOf(type: string): Kind {
   if (type === 'CONTAINER_OPEN' || type === 'CAPSULE_OPEN') return 'open'
   if (type === 'CONTAINER_CLOSE' || type === 'CAPSULE_CLOSE') return 'close'
   if (type === 'PARTICLE' || type === 'APPOSITION') return 'particle'
+  if (type === 'COLON') return 'key'
   if (type === 'OPERATOR' || type === 'CONNECTOR' || type === 'COMMA' || type === 'SEMICOLON' || type === 'PIPE') return 'mark'
   return 'matter'
 }
@@ -97,13 +105,13 @@ export function readReactant(source: string): Reactant | null {
     else if (after) atom.role = 'prefix'
   })
   const count = (kind: Kind) => atoms.filter(atom => atom.kind === kind).length
-  const counts: Counts = { words: count('matter'), marks: count('mark'), opens: count('open'), closes: count('close'), particles: count('particle') }
+  const counts: Counts = { words: count('matter'), marks: count('mark') + count('key'), opens: count('open'), closes: count('close'), particles: count('particle') }
   const charge = counts.opens - counts.closes
   const first = atoms[0]
   const last = atoms[atoms.length - 1]
   const marksOnly = atoms.every(atom => atom.kind === 'mark' && atom.role !== 'join')
   const left = marksOnly || first.role === 'join' || first.kind === 'close' || (first.role === 'prefix' && BOTH.has(first.value))
-  const right = marksOnly || last.role === 'join' || last.role === 'prefix' || last.role === 'lone' || charge > 0
+  const right = marksOnly || last.kind === 'key' || last.role === 'join' || last.role === 'prefix' || last.role === 'lone' || charge > 0
   return { source: text, atoms, charge, hands: { left, right }, stability: stabilityOf(text), counts }
 }
 
@@ -111,25 +119,43 @@ export function readReactant(source: string): Reactant | null {
 export function writeTogether(a: Reactant, b: Reactant): string {
   const last = a.atoms[a.atoms.length - 1].value
   const first = b.atoms[0].value
-  return SPACED.has(last) || SPACED.has(first) ? `${a.source} ${b.source}` : `${a.source}${b.source}`
+  const key = a.atoms[a.atoms.length - 1].kind === 'key'
+  return key || SPACED.has(last) || SPACED.has(first) ? `${a.source} ${b.source}` : `${a.source}${b.source}`
 }
 
-type Attempt = { product: Reactant; order: 'ab' | 'ba' } | { why: 'no-hand' | 'after-particle' | 'unstable' | 'too-long' }
+const CLOSES: Record<string, string> = { '[': ']', '{': '}', '(': ')', '<': '>' }
+
+/** The closes an expression's open bounds still wait for, innermost first. */
+export function closesWaited(reactant: Reactant): string {
+  const open: string[] = []
+  for (const atom of reactant.atoms) {
+    if (atom.kind === 'open') open.push(CLOSES[atom.value.slice(-1)] ?? '')
+    else if (atom.kind === 'close') open.pop()
+  }
+  return open.reverse().join('')
+}
+
+type Attempt = { product: Reactant; order: 'ab' | 'ba'; ion?: string } | { why: 'no-hand' | 'after-particle' | 'unstable' | 'too-long' }
 
 function attempt(a: Reactant, b: Reactant, order: 'ab' | 'ba'): Attempt {
   const last = a.atoms[a.atoms.length - 1]
   if (last.kind === 'particle') return { why: 'after-particle' }
-  const aGrips = a.hands.right && last.kind === 'mark'
+  const aGrips = a.hands.right && (last.kind === 'mark' || last.kind === 'key')
   const bGrips = b.hands.left && b.atoms[0].kind === 'mark'
   if (!aGrips && !bGrips && !(a.charge > 0 && b.charge < 0)) return { why: 'no-hand' }
   const written = writeTogether(a, b)
   if (written.length > MAX_PRODUCT) return { why: 'too-long' }
   const product = readReactant(written)
-  if (!product || product.stability === 'incomplete') return { why: 'unstable' }
-  return { product, order }
+  if (!product) return { why: 'unstable' }
+  if (product.stability !== 'incomplete') return { product, order }
+  // A key filled inside a bound still open: an ion, if its closes are all it lacks.
+  const waits = last.kind === 'key' && product.charge > 0 ? closesWaited(product) : ''
+  if (waits && readReactant(`${written}${waits}`)?.stability === 'read') return { product, order, ion: waits }
+  return { why: 'unstable' }
 }
 
 const RANK: Record<Stability, number> = { read: 2, ambiguous: 1, incomplete: 0 }
+const rankOf = (each: { product: Reactant; ion?: string }) => (each.ion ? 0.5 : RANK[each.product.stability])
 const WHY_RANK = { unstable: 3, 'too-long': 2, 'no-hand': 1, 'after-particle': 0 } as const
 
 const withCharge = (counts: Counts, charge: number) => ({ ...counts, charge })
@@ -140,6 +166,7 @@ function notesOf(a: Reactant, b: Reactant, product: Reactant): string[] {
   if (product.counts.words < before && product.atoms.some(atom => atom.kind === 'matter' && /\w\.\w/.test(atom.value))) notes.push('fused into one word')
   if (DOUBLED.test(product.source)) notes.push('two acts kept')
   if (product.charge === 0 && (a.charge !== 0 || b.charge !== 0)) notes.push('charges cancel')
+  if (a.atoms[a.atoms.length - 1].kind === 'key' || b.atoms[b.atoms.length - 1].kind === 'key') notes.push('key filled')
   const roles = (reactants: Reactant[], glyph: string) => reactants.flatMap(each => each.atoms).filter(atom => atom.kind === 'mark' && atom.value === glyph).map(atom => atom.role)
   for (const glyph of BOTH) {
     const was = roles([a, b], glyph)
@@ -158,13 +185,13 @@ export function react(aSource: string, bSource: string): Reaction {
   const b = readReactant(bSource)
   if (!a || !b) return { product: null, why: 'unread' }
   const tries = [attempt(a, b, 'ab'), attempt(b, a, 'ba')]
-  const formed = tries.filter((each): each is { product: Reactant; order: 'ab' | 'ba' } => 'product' in each)
-    .sort((x, y) => RANK[y.product.stability] - RANK[x.product.stability] || Math.abs(x.product.charge) - Math.abs(y.product.charge))
+  const formed = tries.filter((each): each is { product: Reactant; order: 'ab' | 'ba'; ion?: string } => 'product' in each)
+    .sort((x, y) => rankOf(y) - rankOf(x) || Math.abs(x.product.charge) - Math.abs(y.product.charge))
   if (!formed.length) {
     const why = tries.map(each => ('why' in each ? each.why : 'no-hand')).sort((x, y) => WHY_RANK[y] - WHY_RANK[x])[0]
     return { product: null, why }
   }
-  const { product, order } = formed[0]
+  const { product, order, ion = '' } = formed[0]
   const sum = (key: keyof Counts) => a.counts[key] + b.counts[key]
   let said = ''
   try {
@@ -174,7 +201,8 @@ export function react(aSource: string, bSource: string): Reaction {
   }
   return {
     product: product.source,
-    stability: product.stability as Exclude<Stability, 'incomplete'>,
+    stability: ion ? 'ion' : (product.stability as Exclude<Stability, 'incomplete'>),
+    waits: ion,
     order,
     said,
     kept: {
@@ -196,6 +224,6 @@ const WHY: Record<Exclude<Reaction, { product: string }>['why'], string> = {
 /** What the handle says of a reaction, a + b → product, or why it did not take. */
 export function reactionSaid(a: string, b: string, reaction: Reaction): string {
   if (reaction.product === null) return `${a} + ${b} · ${WHY[reaction.why]}`
-  const tail = [reaction.stability === 'ambiguous' ? 'resonance' : '', ...reaction.notes].filter(Boolean).join(' · ')
+  const tail = [reaction.stability === 'ambiguous' ? 'resonance' : '', ...reaction.notes, reaction.waits ? `still open: ${reaction.waits}` : ''].filter(Boolean).join(' · ')
   return `${a} + ${b} → ${reaction.product}${tail ? ` · ${tail}` : ''}`
 }
