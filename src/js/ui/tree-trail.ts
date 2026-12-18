@@ -4,12 +4,13 @@
 // this says where the walk has got to and gives it to a tap and to the keys,
 // Shift with an arrow. Shown only when there is a tree to walk.
 import type { FactshiftRegion } from "../../ts/types/global";
+import { getSelectedNodes, onSelectionChange } from "../simulation/selection";
 import { ensureSpwashiInterface } from "../spwashi/interface";
 import { resetStageView, zoomToBox } from "../simulation/pinch";
 import { setDocumentMode } from "../modes";
-import { bodyPathOf, depthOfPath } from "../modes/spw/brace-folds";
-import { enclosingBody, framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
-import { lawOf } from "../modes/spw/body-gestures";
+import { bodyPathOf } from "../modes/spw/brace-folds";
+import { BodyVisits, enclosingBody, framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
+import { lawOf, membersOf, selectBodyMember } from "../modes/spw/body-gestures";
 import { getHeldLine } from "../modes/spw/held-line";
 import type { QuestSnippet } from "../modes/spw/quest-snippet";
 
@@ -35,16 +36,42 @@ const bodies = (): FactshiftRegion[] =>
   (ensureSpwashiInterface().regions ?? []).filter(region => region.fold && region.id.startsWith("anatomy") && !region.empty);
 
 const pathOf = (region: FactshiftRegion): string => bodyPathOf(region.id) ?? "";
-const labelOf = (region: FactshiftRegion): string => `${region.fold?.word ?? ""}{…}`;
+const visits = new BodyVisits();
+const labelOf = (region: FactshiftRegion): string => region.fold?.folded
+  ? `${region.fold.word}{…}`
+  : `${region.fold?.word ?? ""}{${region.fold?.members?.length ?? 0}}`;
+
+export function bodyVisitLabel(by: -1 | 1): string {
+  const id = visits.peek(by);
+  if (id === undefined) return "";
+  if (!id) return "whole line";
+  const target = bodies().find(body => body.id === id);
+  return target ? labelOf(target) : "";
+}
+
+export function stepBodyVisit(by: -1 | 1): void {
+  const id = visits.step(by);
+  if (id === "") return resetStageView();
+  const target = bodies().find(body => body.id === id);
+  if (target) zoomToBox(target);
+}
 
 function crumb(text: string, title: string, act: () => void, current = false): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = text;
   button.title = title;
+  button.setAttribute("aria-label", `${text} · ${title}`);
   if (current) button.setAttribute("aria-current", "location");
   button.addEventListener("click", act);
   return button;
+}
+
+function markMembers(): void {
+  const selected = new Set(getSelectedNodes().map(node => String(node.id)));
+  document.querySelectorAll<HTMLButtonElement>("#tree-trail [data-member]").forEach(button => {
+    button.setAttribute("aria-pressed", String(selected.has(button.dataset.member ?? "")));
+  });
 }
 
 function render(): void {
@@ -60,22 +87,57 @@ function render(): void {
   }
   const all = bodies();
   const framed = all.find(region => region.id === framedRegionId());
-  const here = framed ? pathOf(framed) : "";
-  const chain = framed ? all.filter(region => here === pathOf(region) || here.startsWith(`${pathOf(region)}:`)).sort((a, b) => depthOfPath(pathOf(a)) - depthOfPath(pathOf(b))) : [];
   const byId = new Map(all.map(region => [region.id, region]));
+  visits.observe(getHeldLine(), framedRegionId(), new Set(byId.keys()));
+  const chain: FactshiftRegion[] = [];
+  for (let at = framed; at; at = enclosingBody(at, byId)) chain.unshift(at);
   const inside = all.filter(region => enclosingBody(region, byId) === framed);
-  const places: HTMLElement[] = [];
   const inThread = fileLines.has(getHeldLine());
   const inFile = Boolean(fileFrame) && inThread;
-  if (inFile) places.push(crumb(`#>${fileFrame}`, "The file's lines", () => setDocumentMode("spw", false, true)));
-  places.push(crumb("line", "The whole line", () => resetStageView(), !framed));
-  for (const region of chain) places.push(crumb(labelOf(region), lawOf(region) || "Frame this body", () => zoomToBox(region), region === framed));
-  const worth = Boolean(inFile || (inThread && questSnippet) || chain.length || inside.length > 1 || all.some(region => depthOfPath(pathOf(region)) > 0));
-  nav.hidden = !worth;
-  const row = document.createElement("span");
+  nav.hidden = !(inFile || (inThread && questSnippet) || all.length);
+  const refocus = nav.contains(document.activeElement);
+  const trail = document.createElement("div");
+  trail.className = "tree-path";
+  const path = document.createElement("div");
+  path.className = "tree-steps";
+  const back = bodyVisitLabel(-1);
+  const next = bodyVisitLabel(1);
+  if (back) trail.append(crumb("←", `Back to ${back}`, () => stepBodyVisit(-1)));
+  trail.append(path);
+  if (next) trail.append(crumb("→", `Forward to ${next}`, () => stepBodyVisit(1)));
+  if (inFile) path.append(crumb(`#>${fileFrame}`, "The file's lines", () => setDocumentMode("spw", false, true)));
+  path.append(crumb("line", "The whole line", () => resetStageView(), !framed));
+  for (const region of chain) {
+    const current = region === framed;
+    const parent = enclosingBody(region, byId);
+    const out = () => parent ? zoomToBox(parent) : resetStageView();
+    path.append(crumb(labelOf(region), current ? `Out to ${parent ? labelOf(parent) : "whole line"}` : "Frame this body",
+      current ? out : () => zoomToBox(region), current));
+  }
+  const row = document.createElement("div");
   row.className = "tree-trail-inside";
-  for (const region of inside) row.append(crumb(labelOf(region), lawOf(region) || "In one level", () => zoomToBox(region)));
-  nav.replaceChildren(...places.flatMap((place, index) => (index ? [Object.assign(document.createElement("span"), { textContent: "›", ariaHidden: "true" }), place] : [place])), ...(inside.length ? [row] : []));
+  const addBody = (region: FactshiftRegion) => row.append(crumb(labelOf(region), lawOf(region) || "Look inside", () => zoomToBox(region)));
+  if (framed && !framed.fold?.folded) {
+    const children = new Map(inside.map(child => [child.heldBy, child]));
+    membersOf(framed).forEach((member, index) => {
+      const child = children.get(String(member.id));
+      if (child) addBody(child);
+      else {
+        const leaf = crumb(String(member.caption ?? member.name), `Select item ${index + 1}`, () => selectBodyMember(framed, index));
+        leaf.dataset.member = String(member.id);
+        row.append(leaf);
+      }
+    });
+    for (const child of inside) if (!framed.fold?.members?.includes(child.heldBy ?? "")) addBody(child);
+  } else inside.forEach(addBody);
+  nav.replaceChildren(trail);
+  if (row.childElementCount) {
+    row.prepend(Object.assign(document.createElement("span"), { textContent: "inside" }));
+    nav.append(row);
+  }
+  markMembers();
+  path.scrollLeft = path.scrollWidth;
+  if (refocus) path.querySelector<HTMLButtonElement>("[aria-current]")?.focus({ preventScroll: true });
   if (inThread && questSnippet) {
     const exercise = nav.appendChild(document.createElement("p"));
     exercise.className = "tree-trail-exercise";
@@ -102,6 +164,7 @@ function writeBodyAddress(): void {
 }
 
 export function initTreeTrail(): void {
+  onSelectionChange(markMembers);
   onFramedRegion(render);
   onFramedRegion(writeBodyAddress);
   // The body the address names, framed once the line it belongs to is first drawn.
@@ -119,7 +182,8 @@ export function initTreeTrail(): void {
     const moved = held !== lastHeld;
     lastHeld = held;
     const id = framedRegionId();
-    if (!moved || !id) return;
+    if (!id || (!moved && bodies().some(body => body.id === id))) return;
+    if (!bodyPathOf(id)) return;
     const same = bodies().find(region => region.id === id);
     if (same) zoomToBox(same);
     else resetStageView();

@@ -133,6 +133,9 @@ export function zoomToBox(target: { id?: string; x: number; y: number; width: nu
   setFramedRegion(target.id ?? "");
   const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
   if (!size || !target.width || !target.height) return;
+  if (inset === NO_INSET && target.id?.startsWith("anatomy:") && target.id.endsWith(":definition")) {
+    inset = chromeInset(size);
+  }
   const open = Math.max(1, size.height - inset.top - inset.bottom);
   const k = Math.min(MAX_ZOOM, Math.max(minimum, Math.min(size.width / (target.width + pad * 2), open / (target.height + pad * 2))));
   easeView({

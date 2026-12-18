@@ -1,3 +1,4 @@
+import { openToolField } from "../../ui/tool-behavior";
 import ace, {createEditSession} from 'ace-builds/src-noconflict/ace';
 import 'ace-builds/src-noconflict/theme-monokai';
 import 'ace-builds/src-noconflict/mode-javascript';
@@ -95,9 +96,7 @@ function compileEditorFunction<T extends (...args: any[]) => unknown>(
 }
 
 function focusField(selector: string): void {
-  const field = document.querySelector<HTMLElement>(selector);
-  if (!field) return;
-  field.focus();
+  openToolField(document.querySelector<HTMLElement>(selector));
 }
 
 function insertToken(input: HTMLInputElement, token: string, caretBack = 0): void {

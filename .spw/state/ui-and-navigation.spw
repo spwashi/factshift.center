@@ -55,3 +55,19 @@
   ~#edge_settings: "The Axis inertia row in Feel can arm its existing choices on the right edge. The rail previews the value and scope together, then presses the matching Feel button once on release. Returning to the starting stop or canceling leaves the setting alone. Closing Feel disarms the rail. The left edge keeps its ordinary navigation."
   ~#particles: "The body rail's as-particles reading gives brace pairs a charge and a visible mark. Compare the garden as parts, as charged brace pairs, and with boundary marks drawn from the same positions without adding simulation nodes. Measure movement and settling after the same drag, then inspect which boundaries remain legible at rest."
 }
+
+^"tool_behavior"{
+  ~#operation: "align"
+  ~#fixity: "tending"
+  ~#focus: "Reflex Tools chooses manual or auto focus for Map and Filter. Manual keeps number shortcuts available. An entered field owns its digits until Escape or blur."
+  ~#stay: "Node stays open after actions by default. Turning Stay off restores normal handoff. A tap on empty canvas still dismisses."
+  ~#navigation: "Node section buttons open and focus a heading. Left and right browse choices. Up and down in Feel follow the active choice in each row. Enter or Space applies."
+}
+
+^"body_visits"{
+  ~#operation: "align"
+  ~#fixity: "tending"
+  ~#place: "The lit boundary and trail name the same body. Its immediate members are reachable in written order. A tap on the current body returns to its enclosing body."
+  ~#focus: "Auto and tint quiet the line’s containment spokes while a body is framed. The boundary stays visible in high contrast without shading outside."
+  ~#time: "Back and forward revisit the bodies seen on this line. A different line starts a new walk. Folding removes unreachable stops. The visit never edits the expression."
+}

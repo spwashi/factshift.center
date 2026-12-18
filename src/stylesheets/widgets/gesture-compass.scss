@@ -276,3 +276,32 @@ g.region-group[data-hand] > rect {
   color: var(--mainmenu-text-color);
   kbd { font: inherit; color: var(--accent-color-main); }
 }
+
+#brace-choice {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: 85dvh;
+  box-sizing: border-box;
+  padding: .85rem;
+  border: 1px solid var(--accent-color-main);
+  background: #222;
+  color: var(--mainmenu-text-color);
+  font: .9rem/1.45 monospace;
+  overflow-wrap: anywhere;
+  &::backdrop { background: rgb(0 0 0 / .12); }
+  div { display: flex; gap: .35rem; margin-top: .6rem; }
+  button, input {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--standard-outline);
+    min-height: 2.75rem;
+  }
+  button { flex: 1; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed=true] { background: var(--mainmenu-text-color); color: #222; }
+  input { margin-top: .6rem; width: 100%; box-sizing: border-box; font-size: 1rem; }
+  output { display: block; margin-top: .6rem; max-height: 9rem; overflow: auto; white-space: pre-wrap; }
+}

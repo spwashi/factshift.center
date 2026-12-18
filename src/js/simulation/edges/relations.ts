@@ -205,3 +205,15 @@ export function describeLink(link: FactshiftSimulationLink): string {
     default: return `${s} and ${t}, linked`;
   }
 }
+
+/** Both the spring and its display leave a gap between the node rims. */
+export function linkRestLength(link: FactshiftSimulationLink, distance = pullOf(link).distance): number {
+  const radius = (end: typeof link.source) => typeof end === 'object' && end ? end.r ?? 20 : 20;
+  return Math.max(distance, radius(link.source) + radius(link.target) + 24);
+}
+
+/** Signed spring pull at the displayed positions, before integration. */
+export function linkPull(link: FactshiftSimulationLink, length: number, scale: number): number {
+  const law = pullOf(link);
+  return (length - linkRestLength(link, law.distance)) * law.strength * scale;
+}

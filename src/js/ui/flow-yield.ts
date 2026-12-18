@@ -3,6 +3,7 @@
 // can sustain attentional flow, while keeping one-tap return via `lastTool`
 // and continuity via `sayNearHandle`.
 
+import { nodeStay } from "./tool-behavior";
 import { setDocumentMode } from "../modes";
 import { isSpwashiMinimalismEnabled } from "../spwashi/ui";
 import {
@@ -87,7 +88,7 @@ export function yieldToFlow(options: YieldOptions): FlowYieldDecision {
     consequence: options.consequence,
     activeMenu,
     openMode,
-    holdOpen: options.holdOpen,
+    holdOpen: options.holdOpen || (openMode === "node" && options.consequence === "stage-handoff" && nodeStay() === "on"),
     iterative: options.iterative,
     stageTarget: options.stageTarget,
     occludesStage: isStageOccluded(),

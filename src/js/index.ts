@@ -1,3 +1,4 @@
+import { initEdgeField } from "./simulation/edges/edge-field";
 import {initFocalSquare} from "./ui/focal-point";
 import {initH1} from "./ui/h1";
 import { initTitleLayout } from "./ui/title-layout";
@@ -76,6 +77,7 @@ export async function app(): Promise<void> {
   const title = document.querySelector<HTMLElement>('h1');
   if (title) initTitleLayout(title);
   initFrameRefresh();
+  initEdgeField();
   // How this browser reads the line: brace labels, particles, nested forces (reading.ts).
   initReading();
   // Kept `.spw` settings expression/document (`factshift.settings`) and device-class redraws.

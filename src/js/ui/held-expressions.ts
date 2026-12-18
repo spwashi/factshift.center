@@ -59,6 +59,7 @@ function initExpressionSwipe(box: HTMLElement): void {
   box.dataset.gestures = "";
   const map: GestureMap = {
     surface: "expressions",
+    accept: event => !(event.target as Element).closest("#tree-trail"),
     swipe: {
       right: { name: () => (inThread() ? "line above" : canStepLines(-1) ? "earlier line" : ""), act: () => (inThread() ? void stepThread(-1) : stepLines(-1)) },
       left: { name: () => (inThread() ? "line below" : canStepLines(1) ? "later line" : ""), act: () => (inThread() ? void stepThread(1) : stepLines(1)) },

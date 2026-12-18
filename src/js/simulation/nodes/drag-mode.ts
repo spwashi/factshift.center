@@ -1,17 +1,13 @@
-// What a node's drag does: links (letting go on a node links to it, and a
-// node of the held line dropped in a container changes the line), or moves
-// (the drag is physics only: a node is placed where it is let go, or thrown).
-// The reflex panel's motion card switches it; this browser keeps the choice.
-// Until someone chooses, a finger arranges and a pointer joins: a finger
-// has no precise drop, and the two-tap is its join.
-export type DragMode = 'links' | 'moves';
+// Links connects nodes, moves only places them, forms also edits the held line.
+// Only forms reveals empty slots and accepts drops into them.
+export type DragMode = 'links' | 'moves' | 'forms';
 
 const KEY = 'factshift.drag';
 let explicit = false;
 let mode: DragMode = (() => {
   try {
     const stored = localStorage.getItem(KEY);
-    if (stored === 'moves' || stored === 'links') {
+    if (stored === 'forms' || stored === 'moves' || stored === 'links') {
       explicit = true;
       return stored;
     }
@@ -25,13 +21,13 @@ export const getDragMode = (): DragMode => mode;
 
 /** Whether letting go on another node draws a link. A finger, with no choice saved, arranges instead. Dropping into the line still follows the mode. */
 export function linksNodesOnDrop(fromFinger: boolean): boolean {
-  if (mode !== 'links') return false;
+  if (mode === 'moves') return false;
   if (fromFinger && !explicit) return false;
   return true;
 }
 
 export function toggleDragMode(): DragMode {
-  mode = mode === 'links' ? 'moves' : 'links';
+  mode = mode === 'links' ? 'moves' : mode === 'moves' ? 'forms' : 'links';
   explicit = true;
   try {
     localStorage.setItem(KEY, mode);

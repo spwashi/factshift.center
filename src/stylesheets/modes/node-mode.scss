@@ -312,3 +312,39 @@
     min-height: 44px;
   }
 }
+
+#node-panel {
+  #node-jumps {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .2rem;
+    padding: .3rem;
+    background: var(--form-background);
+    border-bottom: thin solid var(--standard-outline);
+    button {
+      min-width: 0;
+      height: 2rem;
+      font-size: .75rem;
+    }
+  }
+  :is(summary, button, input, textarea) {
+    scroll-margin-block: 5.5rem 3rem;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--mainmenu-text-color);
+    outline-offset: -2px;
+  }
+  .node-feel small {
+    font: .72rem/1.35 monospace;
+    text-align: left;
+  }
+  .node-feel .action-group { flex-wrap: wrap; }
+  .node-feel button[aria-pressed="true"] {
+    background: var(--mainmenu-text-color);
+    color: var(--mainmenu-background);
+    box-shadow: none;
+  }
+}

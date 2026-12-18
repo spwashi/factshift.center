@@ -20,7 +20,7 @@ import {
 import { applyDimensionalForces } from './dimensional-forces'
 import { regionForce } from './regions'
 import { anchorForce } from './anchors'
-import { pullOf, relationOf } from '../../js/simulation/edges/relations'
+import { linkRestLength, pullOf, relationOf } from '../../js/simulation/edges/relations'
 import { homeOf, type Home } from './homes'
 import { currentMark, stageChanged, type StageMark } from './stage-mark'
 import { carryForce, flightForce } from './motion'
@@ -289,10 +289,6 @@ function spinForce(
   }
 }
 
-const LINK_GAP = 24
-const radiusOf = (end: unknown): number =>
-  (end && typeof end === 'object' ? (end as FactshiftSimulationNode).r : undefined) ?? DEFAULT_NODE_RADIUS
-
 // What a drawn link may not move: a node in its slot in the held line, or one
 // placed by hand (homes.ts). The link still shows the relation.
 const isHeld = (node: FactshiftSimulationNode): boolean => node.fx != null || Boolean(node.anchor)
@@ -317,7 +313,7 @@ function drawnLinkForce(links: FactshiftSimulationLink[], alpha: number): void {
     const dx = ((b.x ?? 0) + (b.vx ?? 0)) - ((a.x ?? 0) + (a.vx ?? 0)) || 1e-6
     const dy = ((b.y ?? 0) + (b.vy ?? 0)) - ((a.y ?? 0) + (a.vy ?? 0)) || 1e-6
     const length = Math.hypot(dx, dy)
-    const distance = Math.max(pullOf(link).distance, radiusOf(a) + radiusOf(b) + LINK_GAP)
+    const distance = linkRestLength(link)
     const pull = ((length - distance) / length) * alpha * pullOf(link).strength * scale
     const [aShare, bShare] = aHeld ? [0, 1] : bHeld ? [1, 0] : [0.5, 0.5]
     b.vx = (b.vx ?? 0) - dx * pull * bShare
@@ -366,7 +362,7 @@ function setLinkForce(
       // link is never shorter than its ends' radii and a gap, so a node grown
       // by a pinch or the ring pushes what it is linked to outward instead of
       // swallowing it; at the usual sizes the relation's length holds.
-      .distance(link => Math.max(pullOf(link).distance, radiusOf(link.source) + radiusOf(link.target) + LINK_GAP))
+      .distance(link => linkRestLength(link))
       // The motion card's link pull scales every relation's (physics-params.ts).
       .strength(link => pullOf(link).strength * (getAppState().parameters.forces.linkScale ?? 1))
   )

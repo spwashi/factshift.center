@@ -5,7 +5,11 @@ import { handOn } from "../../ui/hand-on";
 import { isPinching, pinchedRecently, stageScale } from "../pinch";
 import { framedRegionId, onFramedRegion } from "../../modes/spw/tree-place";
 import { boundDatum } from "../../util/bound-datum";
-import type { FactshiftRegion } from "../../../ts/types/global";
+import { displacedSeats, type BodySeat } from "./body-seats";
+import { toggleNodeSelection } from "../selection";
+import { getNodeColor, getNodeText } from "../nodes/attr/colors";
+import { clip } from "../../util/fit-text";
+import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
 // The handle in a container's lower right corner that resizes it, and the
 // smallest a container may be made.
@@ -39,15 +43,43 @@ function markBoundary(group: SVGGElement): void {
   }
 }
 
+// The outside stays available to the hand. This path sits above the ink
+// and shares the camera transform, so the opening follows a moving body.
+function shadeOutside(content: SVGGElement, body?: FactshiftRegion): void {
+  let shade = content.querySelector<SVGPathElement>(":scope > .body-shade");
+  if (!body) {
+    shade?.remove();
+    return;
+  }
+  if (!shade) {
+    shade = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shade.classList.add("body-shade");
+    shade.setAttribute("aria-hidden", "true");
+    shade.setAttribute("pointer-events", "none");
+    shade.setAttribute("fill-rule", "evenodd");
+    content.append(shade);
+  }
+  const { x, y, width, height } = body;
+  const w = width - 24;
+  const h = height - 17;
+  const opening = `M${x + 12},${y - 12}h${w}q17 0 17 17v${h}q0 17 -17 17h-${w}q-17 0 -17 -17v-${h}q0 -17 17 -17Z`;
+  const d = "M-50000,-50000H50000V50000H-50000Z" + opening;
+  if (shade.getAttribute("d") !== d) shade.setAttribute("d", d);
+}
+
 /** Attention on one perimeter. Nested regions keep their own boundaries, and only the framed one is marked. */
 function paintFramedBoundary(): void {
   if (typeof document === "undefined") return;
   const id = framedRegionId();
+  let body: FactshiftRegion | undefined;
   document.querySelectorAll<SVGGElement>("g.region-group").forEach(group => {
     markBoundary(group);
     const region = boundDatum<FactshiftRegion>(group);
     group.classList.toggle("region-framed", Boolean(id) && region?.id === id);
+    if (region?.id === id && isHeldBody(region)) body = region;
   });
+  const content = document.querySelector<SVGGElement>("#simulation .simulation-content");
+  if (content) shadeOutside(content, body);
 }
 
 // One listener for this module. A reload drops the previous one before adding the next.
@@ -83,8 +115,10 @@ type GroupSelection = Selection<SVGGElement, unknown, BaseType, unknown>;
 export function updateRegionRects(
   g: GroupSelection,
   regions: FactshiftRegion[],
+  nodes: FactshiftSimulationNode[],
 ): void {
   let regionLayer = g.select<SVGGElement>('.simulation-regions');
+  if (!regions.length && regionLayer.empty()) return;
   if (regionLayer.empty()) {
     // The frame renderer hands over .simulation-content itself; a search inside
     // it for .simulation-content found nothing, and no region was ever drawn.
@@ -96,6 +130,10 @@ export function updateRegionRects(
       .attr('aria-hidden', 'true') as unknown as Selection<SVGGElement, unknown, BaseType, unknown>;
   }
 
+  const contentNode = regionLayer.node()?.parentElement;
+  if (contentNode instanceof SVGGElement) shadeOutside(contentNode, regions.find(d => isFramed(d) && isHeldBody(d)));
+  const byId = new Map(nodes.map(node => [String(node.id), node]));
+  const owner = (d: FactshiftRegion) => isBody(d) && d.heldBy ? byId.get(d.heldBy) : undefined;
   regionLayer
     .selectAll<SVGGElement, FactshiftRegion>('g.region-group')
     .data(regions, d => d.id)
@@ -338,5 +376,40 @@ export function updateRegionRects(
         return update;
       },
       exit => exit.remove()
-    );
+    )
+    .classed('owned-body', d => Boolean(owner(d)))
+    .classed('owner-selected', d => Boolean(owner(d)?.selected))
+    .style('--owner-color', d => {
+      const node = owner(d);
+      return node ? node.color || getNodeColor(node) : null;
+    });
+
+  // Separate from the aria-hidden boundaries, below the live nodes.
+  const data = displacedSeats(regions, byId);
+  let seats = g.select<SVGGElement>('.body-seats');
+  if (seats.empty()) {
+    if (!data.length) return;
+    seats = g.insert('g', '.simulation-nodes').classed('body-seats', true);
+  }
+  const labels = seats.selectAll<SVGGElement, BodySeat>('g.body-seat')
+    .data(data, d => String(d.node.id))
+    .join(enter => {
+      const label = enter.append('g').classed('body-seat', true)
+        .attr('role', 'button').attr('tabindex', 0)
+        .on('pointerdown mousedown dblclick', event => event.stopPropagation())
+        .on('click keydown', (event, d) => {
+          if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!event.repeat) toggleNodeSelection(d.node);
+        });
+      label.append('rect').attr('rx', 6).attr('y', -12).attr('height', 24);
+      label.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em');
+      return label;
+    })
+    .attr('transform', d => `translate(${d.x},${d.y})`)
+    .attr('aria-label', d => `Select ${getNodeText(d.node)} in braces`)
+    .attr('aria-pressed', d => String(Boolean(d.node.selected)));
+  labels.select('rect').attr('x', d => -d.width / 2).attr('width', d => d.width);
+  labels.select('text').text(d => clip(getNodeText(d.node), Math.floor((d.width - 8) / 7.5)));
 }

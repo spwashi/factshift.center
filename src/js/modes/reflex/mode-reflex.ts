@@ -1,3 +1,4 @@
+import { nodeStay, toggleNodeStay, toolFocus, toggleToolFocus } from "../../ui/tool-behavior";
 import { getDragMode, toggleDragMode } from "../../simulation/nodes/drag-mode";
 import { recordEffect } from "../../ui/effect-ledger";
 import { cycleTieMode, getTieMode } from "../../simulation/nodes/link-confirm";
@@ -575,8 +576,7 @@ export function initializeReflexMode(): void {
                },
                () => (forces.boundingBox ? 'on' : 'off'),
              ],
-             // What a node's drag does: links (to the node it is let go on,
-             // or into the line's containers), or moves (physics only).
+             // Only forms allows a drop to rewrite the line.
              [
                'drag',
                () => {
@@ -645,6 +645,11 @@ export function initializeReflexMode(): void {
     radiusReflexes,
     forceReflexes,
     loreReflexes,
+    {
+      title: 'tools',
+      state: () => toolFocus() === 'auto' ? 'Type on open · Esc exits' : '1–9 switch tools',
+      reflexes: [['focus', toggleToolFocus, toolFocus], ['stay', toggleNodeStay, nodeStay]],
+    },
   ];
   const reflexContainer = document.querySelector<HTMLElement>('#reflexes');
   if (!reflexContainer) {
@@ -676,6 +681,11 @@ export function initializeReflexMode(): void {
     }
     const body = section.appendChild(document.createElement('div'));
     body.classList.add('card-body');
+    if (title === 'tools') {
+      const hint = body.appendChild(document.createElement('p'));
+      hint.className = 'reflex-focus';
+      hint.textContent = 'Focus sets whether Map and Filter start typing. Stay keeps Node open after changes.';
+    }
 
     for (const row of rows ?? [{ label: '', reflexes: entries }]) {
       const line = body.appendChild(document.createElement('div'));
@@ -691,6 +701,9 @@ export function initializeReflexMode(): void {
         const button = buttonContainer.appendChild(document.createElement('button'));
         button.type = 'button';
         button.append(label);
+        if (label === 'drag') button.title = 'Links connects nodes. Moves only positions them. Forms also edits containers on drop.';
+        if (title === 'tools') button.setAttribute('aria-label', label === 'focus'
+          ? 'Automatically focus Map and Filter inputs' : 'Keep Node open after changes');
         if (outcome) {
           const value = button.appendChild(document.createElement('small'));
           refreshers.push(() => { value.textContent = outcome(); });
@@ -700,6 +713,7 @@ export function initializeReflexMode(): void {
           refreshers.push(() => {
             const now = entryState();
             value.textContent = now;
+            if (title === 'tools' && label === 'focus') button.setAttribute('aria-pressed', String(now === 'auto'));
             if (now === 'on' || now === 'off') button.setAttribute('aria-pressed', String(now === 'on'));
           });
         }
@@ -717,7 +731,7 @@ export function initializeReflexMode(): void {
           said.textContent = before !== after && (before || after) ? `${act} ${before} → ${after}` : act;
           recordEffect('reflex', said.textContent);
           setLastTool('reflex');
-          if (document.body.dataset.mode === 'reflex') {
+          if (title !== 'tools' && document.body.dataset.mode === 'reflex') {
             setDocumentMode(null);
             document.querySelector<HTMLButtonElement>('#mode-selector--reflex')?.focus({ preventScroll: true });
           }

@@ -42,6 +42,8 @@ export type FrameActionId =
   | 'sel:clear'
   | 'doc:prev-line'
   | 'doc:next-line'
+  | 'body:back'
+  | 'body:forward'
   | 'doc:prev-body'
   | 'doc:next-body'
   | 'doc:up-parent'
@@ -77,6 +79,8 @@ export interface FrameContextSnapshot {
   inEnteredFrame: boolean;
   parentName?: string;
   framedBodyName?: string;
+  bodyBack?: string;
+  bodyForward?: string;
   hasParentBody?: boolean;
   hasInnerBody?: boolean;
   hasDocThread: boolean;
@@ -143,6 +147,15 @@ function isDocumentOriented(s: FrameContextSnapshot): boolean {
 
 /** Resolve active menu, selection cardinality, and conceptual vs document navigation into frame gestures. */
 export function resolveFrameContext(s: FrameContextSnapshot): ResolvedFrameContext {
+  const context = resolveLocalContext(s);
+  if (s.activeMenu === 'none') {
+    if (s.bodyBack) context.actions.right = act('body:back', `back · ${short(s.bodyBack)}`);
+    if (s.bodyForward) context.actions.left = act('body:forward', `forward · ${short(s.bodyForward)}`);
+  }
+  return context;
+}
+
+function resolveLocalContext(s: FrameContextSnapshot): ResolvedFrameContext {
   // 1. Active menu context takes outermost priority so frame swipes steer or dismiss the open overlay.
   if (s.activeMenu === 'hotkey') {
     const row = short(s.hotkeyRowName, 16);

@@ -28,6 +28,7 @@ import {
   TIES_STOPS,
 } from "../../ts/memory/settings-doc";
 import {
+  BOX_CUES, boxCue, setBoxCue,
   contrastMode,
   layoutMode,
   layoutScale,
@@ -207,6 +208,9 @@ export function syncPhysicsParams(): void {
   const currentPalette = paletteMode();
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="palette"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === currentPalette));
+  });
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="box-cue"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === boxCue()));
   });
   const currentContrast = contrastMode();
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="contrast"] button').forEach(button => {
@@ -391,6 +395,12 @@ export function initPhysicsParams(): void {
     },
     true,
   );
+  wireChoiceRow('box-cue', 'box connection', BOX_CUES, boxCue, setBoxCue, {
+    auto: 'Tint the box and add a line in high contrast',
+    tint: 'Match the rim and tab to the owner',
+    line: 'Connect the owner to the box with a dashed line',
+    both: 'Use tint and a dashed line together',
+  }, false);
   wireChoiceRow(
     'contrast',
     'contrast',

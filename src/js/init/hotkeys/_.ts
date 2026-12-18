@@ -76,7 +76,9 @@ const BROWSER_ZOOM_KEYS = new Set(['-', '=', '+', '0']);
 function isTextInputTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    (target instanceof HTMLElement && target.isContentEditable)
   );
 }
 
@@ -98,12 +100,12 @@ export function initKeystrokes() {
     const activeElement = document.activeElement;
     if (isTextInputTarget(activeElement)) return;
 
-    // Number keys → mode switch (1-6 map to mode order)
+    // Number keys follow the visible menu order.
     const modeOrder = getSpwashiModeOrder();
     const modeIndex = Number(key) - 1;
     if (modeIndex >= 0 && modeIndex < modeOrder.length) {
       event.preventDefault();
-      setDocumentMode(modeOrder[modeIndex], true, true);
+      if (!event.repeat) setDocumentMode(modeOrder[modeIndex], true, true);
       return;
     }
 
@@ -246,6 +248,7 @@ export function initKeystrokes() {
 
   // ── main keydown router ──
   document.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing) return;
     const key = event.key;
 
     // ── Escape: discharge from innermost context outward ──
@@ -286,6 +289,9 @@ export function initKeystrokes() {
       }
       return;
     }
+
+    if (isTextInputTarget(event.target) || isTextInputTarget(document.activeElement)) return;
+    if (event.altKey && /^[1-9]$/.test(key)) return;
 
     // ── Shift held: block other handlers (existing behavior) ──
     if (event.shiftKey && !event.metaKey && !event.ctrlKey) {

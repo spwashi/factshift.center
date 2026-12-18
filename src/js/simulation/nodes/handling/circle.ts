@@ -610,7 +610,7 @@ export function createCircleDragBehavior() {
           dragGroup?.setAttribute('data-dragging', '');
           // A top-level part, scene or concept in hand potentiates the slots
           // its line has not filled: they show, to be dropped into.
-          if ((/^(part\d+|scene|concept)$/.test(segmentsOf(node.id).join(':')) && String(node.id).startsWith('anatomy:')) || isFreeForLine(node)) {
+          if (getDragMode() === 'forms' && ((/^(part\d+|scene|concept)$/.test(segmentsOf(node.id).join(':')) && String(node.id).startsWith('anatomy:')) || isFreeForLine(node))) {
             document.body.dataset.lineDrag = '';
           }
           // In hand: it neither repels nor shoves what it is brought to.
@@ -651,7 +651,7 @@ export function createCircleDragBehavior() {
         }
         // Inside an ordered body, the nearest seat wears the lean. A collision
         // with a sibling does not write; the release does, through dropIntoLine.
-        leanToward(moved && point ? leanSeat(node, { x: event.x, y: event.y }) : null);
+        leanToward(moved && point && getDragMode() === 'forms' ? leanSeat(node, { x: event.x, y: event.y }) : null);
 
         if (under !== linkGroup) {
           linkGroup?.removeAttribute('data-link-target');
@@ -663,7 +663,7 @@ export function createCircleDragBehavior() {
             const unlink = Boolean(targetNode && sources.filter(source => source !== targetNode).every(source => linkBetween(source, targetNode)));
             linkGroup.setAttribute('data-link-target', unlink ? 'unlink' : 'link');
             // A free node over a word of the line goes into its [mode] (free-drop.ts).
-            const into = freeTargetKind(node, linkGroup);
+            const into = getDragMode() === 'forms' ? freeTargetKind(node, linkGroup) : null;
             if (into) linkGroup.setAttribute('data-link-target', into);
             const who = sources.length > 1 ? `${sources.length} nodes` : String(node.name ?? 'it');
             const there = String(targetNode?.name ?? 'it');
@@ -760,7 +760,7 @@ export function createCircleDragBehavior() {
         linkGroup?.removeAttribute('data-link-target');
         linkGroup = null;
         const target = targetId ? getAllNodes().find((each) => String(each.id) === targetId) : undefined;
-        if (moved && target && dropFreeOnWord(node, target)) {
+        if (moved && target && getDragMode() === 'forms' && dropFreeOnWord(node, target)) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;
@@ -794,13 +794,13 @@ export function createCircleDragBehavior() {
         const thrown = moved && !shift && !rested && Math.hypot(dragVx, dragVy) >= THROW_SPEED;
         // Let go inside one of its expression's containers, a node of the held
         // line changes the line (anatomy-drop.ts).
-        if (moved && getDragMode() === 'links' && dropIntoLine(node, { x: _event.x, y: _event.y })) {
+        if (moved && getDragMode() === 'forms' && dropIntoLine(node, { x: _event.x, y: _event.y })) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;
         }
         // A free node let go in a body, a scene or a concept joins the line there; one thrown across it is only passing.
-        if (moved && !thrown && getDragMode() === 'links' && dropFreeIntoLine(node, { x: _event.x, y: _event.y })) {
+        if (moved && !thrown && getDragMode() === 'forms' && dropFreeIntoLine(node, { x: _event.x, y: _event.y })) {
           restoreSimulationAfterInteraction();
           delete node.ondrag;
           return;

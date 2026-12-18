@@ -1,3 +1,6 @@
+import { framedRegionId, onFramedRegion } from "../../modes/spw/tree-place";
+import { boundDatum } from "../../util/bound-datum";
+import { drawEdgeField } from "./edge-field";
 import {linkBySpwParts} from "./data/link-spw";
 import { RELATION_COLORINDEX, RELATIONS, pullOf, relationOf } from "./relations";
 import { openLinkCard } from "./link-card";
@@ -34,6 +37,26 @@ function getLinkEndpointId(
   }
   return String(node ?? "");
 }
+
+// A framed body already names the owner on its tab. Also update while
+// the simulation is asleep, when a camera move produces no edge ticks.
+function bodySpoke(link: FactshiftSimulationLink): boolean {
+  const source = getLinkNode(link.source);
+  const focused = framedRegionId();
+  const readingBody = focused.startsWith("anatomy:") && focused.endsWith(":definition");
+  // Even an ancestor's tie to a sibling can cut across the focused body.
+  return Boolean(source?.braceRoot || (readingBody && String(source?.id).startsWith("anatomy:")))
+    && relationOf(link) === "holds";
+}
+
+const spokeSlot = globalThis as { __factshiftSpokes?: () => void };
+spokeSlot.__factshiftSpokes?.();
+spokeSlot.__factshiftSpokes = onFramedRegion(() => {
+  document.querySelectorAll("#simulation line.link, #simulation line.link-hit").forEach(line => {
+    const link = boundDatum<FactshiftSimulationLink>(line);
+    line.classList.toggle("body-spoke", Boolean(link && bodySpoke(link)));
+  });
+});
 
 function getLinkKey(link: FactshiftSimulationLink): string {
   return [
@@ -81,9 +104,11 @@ function update(
       exit => exit.remove(),
     )
     .attr('data-relation', d => relationOf(d))
-    .attr('stroke-width', d => pullOf(d).width)
+    .classed('selected-tie', d => Boolean(getLinkNode(d.source)?.selected || getLinkNode(d.target)?.selected))
+    .style('--tie-width', d => String(pullOf(d).width))
     .attr('stroke-dasharray', d => pullOf(d).dash || null)
     .attr('data-colorindex', d => 'spwashi-stroke-' + d.colorindex)
+    .classed('body-spoke', bodySpoke)
     .attr('x1', d => getLinkX(d.source))
     .attr('y1', d => getLinkY(d.source))
     .attr('x2', d => getLinkX(d.target))
@@ -99,11 +124,13 @@ function update(
       updateSelection => updateSelection,
       exit => exit.remove(),
     )
+    .classed('body-spoke', bodySpoke)
     .attr('x1', d => getLinkX(d.source))
     .attr('y1', d => getLinkY(d.source))
     .attr('x2', d => getLinkX(d.target))
     .attr('y2', d => getLinkY(d.target));
   updateRegionTies(edges as unknown as Selection<SVGGElement, unknown, null, undefined>);
+  drawEdgeField(links);
 }
 
 /**
@@ -113,7 +140,7 @@ function update(
  * tie is drawn, not a force: the parts are held by their slots in the region.
  */
 function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>): void {
-  const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy);
+  const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy && !region.empty);
   const byId = new Map(getNodeCollection().map(node => [String(node.id), node]));
   const ties = regions
     .map(region => ({ region, word: byId.get(String(region.heldBy)) }))
@@ -125,6 +152,7 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
   // A tie that leaves its word downward starts below the word's title, so
   // the line never strikes through the name it ties (text.ts titleBottom).
   const startOf = (tie: { region: FactshiftRegion; word: FactshiftSimulationNode }) => {
+    if (tie.word.braceRoot) return tie.word.y ?? 0;
     const below = (tie.word.y ?? 0) + titleBottom(tie.word);
     return edgeOf(tie).y > below ? below : tie.word.y ?? 0;
   };
@@ -140,8 +168,10 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
         return line;
       })
       .attr('data-colorindex', tie => (hit ? null : `spwashi-stroke-${RELATION_COLORINDEX[tie.region.tie ?? 'defines'] ?? 6}`))
+      .classed('body-connector', tie => tie.region.id.endsWith(':definition') && (tie.region.tie ?? 'defines') === 'defines')
       .attr('data-relation', tie => (hit ? null : tie.region.tie ?? 'defines'))
-      .attr('stroke-width', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].width))
+      .classed('selected-tie', tie => !hit && Boolean(tie.word.selected))
+      .style('--tie-width', tie => hit ? null : String(RELATIONS[tie.region.tie ?? 'defines'].width))
       .attr('stroke-dasharray', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].dash || null))
       .attr('x1', tie => tie.word.x ?? 0)
       .attr('y1', tie => startOf(tie))

@@ -1132,11 +1132,14 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   const molecule = particlesOn() && path.startsWith("anatomy");
   const modeAtom = molecule && Boolean(slots.mode) && !sentence;
   const palette = paletteMode();
+  const braceRoot = path === "anatomy" && !!slots.body && !slots.word && !slots.scene
+    && !slots.mode && !slots.concept && !slots.charge && !slots.rest?.trim();
   const wordColor = wordColorIndex(slots.word, slots.charge, palette, trimmed);
   const nodes: FactshiftSimulationNode[] = [{
     id: wordId,
     identity: wordId,
     name: slots.word || "·",
+    ...(braceRoot ? { braceRoot } : {}),
     ...(sentence ? { caption: sentence, wrap: captionWrap(box.w, depth), frameTitle: "", form: sentenceOf(slots.mode) ? "question" : "operator" } : {}),
     kind: kind("word"),
     r: reach.r,

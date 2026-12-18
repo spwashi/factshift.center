@@ -76,7 +76,12 @@ const initialScale = (): LayoutScale => {
   return isLayoutScale(raw) ? raw : 'room';
 };
 
+export const BOX_CUES = ['auto', 'tint', 'line', 'both'] as const;
+type BoxCue = typeof BOX_CUES[number];
+const savedCue = read('boxCue');
+
 const choices = {
+  boxCue: BOX_CUES.find(cue => cue === savedCue) ?? 'auto',
   labels: read('labels') !== 'hidden',
   particles: read('particles') === 'on',
   nested: Number(read('nested')) || 1,
@@ -238,8 +243,17 @@ export function setContrastMode(next: ContrastMode): ContrastMode {
   return choices.contrast;
 }
 
+export const boxCue = (): BoxCue => choices.boxCue;
+
+export function setBoxCue(next: BoxCue): void {
+  choices.boxCue = next;
+  write('boxCue', next === 'auto' ? '' : next);
+  document.body.dataset.boxCue = next;
+}
+
 /** Apply what this browser kept, once the page is there. */
 export function initReading(): void {
+  document.body.dataset.boxCue = choices.boxCue;
   paintLabels();
   paintParticles();
   document.body.dataset.palette = choices.palette;

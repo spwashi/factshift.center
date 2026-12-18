@@ -4,7 +4,7 @@
 // still size it and up-left still selects, while the rest act on the line.
 //   down-left   drop it from the line (remove, for a free node)
 //   left/right  earlier or later in the body (link and color)
-//   up-right    turn its braces to the next empty pair; on the word, mark it (raise)
+//   up-right    choose braces; on the word, mark it (raise)
 //   down-right  rename it in place (spin)
 // Every act rewrites the line byte for byte through editLine, and the canvas,
 // title and address follow (held-line.ts).
@@ -12,6 +12,7 @@
 // word is led by its operator and wears its value as its lens: there, up and
 // down step the value (more, less; the next choice, the one before), and the
 // rule reprograms the line it reads (physics-shaders.ts).
+import { chooseBraces } from "./brace-choice";
 import { editLine, segmentsOf } from "../../modes/spw/line-anatomy";
 import { flipWordMarks, splitMarks, trailingMarksOf } from "../../modes/spw/line-slots";
 import { crossingSaid } from "../../modes/spw/open-forms";
@@ -43,10 +44,6 @@ function placeOf(node: FactshiftSimulationNode): Place | null {
   return null;
 }
 
-// The pairs a value turns through, as the < & > move turns them on spw.quest's pivot.
-const TURNS: Array<"body" | "scene" | "concept"> = ["body", "scene", "concept"];
-const WALLS = { body: "{ }", scene: "( )", concept: "< >" } as const;
-
 /** Read the place's expression without changing it: its slots and parts. */
 function readPlace(parent: string[]): { slots: Record<string, string>; parts: string[] } | null {
   let seen: { slots: Record<string, string>; parts: string[] } | null = null;
@@ -54,20 +51,6 @@ function readPlace(parent: string[]): { slots: Record<string, string>; parts: st
     seen = { slots: { ...(slots as unknown as Record<string, string>) }, parts: [...parts] };
   });
   return seen;
-}
-
-/** The pair a value turns to next: the first empty one after its own. */
-function turnTarget(place: Place): "body" | "scene" | "concept" | null {
-  const read = readPlace(place.parent);
-  if (!read) return null;
-  const from: "body" | "scene" | "concept" = place.role === "part" ? "body" : (place.role as "scene" | "concept");
-  const at = TURNS.indexOf(from);
-  for (const step of [1, 2]) {
-    const to = TURNS[(at + step) % TURNS.length];
-    // A body takes one more part; a scene or a concept only when empty.
-    if (to === "body" || !read.slots[to]) return to;
-  }
-  return null;
 }
 
 /** A rule's term at this place: `%salience[1.4]` read from its word and its lens, with what kind of value it holds. */
@@ -145,7 +128,7 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
   else if (place.role === "concept") list.push({ verb: "lift", label: "^", angle: angleOf("z") });
   else if (place.role === "charge") list.push({ verb: "charge", label: "charge", angle: angleOf("colorindex") });
   if (place.role === "word") {
-    list.push(keep("link"), keep("colorindex"));
+    list.push(keep("link"), keep("colorindex"), { verb: "turn", label: "braces", angle: angleOf("prune") });
     return list;
   }
   list.push({ verb: "drop", label: "drop", angle: angleOf("prune") });
@@ -153,10 +136,9 @@ export function lineVerbsFor(node: FactshiftSimulationNode): ReadonlyArray<RingV
     if (place.index > 0) list.push({ verb: "earlier", label: "earlier", angle: angleOf("link") });
     if (place.index < read.parts.length - 1) list.push({ verb: "later", label: "later", angle: angleOf("colorindex") });
   }
-  if (place.role === "part" || place.role === "scene") {
-    const to = turnTarget(place);
-    if (to && !sigil) list.push({ verb: "turn", label: WALLS[to], angle: angleOf("z") });
-    else if (to && sigil) list.push({ verb: "turn", label: WALLS[to], angle: angleOf("colorindex") });
+  if (place.role !== "charge") {
+    const angle = [-45, 0, 180, -22.5].find(angle => !list.some(item => item.angle === angle))!;
+    list.push({ verb: "turn", label: "braces", angle });
   }
   return list;
 }
@@ -220,7 +202,11 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
     });
     return true;
   }
-  const to = verb === "turn" ? turnTarget(place) : null;
+  if (verb === "turn") {
+    if (place.role === "charge" || place.role === "side") return false;
+    chooseBraces(String(node.id), place);
+    return true;
+  }
   let said = "";
   const next = editLine(line, [...place.parent, ""], (_target, slots, parts) => {
     const value = place.role === "part" ? parts[place.index] ?? ""
@@ -235,19 +221,12 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
       said = `${value} ${verb}`;
       return;
     }
-    // Drop and turn both take the value out of where it is.
+    // Drop removes this occurrence.
     if (place.role === "part") parts[place.index] = "";
     else if (place.role === "scene") slots.scene = "";
     else if (place.role === "concept") slots.concept = "";
     else slots.charge = "";
-    if (verb === "drop") {
-      said = `dropped ${value}`;
-      return;
-    }
-    if (to === "body") parts.push(value);
-    else if (to === "scene") slots.scene = value;
-    else if (to === "concept") slots.concept = value;
-    if (to) said = `${value} turned to ${WALLS[to]}`;
+    said = `dropped ${value}`;
   });
   if (next === line) {
     sayNearHandle("the line stays as it is");

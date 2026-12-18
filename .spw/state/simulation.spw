@@ -142,3 +142,25 @@
 ^"use_when"{
   ~#note: "Start here when a feature changes graph layout, force behavior, node/link lifecycle, or pan-and-zoom state."
 }
+
+^"edge_field"{
+  ~#fixity: "experimental"
+  ~#source: "../../src/js/simulation/edges/edge-field.ts"
+  ~#reading: "Two arrows sample signed spring strain along each tie at current positions. Inward means pull, outward means push. Magnitude is compressed for display. Omit slack and display-only ties."
+  ~#scope: "Off by default. Inspect follows pointer or focus. Selection includes incident ties. All includes the whole scene. Switching scope never heats the scene or writes the expression."
+  ~#limit: "This describes the link alone, before heat, pins, degree weighting, velocity, collisions or other forces. It does not predict a node trajectory."
+}
+
+^"local_braces_and_contours"{
+  ~#fixity: "experimental"
+  ~#edit: "Hold an expression node and choose braces. Preview a change at that occurrence before applying it. Reflex drag forms opts into container drops. Links and moves keep brace edits out of dragging."
+  ~#field: "Contour lines sample signed spring pull around the chosen ties. Solid cyan bands show positive pull, dashed coral bands show negative pull. Overlapping contributions can cancel. This diagnostic is independent of the force integrator."
+}
+
+^"body_membership"{
+  ~#operation: "align"
+  ~#fixity: "tending"
+  ~#owner: "Node Feel remembers the box cue independently of physics. Auto echoes the owner's color and adds a dashed connector in high contrast. Line, tint and both are explicit choices. Forced colors retain the connector."
+  ~#root: "For a bare top-level body, its holds spokes follow the box cue. A named owner keeps its member links."
+  ~#place: "A displaced direct part retains a selectable label at its written seat. The label addresses the same node. No copies, movement, or source edits. Nested expressions keep their own boxes."
+}

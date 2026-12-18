@@ -163,3 +163,12 @@ test('conceptual context keeps concept history, kept frames/view reset, and grou
   assert.equal(panelMoved.actions.up.id, 'stage:reset-view');
   assert.equal(panelMoved.actions.down.id, 'mode:close-open');
 });
+
+test('body visits take horizontal priority on the canvas while menus keep their gestures', () => {
+  const state = base({ bodyBack: 'garden{2}', bodyForward: 'seed{2}', selectedCount: 1 });
+  const { actions } = resolveFrameContext(state);
+  assert.equal(actions.right.id, 'body:back');
+  assert.equal(actions.left.id, 'body:forward');
+  assert.equal(actions.down.id, 'sel:clear');
+  assert.equal(resolveFrameContext({ ...state, activeMenu: 'mode' }).actions.right.id, 'mode:prev');
+});

@@ -42,3 +42,40 @@ export function enclosingBody(region: FactshiftRegion, byId: ReadonlyMap<string,
     if (parent?.fold && !parent.empty) return parent;
   }
 }
+
+/** The empty id is the whole line. A visit follows the reader, even across siblings. */
+export class BodyVisits {
+  private line = "";
+  private stops = [""];
+  private cursor = 0;
+
+  observe(line: string, id: string, bodies: ReadonlySet<string>): void {
+    if (line !== this.line || (id && !bodies.has(id)) || !bodies.size) {
+      this.line = line;
+      this.stops = [""];
+      this.cursor = 0;
+    }
+    if (id && !bodies.has(id)) return;
+    const keep = (stop: string) => !stop || bodies.has(stop);
+    const previous = this.stops[this.cursor];
+    const before = this.stops.slice(0, this.cursor).filter(keep);
+    const after = this.stops.slice(this.cursor + 1).filter(keep);
+    if (id !== previous) {
+      if (keep(previous)) before.push(previous);
+      after.length = 0;
+    }
+    const past = before.filter((stop, i) => stop !== (before[i + 1] ?? id)).slice(-32);
+    this.stops = [...past, id, ...after.filter((stop, i) => stop !== (after[i - 1] ?? id))];
+    this.cursor = past.length;
+  }
+
+  peek(by: -1 | 1): string | undefined {
+    return this.stops[this.cursor + by];
+  }
+
+  step(by: -1 | 1): string | undefined {
+    const target = this.peek(by);
+    if (target !== undefined) this.cursor += by;
+    return target;
+  }
+}

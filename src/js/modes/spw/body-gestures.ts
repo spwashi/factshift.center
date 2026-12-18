@@ -31,10 +31,10 @@ import { resetStageView, zoomToBox } from "../../simulation/pinch";
 import { setSelection } from "../../simulation/selection";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { renameNode } from "../../simulation/editable-node";
-import { bodyPathOf, depthOfPath, stepStratum } from "./brace-folds";
+import { bodyPathOf, stepStratum } from "./brace-folds";
 import { foldHeldBody, redrawHeldLine } from "./held-line";
 import { keepRegion } from "./region-overrides";
-import { framedRegionId } from "./tree-place";
+import { enclosingBody, framedRegionId } from "./tree-place";
 import { upHref } from "./frame-address";
 import { bodyFlick } from "../../ui/compass";
 import { boundDatum } from "../../util/bound-datum";
@@ -105,22 +105,21 @@ function frame(region: FactshiftRegion | undefined, said: string): void {
   sayNearHandle(`${nameOf(region)} · ${said}${law ? ` · ${law}` : ""}`, { at: regionLandmark(region.id), kind: "body" });
 }
 
-/** The sibling body before (−1) or after (+1) this one, at its depth. */
-function sibling(region: FactshiftRegion, by: 1 | -1): FactshiftRegion | undefined {
-  const depth = depthOfPath(pathOf(region));
-  const row = bodies().filter(each => depthOfPath(pathOf(each)) === depth).sort((a, b) => before(pathOf(a), pathOf(b)));
-  return row[row.indexOf(region) + by];
+/** Siblings share a parent, including when a compound intervenes. */
+function siblingsOf(parent: FactshiftRegion | undefined): FactshiftRegion[] {
+  const all = bodies();
+  const byId = new Map(all.map(body => [body.id, body]));
+  return all.filter(body => enclosingBody(body, byId) === parent)
+    .sort((a, b) => before(pathOf(a), pathOf(b)));
 }
 
-const parent = (region: FactshiftRegion): FactshiftRegion | undefined => {
-  const path = pathOf(region).replace(/:part\d+$/, "");
-  return path === pathOf(region) ? undefined : bodies().find(each => pathOf(each) === path);
-};
+const parent = (region: FactshiftRegion) => enclosingBody(region, new Map(bodies().map(body => [body.id, body])));
+const firstChild = (region: FactshiftRegion) => siblingsOf(region)[0];
 
-const firstChild = (region: FactshiftRegion): FactshiftRegion | undefined =>
-  bodies()
-    .filter(each => pathOf(each).startsWith(`${pathOf(region)}:part`) && depthOfPath(pathOf(each)) === depthOfPath(pathOf(region)) + 1)
-    .sort((a, b) => before(pathOf(a), pathOf(b)))[0];
+function sibling(region: FactshiftRegion, by: 1 | -1): FactshiftRegion | undefined {
+  const row = siblingsOf(parent(region));
+  return row[row.indexOf(region) + by];
+}
 
 const memberPath = (node: FactshiftSimulationNode): string => String(node.id ?? "").replace(/:word$/, "");
 
@@ -139,6 +138,8 @@ function stepPart(region: FactshiftRegion, by: 1 | -1): void {
   const at = stepped.get(region.id);
   const next = at === undefined ? (by > 0 ? 0 : members.length - 1) : Math.max(0, Math.min(members.length - 1, at + by));
   stepped.set(region.id, next);
+  walkedBody = region.id;
+  walkedPart = next;
   setSelection([members[next]]);
   sayNearHandle(`${nameOf(region)} · ${members[next].name ?? "·"} (${next + 1} of ${members.length})`, { at: nodeLandmark(members[next].id), kind: "part" });
 }
@@ -153,6 +154,12 @@ function stepStrata(region: FactshiftRegion, by: 1 | -1): void {
 
 /** Which of the framed body's members the keys are on. */
 let walkedPart: number | null = null;
+let walkedBody = "";
+
+export function selectBodyMember(region: FactshiftRegion, index: number): void {
+  const members = membersOf(region);
+  if (members[index]) selectPart(region, members, index);
+}
 
 /** The body a member holds, if it holds one. */
 const bodyOfMember = (member: FactshiftSimulationNode | undefined): FactshiftRegion | undefined => {
@@ -161,6 +168,7 @@ const bodyOfMember = (member: FactshiftSimulationNode | undefined): FactshiftReg
 };
 
 function selectPart(region: FactshiftRegion, members: FactshiftSimulationNode[], at: number, said = ""): void {
+  walkedBody = region.id;
   walkedPart = at;
   setSelection([members[at]]);
   const more = bodyOfMember(members[at]) ? " · holds more" : "";
@@ -197,7 +205,7 @@ export function walkBodies(direction: "out" | "in" | "before" | "after"): void {
   const all = bodies();
   if (!all.length) return sayNearHandle("this line holds no body");
   const here = all.find(region => region.id === framedRegionId());
-  if (!here || walkedPart === null) {
+  if (!here || walkedBody !== here.id || walkedPart === null) {
     if (!here) {
       if (direction === "out") return sayNearHandle("the whole line");
       return standIn(all.sort((a, b) => before(pathOf(a), pathOf(b)))[0], 0, "in");

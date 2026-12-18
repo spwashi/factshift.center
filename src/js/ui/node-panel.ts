@@ -53,3 +53,60 @@ export function watchNodePanel(): void {
   watching = setInterval(sync, 400);
   sync();
 }
+
+/** Jump straight to a card without closing the others or running its actions. */
+export function initNodeJumps(): void {
+  const panel = document.querySelector<HTMLElement>("#node-panel");
+  if (!panel || panel.querySelector("#node-jumps")) return;
+  const bar = document.createElement("nav");
+  bar.id = "node-jumps";
+  bar.setAttribute("aria-label", "Node sections");
+  const cards = Array.from(panel.querySelectorAll<HTMLDetailsElement>("details.card[data-group]"));
+  for (const card of cards) {
+    const summary = card.querySelector("summary");
+    if (!summary) continue;
+    card.id ||= "node-card-" + card.dataset.group;
+    const jump = bar.appendChild(document.createElement("button"));
+    jump.type = "button";
+    jump.textContent = summary.firstChild?.textContent?.trim() || card.dataset.group || "";
+    jump.setAttribute("aria-controls", card.id);
+    jump.onclick = () => {
+      card.open = true;
+      summary.focus({ preventScroll: true });
+      summary.scrollIntoView({ block: "start", inline: "nearest" });
+    };
+  }
+  panel.prepend(bar);
+  panel.addEventListener("keydown", event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const from = event.target;
+    if (!(from instanceof HTMLElement) || !from.matches("button, summary")) return;
+    const { key } = event;
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(key)) return;
+    const card = from.closest<HTMLDetailsElement>("details.card");
+    const group = from.closest(".action-group, #node-jumps");
+    const vertical = key === "ArrowUp" || key === "ArrowDown";
+    const next = key === "ArrowRight" || key === "ArrowDown" ? 1 : -1;
+    event.preventDefault();
+    const feel = from.closest(".node-feel");
+    if (feel && vertical) {
+      const rows = Array.from(panel.querySelectorAll(".node-feel"));
+      const row = rows[rows.indexOf(feel) + next];
+      (row?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+        row?.querySelector<HTMLButtonElement>("button:enabled") ??
+        card?.querySelector("summary"))?.focus();
+    } else if (card && vertical) {
+      const at = cards.indexOf(card);
+      const dest = cards[at + next]?.querySelector("summary");
+      (dest ?? (next < 0 ? bar.querySelector("button") : null))?.focus();
+    } else if (group) {
+      const row = Array.from(group.querySelectorAll<HTMLButtonElement>("button:enabled"));
+      const at = row.findIndex(button => button === from);
+      const index = key === "Home" ? 0 : key === "End" ? row.length - 1 : (at + next + row.length) % row.length;
+      row[index]?.focus();
+    } else if (card && from.matches("summary.card-header")) {
+      if (key === "Home" || key === "End") cards[key === "Home" ? 0 : cards.length - 1]?.querySelector("summary")?.focus();
+      else card.open = next > 0;
+    }
+  });
+}

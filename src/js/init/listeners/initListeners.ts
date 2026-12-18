@@ -63,7 +63,7 @@ const modeActions: Record<string, ModeAction> = {
     setFocus(container, direct);
   },
   node: direct => {
-    const container = document.querySelector<HTMLElement>('#node-input-container');
+    const container = document.querySelector<HTMLElement>('#node-jumps button');
     setFocus(container, direct);
   },
   map: (_direct) => {

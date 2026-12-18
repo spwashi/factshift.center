@@ -57,8 +57,6 @@ export function createSimulationFrameRenderer(
     managers.node.updateNodes(simulationElements.wrapper, scene.nodes)
     managers.rect.updateRects(simulationElements.wrapper, scene.rects)
     const regions = getSpwashiState().regions ?? []
-    if (regions.length > 0) {
-      updateRegionRects(simulationElements.wrapper, regions)
-    }
+    updateRegionRects(simulationElements.wrapper, regions, scene.nodes)
   }
 }

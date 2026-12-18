@@ -1,3 +1,4 @@
+import { applyLineVerb } from "../line-verbs";
 import { getNodeStrokeColor } from "../attr/colors";
 import { makeCircle, updateCircle } from "../ui/circle";
 import { makeImage, updateNodeImage } from "../ui/image";
@@ -25,7 +26,8 @@ export function updateNodes(
       .selectAll<SVGGElement, FactshiftSimulationNode>('g.node-group')
       .data(nodes, d => d.id ?? '');
 
-  wrapperSelection.join(enterNodes, updateJoinedNodes, removeNodes);
+  wrapperSelection.join(enterNodes, updateJoinedNodes, removeNodes)
+    .classed('brace-root', d => Boolean(d.braceRoot));
 }
 
 function enterNodes(enter: NodeEnterSelection): NodeGroupSelection {
@@ -33,6 +35,10 @@ function enterNodes(enter: NodeEnterSelection): NodeGroupSelection {
     .classed('node-group', true)
     .attr('tabindex', 0)
     .attr('role', 'button')
+    .on('keydown.braces', (event: KeyboardEvent, node) => {
+      if (event.key !== 'b' || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if (applyLineVerb(node, 'turn')) event.preventDefault();
+    })
     .attr('aria-label', nodeLabel)
     .attr('data-word-pin', d => (d.wordPin ? '' : null))
     .attr('data-absent', d => (d.absent ? '' : null))

@@ -75,6 +75,7 @@ import { refreshPullStarts, swallowsTap } from './gesture-claim';
 import { framedBy } from '../modes/spw/frame-address';
 import { canStepThread, holdThreadIndex, stepThread, threadLines, threadPlace } from '../modes/spw/spw-talk';
 import { framedBodyState, walkBodies } from '../modes/spw/body-gestures';
+import { bodyVisitLabel, stepBodyVisit } from './tree-trail';
 import { framedRegionId } from '../modes/spw/tree-place';
 import { documentMapOccurrences } from '../modes/spw/file-map';
 import type { FactshiftSimulationNode } from '../../ts/types/global';
@@ -164,6 +165,8 @@ export function buildFrameSnapshot(): FrameContextSnapshot {
 
   return {
     activeMenu,
+    bodyBack: bodyVisitLabel(-1),
+    bodyForward: bodyVisitLabel(1),
     openMode,
     modeOrder,
     hotkeyRowName: hotkey?.rowName,
@@ -312,6 +315,10 @@ export function executeFrameAction(intent: FrameDirectionIntent): void {
     case 'doc:next-line':
       stepThread(1);
       return;
+    case 'body:back':
+      return stepBodyVisit(-1);
+    case 'body:forward':
+      return stepBodyVisit(1);
     case 'doc:prev-body':
       walkBodies('before');
       return;
