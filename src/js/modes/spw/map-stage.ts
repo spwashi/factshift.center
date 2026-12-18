@@ -70,7 +70,7 @@ const endId = (end: unknown): string => String(typeof end === "object" && end ? 
 const isMapId = (id: unknown): boolean => /^(map|world):/.test(String(id ?? ""));
 export const isMapRegionId = (id: string): boolean => /^(map-cluster|world-cell|world-head|world):/.test(id);
 const isLineOwn = (kind: unknown, id: unknown): boolean =>
-  kindHas(kind, "anatomy") || kindHas(kind, "reading") || /^(anatomy|reading)/.test(String(id ?? ""));
+  kindHas(kind, "anatomy") || kindHas(kind, "reading") || /^(anatomy|reading)(:|$)/.test(String(id ?? ""));
 
 /**
  * Split the stage as the map opens: what the map draws over (everything that

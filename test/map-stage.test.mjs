@@ -79,3 +79,14 @@ test("a link set aside comes back only between nodes that are there", () => {
   const aside = { nodes: [{ id: "a" }], links: [{ source: { id: "a" }, target: { id: "gone" } }], regions: [] };
   assert.deepEqual(restoreAside({ nodes: [], links: [], regions: [] }, aside).links, []);
 });
+
+test("a node whose own id only begins with a line's word is not the line's", () => {
+  const { aside } = setAsideForMap({
+    nodes: [{ id: "reading-list", kind: "spw" }, { id: "anatomy-notes", kind: "spw" }, { id: "reading:part0", kind: "spw" }],
+    links: [{ source: "reading-list", target: "anatomy-notes", kind: "spw" }],
+    regions: [{ id: "anatomy-notes" }, { id: "anatomy:definition" }],
+  });
+  assert.deepEqual(aside.nodes.map(node => node.id), ["reading-list", "anatomy-notes"]);
+  assert.equal(aside.links.length, 1);
+  assert.deepEqual(aside.regions.map(region => region.id), ["anatomy-notes"]);
+});
