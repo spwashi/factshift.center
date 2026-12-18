@@ -1,12 +1,12 @@
 {
-  "what": "Workbench browser reader with verified formatting, form inspection, question folds and normalized source occurrences.",
-  "why": "Keep the canvas reader and runtime on the same revision for attached marks, perspective and form queries.",
-  "release": "2026.12.13",
+  "what": "Workbench browser reader with reactant pockets, bracket sides, and key affinity.",
+  "why": "Keep the canvas reader and runtime on the same revision for attached marks, holes, and form queries.",
+  "release": "2026.12.17",
   "kind": "release",
   "schema": "spw.parser-release/2",
-  "workbench_revision": "0ecd2af8d2188c09b888ac169e1ac32672657518",
+  "workbench_revision": "f0fb96953a91dd68270c5d28243fc321bcc46ef6",
   "file": "reader.min.js",
-  "bytes": 203892,
-  "sha256": "7cba0c3d1e66de898fd9799d387b3a4f8a1569882b8fc745dcf1e3fe3252ca73",
-  "cut_by": "npm run bundle:parser -- --release 2026.12.13, from a clean checkout at the revision above"
+  "bytes": 214483,
+  "sha256": "1b5ca6f2dc9a09f52b8d56e642c852aef284e737e504e97fdcfd8277375e2377",
+  "cut_by": "npm run bundle:parser -- --release 2026.12.17, from a clean checkout at the revision above"
 }
