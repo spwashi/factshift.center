@@ -48,6 +48,7 @@ import { linkNodeReferences } from "../../../ts/simulation/references";
 import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks, type LineSlots } from "./line-slots";
 import { captionOf, formOf, isBlockForm, isAccessPath, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
+import { SLOT_TITLE, roomForSceneTitle, slotTitleExtra, slotWrap } from "./slot-titles";
 import { clip } from "../../util/fit-text";
 import type {
   FactshiftRegion,
@@ -151,7 +152,6 @@ const FRAME_LABEL = 16;
 const WORD_TITLE = 18;
 const NESTED_WORD_TITLE = 14;
 const PART_TITLE = 13;
-const SLOT_TITLE = 12;
 const CHAR = 0.6;
 const LONG = 18;
 const LINK_GAP = 24;
@@ -192,6 +192,8 @@ const LINE_H = 1.2;
 const PLAIN_WRAP: Wrap = { chars: 18, lines: 2 };
 const TEXT_WRAP: Wrap = { chars: 24, lines: 3 };
 const ENTRY_WRAP: Wrap = { chars: 24, lines: 4 };
+// The widest a long sentence or entry is wrapped, however wide its body.
+const LONG_TEXT_CHARS = 36;
 // A line taller than its box first says less of each sentence (a line less
 // of each wrapped title), and only then draws shorter; a selected node still
 // shows its title whole (text.ts), so nothing is lost, only folded.
@@ -226,9 +228,18 @@ const titleWidth = (name: string, size: number): number => Math.min(name.length,
 // and padded enough that the charge of a full body above it does not push
 // its title onto the band's edge.
 const SLOT_PAD = 13;
-const SLOT_TITLE_DROP = (TITLE_GAP + SLOT_TITLE + 3) / 2;
-const slotBand = (r: number): number => 2 * r + 2 * SLOT_TITLE_DROP + 2 * SLOT_PAD;
-const slotSeat = (region: FactshiftRegion) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 - SLOT_TITLE_DROP });
+/** Half of a slot title's reach below its circle, over as many lines as it is drawn in. */
+const slotTitleDrop = (lines = 1): number => (TITLE_GAP + SLOT_TITLE + slotTitleExtra(lines) + 3) / 2;
+const slotBand = (r: number, lines = 1): number => 2 * r + 2 * slotTitleDrop(lines) + 2 * SLOT_PAD;
+const slotSeat = (region: FactshiftRegion, lines = 1) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 - slotTitleDrop(lines) });
+/** A scene's or a concept's band across, on a line this wide (slot-titles.ts wraps its title to it). */
+const slotAcross = (slot: "scene" | "concept", width: number, leans = false): number =>
+  width * (slot === "concept" ? PLACES.concept.w : leans ? SCENE_LEANING.w : PLACES.scene.w);
+/** A scene's or a concept's title as it wraps on a line this wide, and the lines it takes. */
+function slotTitle(slot: "scene" | "concept", text: string, across: number): { wrap: Wrap; lines: number } {
+  const wrap = slotWrap(slot, across);
+  return { wrap, lines: titleLines(text, wrap).length };
+}
 
 /**
  * How far a word reaches above and below its heart: its circle, its [ ]
@@ -375,7 +386,12 @@ function lookOf(part: string, inner = Infinity): Look {
   const base = form.kind === "entry" ? ENTRY_WRAP : text ? TEXT_WRAP : PLAIN_WRAP;
   const fits = Math.max(8, Math.floor((inner - 12) / (PART_TITLE * CHAR)));
   const oneWord = !/\s/.test(said) && said.length > base.chars && fits > base.chars;
-  const wrap = wrapOf(oneWord ? { ...base, chars: Math.min(said.length, fits) } : fits < base.chars && /\s/.test(said) ? { chars: fits, lines: base.lines + 1 } : base);
+  // A sentence, a field or a dated entry longer than its wrap says takes the
+  // room its body has, a line longer, before it is cut: what a seed asks
+  // (revisit: "which single loop…") is read whole, not guessed at.
+  const cut = (each: Wrap): boolean => titleLines(said, each).join(" ") !== titleLines(said, each, true).join(" ");
+  const widened = text && fits > base.chars && cut(base) ? { chars: Math.min(fits, LONG_TEXT_CHARS), lines: base.lines + 1 } : null;
+  const wrap = wrapOf(oneWord ? { ...base, chars: Math.min(said.length, fits) } : fits < base.chars && /\s/.test(said) ? { chars: fits, lines: base.lines + 1 } : widened ?? base);
   const r = text ? TEXT_R : activeLayout.partR;
   const lines = titleLines(said, wrap);
   const chars = Math.max(...lines.map(line => line.length));
@@ -696,10 +712,11 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   const body = !parts.length ? null : folded ? foldPlan(literalOf(), across) : bodyPlan(parts, separatorOf(slots.body), across, depth, path);
   // No word and no body is an empty line: its "·" keeps a word's size, a target for the first drop.
   const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), Boolean(slots.mode), sentenceCaption(slots), width);
+  const leans = Boolean(slots.concept) && sceneLeans(bandsOf(slots));
   const heights: Record<Slot, number> = {
     definition: kept?.height ?? body?.h ?? EMPTY_BODY,
-    scene: slotBand(activeLayout.sceneR),
-    concept: slotBand(depth ? activeLayout.nestedPrimedR : activeLayout.primedR),
+    scene: slotBand(activeLayout.sceneR, slots.scene ? slotTitle("scene", `(${slots.scene})`, slotAcross("scene", width, leans)).lines : 1),
+    concept: slotBand(depth ? activeLayout.nestedPrimedR : activeLayout.primedR, slots.concept ? slotTitle("concept", `<${slots.concept}>`, slotAcross("concept", width)).lines : 1),
   };
   const has: Record<Slot, boolean> = { definition: parts.length > 0, scene: Boolean(slots.scene), concept: Boolean(slots.concept) };
   const spans: SlotsPlan["spans"] = {};
@@ -1098,11 +1115,12 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   const leans = Boolean(slots.concept) && sceneLeans(bands);
   const geometry = (key: Slot): Place => {
     const span = plan.spans[key] ?? { y: 0, h: 0 };
-    const across = key === "scene" && leans
+    const share = key === "scene" && leans
       ? SCENE_LEANING
       : key === "definition"
         ? { x: activeLayout.definitionX, w: activeLayout.definitionW }
         : PLACES[key];
+    const across = key === "scene" ? roomForSceneTitle(share, box.w, activeLayout.sceneR) : share;
     return { x: across.x, w: across.w, y: squeezed(span.y), h: squeezed(span.y + span.h) - squeezed(span.y) };
   };
   const heart = { x: box.x + box.w / 2, y: box.y + squeezed(plan.wordY) };
@@ -1322,8 +1340,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     const region = place(box, "concept", `${path}:concept-region`, "", geometry("concept"));
     regions.push(region);
     const id = `${path}:concept`;
-    const at = slotSeat(region);
-    nodes.push({ id, identity: id, name: `<${slots.concept}>`, kind: kind("concept"), r: depth ? activeLayout.nestedPrimedR : activeLayout.primedR, charge: -160, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: { ...at, strength: SEAT_HOLD } });
+    const name = `<${slots.concept}>`;
+    const title = slotTitle("concept", name, slotAcross("concept", box.w));
+    const at = slotSeat(region, title.lines);
+    nodes.push({ id, identity: id, name, wrap: title.wrap, kind: kind("concept"), r: depth ? activeLayout.nestedPrimedR : activeLayout.primedR, charge: -160, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: { ...at, strength: SEAT_HOLD } });
     // Tied once the rest of the reading is laid out (below).
   }
   // The word as drawn: its circle, its frame and the frame's label, and its
@@ -1333,8 +1353,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     const region = place(box, "scene", `${path}:scene-region`, "", geometry("scene"));
     regions.push(region);
     const id = `${path}:scene`;
-    const at = slotSeat(region);
-    nodes.push({ id, identity: id, name: `(${slots.scene})`, kind: kind("scene"), r: activeLayout.sceneR, charge: -60, colorindex: 7, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: { ...at, strength: SEAT_HOLD } });
+    const name = `(${slots.scene})`;
+    const title = slotTitle("scene", name, slotAcross("scene", box.w, leans));
+    const at = slotSeat(region, title.lines);
+    nodes.push({ id, identity: id, name, wrap: title.wrap, kind: kind("scene"), r: activeLayout.sceneR, charge: -60, colorindex: 7, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: { ...at, strength: SEAT_HOLD } });
     // A ( ) applies to the word with its body, not to the word alone
     // (creator, 2026-10-30): it is tied to an outline of the two, and what
     // it is (a scope, an argument) is left to the line.
