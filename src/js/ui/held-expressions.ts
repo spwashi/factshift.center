@@ -27,6 +27,9 @@ const inThread = (): boolean => threadPlace().of >= 2;
 
 let lastLines: string[] = [];
 let drawerOpen = false;
+const panelKey = "factshift.held-panel-open";
+let panelOpen = false;
+try { panelOpen = sessionStorage.getItem(panelKey) === "true"; } catch { /* Session memory may be unavailable. */ }
 let wired = false;
 
 function ensureWired(): void {
@@ -114,7 +117,8 @@ export function showHeldExpressions(lines: string[]): void {
   const up = upHref();
   const hasVisibleContext = lines.length > 0 || Boolean(up) || drawerOpen || isStageMoved();
   box.hidden = !hasVisibleContext;
-  box.toggleAttribute("data-expanded", drawerOpen);
+  box.toggleAttribute("data-expanded", panelOpen && drawerOpen);
+  box.toggleAttribute("data-compact", !panelOpen);
   if (box.hidden) return;
 
   // Preserve `#tree-trail` across re-renders so tree-trail.ts keeps its live node.
@@ -125,6 +129,27 @@ export function showHeldExpressions(lines: string[]): void {
     nav.hidden = true;
     return nav;
   })();
+
+  const primaryLine = lines[0] ?? "";
+  const panelToggle = makeButton(
+    "held-panel-toggle",
+    panelOpen ? "▾" : primaryLine ? summarize(primaryLine, 18) : "[…]",
+    panelOpen ? "Collapse expression panel" : "Expand expression panel",
+    () => {
+      panelOpen = !panelOpen;
+      try { sessionStorage.setItem(panelKey, String(panelOpen)); } catch { /* Keep the in-memory choice. */ }
+      showHeldExpressions(lastLines);
+      box.querySelector<HTMLButtonElement>(".held-panel-toggle")?.focus({ preventScroll: true });
+    },
+  );
+  panelToggle.setAttribute("aria-expanded", String(panelOpen));
+  panelToggle.setAttribute("aria-label", panelOpen ? "Collapse expression panel" : `Expand expression panel${primaryLine ? `: ${primaryLine}` : ""}`);
+
+  if (!panelOpen) {
+    // Keep the live trail so its history and current body update while tucked away.
+    box.replaceChildren(existingTrail, panelToggle);
+    return;
+  }
 
   // 1. Plane Bar
   const planeBar = document.createElement("div");
@@ -167,7 +192,6 @@ export function showHeldExpressions(lines: string[]): void {
   scaleChip.toggleAttribute("data-moved", moved);
   planeBar.append(scaleChip);
 
-  const primaryLine = lines[0] ?? "";
   const inspected = primaryLine ? classifySpwInput(primaryLine, getCurrentSpwPath() || "/.spw/pasted.spw") : null;
   const children = hasDocs ? listSpwChildren(getCurrentSpwDir()) : [];
   const toggleBadge = inspected && inspected.references.length > 0
@@ -185,7 +209,7 @@ export function showHeldExpressions(lines: string[]): void {
     },
   );
   drawerToggle.setAttribute("aria-expanded", String(drawerOpen));
-  planeBar.append(drawerToggle);
+  planeBar.append(drawerToggle, panelToggle);
 
   // 2. Primary Specimen Row
   const specimenRow = document.createElement("div");
