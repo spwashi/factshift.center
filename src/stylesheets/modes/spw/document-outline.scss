@@ -66,6 +66,13 @@
   mark { background: #ffcf81; color: #201c17; }
 }
 
+/* A frame's #: lines, said under the title of its first cell (file-map.ts). */
+.region-group.document-head > text.region-title {
+  fill: #c9b99a;
+  font: 11px monospace;
+  transform: translate(5px, 4px);
+}
+
 .region-group.document-cell {
   > rect.region-boundary {
     fill: #18231f80;
