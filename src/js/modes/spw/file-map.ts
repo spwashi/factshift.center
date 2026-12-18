@@ -27,6 +27,7 @@ import { expressionRows, mapGridForViewport } from "../../../ts/simulation/layou
 import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
 import { extractReferences } from "../../../ts/simulation/references";
 import { boundDatum } from "../../util/bound-datum";
+import { headerLine, isMapRegionId, readFrames, restoreAside, setAsideForMap, type MapEntry, type Stage } from "./map-stage";
 import type { FactshiftRegion, FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
 // "shape" gathers the lines built alike (~·[]{,}<>, mapfilter/shape.ts).
@@ -36,9 +37,8 @@ export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame",
 
 const NAME_BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
 const isMapId = (id: unknown) => /^(map|world):/.test(String(id ?? ""));
-const isMapRegion = (region: FactshiftRegion) => /^(map-cluster|world-cell|world):/.test(region.id);
+const isMapRegion = (region: FactshiftRegion) => isMapRegionId(region.id);
 const endId = (end: unknown) => String(typeof end === "object" && end ? (end as FactshiftSimulationNode).id : end);
-const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
 
 let shown: string[] = [];
 let feature: MapFeature | null = null;
@@ -86,20 +86,40 @@ function headOf(line: string): string {
 
 let removeOutline: (() => void) | undefined;
 
-/** Leave the map: its nodes and its regions go, the camera comes back, and the canvas is the line's again. */
+type MapStage = Stage<FactshiftSimulationNode, FactshiftSimulationLink, FactshiftRegion>;
+// What the stage held that the map is drawn over, set aside while it is shown (map-stage.ts).
+let aside: MapStage | null = null;
+
+/** Set aside all but the map's own, as the map opens; the map's nodes, links and regions are added to what stays. */
+function drawMap(nodes: FactshiftSimulationNode[], links: FactshiftSimulationLink[], regions: FactshiftRegion[]): void {
+  const spwashi = ensureSpwashiInterface();
+  const split = setAsideForMap<FactshiftSimulationNode, FactshiftSimulationLink, FactshiftRegion>({ nodes: getNodeCollection(), links: spwashi.links ?? [], regions: spwashi.regions ?? [] });
+  if (!aside) aside = split.aside;
+  replaceNodeCollection([...split.stays.nodes, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, split.stays.nodes.length + index))]);
+  replaceLinkCollection([...split.stays.links, ...links]);
+  spwashi.regions = [...split.stays.regions, ...regions];
+}
+
+/** Leave the map: its nodes and its regions go, what it set aside comes back, the camera comes back, and the canvas is the line's again. */
 function clearMap(): void {
   removeOutline?.();
   if (framedRegionId() || removeOutline) resetStageView();
   removeOutline = undefined;
   const spwashi = ensureSpwashiInterface();
-  replaceNodeCollection(getNodeCollection().filter(node => !isMapId(node.id)));
-  replaceLinkCollection(spwashi.links.filter((link: FactshiftSimulationLink) => !isMapId(endId(link.source)) && !isMapId(endId(link.target))));
-  spwashi.regions = (spwashi.regions ?? []).filter(region => !isMapRegion(region));
+  const stage: MapStage = {
+    nodes: getNodeCollection().filter(node => !isMapId(node.id)),
+    links: spwashi.links.filter((link: FactshiftSimulationLink) => !isMapId(endId(link.source)) && !isMapId(endId(link.target))),
+    regions: (spwashi.regions ?? []).filter(region => !isMapRegion(region)),
+  };
+  const back = aside ? restoreAside(stage, aside) : stage;
+  aside = null;
+  replaceNodeCollection(back.nodes);
+  replaceLinkCollection(back.links);
+  spwashi.regions = back.regions;
 }
 
 /** Every line whole at once, each laid out in its own cell, and each cell a region the camera can frame. */
-function showWhole(entries: Array<{ line: string; frame: string }>, width: number, height: number): string {
-  const spwashi = ensureSpwashiInterface();
+function showWhole(entries: MapEntry[], width: number, height: number): string {
   const grid = mapGridForViewport(entries.length, { width, height, layoutMode: layoutMode() }, "whole");
   const { cols, rows, marginX, marginTop, marginBottom, cellPad, depth } = grid;
   const minCellW = grid.device === "phone" ? 288 : 336;
@@ -124,7 +144,7 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
     const frameKey = bareWord(frame).toLowerCase();
     if (frameKey && !frames.has(frameKey)) frames.set(frameKey, index);
   });
-  entries.forEach(({ line, frame }, index) => {
+  entries.forEach(({ line, frame, headers }, index) => {
     const x = marginX + (index % cols) * cellW;
     const { y } = layout.rows[Math.floor(index / cols)];
     const cellH = Math.max(minCellH, heights[index] + 64);
@@ -133,6 +153,10 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
     const limit = Math.floor((cellW - 48) / 8);
     const title = `${index + 1} · ${clip(label, limit)}`;
     regions.push({ id: `world-cell:${index}`, title, x: x + 4, y: y + 4, width: cellW - 8, height: cellH - 8, effects: {}, fixed: true });
+    // The frame's #: lines are said under the title of its first cell, above the line drawn in it.
+    if (headers.length) {
+      regions.push({ id: `world-head:${index}`, title: clip(headerLine(headers), Math.floor((cellW - 18) / (11 * 0.6))), x: x + 4, y: y + 20, width: cellW - 8, height: 16, fill: "none", stroke: "none", effects: {}, fixed: true, outline: true });
+    }
     const anatomy = lineAnatomy(line, { x: x + cellPad, y: y + 40, w: innerWidth, h: cellH - 64 }, `world:L${index}`, depth);
     // On a dense overview the simulation can pull labels across the next cell.
     // Keep the planned seats unless the reader explicitly asks references to pull.
@@ -188,10 +212,7 @@ function showWhole(entries: Array<{ line: string; frame: string }>, width: numbe
   const ids = new Set(nodes.map(node => String(node.id)));
   const cross = naming.filter(link => ids.has(String(link.target)));
   links.push(...cross);
-  const kept = getNodeCollection().filter(node => !isMapId(node.id) && !String(node.kind ?? "").includes("anatomy"));
-  replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
-  replaceLinkCollection([...spwashi.links.filter((link: FactshiftSimulationLink) => !String(link.kind ?? "").includes("anatomy") && !isMapId(endId(link.source)) && !isMapId(endId(link.target))), ...links]);
-  spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region) && !region.id.startsWith("anatomy")), ...regions];
+  drawMap(nodes, links, regions);
   reinitSpwashi();
   const totalW = cols * cellW;
   const totalH = layout.height;
@@ -228,16 +249,7 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
     }
     return returnTo ? "map put away; back to the line" : "map put away";
   }
-  const entries: Array<{ line: string; frame: string }> = [];
-  let frame = "";
-  for (const line of lines) {
-    if (line.startsWith("#>")) {
-      frame = line.slice(2).trim() || line;
-      continue;
-    }
-    if (line.startsWith("#:")) continue;
-    entries.push({ line, frame });
-  }
+  const entries = readFrames(lines);
   if (!entries.length) {
     feature = null;
     occurrences = [];
@@ -300,9 +312,7 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
       } as FactshiftSimulationNode);
     });
   });
-  const kept = getNodeCollection().filter(node => !isAnatomy(node) && !isMapId(node.id));
-  replaceNodeCollection([...kept, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, kept.length + index))]);
-  spwashi.regions = [...(spwashi.regions ?? []).filter(region => !isMapRegion(region)), ...regions];
+  drawMap(nodes, [], regions);
   reinitSpwashi();
   goIn = hold;
   return `map by ${by}: ${entries.length} line${entries.length === 1 ? "" : "s"} in ${groups.length} group${groups.length === 1 ? "" : "s"}`;
@@ -367,7 +377,8 @@ export function initFileMap(): void {
       return;
     }
     // A map's cluster, or a held line's own region (its body, its scene, a nested body): the next level in.
-    const frameable = region && ((isMapRegion(region) && feature) || (/^(anatomy|world)/.test(region.id) && !(region as { empty?: boolean }).empty));
+    // A cell's header line is said under its title, not a region of its own to frame.
+    const frameable = region && !region.id.startsWith("world-head:") && ((isMapRegion(region) && feature) || (/^(anatomy|world)/.test(region.id) && !(region as { empty?: boolean }).empty));
     if (region && frameable) {
       event.stopImmediatePropagation();
       // A tap on the framed region again comes back out, however it came to be framed.

@@ -104,6 +104,7 @@ export function updateRegionRects(
         const group = enter.append('g')
           .classed('region-group', true)
           .classed('document-cell', d => d.id.startsWith('world-cell:'))
+          .classed('document-head', d => d.id.startsWith('world-head:'))
           .classed('region-empty', d => Boolean(d.empty))
           .classed('region-outline', d => Boolean(d.outline))
           .classed('region-fixed', d => Boolean(d.fixed))
