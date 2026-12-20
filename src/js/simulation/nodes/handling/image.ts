@@ -2,7 +2,10 @@ import { drag, type D3DragEvent } from "d3";
 
 import { cacheNode } from "../data/store";
 import { getSpwashiSuperpower } from "../../../spwashi/parameters";
+import { sayNearHandle } from "../../../ui/handle-said";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+
+const MIN_IMAGE_RADIUS = 8;
 
 type ImageDragEvent = D3DragEvent<SVGImageElement, FactshiftSimulationNode, unknown>;
 
@@ -40,10 +43,10 @@ export function handleImageNodeClick(
 
   switch (superpower.name) {
     case 'grow':
-      image.r = (image.r ?? node.r ?? 0) + intent;
+      image.r = Math.max(MIN_IMAGE_RADIUS, (image.r ?? node.r ?? 0) + intent);
       break;
     case 'shrink':
-      image.r = (image.r ?? node.r ?? 0) - intent;
+      image.r = Math.max(MIN_IMAGE_RADIUS, (image.r ?? node.r ?? 0) - intent);
       break;
     case 'colorindex':
       node.colorindex = (node.colorindex ?? 1) + intent;
@@ -59,6 +62,8 @@ export function handleImageNodeError(
   const image = ensureNodeImage(node);
   image.href = null;
   image.r = 0;
+  cacheNode(node);
+  sayNearHandle(`image failed · ${node.name || node.id || "node"}`);
 }
 
 export function createImageDragBehavior() {

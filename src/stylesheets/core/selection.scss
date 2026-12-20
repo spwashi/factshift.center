@@ -133,6 +133,22 @@ g.node-group .node-label * {
   pointer-events: none;
 }
 
+// When a node represents a local image, let the circularly clipped picture show
+// through while the transparent circle above it continues to take taps & drags.
+g.node-group.has-image {
+  .node-image-backdrop {
+    fill: var(--form-background, #222);
+  }
+  > g.node-shape > circle {
+    fill: transparent;
+    stroke-width: 2.5px;
+  }
+  &.selected > g.node-shape > circle {
+    stroke: var(--accent-color-main);
+    stroke-width: 3.5px;
+  }
+}
+
 // ── links: drawn by relation (relations.ts), tapped to be named ─────────
 #simulation :is(line.link, line.region-tie) {
   pointer-events: none;

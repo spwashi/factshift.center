@@ -1,5 +1,6 @@
 import { applyLineVerb } from "../line-verbs";
 import { getNodeStrokeColor } from "../attr/colors";
+import { getSpwashiNodeImageHref } from "../../../spwashi/simulation-state";
 import { makeCircle, updateCircle } from "../ui/circle";
 import { makeImage, updateNodeImage } from "../ui/image";
 import { makeRect } from "../ui/rect";
@@ -72,6 +73,7 @@ function updateJoinedNodes(outerG: NodeGroupSelection): NodeGroupSelection {
   outerG
     .classed('selected', d => !!d.selected)
     .classed('asked', isAsked)
+    .classed('has-image', d => Boolean(getSpwashiNodeImageHref(d)))
     .attr('data-placed', d => (d.placed ? '' : null))
     .attr('data-word-pin', d => (d.wordPin ? '' : null))
     .attr('data-absent', d => (d.absent ? '' : null))
