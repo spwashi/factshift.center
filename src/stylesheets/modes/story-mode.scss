@@ -2,8 +2,8 @@
   display: none;
   flex-direction: column;
   padding: .5rem;
-  border: thin solid var(--standard-outline);
-  background: var(--form-background);
+  border: thin solid var(--menu-border);
+  background: var(--menu-surface);
   color: var(--mainmenu-text-color);
   .story-focus {
     margin: 0 0 .35rem;
@@ -15,16 +15,31 @@
     flex-wrap: wrap;
     gap: .35rem;
     button {
-      padding: .6rem .9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--btn-h);
+      padding: 0 var(--btn-pad-x);
       margin: 0;
-      font-family: monospace;
+      font: var(--btn-font);
       cursor: pointer;
-      border: thin solid var(--standard-outline);
+      border: thin solid var(--menu-border);
+      border-radius: var(--menu-control-radius);
       background: var(--mainmenu-background);
       color: var(--mainmenu-text-color);
+      transition: background-color var(--transition-fast), border-color var(--transition-fast);
+      @media (hover: hover) {
+        &:hover {
+          background: var(--menu-hover);
+          border-color: var(--menu-border-strong);
+        }
+      }
+      &:active {
+        background: var(--menu-active);
+      }
       &:focus-visible {
-        outline: 2px solid var(--mainmenu-text-color);
-        outline-offset: -3px;
+        outline: 2px solid var(--accent-color-main);
+        outline-offset: -2px;
       }
     }
   }
@@ -42,14 +57,33 @@
     }
   }
   > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     align-self: flex-start;
+    min-height: var(--btn-h-compact);
     margin-top: .35rem;
-    padding: .6rem .9rem;
-    font-family: monospace;
+    padding: 0 var(--btn-pad-x);
+    font: var(--btn-font-compact);
     cursor: pointer;
-    border: thin solid var(--standard-outline);
+    border: thin solid var(--menu-border);
+    border-radius: var(--menu-control-radius);
     background: var(--mainmenu-background);
     color: var(--mainmenu-text-color);
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+    @media (hover: hover) {
+      &:hover {
+        background: var(--menu-hover);
+        border-color: var(--menu-border-strong);
+      }
+    }
+    &:active {
+      background: var(--menu-active);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent-color-main);
+      outline-offset: -2px;
+    }
   }
 }
 @media (pointer: coarse) {

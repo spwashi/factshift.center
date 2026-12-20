@@ -2,8 +2,8 @@
 // (modes/debug/). The canvas stays as it is beside it.
 #debug-mode-container {
   display: none;
-  border: thin solid var(--standard-outline);
-  background: var(--form-background);
+  border: thin solid var(--menu-border);
+  background: var(--menu-surface);
   color: var(--mainmenu-text-color);
 }
 [data-mode=debug] #debug-mode-container {
@@ -62,13 +62,31 @@
   .memory-actions { display: inline-flex; gap: .35rem; justify-self: end; }
   .memory-none, [data-role=memory-said] { margin: 0; font-size: .9rem; opacity: .8; }
   button {
-    min-height: 32px;
-    padding: .2rem .6rem;
-    font-family: monospace;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--btn-h-compact);
+    padding: 0 var(--btn-pad-x-compact);
+    font: var(--btn-font-compact);
     cursor: pointer;
-    border: thin solid var(--standard-outline);
+    border: thin solid var(--menu-border);
+    border-radius: var(--menu-control-radius);
     background: var(--mainmenu-background);
     color: var(--mainmenu-text-color);
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+    @media (hover: hover) {
+      &:hover {
+        background: var(--menu-hover);
+        border-color: var(--menu-border-strong);
+      }
+    }
+    &:active {
+      background: var(--menu-active);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent-color-main);
+      outline-offset: -2px;
+    }
     &[data-sure] { border-color: #e8a0a0; color: #e8a0a0; }
   }
 }

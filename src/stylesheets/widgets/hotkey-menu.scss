@@ -74,13 +74,22 @@
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--menu-border) transparent;
   /* An open row scrolled into view clears the foot. */
   scroll-padding-bottom: 2.75rem;
   touch-action: pan-y;
   margin: 0 0 0 .4rem;
-  padding: .5rem 1.25rem 0;
+  padding: .6rem 1.1rem 0;
   list-style: none;
-  background: var(--show-keystroke-options-background);
+  background: var(--menu-surface);
+  backdrop-filter: var(--menu-blur);
+  -webkit-backdrop-filter: var(--menu-blur);
+  border: thin solid var(--menu-border);
+  border-bottom: none;
+  border-top-left-radius: var(--menu-radius);
+  border-top-right-radius: var(--menu-radius);
+  box-shadow: var(--menu-shadow);
   position: absolute;
   bottom: 0;
   left: 0;
@@ -96,15 +105,19 @@
     align-items: center;
   }
   > li {
-    padding: .3rem 0;
+    padding: .3rem .25rem;
+    border-radius: var(--menu-control-radius);
     cursor: pointer;
+    transition: background-color var(--transition-fast);
   }
   /* Rows that share a category are a cluster: the category is said once, and
      a rule and a breath part it from the cluster above. */
   > li[data-cluster] {
-    margin-top: .3rem;
+    margin-top: .35rem;
     padding-top: .6rem;
     border-top: thin solid var(--menu-rule);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
   }
   > li:focus-within {
     background: var(--keystroke-options-hover-background);
@@ -112,8 +125,8 @@
   /* An open row stands a shade off the ground, its verbs with it.
      The bar is the row being addressed; the verbs under it are what is available. */
   > li[data-open] {
-    background: #2b2b2b;
-    box-shadow: inset 2px 0 0 var(--accent-color-main);
+    background: color-mix(in srgb, var(--accent-color-main) 8%, var(--form-background));
+    box-shadow: inset 3px 0 0 var(--accent-color-main);
   }
 
   /* The row's label is part of its press (hotkey-buttons.ts). */
@@ -146,27 +159,30 @@
     display: flex;
     align-items: center;
     max-width: 100%;
-    padding: .5rem;
+    padding: .45rem .6rem;
     margin: 0;
-    background: none;
+    background: color-mix(in srgb, var(--form-background) 60%, transparent);
     color: var(--mainmenu-text-color);
-    border: thin solid var(--standard-outline);
-    font-weight: bold;
+    border: thin solid var(--menu-border);
+    border-radius: var(--menu-control-radius);
+    font-weight: 600;
     text-align: right;
     cursor: pointer;
-    transition: background-color .1s;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
     /* Hover is a hint; focus and a toggle's state carry the weight. Only
        where a pointer hovers: a phone keeps it after a tap. */
     @media (hover: hover) {
       &:hover {
-        background: rgba(245, 222, 179, 0.12);
+        background: var(--menu-hover);
+        border-color: var(--menu-border-strong);
       }
     }
     /* A press is seen: filled while held, and lit a moment after it lands
        (hotkey-buttons.ts keeps it through the list's rebuild). */
     &:active,
     &[data-pressed] {
-      background: rgba(245, 222, 179, 0.28);
+      background: var(--menu-active);
+      border-color: var(--accent-color-main);
       transition: none;
     }
     /* Focus is a ring, for the keyboard only: a tapped toggle keeps focus, and
@@ -298,11 +314,13 @@
     }
     button {
       font-weight: normal;
+      background: transparent;
       border-color: var(--menu-rule);
     }
     button[aria-current="true"] {
       font-weight: bold;
-      border-color: var(--standard-outline);
+      background: color-mix(in srgb, var(--accent-color-main) 10%, transparent);
+      border-color: var(--menu-border-strong);
     }
   }
 
@@ -315,9 +333,10 @@
     position: sticky;
     bottom: 0;
     min-height: 1.5rem;
-    margin-top: .2rem;
-    padding: .2rem 0 .4rem;
-    background: var(--show-keystroke-options-background);
+    margin-top: .3rem;
+    padding: .35rem 0 .45rem;
+    border-top: thin solid var(--menu-rule);
+    background: color-mix(in srgb, var(--form-background) 96%, transparent);
     font-family: monospace;
     font-size: var(--menu-read);
     line-height: 1.45rem;

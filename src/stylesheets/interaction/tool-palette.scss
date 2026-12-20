@@ -11,24 +11,50 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
+  padding: 3px;
+  background: var(--menu-surface);
+  backdrop-filter: var(--menu-blur);
+  -webkit-backdrop-filter: var(--menu-blur);
+  border: thin solid var(--menu-border);
+  border-radius: var(--menu-radius);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .38);
 
   &:hover button,
-  &:focus-within button { opacity: 0.95; }
+  &:focus-within button { opacity: 0.96; }
 
-  /* Quiet at rest by its fade, never by its words: at .65 over the stage
-     a word still reads at 4.6:1 (AA for this size). */
+  /* Quiet at rest by its fade, never by its words: at .72 over the tray
+     a word reads clearly above AA. */
   button {
     font-family: monospace;
-    font-size: 0.65rem;
-    padding: 0.15rem 0.3rem;
-    background: #222;
-    color: #c8c8c8;
-    border: 1px solid #444;
+    font-size: 0.72rem;
+    padding: 0.28rem 0.52rem;
+    background: transparent;
+    color: var(--mainmenu-text-color);
+    border: thin solid transparent;
+    border-radius: var(--menu-control-radius);
     cursor: pointer;
     white-space: nowrap;
-    opacity: 0.65;
-    transition: opacity var(--transition-fast);
+    opacity: 0.76;
+    transition: opacity var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+
+    @media (hover: hover) {
+      &:hover {
+        opacity: 1;
+        background: var(--menu-hover);
+        border-color: var(--menu-border);
+      }
+    }
+
+    &:focus-visible {
+      opacity: 1;
+      outline: 2px solid var(--accent-color-main);
+      outline-offset: -1px;
+    }
+
+    &:active {
+      background: var(--menu-active);
+    }
 
     /* The tool in hand never fades. Its tint sits on a dark base, not on the
        stage, so every site's accent reads on it at AA (4.6:1 at the darkest). */
@@ -36,11 +62,16 @@
       opacity: 1;
       color: var(--accent-color-main);
       border-color: var(--accent-color-main);
-      background: color-mix(in srgb, var(--accent-color-main) 10%, #141414);
+      background: color-mix(in srgb, var(--accent-color-main) 14%, #141414);
+      font-weight: 600;
     }
   }
 
   body.frame-mode & { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tool-palette button { transition: none; }
 }
 
 @media (pointer: coarse) {
