@@ -70,13 +70,19 @@ export function initNodeJumps(): void {
     jump.type = "button";
     jump.textContent = summary.firstChild?.textContent?.trim() || card.dataset.group || "";
     jump.setAttribute("aria-controls", card.id);
+    jump.setAttribute("aria-expanded", String(card.open));
+    card.addEventListener("toggle", () => {
+      jump.setAttribute("aria-expanded", String(card.open));
+    });
     jump.onclick = () => {
       card.open = true;
       summary.focus({ preventScroll: true });
       summary.scrollIntoView({ block: "start", inline: "nearest" });
     };
   }
-  panel.prepend(bar);
+  const altitude = panel.querySelector(".node-altitude");
+  if (altitude?.parentElement === panel) altitude.after(bar);
+  else panel.prepend(bar);
   panel.addEventListener("keydown", event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const from = event.target;
