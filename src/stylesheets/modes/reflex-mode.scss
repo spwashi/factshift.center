@@ -8,13 +8,17 @@
    cards stack from the bottom up, so lore sits by the thumb. */
 #reflexes {
   --reflex-size: 2.75rem;
+  width: min(28rem, calc(100vw - 2rem));
+  box-sizing: border-box;
   margin: 0;
-  border: thin solid var(--standard-outline);
+  border: thin solid var(--menu-border);
+  border-radius: var(--menu-radius) var(--menu-radius) 0 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column-reverse;
-  background: var(--form-background);
+  background: var(--menu-surface);
   .card {
-    background: var(--form-background);
+    background: transparent;
   }
   /* A card's title is a shaded band, small capitals on the left and its
      value on the right, apart from the rows and their labels (node-mode.scss
@@ -24,9 +28,9 @@
     justify-content: space-between;
     align-items: center;
     gap: .6em;
-    padding: .3rem .6rem;
-    background: rgba(245, 222, 179, .09);
-    border-bottom: thin solid var(--standard-outline);
+    padding: .35rem .7rem;
+    background: rgba(245, 222, 179, .08);
+    border-bottom: thin solid var(--menu-rule);
     font-size: .7rem;
     font-weight: bold;
     letter-spacing: .14em;
@@ -34,10 +38,23 @@
   }
   .reflex-focus {
     margin: 0;
-    padding: .35rem .6rem .15rem;
-    font: .8rem/1.35 monospace;
+    font: .78rem/1.35 monospace;
     letter-spacing: 0;
     text-transform: none;
+  }
+  [data-role="reflex-focus"] {
+    padding: .45rem .7rem;
+    border-bottom: thin solid var(--menu-rule);
+    background: color-mix(in srgb, var(--accent-color-main) 5%, transparent);
+    color: var(--accent-color-main);
+    font-weight: 600;
+  }
+  .card-body > .reflex-focus {
+    max-width: 36ch;
+    margin-bottom: .15rem;
+    font-size: .72rem;
+    text-align: center;
+    opacity: .78;
   }
   .reflex-state {
     font-weight: normal;
@@ -50,67 +67,88 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: .25rem;
-    padding: .5rem;
+    gap: .35rem;
+    padding: .55rem .65rem;
   }
-  /* A row: an optional label column, then the squares. Rows in one card
+  /* A row: an optional label column, then the buttons. Rows in one card
      share columns, so set and nudge line up as one number line. */
   .reflex-row {
     display: grid;
-    grid-template-columns: 2.75rem auto;
+    grid-template-columns: 2.85rem minmax(0, 1fr);
     align-items: center;
+    width: 100%;
     &:not(:has(.reflex-row-label)) {
-      grid-template-columns: auto;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   .reflex-row-label {
-    font-size: .65rem;
+    font-size: .68rem;
     font-style: italic;
-    opacity: .6;
+    opacity: .68;
     text-align: end;
-    padding-inline-end: .4rem;
+    padding-inline-end: .5rem;
   }
   .action-group {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: .25rem;
+    gap: .3rem;
+  }
+  .reflex-row:has(.reflex-row-label) .action-group {
+    justify-content: flex-start;
+    button {
+      min-width: 3.5rem;
+      flex: 1 1 3.5rem;
+    }
   }
   button {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: var(--reflex-size);
-    height: var(--reflex-size);
+    gap: .12rem;
+    min-width: 3.1rem;
+    width: auto;
+    min-height: 2.65rem;
+    height: auto;
     margin: 0;
-    padding: 0;
+    padding: .35rem .55rem;
+    box-sizing: border-box;
+    overflow: hidden;
     cursor: pointer;
-    border: thin solid var(--standard-outline);
+    border: thin solid var(--menu-border);
+    border-radius: var(--menu-control-radius);
     background: var(--mainmenu-background);
     color: var(--mainmenu-text-color);
     font-family: monospace;
-    font-size: .7rem;
-    line-height: 1.1;
+    font-size: .72rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
     small {
-      font-size: .6rem;
-      opacity: .65;
+      font-size: .62rem;
+      line-height: 1.1;
+      opacity: .72;
+      font-variant-numeric: tabular-nums;
     }
     /* Hover only where a pointer hovers: a phone keeps it after a tap. */
     @media (hover: hover) {
       &:hover {
-        background: rgba(245, 222, 179, .1);
+        background: var(--menu-hover);
+        border-color: var(--menu-border-strong);
       }
     }
     &:active {
-      background: rgba(245, 222, 179, .2);
+      background: var(--menu-active);
     }
     /* On: a bar along the foot, not a fill, so it never reads as hover. */
     &[aria-pressed="true"] {
+      border-color: var(--menu-border-strong);
       box-shadow: inset 0 -3px 0 var(--accent-color-main);
     }
     &:focus-visible {
-      outline: thick solid var(--mainmenu-text-color);
+      outline: 2px solid var(--accent-color-main);
+      outline-offset: -2px;
     }
   }
   [data-role=reflex-said] {
@@ -138,10 +176,12 @@
   /* Raised past the older phone sheet (form-factors/style.css), which sizes
      buttons for a thumb by itself. */
   #reflex-mode-container #reflexes button {
-    width: var(--reflex-size);
-    height: var(--reflex-size);
+    min-width: 3rem;
+    width: auto;
+    min-height: var(--reflex-size);
+    height: auto;
     margin: 0;
-    padding: 0;
-    font-size: .7rem;
+    padding: .35rem .5rem;
+    font-size: .72rem;
   }
 }
