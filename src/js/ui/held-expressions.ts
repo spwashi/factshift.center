@@ -88,11 +88,20 @@ export function openInSpw(line: string): void {
 
 /** Open the Inspect card on the selected node or the held line. */
 function openInspection(): void {
+  openNodeCard("#node-card-inspect");
+}
+
+/** Open the Prompt & metaphysical anatomy card for the current canvas. */
+export function openPromptCard(): void {
+  openNodeCard("#node-card-prompt");
+}
+
+function openNodeCard(selector: string): void {
   setDocumentMode("node", false, true);
-  // The inspection card needs the same corner on a narrow canvas.
+  // The node panel needs the same corner on a narrow canvas.
   panelOpen = false;
   showHeldExpressions(lastLines);
-  const card = document.querySelector<HTMLDetailsElement>("#node-card-inspect");
+  const card = document.querySelector<HTMLDetailsElement>(selector);
   if (!card) return;
   card.open = true;
   card.querySelector("summary")?.focus({ preventScroll: true });
@@ -274,8 +283,9 @@ export function showHeldExpressions(lines: string[]): void {
     }
 
     specimenRow.append(
-      makeButton("held-edit-btn", "@edit", "Open expression in Spw prompt", () => openInSpw(primaryLine)),
-      makeButton("held-edit-btn", "inspect", "Read the selected node or held expression", openInspection),
+      makeButton("held-edit-btn", "@edit", "Open expression in the Syntax Loom", () => openInSpw(primaryLine)),
+      makeButton("held-edit-btn", ">prompt", "Project canvas into a Midjourney seed, concept-art brief, or .spw prompt", openPromptCard),
+      makeButton("held-edit-btn", "?inspect", "Probe the selected node or held expression", openInspection),
     );
   }
 

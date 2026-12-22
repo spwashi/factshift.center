@@ -84,6 +84,10 @@ label[for=mode-selector], #mode-selector {
     display: flex;
     flex-direction: column-reverse;
     gap: 3px;
+    & > li[data-mode-action="query"],
+    & > li[data-mode-action="map"] {
+      margin-bottom: .5rem;
+    }
     & > li {
       & > button {
         display: inline-flex;
@@ -101,8 +105,8 @@ label[for=mode-selector], #mode-selector {
         -webkit-backdrop-filter: var(--menu-blur);
         color: var(--mainmenu-text-color);
         cursor: pointer;
-        font-family: monospace;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, .3);
+        font-family: var(--font-family);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, .34), var(--menu-sheen);
         transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
         .mode-sigil {
           font-size: 1.05rem;

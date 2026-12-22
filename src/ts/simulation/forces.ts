@@ -3,6 +3,7 @@ import { orientOperationalParticles } from './particle-orientation'
 import { tuneFrom } from './scene-tune'
 import { getSpwashiItem } from '../../js/spwashi/storage'
 import { localForce } from './local-forces'
+import { clusterForce } from './cluster-physics'
 import { pairForce } from './particles'
 import { depthShare } from '../../js/modes/spw/reading'
 import {
@@ -53,7 +54,7 @@ const DEFAULT_VELOCITY_DECAY = FORCE_DEFAULTS.velocityDecay
 const DEFAULT_CHARGE = FORCE_DEFAULTS.charge
 const DEFAULT_CENTER_STRENGTH = FORCE_DEFAULTS.centerStrength
 const DEFAULT_NODE_RADIUS = 20
-const DEFAULT_BOUNDING_VELOCITY_MULTIPLIER = 0.8
+const DEFAULT_BOUNDING_VELOCITY_MULTIPLIER = 0.38
 const DEFAULT_BOUNDING_ALPHA_MULTIPLIER = FORCE_INTERACTION_DEFAULTS.boundingBoxStrength
 const DEFAULT_GRAVITY_STRENGTH = FORCE_INTERACTION_DEFAULTS.gravityStrength
 const MIN_GRAVITY_DISTANCE = 30
@@ -540,6 +541,10 @@ export function initializeForces(): void {
   } else {
     simulation.force('local', null)
   }
+  // Loose nodes sharing a color register or leading operator form calm clusters (cluster-physics.ts).
+  simulation.force('cluster', alpha => {
+    if (isForceEnabled('cluster')) clusterForce(nodes, alpha, { cohesion: tune.cohesion })
+  })
   // Braces read as particles draw toward their partners by charge (particles.ts).
   const charged = nodes.filter(node => node.particle)
   if (charged.length > 0) {

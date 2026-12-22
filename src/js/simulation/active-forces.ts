@@ -5,7 +5,9 @@ export type ActiveForceName =
   | 'center'
   | 'boundingBox'
   // Each body's own law, from its word's mark (local-forces.ts).
-  | 'local';
+  | 'local'
+  // Kinship clustering for loose nodes sharing color or operator (cluster-physics.ts).
+  | 'cluster';
 
 export const activeForces: Record<ActiveForceName, boolean> = {
   link: true,
@@ -14,6 +16,7 @@ export const activeForces: Record<ActiveForceName, boolean> = {
   center: true,
   boundingBox: true,
   local: true,
+  cluster: true,
 };
 
 export function toggleForce(forceName: ActiveForceName): boolean {

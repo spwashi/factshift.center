@@ -10,6 +10,7 @@ import { initNodeJumps, isMotionPaused, sayInNodePanel, setMotionPaused, syncMot
 import { initPhysicsParams } from "./physics-params";
 import { initNodeSelectArrange } from "./node-select-arrange";
 import { initLocalInspection } from "./local-inspection";
+import { initPromptCard } from "./prompt-card";
 import { initCardFolds } from "./card-folds";
 
 function getControlButton(
@@ -77,6 +78,7 @@ export function initializeForceSimulationControls(): void {
   initPhysicsParams();
   initNodeSelectArrange();
   initLocalInspection();
+  initPromptCard();
   initCardFolds(document.getElementById('node-panel') ?? document);
   initNodeJumps();
   watchNodePanel();

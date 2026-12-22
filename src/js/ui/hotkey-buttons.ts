@@ -132,15 +132,30 @@ export function momentLead(hasHeldLine: boolean, mode = ''): string[] {
   if (mode === 'reflex') return ['selection', 'forces', ...reading];
   return ['selection', ...reading];
 }
-function byMoment<T>(entries: Array<[string, T]>): Array<[string, T]> {
+function byMoment(entries: Array<[string, Member[]]>): Array<[string, Member[]]> {
   const lead = momentLead(Boolean(getHeldLine()), document.body.dataset.mode);
   const rank = (name: string) => (lead.includes(name) ? lead.indexOf(name) : lead.length);
-  return [...entries].sort(([a], [b]) => rank(a) - rank(b));
+  const ranked = [...entries].sort(([a], [b]) => rank(a) - rank(b));
+  // Coalesce rows that share a category label into contiguous clusters while
+  // preserving the first-seen order of each cluster (so leading moments stay on top).
+  const categoryKey = (members: Member[]) =>
+    categoriesOf(members[0]?.option.categories).map(categoryMark).join(' ');
+  const clusterOrder: string[] = [];
+  const clustered = new Map<string, Array<[string, Member[]]>>();
+  for (const entry of ranked) {
+    const key = categoryKey(entry[1]);
+    if (!clustered.has(key)) {
+      clusterOrder.push(key);
+      clustered.set(key, []);
+    }
+    clustered.get(key)!.push(entry);
+  }
+  return clusterOrder.flatMap(key => clustered.get(key)!);
 }
 
 /** The rows a =menu line names, in its order; every row, led by the moment, when none is kept. */
 export const MENU_ROWS_KEY = 'factshift.menu.rows';
-function ordered<T>(families: Map<string, T>): Array<[string, T]> {
+function ordered(families: Map<string, Member[]>): Array<[string, Member[]]> {
   let names: string[] = [];
   try {
     const kept = JSON.parse(localStorage.getItem(MENU_ROWS_KEY) || '[]');
@@ -149,7 +164,7 @@ function ordered<T>(families: Map<string, T>): Array<[string, T]> {
     // Nothing kept, or unreadable: every row, as written.
   }
   if (!names.length) return byMoment([...families]);
-  return names.filter(name => families.has(name)).map(name => [name, families.get(name)!] as [string, T]);
+  return names.filter(name => families.has(name)).map(name => [name, families.get(name)!] as [string, Member[]]);
 }
 
 const stopOf = (element: HTMLElement | null): Stop | null => {
@@ -503,7 +518,7 @@ export function initHotkeyButtons(): void {
     button.dataset.part = 'verb';
     button.dataset.key = shown.key;
     button.textContent = titleOf(option.title);
-    if (option.section && option.spw) {
+    if (option.spw) {
       const mark = button.appendChild(document.createElement('span'));
       mark.className = 'keystroke-spw';
       mark.setAttribute('aria-hidden', 'true');

@@ -1,11 +1,12 @@
 :root {
-  --html-background: #4c1d1d;
-  --body-background: #707070;
-  --form-background: #222222;
-  --mainmenu-background: #222222;
+  --html-background: #3a1919;
+  --body-background: #72706b;
+  --body-grid-dot: color-mix(in srgb, #1c1b18 22%, transparent);
+  --form-background: #201f1d;
+  --mainmenu-background: #201f1d;
   --mainmenu-text-color: #f5deb3;
   --accent-color-main: #f5deb3;
-  --accent-color-hover: #b6ae9a;
+  --accent-color-hover: #c5b99f;
 
   --info-color: #6a9fb5;
   --success-color: #8fbc8f;
@@ -13,10 +14,11 @@
   --error-color: #cd5c5c;
 
   --standard-outline: var(--accent-color-main);
-  --menu-surface: color-mix(in srgb, var(--form-background) 90%, transparent);
+  --menu-surface: color-mix(in srgb, var(--form-background) 92%, transparent);
   --menu-surface-solid: var(--form-background);
   --menu-border: color-mix(in srgb, var(--accent-color-main) 34%, transparent);
   --menu-border-strong: color-mix(in srgb, var(--accent-color-main) 68%, transparent);
+  --menu-sheen: inset 0 1px 0 color-mix(in srgb, var(--accent-color-main) 20%, transparent);
   --menu-rule: color-mix(in srgb, var(--mainmenu-text-color) 16%, transparent);
   --menu-hover: color-mix(in srgb, var(--accent-color-main) 13%, transparent);
   --menu-active: color-mix(in srgb, var(--accent-color-main) 22%, transparent);
@@ -25,8 +27,9 @@
   --menu-control-radius: 4px;
   --menu-blur: blur(10px);
   /* Shared control scale and role tokens across tool menus. */
-  --btn-font: 0.78rem/1.2 monospace;
-  --btn-font-compact: 0.72rem/1.2 monospace;
+  --font-family: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --btn-font: 0.78rem/1.2 var(--font-family);
+  --btn-font-compact: 0.72rem/1.2 var(--font-family);
   --btn-h: 2.15rem;
   --btn-h-compact: 1.85rem;
   --btn-pad-x: 0.7rem;
@@ -39,12 +42,12 @@
   --is-focus-outline: rgba(33, 33, 33, .3);
 
 
-  --link-stroke-color: rgba(127, 255, 255, .3);
+  --link-stroke-color: rgba(127, 255, 255, .36);
 
-  --node-input-container-background: #222222;
-  --show-keystroke-options-background: #222222;
-  --keystroke-options-hover-background: #333333;
-  --keystroke-options-border: #222222;
+  --node-input-container-background: #201f1d;
+  --show-keystroke-options-background: #201f1d;
+  --keystroke-options-hover-background: #2e2c29;
+  --keystroke-options-border: #201f1d;
   --spw-container-text-color: white;
 
   --focal-x: 0px;
@@ -67,11 +70,10 @@
   --title-inset: 1rem;
   --transition-fast: 0.15s ease;
   --transition-normal: 0.2s ease;
-
-  --font-family: monospace;
 }
 html {
-  font-family: monospace;
+  font-family: var(--font-family);
+  -webkit-font-smoothing: antialiased;
   background: var(--html-background);
   margin: 0;
   display: flex;
@@ -83,8 +85,20 @@ html {
 body {
   margin: 0;
   padding: 0;
-  background: var(--body-background);
-  box-shadow: inset rgba(34, 34, 34, .5) 0 0 .5rem;
+  background-color: var(--body-background);
+  background-image:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, #ffffff 8%, transparent) 0%, transparent 64%),
+    radial-gradient(var(--body-grid-dot) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+  box-shadow: inset rgba(18, 17, 15, .48) 0 0 1.4rem;
+}
+body[data-contrast="high"] {
+  background-image: none;
+}
+@media (prefers-contrast: more) {
+  body:not([data-contrast="normal"]) {
+    background-image: none;
+  }
 }
 main {
   display: flex;

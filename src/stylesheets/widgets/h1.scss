@@ -2,21 +2,28 @@ h1 {
   position: fixed;
   top: 0;
   right: 0;
-  background: rgba(34, 34, 34, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-radius: 6px;
+  background: var(--menu-surface);
+  backdrop-filter: var(--menu-blur);
+  -webkit-backdrop-filter: var(--menu-blur);
+  border-radius: var(--menu-radius);
   color: var(--accent-color-main);
   padding: var(--space-md);
   margin: var(--title-inset);
   line-height: 1;
-  font-size: 2rem;
-  outline: thin solid var(--accent-color-main);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(245, 222, 179, 0.2);
+  font-family: var(--font-family);
+  font-size: clamp(1.25rem, 2.4vw, 1.9rem);
+  letter-spacing: -0.01em;
+  outline: thin solid var(--menu-border);
+  box-shadow: var(--menu-shadow), var(--menu-sheen);
   transition: outline-color var(--transition-fast), box-shadow var(--transition-fast);
+  @media (hover: hover) {
+    &:hover {
+      outline-color: var(--menu-border-strong);
+    }
+  }
   &:focus-visible {
     outline: 2px solid var(--accent-color-main);
-    box-shadow: 0 0 16px rgba(245, 222, 179, 0.4), 0 4px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 16px rgba(245, 222, 179, 0.35), var(--menu-shadow);
   }
 }
 /* Held where a screenshot wants it (title-layout.ts): resized from its
@@ -77,22 +84,25 @@ body h1:has(> .h1-form--visible) {
   box-sizing: border-box;
   margin: 0;
   padding: .35rem .5rem;
-  background: #222;
+  background: var(--menu-surface-solid);
   color: var(--accent-color-main);
-  font-family: monospace;
+  font-family: var(--font-family);
   font-size: max(16px, 1rem);
   line-height: 1.3;
-  outline: thin solid var(--accent-color-main);
+  border: none;
+  border-radius: var(--menu-control-radius);
+  outline: thin solid var(--menu-border-strong);
   & + button {
     flex: none;
     margin: 0;
     padding: .35rem .7rem;
-    background: #222;
+    background: var(--btn-primary-bg);
     color: var(--accent-color-main);
-    font-family: monospace;
-    font-size: .9rem;
+    font-family: var(--font-family);
+    font-size: .85rem;
     line-height: 1.3;
-    outline: thin solid var(--accent-color-main);
+    border-radius: var(--menu-control-radius);
+    outline: thin solid var(--menu-border-strong);
     border: none;
     cursor: pointer;
   }

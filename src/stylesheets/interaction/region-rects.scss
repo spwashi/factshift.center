@@ -102,35 +102,36 @@ body[data-line-drag] .region-group.region-empty {
 // lighter face, a firmer rim, a shadow under it, and no lip.
 .region-group.region-body {
   > rect:first-child {
-    fill: rgba(0, 0, 0, .16);
-    stroke: color-mix(in oklab, var(--accent-color-main) 44%, transparent);
+    fill: rgba(18, 17, 15, .18);
+    stroke: color-mix(in oklab, var(--accent-color-main) 52%, transparent);
     stroke-width: 1.25px;
     stroke-dasharray: none;
   }
   > rect.region-lip {
     fill: none;
-    stroke: rgba(0, 0, 0, .3);
+    stroke: rgba(14, 13, 12, .34);
     stroke-width: 2px;
     stroke-dasharray: none;
     pointer-events: none;
   }
   > rect.region-tab {
     fill: var(--mainmenu-background);
-    stroke: color-mix(in oklab, var(--standard-outline) 70%, transparent);
+    stroke: color-mix(in oklab, var(--standard-outline) 74%, transparent);
     stroke-width: 1px;
     stroke-dasharray: none;
     pointer-events: none;
   }
   > text.region-title {
     fill: var(--mainmenu-text-color);
+    font-family: var(--font-family);
     font-weight: 600;
     letter-spacing: .04em;
   }
   > text.region-brace {
-    font-family: monospace;
+    font-family: var(--font-family);
     font-size: 18px;
     font-weight: 700;
-    opacity: .72;
+    opacity: .74;
     pointer-events: none;
   }
   > text.region-brace-open {
@@ -143,9 +144,9 @@ body[data-line-drag] .region-group.region-empty {
 // When braces are rendered as charged particles, soften the enclosing well rim so the dipole leads.
 .region-group.region-body.region-outline {
   > rect:first-child {
-    fill: rgba(0, 0, 0, .06);
+    fill: rgba(18, 17, 15, .07);
     stroke-dasharray: 3 4;
-    stroke-opacity: .35;
+    stroke-opacity: .38;
   }
   > rect.region-lip {
     display: none;
@@ -153,9 +154,9 @@ body[data-line-drag] .region-group.region-empty {
 }
 .region-group.region-body.region-folded {
   > rect:first-child {
-    fill: color-mix(in oklab, var(--accent-color-main) 14%, transparent);
-    stroke: color-mix(in oklab, var(--accent-color-main) 68%, transparent);
-    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35));
+    fill: color-mix(in oklab, var(--accent-color-main) 16%, rgba(28, 26, 24, .34));
+    stroke: color-mix(in oklab, var(--accent-color-main) 76%, transparent);
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .38));
   }
   > rect.region-lip {
     display: none;

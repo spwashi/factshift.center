@@ -48,7 +48,7 @@ function createModeSelectionItem(mode: string): HTMLLIElement {
   button.id = `mode-selector--${mode}`;
   button.dataset.modeSigil = sigil;
   button.dataset.spwFeature = MODE_NAVIGATION_FEATURE;
-  button.setAttribute('aria-label', mode);
+  button.setAttribute('aria-label', sigil ? `${sigil} ${mode}` : mode);
   button.title = sigil ? `${sigil} ${mode}` : mode;
 
   if (sigil) {

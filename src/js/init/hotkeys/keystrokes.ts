@@ -34,7 +34,7 @@ import { reheatForThrow, stageMarkNow } from "../../../ts/simulation/forces";
 import { markWasMoved, moveMark, nextMark, releaseMark } from "../../../ts/simulation/stage-mark";
 import { gestureProgress } from "../../ui/gesture-found";
 import { canUndoSelection, clearSelection, getSelectedNodes, setSelection, undoSelection } from "../../simulation/selection";
-import { openInSpw } from "../../ui/held-expressions";
+import { openInSpw, openPromptCard } from "../../ui/held-expressions";
 import { isStageMoved, resetStageView } from "../../simulation/pinch";
 import { applyNodeVerb, armLink, linkEachOther, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
@@ -143,7 +143,7 @@ const linePlace = () => {
   const head = line.split(/[{[(<]/)[0].trim();
   return [`line[${(head || line).slice(0, 32)}]`];
 };
-const FORCE_TOGGLES = ['link', 'collide', 'charge', 'center', 'boundingBox', 'local'] as const;
+const FORCE_TOGGLES = ['link', 'collide', 'charge', 'center', 'boundingBox', 'local', 'cluster'] as const;
 const forcePlace = () => [`forces[${FORCE_TOGGLES.filter(isForceEnabled).length}]`];
 const toolPlace = () => {
   const mode = getDocumentMode();
@@ -359,6 +359,7 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'interface', spw: '?keys', shortcut: '/', categories: stagePlace, title: 'shortcuts', when: () => false, callback: toggleHotkeyMenu },
 
   // ── reading: how the canvas draws the held line, never what it says (reading.ts) ──
+  { family: 'reading', section: '>', spw: '>prompt', categories: linePlace, title: 'prompt & anatomy', callback: openPromptCard },
   { family: 'reading', section: '=', spw: '=labels', categories: linePlace, title: 'box labels', state: () => (containerLabelsShown() ? 'shown' : 'hidden'), callback: toggleContainerLabels },
   { family: 'reading', section: '=', spw: '=particles', categories: linePlace, title: 'brace view', state: () => (particlesOn() ? 'particles' : 'boxes'), when: () => Boolean(getHeldLine()), callback: () => { toggleParticles(); redrawHeldLine(); } },
   { family: 'reading', section: '=', spw: '=fold', categories: linePlace, title: () => (someBodyOpen() ? 'collapse bodies' : 'expand bodies'), when: () => Boolean(getHeldLine()), callback: foldEveryBody },
@@ -377,6 +378,7 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   { family: 'forces', section: '%', spw: '%center', shortcut: 'n', categories: forcePlace, title: 'centering', state: forceState('center'), callback: () => toggleForce('center') },
   { family: 'forces', section: '%', spw: '%box', shortcut: 'b', categories: forcePlace, title: 'stage bounds', state: forceState('boundingBox'), callback: () => toggleForce('boundingBox') },
   { family: 'forces', section: '%', spw: '%local', categories: forcePlace, title: 'body physics', state: forceState('local'), callback: () => toggleForce('local') },
+  { family: 'forces', section: '%', spw: '%cluster', categories: forcePlace, title: 'kinship clustering', state: forceState('cluster'), callback: () => toggleForce('cluster') },
   { family: 'forces', section: '~', spw: '~hand', categories: forcePlace, title: 'hand feel', state: () => handWord(), callback: () => { toggleHand(); sayNearHandle(`~hand[${handWord()}]`); } },
   { family: 'forces', section: '%', spw: '%nested', categories: forcePlace, title: 'nested scale', state: () => nextNestedWord(), callback: stepNested },
   { family: 'forces', section: '%', spw: '%decay', shortcut: ';', categories: forcePlace, title: 'friction', state: () => String(nextVelocityDecay()), callback: bonkVelocityDecay },
