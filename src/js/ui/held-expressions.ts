@@ -256,6 +256,18 @@ export function showHeldExpressions(lines: string[]): void {
 
     specimenRow.append(
       makeButton("held-edit-btn", "@edit", "Open expression in Spw prompt", () => openInSpw(primaryLine)),
+      makeButton("held-edit-btn", "inspect", "Read the selected node or held expression", () => {
+        setDocumentMode("node", false, true);
+        // The inspection card needs the same corner on a narrow canvas.
+        panelOpen = false;
+        showHeldExpressions(lastLines);
+        const card = document.querySelector<HTMLDetailsElement>("#node-card-inspect");
+        if (card) {
+          card.open = true;
+          card.querySelector("summary")?.focus({ preventScroll: true });
+          card.scrollIntoView({ block: "nearest" });
+        }
+      }),
     );
   }
 

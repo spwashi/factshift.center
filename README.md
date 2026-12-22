@@ -32,3 +32,28 @@ The tests run on Node 22 or later. The Spw runtime comes from the workbench subm
 ## License
 
 MIT ([LICENSE](LICENSE)).
+
+### Inspect a quantity or a reading
+
+Open an expression such as:
+
+```spw
+visit[scenario]{available[estimate]{40USD},required[estimate]{30USD},fit[estimate]{80%}}
+attention[scenario]{available[estimate]{8points},required[target]{5points},fit[estimate]{75%},basis{self_rated_attention},period{one_session},effect{sustain}}
+faith[question]{purpose[claim]{mission},choice[interpretation]{willingness}}
+```
+
+Expand the expression panel and choose **inspect**, or open the node tool's
+Inspect card. Select one node to read its source span and enclosing context.
+The nearest authored status such as `[observed]`, `[estimate]`, `[target]`,
+`[calculated]`, `[claim]` or `[interpretation]` is reported as written.
+
+A `[scenario]` containing one `available` and one `required` quantity in
+the same written unit supports a local what-if comparison. An optional
+`fit{80%}` estimates the share usable in that particular context. The
+preview is reversible and does not rewrite the expression. Units can be
+physical, financial or user-defined scores; `basis{}`, `period{}` and
+`effect{}` describe the conditions of that comparison. The app does not
+assume that two separately authored scores measure the same quality. This models
+conditional resource coverage; currency conversion, implicit operator
+overloading and forecasts are outside this experiment.

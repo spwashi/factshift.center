@@ -21,7 +21,7 @@
 //
 // Workbench relation: harmony. The forms are the workbench's file dialect,
 // read at the canvas's grain: enough to draw a statement, never a second parser.
-import { readLine } from "../../vendor/spw-reader/reader.min.js";
+import { readLine, readNumberForm } from "../../vendor/spw-reader/reader.min.js";
 
 export type Form =
   | { kind: "line" }
@@ -43,7 +43,6 @@ const MARK_RUN = /^[~?!*.^#@&=%$]*/;
 // = is not == or =>, and : is followed by a space, so a:b stays one word.
 const BINDING = /^([~?!*.^#@&=%$]*)([A-Za-z_À-￿][\w.\-À-￿]*)(\s*=(?![=>])\s*|:\s+)(?=\S)/u;
 const QUOTED = /^(`[^`]*`|"[^"]*")$/;
-const SCALAR = /^[-+]?\d[\d_]*(\.\d+)?(e[-+]?\d+)?(%|[a-z]{1,4})?$/i;
 const ENTRY = /^>>\[([^\]]*)\]\s*([\s\S]*)$/;
 const VERB = /^([\w-]+)\s+[—–-]\s+([\s\S]+)$/;
 const SET = /^([~?!*.^#@&=%$]+)\[([\s\S]*?)\](?:\[([^\]]*)\])?$/;
@@ -183,7 +182,8 @@ export function formOf(raw: string): Form {
   if (QUOTED.test(text)) return { kind: "prose", text: text.slice(1, -1), quoted: true };
   const reference = REFERENCE.exec(text);
   if (reference && LOOKS_LIKE_FILE.test(reference[2])) return { kind: "reference", mark: reference[1], target: reference[2] };
-  if (SCALAR.test(text) && /\d/.test(text)) return { kind: "scalar", text };
+  const numeric = readNumberForm(text);
+  if (!numeric.problem && numeric.value !== undefined && Number.isFinite(numeric.value)) return { kind: "scalar", text };
   const set = SET.exec(text);
   if (set) {
     const items = splitTop(set[2]);

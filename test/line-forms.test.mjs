@@ -85,3 +85,10 @@ test('-> is a flow between what it connects, and binds loosest', () => {
   assert.equal(formOf('-> y').kind, 'line', 'an arrow needs something on each side');
   assert.deepEqual(splitArrows('a{b ~> c} -> d'), ['a{b ~> c}', 'd']);
 });
+
+test('workbench numeric forms get a scalar seat, including ranges and ratios', () => {
+  for (const value of ['20..40USD', '3/4', '20 ± 3', '75%', '-12USD']) {
+    assert.equal(formOf(value).kind, 'scalar', value);
+  }
+  assert.notEqual(formOf('2026-12-18').kind, 'scalar');
+});

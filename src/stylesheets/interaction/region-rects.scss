@@ -231,3 +231,18 @@ body:not([data-box-cue="line"]) .region-body.owned-body {
   #simulation .body-shade { display: none; }
 }
 body[data-contrast="high"] #simulation .body-shade { display: none; }
+
+// The inspection preview colors only the scenario's own perimeter. It never
+// changes the region's geometry or the physical links between its members.
+body[data-mode="node"]:has(#node-card-inspect[open]) #simulation .region-body[data-resource-preview] > rect.region-lip {
+  stroke: var(--resource-color);
+  stroke-opacity: calc(.32 + .68 * var(--resource-coverage, 0));
+  stroke-width: 3px;
+}
+body[data-mode="node"]:has(#node-card-inspect[open]) #simulation .region-body[data-resource-preview="covered"] {
+  --resource-color: #83cba7;
+}
+body[data-mode="node"]:has(#node-card-inspect[open]) #simulation .region-body[data-resource-preview="short"] {
+  --resource-color: #f2bb70;
+  > rect.region-lip { stroke-dasharray: 5 4; }
+}
