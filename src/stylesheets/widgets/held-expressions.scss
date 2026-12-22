@@ -47,6 +47,14 @@
     width: max-content;
     max-width: min(12rem, calc(100vw - 7rem));
     #tree-trail { display: none; }
+    .held-scenario {
+      min-height: 2.75rem;
+      padding: .35rem .65rem;
+      font-size: .82rem;
+      text-align: start;
+      border-bottom: thin solid var(--standard-outline);
+      &:hover, &:focus-visible { background: color-mix(in srgb, currentColor 14%, transparent); }
+    }
     .held-panel-toggle {
       padding: .35rem .65rem;
       font-size: .82rem;

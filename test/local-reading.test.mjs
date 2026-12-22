@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectLocalReading, previewResource, quantityOf } from '../src/js/modes/spw/local-reading.ts';
+import { inspectLocalReading, previewResource, quantityOf, sayRemaining } from '../src/js/modes/spw/local-reading.ts';
 
 const line = 'visit[scenario]{available[observed]{40USD},required[estimate]{30USD}}';
 const spanOf = (source, value) => ({ start: source.indexOf(value), end: source.indexOf(value) + value.length });
@@ -74,4 +74,11 @@ test('local readings retain original offsets when a line has surrounding whitesp
   assert.equal(read.quantity.value, 4);
   assert.equal(read.status, 'estimate');
   assert.equal(read.comparison.scopeWord.start, 2);
+});
+
+test('a scenario says what it leaves in a few words', () => {
+  const { comparison } = inspectLocalReading('visit[scenario]{available{40USD}, required{30USD}, fit{80%}}');
+  assert.equal(sayRemaining(comparison), '2 USD left');
+  assert.equal(sayRemaining(comparison, 40, 70), '2 USD short');
+  assert.equal(sayRemaining(comparison, -1), undefined);
 });

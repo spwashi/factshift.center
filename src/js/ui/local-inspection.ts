@@ -1,5 +1,5 @@
 import { getHeldLine, onHeldLine } from "../modes/spw/held-line";
-import { inspectLocalReading, previewResource, quantityOf } from "../modes/spw/local-reading";
+import { inspectLocalReading, previewResource, quantityOf, sayRemaining } from "../modes/spw/local-reading";
 import { getSelectedNodes, onSelectionChange } from "../simulation/selection";
 import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
 import { boundDatum } from "../util/bound-datum";
@@ -134,7 +134,7 @@ export function initLocalInspection(): void {
       };
       paint();
       result.textContent = preview
-        ? `${fitInput ? format(fit) + "% usable · " : ""}${format(Math.abs(preview.remaining))} ${comparison.available.unit} ${preview.sufficient ? "left" : "short"} · ${format(Math.round(preview.coverage * 1000) / 10)}% of requirement`
+        ? `${fitInput ? format(fit) + "% usable · " : ""}${sayRemaining(comparison, input.valueAsNumber, fit)} · ${format(Math.round(preview.coverage * 1000) / 10)}% of requirement`
         : "Enter a nonnegative amount.";
     };
     input.addEventListener("input", readPreview);

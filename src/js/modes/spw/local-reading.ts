@@ -111,3 +111,12 @@ export function previewResource(comparison: ResourceComparison, available: numbe
   if (!Number.isFinite(remaining) || !Number.isFinite(coverage)) return;
   return { remaining, coverage, sufficient: remaining >= 0 };
 }
+
+const plain = (value: number) => Number(value.toPrecision(10)).toLocaleString(undefined, { maximumFractionDigits: 10 });
+
+/** What a comparison leaves, in a few words: "2 USD left", "2 USD short". */
+export function sayRemaining(comparison: ResourceComparison, available = comparison.available.value, fit = comparison.fit?.value ?? 100): string | undefined {
+  const preview = previewResource(comparison, available, fit);
+  if (!preview) return;
+  return `${plain(Math.abs(preview.remaining))} ${comparison.available.unit} ${preview.sufficient ? "left" : "short"}`;
+}

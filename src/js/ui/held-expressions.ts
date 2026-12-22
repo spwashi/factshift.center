@@ -7,6 +7,7 @@ import { registerGestureKinds } from "./gesture-found";
 import { canStepLines, stepLines } from "./hash-gestures";
 import { canStepThread, openSpwTreePath, stepThread, threadPlace } from "../modes/spw/spw-talk";
 import { summarize } from "../modes/spw/line-summary";
+import { inspectLocalReading, sayRemaining } from "../modes/spw/local-reading";
 import { fitInPlace } from "../util/fit-text";
 import {
   classifySpwInput,
@@ -85,6 +86,19 @@ export function openInSpw(line: string): void {
   }, 50);
 }
 
+/** Open the Inspect card on the selected node or the held line. */
+function openInspection(): void {
+  setDocumentMode("node", false, true);
+  // The inspection card needs the same corner on a narrow canvas.
+  panelOpen = false;
+  showHeldExpressions(lastLines);
+  const card = document.querySelector<HTMLDetailsElement>("#node-card-inspect");
+  if (!card) return;
+  card.open = true;
+  card.querySelector("summary")?.focus({ preventScroll: true });
+  card.scrollIntoView({ block: "nearest" });
+}
+
 function makeButton(className: string, text: string, title: string, onClick: () => void): HTMLButtonElement {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -147,7 +161,12 @@ export function showHeldExpressions(lines: string[]): void {
 
   if (!panelOpen) {
     // Keep the live trail so its history and current body update while tucked away.
-    box.replaceChildren(existingTrail, panelToggle);
+    // A held scenario says what it comes to, and opens where its numbers can be tried.
+    const comparison = primaryLine ? inspectLocalReading(primaryLine)?.comparison : undefined;
+    const result = comparison && sayRemaining(comparison);
+    box.replaceChildren(existingTrail, ...(result
+      ? [makeButton("held-scenario", `${result} · try it`, "Change what is available, or how much of it is usable", openInspection)]
+      : []), panelToggle);
     return;
   }
 
@@ -256,18 +275,7 @@ export function showHeldExpressions(lines: string[]): void {
 
     specimenRow.append(
       makeButton("held-edit-btn", "@edit", "Open expression in Spw prompt", () => openInSpw(primaryLine)),
-      makeButton("held-edit-btn", "inspect", "Read the selected node or held expression", () => {
-        setDocumentMode("node", false, true);
-        // The inspection card needs the same corner on a narrow canvas.
-        panelOpen = false;
-        showHeldExpressions(lastLines);
-        const card = document.querySelector<HTMLDetailsElement>("#node-card-inspect");
-        if (card) {
-          card.open = true;
-          card.querySelector("summary")?.focus({ preventScroll: true });
-          card.scrollIntoView({ block: "nearest" });
-        }
-      }),
+      makeButton("held-edit-btn", "inspect", "Read the selected node or held expression", openInspection),
     );
   }
 
