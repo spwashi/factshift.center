@@ -1,30 +1,76 @@
-# FactShift metaphysical component anatomy
+# FactShift Metaphysical Component Operads
 #
-# Maps each spatial canvas instrument to a durable metaphysical archetype and
-# material register so screenshots act cleanly as Midjourney image seeds and
-# individual parts can be illustrated as cohesive concept art.
+# Scholarly Spw formalization of the nine spatial cockpit landmarks. Every
+# component is a live, parse-verified Spw operadic expression whose [mode] and
+# <lens> slots pivot cleanly and whose payloads compose via ~>, &, ~, and
+# brace crawls ({a}.{b}).
+#
+# operation: contract | fixity: tending
 
 #>interface_anatomy
-#:surface #!anatomy #!prompt
+#:surface #!anatomy #!operad #!prompt
+#:operation #!contract
+#:fixity #!tending
+#:layer #!semantics
 
-^"materials"{
-  ~#ground: "calibrated warm limestone drafting plane (#72706b) with faint 28px millimeter dot grid"
-  ~#housing: "smoked obsidian translucent panels (#222222) with top specular sheen"
-  ~#rims: "hairline warm-wheat brass edges (#f5deb3), brightening on hover and focus"
-  ~#tactile_point: "burnished oxblood pointing nub (#8e2f2a) on the open-window bezel"
-  ~#tokens: "enameled mineral discs (teal, amber, coral, olive, slate) linked by cyan tension threads"
+@shaders: ~"../shaders/index.spw"
+@state: ~"../state/observable.spw"
+
+operation = "contract"
+fixity = "tending"
+
+expression = { #>seal ~ ^tray }.{ ~loom ~> .field & ^vessel }.{ @reticle & *rack & !cabinet }<cockpit>
+
+^"thesis"{
+  claim #anatomy-operad-001 {
+    layer = "semantic"
+    hypothesis = `Encoding each interface landmark as a parse-verified Spw operad (head[mode]{ body }<lens>) lets authors compose multi-component payloads (~>, &, ~, brace crawls), pivot around explicit operational dualities, and project the same expression onto both the force canvas and generative art briefs.`
+    expression = anatomy[operad]{ { mode, lens, duality } & (compose ~> !stage) }<prompt>
+    spec_ref = ~"./anatomy.spw"
+    impl_ref = ~"../../src/ts/spw/prompt-packet.ts"
+    probe_ref = `npm test -- test/prompt-packet.test.mjs`
+    falsification = `Any component operad or composed expression fails spw-reader parse, traps algebraic relations in prose strings, or omits operational pivot axes.`
+    status = "active"
+  }
 }
 
-^"components"{
-  ~#source: "../../src/ts/spw/prompt-packet.ts"
+^"material_register"{
+  ground = .limestone{ matte, dot_grid_28px, vignette } & (contrast_auto ~ contrast_high)
+  housing = #>obsidian{ translucent, hairline_brass, top_sheen }
+  tactile_point = @oxblood{ bevel_nub, bezel_center }
+  tokens = *mineral{ teal, amber, coral, olive, slate } & ~filaments(cyan)
+}[reg=facet]
 
-  naming_seal      = #>seal{ selector: "h1"; role: "sovereign title plaque binding the room's identity" }
-  inquiry_aperture = ?aperture{ selector: "#main-wonder-button"; role: "corner threshold iris inviting an unasked question" }
-  drafting_field   = .field{ selector: "#simulation"; role: "gravitational plane where thoughts negotiate distance and kinship" }
-  folded_vessels   = {vessel}{ selector: "g.region-body"; role: "sunken architectural wells that fold shut into raised cards" }
-  focusing_reticle = @reticle{ selector: "#focal-square"; role: "movable compass jewel and oxblood lens nub opening tools inward" }
-  instrument_rack  = [rack]{ selector: "#mainmenu-shortcuts"; role: "vertical rail of square studio stamps casting distinct lenses" }
-  register_tray    = ^tray{ selector: "#held-expressions"; role: "bottom-right specimen tray holding phrase, altitude, and drawer" }
-  syntax_loom      = ~loom{ selector: "#spw-mode-container"; role: "composing frame where operators weave geometry onto the field" }
-  verb_cabinet     = !cabinet{ selector: "#hotkey-menu-toggle"; role: "lower-left indexed drawer of laterally turnable canvas verbs" }
+^"component_operads"{
+  naming_seal      = #>seal[sovereign]{ identity & { obsidian, brass } ~> ^title(corner) }<anchor>
+  inquiry_aperture = ?aperture[open]{ question ~ silence ~> !prompt(threshold) }<inquiry>
+  drafting_field   = .field[gravitational]{ { limestone, grid, tokens } & (cohesion ~ separation) ~> %settle }<plane>
+  folded_vessels   = ^vessel[nested]{ { rim, lip, tab } & (well ~ card) ~> =depth(chamber) }<containment>
+  focusing_reticle = @reticle[compass]{ { cross, oxblood_nub } & (origin ~> window) ~> !aim(center) }<perspective>
+  instrument_rack  = *rack[clustered]{ { &spw, ^story, $debug, #>query }.{ .node, ?filter, ~map }.{ @color, !reflex } }<lenses>
+  register_tray    = ^tray[ledger]{ { line; thread; scale } & (compact ~ drawer) ~> >carry(corner) }<specimen>
+  syntax_loom      = ~loom[weave]{ { sigil; slot; brace } ~> !parse(field) & (coral ~ sage ~ amber) }<notation>
+  verb_cabinet     = !cabinet[indexed]{ { cluster; row; verb } & (lateral ~ expanded) ~> *receipt(foot) }<dispatch>
+}[reg=facet]
+
+^"canonical_compositions"{
+  weave_to_field    = ~loom[weave]{ { sigil; slot; brace } ~> !parse(field) }<notation> ~> .field[gravitational]{ (cohesion ~ separation) ~> %settle }<plane>
+  reticle_in_vessel = @reticle[compass]{ origin ~> window }<perspective> & ^vessel[nested]{ well ~ card }<containment>
+  corner_duality    = #>seal[sovereign]{ ^title(corner) }<anchor> ~ ^tray[ledger]{ >carry(corner) }<specimen>
+  still_capture     = { ^vessel[folded]{ well ~ card }<still> }.{ .field[still]{ { limestone, grid, tokens } }<stage> }
+}[reg=facet]
+
+^"measures"{
+  %anatomy_operads {
+    kind = "objective"
+    source = "src/ts/spw/prompt-packet.ts INTERFACE_ANATOMY"
+    value = 9
+    unit = "components"
+  }
+  %composition_joins {
+    kind = "objective"
+    source = "src/ts/spw/prompt-packet.ts CompositionJoin"
+    value = 4
+    unit = "algebraic joins (morphism, coupling, duality, crawl)"
+  }
 }

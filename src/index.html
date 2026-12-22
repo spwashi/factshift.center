@@ -30,8 +30,11 @@
     <button id="main-wonder-button"
             aria-label="Open wonder prompt"
             data-metaphysics="?aperture · The Inquiry Aperture"
+            data-spw-expression="?aperture[open]{ question ~ silence ~> !prompt(threshold) }<inquiry>"
             data-action="wonder">?</button>
-    <h1 itemprop="name" data-metaphysics="#>seal · The Naming Seal">&lt;concept&gt;</h1>
+    <h1 itemprop="name"
+        data-metaphysics="#>seal · The Naming Seal"
+        data-spw-expression="#>seal[sovereign]{ identity &amp; { obsidian, brass } ~> ^title(corner) }<anchor>">&lt;concept&gt;</h1>
     <a id="title-md5" tabindex="-1" aria-hidden="true"></a>
 </header>
 
@@ -41,9 +44,14 @@
         <svg id="simulation"
              role="group"
              data-metaphysics=".field · The Drafting Field"
+             data-spw-expression=".field[gravitational]{ { limestone, grid, tokens } &amp; (cohesion ~ separation) ~> %settle }<plane>"
              aria-label="Force simulation canvas">
             <g class="simulation-content" data-layer="scene">
-                <g class="simulation-rects" data-layer="rects" data-metaphysics="{vessel} · The Folded Vessels" aria-hidden="true"></g>
+                <g class="simulation-rects"
+                   data-layer="rects"
+                   data-metaphysics="^vessel · The Folded Vessels"
+                   data-spw-expression="^vessel[nested]{ { rim, lip, tab } &amp; (well ~ card) ~> =depth(chamber) }<containment>"
+                   aria-hidden="true"></g>
                 <g class="simulation-edges" data-layer="edges" aria-hidden="true"></g>
                 <g class="simulation-nodes" data-layer="nodes"></g>
             </g>
@@ -78,6 +86,7 @@
             type="button"
             data-focal-status="active"
             data-metaphysics="@reticle · The Focusing Reticle"
+            data-spw-expression="@reticle[compass]{ { cross, oxblood_nub } &amp; (origin ~> window) ~> !aim(center) }<perspective>"
             data-spw-feature="mode-navigation"
             aria-label="Open menu. Drag to move the mark."
             title="Open menu. Drag moves the mark.">
@@ -103,7 +112,10 @@
        aria-label="Mode panels"
        data-region="modes"
        data-spw-feature="mode-navigation">
-    <section id="spw-mode-container" data-mode-panel="spw" data-metaphysics="~loom · The Syntax Loom">
+    <section id="spw-mode-container"
+             data-mode-panel="spw"
+             data-metaphysics="~loom · The Syntax Loom"
+             data-spw-expression="~loom[weave]{ { sigil; slot; brace } ~> !parse(field) &amp; (coral ~ sage ~ amber) }<notation>">
         <div id="spw-container" data-role="spw-input">
             <div class="spw-field">
                 <label class="spw-head" for="spw-parse-field">
@@ -491,7 +503,8 @@
      role="navigation"
      aria-label="Mode menu"
      data-region="shortcuts"
-     data-metaphysics="[rack] · The Instrument Rack"
+     data-metaphysics="*rack · The Instrument Rack"
+     data-spw-expression="*rack[clustered]{ { &amp;spw, ^story, $debug, #>query }.{ .node, ?filter, ~map }.{ @color, !reflex } }<lenses>"
      data-spw-feature="mode-navigation">
     <button id="menu-toggle"
             type="button"
@@ -500,12 +513,17 @@
             data-action="toggle-menu">Menu</button>
     <ol id="mode-menu" role="list"></ol>
 </nav>
-<aside id="held-expressions" data-metaphysics="^tray · The Register Tray" aria-label="Expressions on the canvas" hidden><ol></ol></aside>
+<aside id="held-expressions"
+       data-metaphysics="^tray · The Register Tray"
+       data-spw-expression="^tray[ledger]{ { line; thread; scale } &amp; (compact ~ drawer) ~> >carry(corner) }<specimen>"
+       aria-label="Expressions on the canvas"
+       hidden><ol></ol></aside>
 <button id="hotkey-menu-toggle"
         type="button"
         aria-label="Open action menu"
         aria-expanded="false"
         data-metaphysics="!cabinet · The Verb Cabinet"
+        data-spw-expression="!cabinet[indexed]{ { cluster; row; verb } &amp; (lateral ~ expanded) ~> *receipt(foot) }<dispatch>"
         data-action="toggle-hotkeys"
         data-spw-feature="mode-navigation">[...]</button>
 <nav id="hotkey-container"

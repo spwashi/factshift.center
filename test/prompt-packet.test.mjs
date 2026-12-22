@@ -1,22 +1,60 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { parse } from '../src/js/vendor/spw-reader/reader.min.js';
 import {
   buildPromptPacket,
+  cockpitExpression,
+  composeAnatomyExpressions,
   formatAnatomyGlossary,
   getAnatomyComponent,
   INTERFACE_ANATOMY,
+  pivotAnatomyExpression,
 } from '../src/ts/spw/prompt-packet.ts';
 
-test('interface anatomy defines all nine metaphysical components with selectors and material cues', () => {
+test('all nine metaphysical operads parse cleanly with zero spw-reader issues', () => {
   assert.equal(INTERFACE_ANATOMY.length, 9);
   for (const item of INTERFACE_ANATOMY) {
     assert.ok(item.metaphysicalName.startsWith('The '));
-    assert.ok(item.selector.length > 0);
-    assert.ok(item.materialCue.length > 10);
-    assert.ok(item.conceptArtSubject.length > 10);
+    assert.ok(item.pivotModes.length >= 3, `${item.id} needs >= 3 pivot modes`);
+    assert.ok(item.pivotLenses.length >= 3, `${item.id} needs >= 3 pivot lenses`);
+    const parsed = parse(item.expression);
+    assert.equal(parsed.success, true, `${item.id} failed parse: ${item.expression}`);
+    assert.equal(parsed.issues?.length ?? 0, 0, `${item.id} had parse issues`);
     assert.equal(getAnatomyComponent(item.id)?.metaphysicalName, item.metaphysicalName);
   }
+  const cockpitParsed = parse(cockpitExpression('parlour'));
+  assert.equal(cockpitParsed.success, true);
+  assert.equal(cockpitParsed.issues?.length ?? 0, 0);
   assert.equal(getAnatomyComponent('cockpit'), undefined);
+});
+
+test('pivoted and composed operad payloads parse cleanly across all four algebraic joins', () => {
+  const vessel = getAnatomyComponent('folded-vessels');
+  const loom = getAnatomyComponent('syntax-loom');
+  assert.ok(vessel && loom);
+
+  const pivoted = pivotAnatomyExpression(vessel, {
+    mode: 'folded',
+    lens: 'still',
+    payloadTerms: ['resin', 'cicada'],
+  });
+  assert.match(pivoted, /^\^vessel\[folded\]\{.*\*payload\{ resin, cicada \}\s*\}<still>$/);
+  assert.equal(parse(pivoted).success, true);
+
+  for (const join of ['~>', '&', '~', 'crawl']) {
+    const composed = composeAnatomyExpressions(loom.expression, pivoted, join);
+    const result = parse(composed);
+    assert.equal(result.success, true, `join ${join} failed parse: ${composed}`);
+    assert.equal(result.issues?.length ?? 0, 0);
+  }
+});
+
+test('.spw/surfaces/anatomy.spw parses cleanly with zero recovery issues', () => {
+  const source = readFileSync(new URL('../.spw/surfaces/anatomy.spw', import.meta.url), 'utf8');
+  const result = parse(source);
+  assert.equal(result.success, true);
+  assert.equal(result.issues?.length ?? 0, 0);
 });
 
 test('midjourney target composes a visual seed prompt that honors scene mood and still mode', () => {
@@ -41,7 +79,7 @@ test('midjourney target composes a visual seed prompt that honors scene mood and
   assert.match(packet.prompt, /--ar 16:9 --iw 1\.8$/);
 });
 
-test('gpt-concept target focuses a single metaphysical component when requested', () => {
+test('gpt-concept target pivots mode/lens and composes a partner operad cleanly', () => {
   const packet = buildPromptPacket(
     {
       line: '?[wonder]{ resin, cicada }',
@@ -50,30 +88,25 @@ test('gpt-concept target focuses a single metaphysical component when requested'
       foldedVessels: 0,
       scene: 'hall',
     },
-    { target: 'gpt-concept', focus: 'folded-vessels' },
+    {
+      target: 'gpt-concept',
+      focus: 'folded-vessels',
+      mode: 'folded',
+      lens: 'still',
+      partner: 'drafting-field',
+      join: 'crawl',
+    },
   );
 
-  assert.equal(packet.label, '*concept_art · {vessel}');
-  assert.match(packet.prompt, /The Folded Vessels/);
-  assert.match(packet.prompt, /\{vessel\}/);
-  assert.match(packet.prompt, /recessed slate architectural wells/i);
+  assert.equal(packet.label, '*concept_art · ^vessel {}.{ } .field');
+  assert.match(packet.spwExpression, /^\{\s*\^vessel\[folded\].*\}\.\{\s*\.field\[gravitational\]/);
+  assert.equal(parse(packet.spwExpression).success, true);
+  assert.match(packet.prompt, /Scholarly Spw design basis:/);
+  assert.match(packet.prompt, /well ~ card/);
   assert.match(packet.prompt, /hall/);
 });
 
-test('gpt-concept cockpit brief lists every metaphysical component in one harmonized sheet', () => {
-  const packet = buildPromptPacket(
-    { line: '', title: '<concept>', nodes: [], scene: 'hush' },
-    { target: 'gpt-concept', focus: 'cockpit' },
-  );
-
-  assert.equal(packet.focus, 'cockpit');
-  for (const item of INTERFACE_ANATOMY) {
-    assert.ok(packet.prompt.includes(item.metaphysicalName), `missing ${item.metaphysicalName}`);
-  }
-  assert.match(packet.prompt, /hush/);
-});
-
-test('spw-prompt target encodes live canvas state into a structured Spw block', () => {
+test('spw-prompt target emits a scholarly parse-verified Spw block with typed measures and pivots', () => {
   const packet = buildPromptPacket(
     {
       line: '^world{ history; cast }',
@@ -85,20 +118,19 @@ test('spw-prompt target encodes live canvas state into a structured Spw block', 
       palette: 'operator',
       labelsHidden: false,
     },
-    { target: 'spw-prompt', focus: 'syntax-loom' },
+    { target: 'spw-prompt', focus: 'syntax-loom', mode: 'compare', lens: 'grammar' },
   );
 
   assert.match(packet.prompt, /^\^prompt\[syntax-loom\]\{/);
-  assert.match(packet.prompt, /=scene\[carnival\]/);
-  assert.match(packet.prompt, /=labels\[shown\]/);
-  assert.match(packet.prompt, /=vessels\{ open: 1; folded: 2 \}/);
-  assert.match(packet.prompt, /@focus\{ "cast" \}/);
-  assert.match(packet.prompt, /The Syntax Loom/);
+  assert.match(packet.prompt, /expression = ~loom\[compare\]/);
+  assert.match(packet.prompt, /%nodes \{ kind = "objective"; value = 3; unit = "nodes" \}/);
+  assert.match(packet.prompt, /~pivots\{ modes: #\[weave, compare, outline\]/);
+  assert.equal(parse(packet.prompt).success, true, `emitted .spw prompt failed parse:\n${packet.prompt}`);
 });
 
-test('formatAnatomyGlossary prints all nine components cleanly', () => {
+test('formatAnatomyGlossary emits all nine live operad expressions cleanly', () => {
   const glossary = formatAnatomyGlossary();
   assert.equal(glossary.split('\n').length, 9);
-  assert.match(glossary, /#>seal The Naming Seal/);
-  assert.match(glossary, /!cabinet The Verb Cabinet/);
+  assert.match(glossary, /#>seal\[sovereign\]/);
+  assert.match(glossary, /!cabinet\[indexed\]/);
 });

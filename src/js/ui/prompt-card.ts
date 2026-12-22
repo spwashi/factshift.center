@@ -1,16 +1,16 @@
-// Prompt & metaphysical anatomy card inside the node panel.
-// Turns the live canvas (held expression, visible nodes, recessed/folded
-// vessels, active scene light, and container-label state) into a copy-ready
-// Midjourney visual seed, GPT component concept-art brief, or portable .spw
-// prompt block.
+// Prompt synthesis, operational pivot controls, and metaphysical anatomy card.
+// Lets the author pivot a component's [mode] and <lens>, compose two component
+// operads via ~>, &, ~, or brace crawl, stage the live Spw operad directly on
+// the canvas, or copy a Midjourney seed / GPT concept-art brief / .spw block.
 import {
   buildPromptPacket,
   getAnatomyComponent,
   INTERFACE_ANATOMY,
   type AnatomyId,
+  type CompositionJoin,
   type PromptTarget,
 } from "../../ts/spw/prompt-packet";
-import { getHeldLine, onHeldLine } from "../modes/spw/held-line";
+import { getHeldLine, onHeldLine, setHeldLine } from "../modes/spw/held-line";
 import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, onSelectionChange } from "../simulation/selection";
 import { stageScale } from "../simulation/pinch";
@@ -68,6 +68,19 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+const TARGET_SIGIL: Record<PromptTarget, string> = {
+  midjourney: ">midjourney",
+  "gpt-concept": "*concept_art",
+  "spw-prompt": ".spw",
+};
+
+const JOINS: ReadonlyArray<{ id: CompositionJoin; label: string; title: string }> = [
+  { id: "~>", label: "~>", title: "Morphism: directed flow from primary into partner" },
+  { id: "&", label: "&", title: "Coupling: co-bound invariant uniting both instruments" },
+  { id: "~", label: "~", title: "Duality: resonant architectural balance between instruments" },
+  { id: "crawl", label: "{}.{ }", title: "Brace crawl: studio walk across both self-contained instruments" },
+];
+
 export function initPromptCard(): void {
   if (initialized) return;
   const card = document.querySelector<HTMLDetailsElement>('[data-group="prompt"]');
@@ -77,10 +90,16 @@ export function initPromptCard(): void {
 
   let target: PromptTarget = "midjourney";
   let focus: AnatomyId = "cockpit";
+  let mode = "";
+  let lens = "";
+  let partner: AnatomyId | "" = "";
+  let join: CompositionJoin = "~>";
+  let lastSpwExpression = "";
   let userEdited = false;
 
   const stateBadge = card.querySelector<HTMLElement>('[data-role="prompt-state"]');
 
+  // 1. Target selector (>midjourney · *concept_art · .spw)
   const modeRow = document.createElement("div");
   modeRow.className = "action-group prompt-target-group";
   modeRow.setAttribute("role", "group");
@@ -111,16 +130,17 @@ export function initPromptCard(): void {
     modeRow.append(btn);
   }
 
+  // 2. Primary component operad selector (#>anatomy)
   const anatomyLabel = document.createElement("label");
   anatomyLabel.className = "prompt-anatomy-field";
   const anatomySpan = document.createElement("span");
   anatomySpan.textContent = "#>anatomy";
   const anatomySelect = document.createElement("select");
-  anatomySelect.setAttribute("aria-label", "Choose interface component archetype");
+  anatomySelect.setAttribute("aria-label", "Choose primary interface operad");
 
   const wholeOpt = document.createElement("option");
   wholeOpt.value = "cockpit";
-  wholeOpt.textContent = "#>[cockpit] Whole cockpit (9)";
+  wholeOpt.textContent = "#>[cockpit] Full crawl (9)";
   anatomySelect.append(wholeOpt);
 
   for (const comp of INTERFACE_ANATOMY) {
@@ -130,6 +150,71 @@ export function initPromptCard(): void {
     anatomySelect.append(opt);
   }
   anatomyLabel.append(anatomySpan, anatomySelect);
+
+  // 3. Operational pivot axes ([mode] & <lens>) + algebraic composition partner
+  const pivotPanel = document.createElement("div");
+  pivotPanel.className = "prompt-pivot-panel";
+  pivotPanel.hidden = true;
+
+  const modePivotRow = document.createElement("div");
+  modePivotRow.className = "action-group prompt-pivot-row";
+  modePivotRow.setAttribute("role", "group");
+  modePivotRow.setAttribute("aria-label", "Pivot operational mode");
+
+  const lensPivotRow = document.createElement("div");
+  lensPivotRow.className = "action-group prompt-pivot-row";
+  lensPivotRow.setAttribute("role", "group");
+  lensPivotRow.setAttribute("aria-label", "Pivot interpretive lens");
+
+  const composeRow = document.createElement("div");
+  composeRow.className = "prompt-compose-row";
+
+  const joinGroup = document.createElement("div");
+  joinGroup.className = "action-group prompt-join-group";
+  joinGroup.setAttribute("role", "group");
+  joinGroup.setAttribute("aria-label", "Composition operator");
+
+  const joinButtons = new Map<CompositionJoin, HTMLButtonElement>();
+  for (const j of JOINS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = j.label;
+    btn.title = j.title;
+    btn.setAttribute("aria-pressed", String(j.id === join));
+    btn.addEventListener("click", () => {
+      join = j.id;
+      userEdited = false;
+      for (const [id, button] of joinButtons) {
+        button.setAttribute("aria-pressed", String(id === join));
+      }
+      refresh(true);
+    });
+    joinButtons.set(j.id, btn);
+    joinGroup.append(btn);
+  }
+
+  const partnerSelect = document.createElement("select");
+  partnerSelect.className = "prompt-partner-select";
+  partnerSelect.setAttribute("aria-label", "Compose with a second component");
+
+  const nonePartner = document.createElement("option");
+  nonePartner.value = "";
+  nonePartner.textContent = "+ compose partner…";
+  partnerSelect.append(nonePartner);
+  for (const comp of INTERFACE_ANATOMY) {
+    const opt = document.createElement("option");
+    opt.value = comp.id;
+    opt.textContent = `${comp.spwSigil} ${comp.metaphysicalName}`;
+    partnerSelect.append(opt);
+  }
+
+  composeRow.append(joinGroup, partnerSelect);
+  pivotPanel.append(modePivotRow, lensPivotRow, composeRow);
+
+  // 4. Live parse-verified Spw expression strip
+  const basisCode = document.createElement("code");
+  basisCode.className = "prompt-basis-expr";
+  basisCode.title = "Active operational Spw expression (click !stage to project onto the canvas)";
 
   const anatomyNote = document.createElement("p");
   anatomyNote.className = "prompt-anatomy-note";
@@ -156,6 +241,11 @@ export function initPromptCard(): void {
   copyBtn.textContent = "!copy";
   copyBtn.title = "Copy the prompt packet to your clipboard";
 
+  const stageBtn = document.createElement("button");
+  stageBtn.type = "button";
+  stageBtn.textContent = "!stage";
+  stageBtn.title = "Lay this pivoted/composed Spw operad directly onto the canvas";
+
   const rebuildBtn = document.createElement("button");
   rebuildBtn.type = "button";
   rebuildBtn.textContent = "~refresh";
@@ -164,14 +254,72 @@ export function initPromptCard(): void {
   const toSpwBtn = document.createElement("button");
   toSpwBtn.type = "button";
   toSpwBtn.textContent = "@spw";
-  toSpwBtn.title = "Open a portable Spw brief in the Syntax Loom";
+  toSpwBtn.title = "Open this operational expression in the Syntax Loom";
 
   const feedback = document.createElement("output");
   feedback.className = "prompt-feedback";
   feedback.setAttribute("aria-live", "polite");
 
-  actionRow.append(copyBtn, rebuildBtn, toSpwBtn);
-  body.replaceChildren(modeRow, anatomyLabel, anatomyNote, stillToggle, preview, actionRow, feedback);
+  actionRow.append(copyBtn, stageBtn, rebuildBtn, toSpwBtn);
+  body.replaceChildren(
+    modeRow,
+    anatomyLabel,
+    pivotPanel,
+    basisCode,
+    anatomyNote,
+    stillToggle,
+    preview,
+    actionRow,
+    feedback,
+  );
+
+  const rebuildPivotButtons = () => {
+    const comp = getAnatomyComponent(focus);
+    pivotPanel.hidden = !comp;
+    if (!comp) return;
+    if (!comp.pivotModes.includes(mode)) mode = comp.defaultMode;
+    if (!comp.pivotLenses.includes(lens)) lens = comp.defaultLens;
+    if (partner === comp.id) {
+      partner = "";
+      partnerSelect.value = "";
+    }
+
+    modePivotRow.replaceChildren(
+      ...comp.pivotModes.map(m => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `[${m}]`;
+        b.setAttribute("aria-pressed", String(m === mode));
+        b.addEventListener("click", () => {
+          mode = m;
+          userEdited = false;
+          rebuildPivotButtons();
+          refresh(true);
+        });
+        return b;
+      }),
+    );
+
+    lensPivotRow.replaceChildren(
+      ...comp.pivotLenses.map(l => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `<${l}>`;
+        b.setAttribute("aria-pressed", String(l === lens));
+        b.addEventListener("click", () => {
+          lens = l;
+          userEdited = false;
+          rebuildPivotButtons();
+          refresh(true);
+        });
+        return b;
+      }),
+    );
+
+    for (const opt of partnerSelect.options) {
+      opt.disabled = opt.value === comp.id;
+    }
+  };
 
   const syncStillButton = () => {
     const hidden = !containerLabelsShown();
@@ -181,22 +329,21 @@ export function initPromptCard(): void {
       : "=labels[shown] · hide for still";
   };
 
-  const targetSigil: Record<PromptTarget, string> = {
-    midjourney: ">midjourney",
-    "gpt-concept": "*concept_art",
-    "spw-prompt": ".spw",
-  };
-
   const refresh = (force = false) => {
     syncStillButton();
     const snapshot = readCanvasSnapshot();
-    const packet = buildPromptPacket(snapshot, { target, focus });
-    if (stateBadge) stateBadge.textContent = targetSigil[target];
-
-    const comp = getAnatomyComponent(focus);
-    anatomyNote.textContent = comp
-      ? `${comp.metaphysicalRole}. Material: ${comp.materialCue}.`
-      : packet.summary;
+    const packet = buildPromptPacket(snapshot, {
+      target,
+      focus,
+      mode: mode || undefined,
+      lens: lens || undefined,
+      partner,
+      join,
+    });
+    lastSpwExpression = packet.spwExpression;
+    if (stateBadge) stateBadge.textContent = TARGET_SIGIL[target];
+    basisCode.textContent = packet.spwExpression;
+    anatomyNote.textContent = packet.summary;
 
     if (force || !userEdited) {
       preview.value = packet.prompt;
@@ -205,6 +352,15 @@ export function initPromptCard(): void {
 
   anatomySelect.addEventListener("change", () => {
     focus = anatomySelect.value as AnatomyId;
+    mode = "";
+    lens = "";
+    userEdited = false;
+    rebuildPivotButtons();
+    refresh(true);
+  });
+
+  partnerSelect.addEventListener("change", () => {
+    partner = partnerSelect.value as AnatomyId | "";
     userEdited = false;
     refresh(true);
   });
@@ -221,7 +377,15 @@ export function initPromptCard(): void {
 
   copyBtn.addEventListener("click", async () => {
     const ok = await copyText(preview.value);
-    const msg = ok ? `!copied ${targetSigil[target]}` : "select the prompt text to copy";
+    const msg = ok ? `!copied ${TARGET_SIGIL[target]}` : "select the prompt text to copy";
+    feedback.textContent = msg;
+    sayInNodePanel(msg);
+  });
+
+  stageBtn.addEventListener("click", () => {
+    if (!lastSpwExpression) return;
+    setHeldLine(lastSpwExpression);
+    const msg = `!staged ${lastSpwExpression.slice(0, 42)}`;
     feedback.textContent = msg;
     sayInNodePanel(msg);
   });
@@ -229,12 +393,11 @@ export function initPromptCard(): void {
   rebuildBtn.addEventListener("click", () => {
     userEdited = false;
     refresh(true);
-    feedback.textContent = `~refreshed ${targetSigil[target]}`;
+    feedback.textContent = `~refreshed ${TARGET_SIGIL[target]}`;
   });
 
   toSpwBtn.addEventListener("click", () => {
-    const packet = buildPromptPacket(readCanvasSnapshot(), { target: "spw-prompt", focus });
-    openInSpw(packet.prompt);
+    openInSpw(lastSpwExpression);
   });
 
   onHeldLine(() => { if (card.open) refresh(); });
@@ -242,5 +405,6 @@ export function initPromptCard(): void {
   onCanvasSettingsChanged(() => { if (card.open) refresh(); });
   followNodePanel(() => { if (card.open && !userEdited) refresh(); });
   card.addEventListener("toggle", () => { if (card.open) refresh(); });
+  rebuildPivotButtons();
   refresh(true);
 }

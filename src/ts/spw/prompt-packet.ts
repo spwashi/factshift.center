@@ -1,11 +1,17 @@
-// Prompt synthesis and metaphysical component taxonomy for the spatial canvas.
+// Scholarly Spw metaphysical anatomy, payload composition, and prompt synthesis.
 //
-// Each interface region carries a functional role and a metaphysical archetype
-// so screenshots can act as Midjourney visual seeds and individual components
-// can be rendered as cohesive concept art (e.g., GPT Image) or carried as a
-// structured Spw prompt brief.
+// Each interface landmark is authored as a live, parse-verified Spw operadic
+// expression (`head[mode]{ body }<lens>`) with explicit operational pivot axes
+// (`pivotModes`, `pivotLenses`) and algebraic composition operators (`~>`
+// morphism, `&` coupling, `~` resonant duality, `crawl` brace walk).
+//
+// Composed or pivoted expressions can be staged directly onto the force canvas,
+// edited in the Syntax Loom, or projected into Midjourney visual-seed prompts,
+// GPT industrial-design concept-art briefs, and portable .spw prompt packets.
 
 export type PromptTarget = 'midjourney' | 'gpt-concept' | 'spw-prompt';
+
+export type CompositionJoin = '~>' | '&' | '~' | 'crawl';
 
 export type AnatomyId =
   | 'cockpit'
@@ -24,11 +30,22 @@ export interface InterfaceComponentSpec {
   selector: string;
   metaphysicalName: string;
   spwSigil: string;
+  /** Operational Spw head token (e.g. `#>seal`, `^vessel`, `~loom`). */
+  head: string;
+  defaultMode: string;
+  pivotModes: readonly string[];
+  /** Live algebraic interior (set products, monoids, dualities, morphisms). */
+  body: string;
+  /** Operational duality or tension governing this component's design basis. */
+  duality: string;
+  defaultLens: string;
+  pivotLenses: readonly string[];
+  /** Canonical full parse-verified Spw operad expression. */
+  expression: string;
   plainRole: string;
   metaphysicalRole: string;
   materialCue: string;
   conceptArtSubject: string;
-  midjourneyCue: string;
 }
 
 export interface CanvasPromptSnapshot {
@@ -44,9 +61,19 @@ export interface CanvasPromptSnapshot {
   scale?: number;
 }
 
+export interface PivotBasisOptions {
+  mode?: string;
+  lens?: string;
+  payloadTerms?: readonly string[];
+}
+
 export interface PromptPacketOptions {
   target: PromptTarget;
   focus?: AnatomyId;
+  mode?: string;
+  lens?: string;
+  partner?: AnatomyId | '';
+  join?: CompositionJoin;
   aspectRatio?: string;
   imageWeight?: number;
 }
@@ -54,6 +81,12 @@ export interface PromptPacketOptions {
 export interface PromptPacket {
   target: PromptTarget;
   focus: AnatomyId;
+  partner?: Exclude<AnatomyId, 'cockpit'>;
+  join?: CompositionJoin;
+  mode: string;
+  lens: string;
+  /** Parse-verified live Spw expression (pivoted and optionally composed). */
+  spwExpression: string;
   label: string;
   summary: string;
   prompt: string;
@@ -67,111 +100,206 @@ const SCENE_ATMOSPHERE: Readonly<Record<string, string>> = {
   hush: 'muted cool twilight veil; low-chroma calm, soft stillness and deep margin',
 };
 
+const JOIN_META: Readonly<Record<CompositionJoin, { symbol: string; name: string; artCue: string }>> = {
+  '~>': {
+    symbol: '~>',
+    name: 'morphism',
+    artCue: 'directed operational transition flowing from the first instrument into the second',
+  },
+  '&': {
+    symbol: '&',
+    name: 'coupling',
+    artCue: 'co-bound structural invariant uniting both instruments on one shared axis',
+  },
+  '~': {
+    symbol: '~',
+    name: 'duality',
+    artCue: 'resonant architectural tension balancing both instruments across opposite corners',
+  },
+  crawl: {
+    symbol: '{}.{ }',
+    name: 'brace crawl',
+    artCue: 'functorial studio progression stepping from one self-contained chamber into the next',
+  },
+};
+
+function makeSpec(
+  spec: Omit<InterfaceComponentSpec, 'expression'>,
+): InterfaceComponentSpec {
+  return {
+    ...spec,
+    expression: `${spec.head}[${spec.defaultMode}]{ ${spec.body} }<${spec.defaultLens}>`,
+  };
+}
+
 export const INTERFACE_ANATOMY: readonly InterfaceComponentSpec[] = Object.freeze([
-  {
+  makeSpec({
     id: 'naming-seal',
     selector: 'h1',
     metaphysicalName: 'The Naming Seal',
     spwSigil: '#>seal',
+    head: '#>seal',
+    defaultMode: 'sovereign',
+    pivotModes: ['sovereign', 'editing', 'pinned'],
+    body: 'identity & { obsidian, brass } ~> ^title(corner)',
+    duality: 'pinned ~ editable',
+    defaultLens: 'anchor',
+    pivotLenses: ['anchor', 'provenance', 'masthead'],
     plainRole: 'Fixed top-right title plate displaying the held concept or expression',
-    metaphysicalRole: 'Sovereign boundary plaque that names the room and anchors its identity in stone and brass',
-    materialCue: 'smoked obsidian glass plaque (#222222), fine warm-wheat brass hairline (#f5deb3), subtle top specular edge sheen',
-    conceptArtSubject: 'a beveled smoked-obsidian nameplate plaque inlaid with warm wheat-brass engraved monospace glyphs and a subtle lit left resize edge',
-    midjourneyCue: 'pinned obsidian brass title seal in upper right corner',
-  },
-  {
+    metaphysicalRole: 'Sovereign boundary plaque binding room identity to smoked obsidian and brass',
+    materialCue: 'smoked obsidian glass plaque (#201f1d), warm-wheat brass hairline (#f5deb3), top specular edge sheen',
+    conceptArtSubject: 'a beveled smoked-obsidian nameplate inlaid with warm wheat-brass monospace glyphs and an illuminated left drag edge',
+  }),
+  makeSpec({
     id: 'inquiry-aperture',
     selector: '#main-wonder-button',
     metaphysicalName: 'The Inquiry Aperture',
     spwSigil: '?aperture',
-    plainRole: 'Top-right question button that opens a wonder prompt',
-    metaphysicalRole: 'Corner threshold iris that invites an unasked question without disturbing the arrangement on the table',
-    materialCue: 'chamfered dark slate corner tab with hairline brass rim and centered serif/mono question mark',
-    conceptArtSubject: 'a chamfered dark-metal corner aperture switch bearing a glowing brass question mark glyph, recessed flush into the corner bezel',
-    midjourneyCue: 'chamfered brass corner inquiry iris',
-  },
-  {
+    head: '?aperture',
+    defaultMode: 'open',
+    pivotModes: ['open', 'primed', 'quiet'],
+    body: 'question ~ silence ~> !prompt(threshold)',
+    duality: 'question ~ silence',
+    defaultLens: 'inquiry',
+    pivotLenses: ['inquiry', 'spark', 'threshold'],
+    plainRole: 'Top-right question trigger opening a wonder prompt',
+    metaphysicalRole: 'Corner iris holding unasked inquiry beside stillness without disturbing the field',
+    materialCue: 'chamfered obsidian corner tab with hairline brass rim and centered question glyph',
+    conceptArtSubject: 'a chamfered dark-metal corner aperture bearing an engraved brass question mark flush with the bezel',
+  }),
+  makeSpec({
     id: 'drafting-field',
     selector: '#simulation',
     metaphysicalName: 'The Drafting Field',
     spwSigil: '.field',
-    plainRole: 'Interactive force-directed SVG plane holding nodes, links, and regions',
-    metaphysicalRole: 'Gravitational architectural drafting table where thoughts negotiate distance, tension, and kinship',
-    materialCue: 'calibrated warm limestone matte surface (#72706b) with faint precision dot matrix, luminous mineral discs, and gossamer cyan tension filaments',
-    conceptArtSubject: 'a warm matte limestone drafting plane etched with a subtle millimeter dot grid, holding colored ceramic-and-enamel tokens linked by fine cyan hairlines',
-    midjourneyCue: 'warm architectural limestone drafting field with subtle dot matrix and force-linked mineral discs',
-  },
-  {
+    head: '.field',
+    defaultMode: 'gravitational',
+    pivotModes: ['gravitational', 'still', 'constellation'],
+    body: '{ limestone, grid, tokens } & (cohesion ~ separation) ~> %settle',
+    duality: 'cohesion ~ separation',
+    defaultLens: 'plane',
+    pivotLenses: ['plane', 'stage', 'substrate'],
+    plainRole: 'Interactive force-directed SVG plane holding nodes, links, and kinship clusters',
+    metaphysicalRole: 'Gravitational limestone plane where tokens negotiate kinship cohesion, gutters, and rest',
+    materialCue: 'calibrated warm limestone matte plane (#72706b), 28px precision dot matrix, mineral discs, cyan tension filaments',
+    conceptArtSubject: 'a warm matte limestone drafting plane etched with a millimeter dot grid holding enameled mineral tokens linked by fine cyan hairlines',
+  }),
+  makeSpec({
     id: 'folded-vessels',
     selector: 'g.region-body',
     metaphysicalName: 'The Folded Vessels',
-    spwSigil: '{vessel}',
-    plainRole: 'Nested brace containers that sink as wells when open and lift as cards when folded',
-    metaphysicalRole: 'Sunken architectural basins of containment that compress complex interiors into portable tactile cards',
-    materialCue: 'recessed translucent shadow wells with brass rim lines, darker inner lip bevels, dark name tabs, and raised folded card shadows',
-    conceptArtSubject: 'nested recessed slate architectural wells cut into a stone drafting table, each labeled by a brass-rimmed dark tab that folds shut into a raised beveled card',
-    midjourneyCue: 'recessed nested architectural wells and raised folded cards with hairline brass rims',
-  },
-  {
+    spwSigil: '^vessel',
+    head: '^vessel',
+    defaultMode: 'nested',
+    pivotModes: ['nested', 'folded', 'outline'],
+    body: '{ rim, lip, tab } & (well ~ card) ~> =depth(chamber)',
+    duality: 'well ~ card',
+    defaultLens: 'containment',
+    pivotLenses: ['containment', 'still', 'topology'],
+    plainRole: 'Nested brace chambers sinking as recessed wells when open and rising as cards when folded',
+    metaphysicalRole: 'Operadic architectural basins collapsing interior complexity into portable raised cards',
+    materialCue: 'recessed translucent shadow wells, warm brass rims, dark inner lips, obsidian fold tabs, raised folded-card shadows',
+    conceptArtSubject: 'nested recessed slate architectural wells cut into stone, labeled by dark brass-rimmed tabs that fold shut into beveled cards',
+  }),
+  makeSpec({
     id: 'focusing-reticle',
     selector: '#focal-square',
     metaphysicalName: 'The Focusing Reticle',
     spwSigil: '@reticle',
-    plainRole: 'Movable focal handle (◎) and thumb-steered lens nub that open tool windows toward the center',
-    metaphysicalRole: 'Traveling compass jewel that decides where attention opens and directs every instrument inward',
-    materialCue: 'frosted brass-rimmed square reticle (◎) paired with a tactile oxblood-red pointing nub (#8e2f2a)',
-    conceptArtSubject: 'a precision brass-framed frosted reticle square centered on a concentric target sigil, paired with a small burnished oxblood rubber pointing nub',
-    midjourneyCue: 'floating brass reticle jewel with concentric target mark and small oxblood control nub',
-  },
-  {
+    head: '@reticle',
+    defaultMode: 'compass',
+    pivotModes: ['compass', 'carrying', 'nub'],
+    body: '{ cross, oxblood_nub } & (origin ~> window) ~> !aim(center)',
+    duality: 'origin ~ window',
+    defaultLens: 'perspective',
+    pivotLenses: ['perspective', 'gesture', 'focus'],
+    plainRole: 'Movable focal handle (◎) and thumb-steered oxblood nub opening tool windows inward',
+    metaphysicalRole: 'Enunciative origin jewel steering attention and orienting every floating instrument toward center',
+    materialCue: 'frosted brass-rimmed reticle square (◎) paired with a burnished oxblood rubber pointing nub (#8e2f2a)',
+    conceptArtSubject: 'a precision brass-framed frosted reticle square around a concentric target mark paired with a burnished oxblood pointing nub',
+  }),
+  makeSpec({
     id: 'instrument-rack',
     selector: '#mainmenu-shortcuts',
     metaphysicalName: 'The Instrument Rack',
-    spwSigil: '[rack]',
-    plainRole: 'Vertical stack of square mode tiles (spw, node, color, map, filter, query, debug)',
-    metaphysicalRole: 'Row of studio stamps and gauges racked along the left margin, each casting a different lens over the same field',
-    materialCue: 'square smoked-slate tiles with brass sigil glyphs, active bottom brass bar, and tiny tabular key numerals',
-    conceptArtSubject: 'a vertical rail of square matte-obsidian instrument tiles stamped with brass symbolic glyphs, with one active tile lit by a warm amber underside bar',
-    midjourneyCue: 'vertical rack of square obsidian tool stamps along left edge',
-  },
-  {
+    spwSigil: '*rack',
+    head: '*rack',
+    defaultMode: 'clustered',
+    pivotModes: ['clustered', 'collapsed', 'rail'],
+    body: '{ &spw, ^story, $debug, #>query }.{ .node, ?filter, ~map }.{ @color, !reflex }',
+    duality: 'language ~ surface',
+    defaultLens: 'lenses',
+    pivotLenses: ['lenses', 'stamps', 'modes'],
+    plainRole: 'Clustered vertical rack of nine square tool tiles along the left margin',
+    metaphysicalRole: 'Funneling brace crawl of studio stamps partitioned into language/ledger, field/transform, and surface/reflex',
+    materialCue: 'three clustered groups of square obsidian tiles with brass sigils, active amber foot bars, and tabular key counters',
+    conceptArtSubject: 'a vertical rail of square matte-obsidian studio stamps grouped into three clusters with brass symbolic glyphs and an amber active bar',
+  }),
+  makeSpec({
     id: 'register-tray',
     selector: '#held-expressions',
     metaphysicalName: 'The Register Tray',
     spwSigil: '^tray',
-    plainRole: 'Bottom-right specimen strip showing held expression, thread stepper, camera scale, and document drawer',
-    metaphysicalRole: 'Corner ledger tray where the active phrase, camera altitude, and neighboring scrolls rest within thumb reach',
-    materialCue: 'low-slung smoked-glass corner tray with hairline top sheen, tabular step counters, and crisp pill buttons',
-    conceptArtSubject: 'a compact dark-glass corner specimen tray displaying a luminous monospace formula strip, miniature brass up-down steppers, and a tucked linen drawer',
-    midjourneyCue: 'low-profile smoked-glass specimen tray tucked into bottom right corner',
-  },
-  {
+    head: '^tray',
+    defaultMode: 'ledger',
+    pivotModes: ['ledger', 'compact', 'expanded'],
+    body: '{ line; thread; scale } & (compact ~ drawer) ~> >carry(corner)',
+    duality: 'compact ~ drawer',
+    defaultLens: 'specimen',
+    pivotLenses: ['specimen', 'receipt', 'altitude'],
+    plainRole: 'Bottom-right specimen strip holding active line, thread stepper, camera altitude, and doc drawer',
+    metaphysicalRole: 'Ordinal corner ledger staging active phrase, thread position, scale, and outward prompt dispatch',
+    materialCue: 'low-slung smoked-glass corner tray with top specular sheen, tabular steppers, and sigil action pills',
+    conceptArtSubject: 'a low-profile dark-glass corner specimen tray displaying a luminous monospace Spw formula, brass steppers, and an unfolding drawer',
+  }),
+  makeSpec({
     id: 'syntax-loom',
     selector: '#spw-mode-container',
     metaphysicalName: 'The Syntax Loom',
     spwSigil: '~loom',
+    head: '~loom',
+    defaultMode: 'weave',
+    pivotModes: ['weave', 'compare', 'outline'],
+    body: '{ sigil; slot; brace } ~> !parse(field) & (coral ~ sage ~ amber)',
+    duality: 'syntax ~ geometry',
+    defaultLens: 'notation',
+    pivotLenses: ['notation', 'grammar', 'circuit'],
     plainRole: 'Floating Spw expression editor with color-keyed slots and operator joints',
-    metaphysicalRole: 'Portable composing loom where symbolic operators weave tensions directly into physical canvas geometry',
-    materialCue: 'floating obsidian card framed by a thick dark bezel, syntax colored in coral, sage, amber, olive, and slate blue',
-    conceptArtSubject: 'a floating dark-bezel composing loom with glowing color-coded symbolic operators (coral, sage, amber, olive, powder blue) threaded across a monospace weave',
-    midjourneyCue: 'floating obsidian syntax loom panel with coral, sage, and amber symbolic notation',
-  },
-  {
+    metaphysicalRole: 'Composing loom weaving ordered sigils, slots, and braces directly into live physical geometry',
+    materialCue: 'floating obsidian card framed by a thick smoked bezel, syntax colored in coral, sage, amber, olive, and powder blue',
+    conceptArtSubject: 'a floating dark-bezel composing loom with glowing coral, sage, and amber symbolic notation woven into live geometric threads',
+  }),
+  makeSpec({
     id: 'verb-cabinet',
     selector: '#hotkey-menu-toggle',
     metaphysicalName: 'The Verb Cabinet',
     spwSigil: '!cabinet',
-    plainRole: 'Bottom-left action menu button ([...]) and grouped lateral-swipe verb drawer',
-    metaphysicalRole: 'Indexed cabinet of physical canvas verbs arranged in turnable drawers so motion stays tactile and compact',
-    materialCue: 'chamfered lower-left obsidian corner latch ([...]) opening an aligned tabular grid with brass cluster dividers',
-    conceptArtSubject: 'a chamfered dark-metal corner latch marked [...] opening into a fine architectural subgrid cabinet of brass-bordered mechanical verb toggles',
-    midjourneyCue: 'chamfered lower-left corner verb drawer with hairline brass dividers',
-  },
+    head: '!cabinet',
+    defaultMode: 'indexed',
+    pivotModes: ['indexed', 'turned', 'filtered'],
+    body: '{ cluster; row; verb } & (lateral ~ expanded) ~> *receipt(foot)',
+    duality: 'lateral ~ expanded',
+    defaultLens: 'dispatch',
+    pivotLenses: ['dispatch', 'gesture', 'verbs'],
+    plainRole: 'Bottom-left action drawer ([...]) with contiguously clustered, laterally turnable verb rows',
+    metaphysicalRole: 'Indexed cabinet of canvas actions clustered by domain where each row turns laterally and emits a Spw receipt',
+    materialCue: 'chamfered lower-left obsidian corner latch ([...]) opening a subgrid cabinet with brass cluster dividers and sticky receipt foot',
+    conceptArtSubject: 'a chamfered dark-metal corner latch opening into a precision architectural subgrid cabinet of brass-rimmed mechanical verb toggles',
+  }),
 ]);
 
-export function getAnatomyComponent(id: AnatomyId): InterfaceComponentSpec | undefined {
-  if (id === 'cockpit') return undefined;
+export function getAnatomyComponent(id: AnatomyId | '' | undefined): InterfaceComponentSpec | undefined {
+  if (!id || id === 'cockpit') return undefined;
   return INTERFACE_ANATOMY.find(item => item.id === id);
+}
+
+function sanitizeAtom(raw: string): string {
+  const cleaned = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned.slice(0, 24);
 }
 
 function cleanList(items: readonly string[] | undefined, limit: number): string[] {
@@ -192,12 +320,107 @@ function quoteSpw(value: string): string {
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\s+/g, ' ').trim()}"`;
 }
 
+/**
+ * Pivot a single component operad around its operational design basis
+ * (`[mode]`, `<lens>`, and optional live canvas payload atoms).
+ */
+export function pivotAnatomyExpression(
+  spec: InterfaceComponentSpec,
+  options: PivotBasisOptions = {},
+): string {
+  const mode = sanitizeAtom(options.mode || spec.defaultMode) || spec.defaultMode;
+  const lens = sanitizeAtom(options.lens || spec.defaultLens) || spec.defaultLens;
+  const payloadAtoms = cleanList(
+    (options.payloadTerms ?? []).map(sanitizeAtom),
+    4,
+  );
+  const body = payloadAtoms.length
+    ? `${spec.body} & *payload{ ${payloadAtoms.join(', ')} }`
+    : spec.body;
+  return `${spec.head}[${mode}]{ ${body} }<${lens}>`;
+}
+
+/**
+ * Compose two parse-verified Spw expressions using a scholarly algebraic join:
+ *   `~>`    morphism / directed pipeline
+ *   `&`     structural coupling / co-bound invariant
+ *   `~`     resonant architectural duality
+ *   `crawl` functorial brace walk `{ a }.{ b }`
+ */
+export function composeAnatomyExpressions(
+  primaryExpr: string,
+  secondaryExpr: string,
+  join: CompositionJoin = '~>',
+): string {
+  if (join === 'crawl') return `{ ${primaryExpr} }.{ ${secondaryExpr} }`;
+  return `${primaryExpr} ${join} ${secondaryExpr}`;
+}
+
+/** Canonical parse-verified brace crawl across all nine cockpit components. */
+export function cockpitExpression(scene = 'field'): string {
+  const cleanScene = sanitizeAtom(scene) || 'field';
+  return `{ #>seal ~ ^tray }.{ ~loom ~> .field & ^vessel }.{ @reticle & *rack & !cabinet }<${cleanScene}>`;
+}
+
 function describeVessels(openVessels = 0, foldedVessels = 0): string {
   if (openVessels <= 0 && foldedVessels <= 0) return 'unframed open field';
   const parts: string[] = [];
   if (openVessels > 0) parts.push(`${openVessels} open recessed vessel${openVessels === 1 ? '' : 's'}`);
   if (foldedVessels > 0) parts.push(`${foldedVessels} folded card vessel${foldedVessels === 1 ? '' : 's'}`);
   return parts.join(' and ');
+}
+
+function resolveExpression(
+  snapshot: CanvasPromptSnapshot,
+  focus: AnatomyId,
+  options: PromptPacketOptions,
+): {
+  spwExpression: string;
+  primary?: InterfaceComponentSpec;
+  partner?: InterfaceComponentSpec;
+  mode: string;
+  lens: string;
+  join?: CompositionJoin;
+} {
+  const scene = snapshot.scene && snapshot.scene in SCENE_ATMOSPHERE ? snapshot.scene : 'field';
+  const primary = getAnatomyComponent(focus);
+  const partnerRaw = getAnatomyComponent(options.partner);
+  const partner = partnerRaw && partnerRaw.id !== primary?.id ? partnerRaw : undefined;
+  const join: CompositionJoin = options.join ?? '~>';
+
+  if (!primary) {
+    return {
+      spwExpression: cockpitExpression(scene),
+      mode: scene,
+      lens: 'cockpit',
+    };
+  }
+
+  const mode = options.mode && primary.pivotModes.includes(options.mode)
+    ? options.mode
+    : primary.defaultMode;
+  const lens = options.lens && primary.pivotLenses.includes(options.lens)
+    ? options.lens
+    : primary.defaultLens;
+  const payloadTerms = cleanList(
+    snapshot.selectedNodes?.length ? snapshot.selectedNodes : snapshot.nodes,
+    3,
+  );
+  const primaryExpr = pivotAnatomyExpression(primary, { mode, lens, payloadTerms });
+
+  if (!partner) {
+    return { spwExpression: primaryExpr, primary, mode, lens };
+  }
+
+  const secondaryExpr = pivotAnatomyExpression(partner);
+  return {
+    spwExpression: composeAnatomyExpressions(primaryExpr, secondaryExpr, join),
+    primary,
+    partner,
+    mode,
+    lens,
+    join,
+  };
 }
 
 function buildMidjourneyPrompt(
@@ -209,18 +432,23 @@ function buildMidjourneyPrompt(
   const atmosphere = SCENE_ATMOSPHERE[scene];
   const nodes = cleanList(snapshot.nodes, 8);
   const selected = cleanList(snapshot.selectedNodes, 4);
-  const component = getAnatomyComponent(focus);
-  const subjectLine = snapshot.line.trim() || snapshot.title?.trim() || 'abstract spatial diagram';
   const vessels = describeVessels(snapshot.openVessels, snapshot.foldedVessels);
   const ar = options.aspectRatio?.trim() || '16:9';
   const iw = typeof options.imageWeight === 'number' && Number.isFinite(options.imageWeight)
     ? Math.max(0.25, Math.min(3, options.imageWeight))
     : 1.5;
 
+  const { spwExpression, primary, partner, mode, lens, join } = resolveExpression(snapshot, focus, options);
+  const subjectLine = snapshot.line.trim() || snapshot.title?.trim() || spwExpression;
+
+  const subjectClause = primary && partner && join
+    ? `Architectural UI artifact study composing ${primary.metaphysicalName} (${primary.spwSigil}[${mode}]) and ${partner.metaphysicalName} (${partner.spwSigil}) through a ${JOIN_META[join].name} (${JOIN_META[join].artCue}): ${primary.conceptArtSubject}, paired with ${partner.conceptArtSubject}`
+    : primary
+      ? `Architectural UI artifact study of ${primary.metaphysicalName} in [${mode}] posture under <${lens}> lens (duality ${primary.duality}): ${primary.conceptArtSubject}`
+      : `Tactile architectural drafting cockpit seeded from "${subjectLine}"`;
+
   const clauses: string[] = [
-    component
-      ? `Architectural UI artifact study of ${component.metaphysicalName}: ${component.conceptArtSubject}`
-      : `Tactile architectural drafting cockpit seeded from a spatial diagram of "${subjectLine}"`,
+    subjectClause,
     `Spatial geometry: ${vessels}${nodes.length ? `, constellation of ${nodes.length} weighted mineral nodes (${nodes.join(', ')})` : ''}${selected.length ? `, focal emphasis on ${selected.join(', ')}` : ''}`,
     `Material register: warm matte limestone drafting ground, smoked obsidian glass panels with hairline warm-wheat brass edges, enameled mineral-pigment tokens, fine cyan tension threads`,
     `Lighting and scene mood (${scene}): ${atmosphere}`,
@@ -230,10 +458,21 @@ function buildMidjourneyPrompt(
     `--ar ${ar} --iw ${iw.toFixed(1)}`,
   ];
 
+  const label = primary && partner && join
+    ? `>midjourney · ${primary.spwSigil} ${JOIN_META[join].symbol} ${partner.spwSigil}`
+    : primary
+      ? `>midjourney · ${primary.spwSigil}[${mode}]`
+      : `>midjourney · ${scene}`;
+
   return {
     target: 'midjourney',
     focus,
-    label: component ? `>midjourney · ${component.spwSigil}` : `>midjourney · ${scene}`,
+    partner: partner?.id,
+    join: partner ? join : undefined,
+    mode,
+    lens,
+    spwExpression,
+    label,
     summary: snapshot.labelsHidden
       ? `=labels[hidden] · still seed (${scene}, ${nodes.length} nodes)`
       : `=labels[shown] · visual seed (${scene}, ${nodes.length} nodes)`,
@@ -244,43 +483,75 @@ function buildMidjourneyPrompt(
 function buildGptConceptPrompt(
   snapshot: CanvasPromptSnapshot,
   focus: AnatomyId,
+  options: PromptPacketOptions,
 ): PromptPacket {
   const scene = snapshot.scene && snapshot.scene in SCENE_ATMOSPHERE ? snapshot.scene : 'field';
   const atmosphere = SCENE_ATMOSPHERE[scene];
-  const component = getAnatomyComponent(focus);
   const nodes = cleanList(snapshot.nodes, 6);
   const vessels = describeVessels(snapshot.openVessels, snapshot.foldedVessels);
   const subject = snapshot.line.trim() || snapshot.title?.trim() || '<concept>';
+  const { spwExpression, primary, partner, mode, lens, join } = resolveExpression(snapshot, focus, options);
 
-  if (component) {
+  if (primary && partner && join) {
+    const joinInfo = JOIN_META[join];
     const prompt = [
-      `Create studio industrial-design concept art for "${component.metaphysicalName}" (${component.spwSigil}), an interface component from a tactile spatial-thinking instrument.`,
-      `Metaphysical role: ${component.metaphysicalRole}.`,
-      `Functional purpose: ${component.plainRole}.`,
-      `Physical form & materials: ${component.conceptArtSubject}. Palette anchored in ${component.materialCue}.`,
-      `Live context on the table: holding "${subject}" across ${vessels}${nodes.length ? ` with nearby tokens (${nodes.join(', ')})` : ''}.`,
-      `Lighting (${scene}): ${atmosphere}.`,
-      `Composition: three-quarter orthographic studio tabletop study, crisp architectural draftsmanship, realistic brass hairlines, glass thickness, and recessed depth; clean margins and no glossy sci-fi clichés.`,
+      `Create industrial-design concept art depicting the operational composition of "${primary.metaphysicalName}" (${primary.spwSigil}) and "${partner.metaphysicalName}" (${partner.spwSigil}) joined by a ${joinInfo.name} (${joinInfo.symbol}).`,
+      `Scholarly Spw design basis: ${spwExpression}`,
+      `Operational relation: ${joinInfo.artCue}.`,
+      `Primary instrument ([${mode}] · <${lens}> · duality ${primary.duality}): ${primary.conceptArtSubject}. Materials: ${primary.materialCue}.`,
+      `Partner instrument (duality ${partner.duality}): ${partner.conceptArtSubject}. Materials: ${partner.materialCue}.`,
+      `Live canvas context: "${subject}" across ${vessels}${nodes.length ? ` with tokens (${nodes.join(', ')})` : ''}; lighting "${scene}" (${atmosphere}).`,
+      `Style: orthographic tabletop architectural study with realistic brass hairlines, smoked glass bevels, and recessed stone depth; zero glossy sci-fi clichés.`,
     ].join('\n');
 
     return {
       target: 'gpt-concept',
       focus,
-      label: `*concept_art · ${component.spwSigil}`,
-      summary: `${component.spwSigil} ${component.metaphysicalName} — ${component.metaphysicalRole}`,
+      partner: partner.id,
+      join,
+      mode,
+      lens,
+      spwExpression,
+      label: `*concept_art · ${primary.spwSigil} ${joinInfo.symbol} ${partner.spwSigil}`,
+      summary: `${primary.spwSigil}[${mode}] ${joinInfo.symbol} ${partner.spwSigil} · ${joinInfo.name}`,
+      prompt,
+    };
+  }
+
+  if (primary) {
+    const prompt = [
+      `Create studio industrial-design concept art for "${primary.metaphysicalName}" (${primary.spwSigil}), an interface instrument in [${mode}] posture under <${lens}> lens.`,
+      `Scholarly Spw design basis: ${spwExpression}`,
+      `Operational duality: ${primary.duality} — ${primary.metaphysicalRole}.`,
+      `Functional purpose: ${primary.plainRole}.`,
+      `Physical form & materials: ${primary.conceptArtSubject}. Palette anchored in ${primary.materialCue}.`,
+      `Live table context: holding "${subject}" across ${vessels}${nodes.length ? ` with nearby tokens (${nodes.join(', ')})` : ''}.`,
+      `Lighting (${scene}): ${atmosphere}.`,
+      `Composition: three-quarter orthographic tabletop studio study, crisp architectural draftsmanship, realistic brass hairlines, glass bevels, and recessed depth; clean margins, zero sci-fi clichés.`,
+    ].join('\n');
+
+    return {
+      target: 'gpt-concept',
+      focus,
+      mode,
+      lens,
+      spwExpression,
+      label: `*concept_art · ${primary.spwSigil}[${mode}]`,
+      summary: `${primary.spwSigil}[${mode}]<${lens}> · duality ${primary.duality}`,
       prompt,
     };
   }
 
   const anatomyLines = INTERFACE_ANATOMY
-    .map(item => `- ${item.metaphysicalName} (${item.spwSigil}): ${item.metaphysicalRole} — ${item.materialCue}.`)
+    .map(item => `- ${item.metaphysicalName} · ${item.expression} — ${item.materialCue}.`)
     .join('\n');
 
   const prompt = [
     `Create an architectural UI concept-art sheet illustrating the full spatial drafting cockpit around "${subject}".`,
+    `Cockpit Spw crawl: ${spwExpression}`,
     `Active state: ${vessels}${nodes.length ? `; tokens (${nodes.join(', ')})` : ''}; lighting mood "${scene}" (${atmosphere}).`,
-    `Shared material language: calibrated warm limestone ground (#72706b) with faint drafting dot grid, smoked obsidian glass chrome (#222222), warm-wheat brass hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a), and mineral-pigment force tokens.`,
-    `Component anatomy to harmonize in one visual world:`,
+    `Shared material language: calibrated warm limestone ground (#72706b) with 28px drafting dot grid, smoked obsidian glass chrome (#201f1d), warm-wheat brass hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a), and mineral-pigment force tokens.`,
+    `Component operads to harmonize in one visual world:`,
     anatomyLines,
     `Style: refined physical-digital studio instrument — architectural print clarity, tactile bevels, restrained shadows, zero generic cyberpunk neon.`,
   ].join('\n');
@@ -288,8 +559,11 @@ function buildGptConceptPrompt(
   return {
     target: 'gpt-concept',
     focus: 'cockpit',
+    mode,
+    lens,
+    spwExpression,
     label: '*concept_art · #>[cockpit]',
-    summary: `#>[cockpit] ${INTERFACE_ANATOMY.length} archetypes unified under =scene[${scene}]`,
+    summary: `#>[cockpit] ${INTERFACE_ANATOMY.length} operads unified under =scene[${scene}]`,
     prompt,
   };
 }
@@ -297,35 +571,49 @@ function buildGptConceptPrompt(
 function buildSpwPrompt(
   snapshot: CanvasPromptSnapshot,
   focus: AnatomyId,
+  options: PromptPacketOptions,
 ): PromptPacket {
   const scene = snapshot.scene && snapshot.scene in SCENE_ATMOSPHERE ? snapshot.scene : 'field';
-  const palette = snapshot.palette?.trim() || 'operator';
+  const palette = sanitizeAtom(snapshot.palette || 'operator') || 'operator';
   const nodes = cleanList(snapshot.nodes, 10);
   const selected = cleanList(snapshot.selectedNodes, 6);
-  const component = getAnatomyComponent(focus);
   const line = snapshot.line.trim() || snapshot.title?.trim() || '<concept>';
+  const { spwExpression, primary, partner, mode, lens, join } = resolveExpression(snapshot, focus, options);
 
+  const headTarget = primary ? primary.id : 'cockpit';
   const rows: string[] = [
-    `^prompt[${component ? component.id : 'cockpit'}]{`,
+    `^prompt[${headTarget}]{`,
+    `  expression = ${spwExpression}`,
     `  =line ${quoteSpw(line)}`,
     `  =scene[${scene}]`,
     `  =palette[${palette}]`,
     `  =labels[${snapshot.labelsHidden ? 'hidden' : 'shown'}]`,
-    `  =vessels{ open: ${snapshot.openVessels ?? 0}; folded: ${snapshot.foldedVessels ?? 0} }`,
+    `  %nodes { kind = "objective"; value = ${nodes.length}; unit = "nodes" }`,
+    `  %vessels { kind = "objective"; open = ${snapshot.openVessels ?? 0}; folded = ${snapshot.foldedVessels ?? 0}; unit = "chambers" }`,
   ];
-  if (nodes.length) rows.push(`  *nodes{ ${nodes.map(quoteSpw).join(', ')} }`);
+  if (nodes.length) rows.push(`  *payload{ ${nodes.map(quoteSpw).join(', ')} }`);
   if (selected.length) rows.push(`  @focus{ ${selected.map(quoteSpw).join(', ')} }`);
-  if (component) {
-    rows.push(`  #>anatomy{ name: ${quoteSpw(component.metaphysicalName)}; sigil: ${quoteSpw(component.spwSigil)}; role: ${quoteSpw(component.metaphysicalRole)}; material: ${quoteSpw(component.materialCue)} }`);
-  } else {
-    rows.push(`  #>anatomy{ ${INTERFACE_ANATOMY.map(item => `${item.spwSigil}`).join('; ')} }`);
+  if (primary) {
+    rows.push(`  ~pivots{ modes: #[${primary.pivotModes.join(', ')}]; lenses: #[${primary.pivotLenses.join(', ')}]; duality: (${primary.duality}) }`);
+  }
+  if (partner && join) {
+    rows.push(`  &composition{ join = "${join}"; partner = ${partner.spwSigil} }`);
   }
   rows.push('}');
 
   return {
     target: 'spw-prompt',
     focus,
-    label: component ? `.spw · ${component.spwSigil}` : `.spw · ${scene}`,
+    partner: partner?.id,
+    join: partner ? join : undefined,
+    mode,
+    lens,
+    spwExpression,
+    label: primary && partner && join
+      ? `.spw · ${primary.spwSigil} ${JOIN_META[join].symbol} ${partner.spwSigil}`
+      : primary
+        ? `.spw · ${primary.spwSigil}[${mode}]`
+        : `.spw · ${scene}`,
     summary: `^prompt · ${nodes.length} nodes · =scene[${scene}]`,
     prompt: rows.join('\n'),
   };
@@ -340,14 +628,14 @@ export function buildPromptPacket(
     case 'midjourney':
       return buildMidjourneyPrompt(snapshot, focus, options);
     case 'gpt-concept':
-      return buildGptConceptPrompt(snapshot, focus);
+      return buildGptConceptPrompt(snapshot, focus, options);
     case 'spw-prompt':
-      return buildSpwPrompt(snapshot, focus);
+      return buildSpwPrompt(snapshot, focus, options);
   }
 }
 
 export function formatAnatomyGlossary(): string {
   return INTERFACE_ANATOMY
-    .map(item => `${item.spwSigil} ${item.metaphysicalName} (${item.selector}) — ${item.metaphysicalRole}`)
+    .map(item => `${item.expression}  # ${item.metaphysicalName} (${item.selector})`)
     .join('\n');
 }
