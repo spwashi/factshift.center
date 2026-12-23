@@ -7,7 +7,7 @@ body[data-table="stage"] {
   --table-lit: transparent;
   --table-far: #0a1717;
   --table-ink: #f1e6cb;
-  background: url("../../images/table-stage.webp") center / cover, var(--table);
+  background: url("/images/table-stage.webp") center / cover, var(--table);
 }
 body[data-table="threads"] {
   --table: #2b2036;
@@ -16,7 +16,7 @@ body[data-table="threads"] {
   --table-ink: #f1e6e4;
   background:
     radial-gradient(ellipse 78vmax 62vmax at 50% 30%, var(--table-lit), transparent 72%),
-    url("../../images/table-threads.webp") 0 0 / 720px,
+    url("/images/table-threads.webp") 0 0 / 720px,
     var(--table);
 }
 
@@ -54,13 +54,13 @@ body[data-table="shell"] {
   --table-far: #f3ede1;
   background:
     radial-gradient(ellipse 88vmax 74vmax at 50% 30%, transparent 40%, rgb(120 96 62 / .26)),
-    url("../../images/table-shell.webp") 0 0 / 720px,
+    url("/images/table-shell.webp") 0 0 / 720px,
     var(--table);
 }
 body[data-table="husk"] {
   --table: #e6d6b2;
   --table-far: #f5edda;
-  background: url("../../images/table-husk.webp") center / cover, var(--table);
+  background: url("/images/table-husk.webp") center / cover, var(--table);
 }
 
 // The buttons that choose one each show a piece of it.
@@ -74,7 +74,7 @@ body[data-table="husk"] {
     height: 1.25em;
     flex: none;
     border-radius: 2px;
-    background: url("../../images/tables.webp") calc(var(--nth) * 25%) 0 / 500% 100%;
+    background: url("/images/tables.webp") calc(var(--nth) * 25%) 0 / 500% 100%;
     box-shadow: 0 0 0 1px rgb(244 236 217 / .28);
   }
   @each $table, $nth in (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4) {

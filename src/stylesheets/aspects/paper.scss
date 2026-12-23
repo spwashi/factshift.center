@@ -93,7 +93,7 @@ $mark-tabs: (
 body {
   background:
     radial-gradient(ellipse 78vmax 62vmax at 50% 30%, var(--table-lit), transparent 72%),
-    url("../../images/plaster.webp") 0 0 / 512px,
+    url("/images/plaster.webp") 0 0 / 512px,
     var(--table);
   background-blend-mode: normal, soft-light, normal;
 }
