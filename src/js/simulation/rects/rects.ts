@@ -43,7 +43,7 @@ function update(
 
         updateSelection
           .selectAll<SVGTextElement, FactshiftRect>('text')
-          .text(d => d.title);
+          .each(function (d) { if (this.textContent !== d.title) this.textContent = d.title; });
 
         return updateSelection;
       },

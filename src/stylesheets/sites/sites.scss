@@ -22,7 +22,8 @@ body:is([data-site-name="factshift.com"], [data-site-name="factshift.center"]) {
     --accent-color-main: #{$accent};
     --standard-outline: #{$accent};
   }
-  html:has(body[data-site-name="#{$site}"]) {
+  // A child, not a descendant: asked this way the browser looks at two elements and not at every slip on the canvas, on every frame.
+  html:has(> body[data-site-name="#{$site}"]) {
     --html-background: color-mix(in oklab, #{$accent} 26%, #141414);
   }
 }
