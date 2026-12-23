@@ -11,6 +11,7 @@ import { initSpwTalk } from "./modes/spw/spw-talk";
 import { initArrival } from "./ui/arrival";
 import { initCanvasEdge } from "./ui/canvas-edge";
 import { initLookTray } from "./ui/look-tray";
+import { initQuilt } from "./simulation/quilt";
 import { initPicturesIn } from "./ui/picture-in";
 import { initReading } from "./modes/spw/reading";
 import { initCanvasSettings } from "./ui/canvas-settings";
@@ -86,6 +87,7 @@ export async function app(): Promise<void> {
   initReading();
   // The canvas's edge, and what has left the line behind it (canvas-edge.ts).
   initCanvasEdge();
+  initQuilt();
   // What an empty table offers (arrival.ts).
   initArrival();
   // The table, its frame and its type, picked at the corner (look-tray.ts).

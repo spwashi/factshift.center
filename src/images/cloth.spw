@@ -1,0 +1,19 @@
+#>cloth
+^"factshift.cloth"[print]{
+  says: "Five prints a quilt is cut from, each dyed for a dark table and for a pale one."
+  why: "What holds a word picks its cloth, so a quilt is read the way its line is."
+  art: "Spwashi, rendered in Midjourney v9, 2026-12"
+  @used_by[canvas]{ "../ts/simulation/view/cloth.ts"; "../js/simulation/quilt.ts"; "../stylesheets/aspects/patchwork.scss" }
+
+  .silk{ holds: "a word in the open line"; "cloth/silk-night.webp"; "cloth/silk-day.webp"; "raw silk unwinding from cocoons, loose pale threads not yet woven" }
+  .honeycomb{ holds: "{ } what a body has in it"; "cloth/honeycomb-night.webp"; "cloth/honeycomb-day.webp"; "honeycomb wax built from thousands of tiny flakes, some cells capped, some holding honey" }
+  .tile{ holds: "[ ] what there is to choose among"; "cloth/tile-night.webp"; "cloth/tile-day.webp"; "glazed tiles, sand patterns made by sound on a plate, curving into okra stars and carp scales" }
+  .rings{ holds: "( ) the scene it is in"; "cloth/rings-night.webp"; "cloth/rings-day.webp"; "precipitate rings growing outward through clear gel, each farther from the last by the same ratio" }
+  .roots{ holds: "< > what it is about"; "cloth/roots-night.webp"; "cloth/roots-day.webp"; "branching fungus threads through rich soil, moss green, with a few amber junctions" }
+
+  =made{
+    "each is 640 pixels square and repeats; a patch turns its print one of eight ways, chosen by its word"
+    "night brings a print's light down until pale ink reads on all of it; day makes it a tint, its reds turned a little toward honey so they do not go pink"
+    "a scrap is plain, in the color of the cloth it was cut beside"
+  }
+}

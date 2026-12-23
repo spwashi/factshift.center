@@ -1,0 +1,54 @@
+// The quilt under a line (simulation/quilt.ts). It is an object on the table,
+// lit as everything there is from the upper left: it casts a shadow, its patches
+// swell between their seams, and a seam is a groove with light on its far lip.
+// Nothing on it is dashed, since a dash is something not settled yet.
+#patchwork {
+  --groove: rgb(4 8 7 / .66);
+  --lit: rgb(255 240 210 / .2);
+  --swell: rgb(4 8 7 / .075);
+  --bind: #40352a;
+  --warp: rgb(255 240 210 / .035);
+  --weft: rgb(0 0 0 / .1);
+  pointer-events: none;
+  path { stroke-linejoin: round; }
+  .quilt-cast { fill: var(--cast); stroke: var(--cast); opacity: .15; transform: translate(4px, 9px); }
+  :is(.quilt-swell, .quilt-groove, .quilt-lit, .quilt-binding) { fill: none; }
+  .quilt-swell { stroke: var(--swell); transform: translate(-.6px, -.6px); }
+  .quilt-groove { stroke: var(--groove); stroke-width: 1.2px; }
+  .quilt-lit { stroke: var(--lit); stroke-width: .9px; transform: translate(.9px, .9px); }
+  .quilt-binding { stroke: var(--bind); stroke-width: 6px; }
+  :is(.weave-under, .weave-over) { fill: none; stroke-width: 1px; }
+  .weave-under { stroke: var(--weft); }
+  .weave-over { stroke: var(--warp); }
+  .light-near { stop-color: #ffe9c0; stop-opacity: var(--near, .055); }
+  .light-far { stop-color: #04100e; stop-opacity: var(--far, .3); }
+}
+body:is([data-table="shell"], [data-table="husk"]) #patchwork {
+  --groove: rgb(96 66 32 / .46);
+  --lit: rgb(255 254 249 / .9);
+  --swell: rgb(120 88 46 / .05);
+  --bind: #cdb78f;
+  --warp: rgb(255 255 255 / .3);
+  --weft: rgb(110 80 40 / .07);
+  --near: 0;
+  --far: .08;
+}
+
+// The cloth says what holds a word, so a container is only its braces. A word's
+// film is a little more solid here, since there is a print under it.
+body[data-patchwork] {
+  .region-group { --well: transparent; --lip: 0; }
+  .region-group.document-cell > rect.region-boundary { fill: none; }
+}
+body[data-patchwork="print"] {
+  --film-solid: .5;
+  --film-tint: 66%;
+  --film-on: color-mix(in oklab, var(--table) 78%, var(--film));
+}
+// By day a slip on a print is a shade darker than one on the table, and so is the ink of a label on it.
+body[data-patchwork="print"]:is([data-table="shell"], [data-table="husk"]) #simulation { --tone-part: #683609; }
+
+// The reader's own two colors, and no cloth.
+@media (forced-colors: active) {
+  #patchwork { display: none; }
+}

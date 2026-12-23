@@ -54,9 +54,9 @@
 // What a slip is made of. The more a word weighs in its line (--weight, 0 to 1:
 // view/weight.ts), the less of the table shows through its film.
 @mixin film {
-  --base: var(--film);
-  --solid: calc(.045 + .24 * var(--weight, 0));
-  --tint: 42%;
+  --base: var(--film-on, var(--film));
+  --solid: calc(var(--film-solid, .045) + .24 * var(--weight, 0));
+  --tint: var(--film-tint, 42%);
   --ink: var(--table-ink);
   --ink-mode: var(--tone-mode);
   --ink-lead: var(--tone-part);
@@ -259,7 +259,7 @@ body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
     g.node-group { --head-ink: CanvasText; --mark: CanvasText; }
     g.node-group > .node-label :is(text, tspan) { fill: CanvasText; }
     g.link-seal text { fill: CanvasText; }
-    :is(path.link, .region-tie) { stroke: CanvasText; }
+    :is(path.link, .region-tie):not(#_) { stroke: CanvasText; }
   }
   body[data-marks="figures"] #simulation {
     :is(g[data-look="tab"] > .node-shape, g.link-seal) > :is(.paper, circle) { fill: CanvasText; }

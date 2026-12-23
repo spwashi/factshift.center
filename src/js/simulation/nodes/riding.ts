@@ -8,6 +8,8 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 // How wide the tabs on either side of a word are, together.
 const worn = new WeakMap<FactshiftSimulationNode, Sides>();
+/** How far a word's tabs reach past its slip on either side. */
+export const wornBy = (node: FactshiftSimulationNode): Sides => worn.get(node) ?? { before: 0, after: 0 };
 const seats = new WeakMap<FactshiftSimulationNode, Spot & { label: string }>();
 
 /** Where a tab goes back to when it is let go, and whose word that is. Nothing for a node that rides no word. */

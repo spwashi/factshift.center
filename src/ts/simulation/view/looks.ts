@@ -3,6 +3,7 @@
 // Every word belongs to one choice alone, so a look can be said in any order,
 // and a choice it does not name stays as it was. The first word of each choice
 // is the one a new visitor gets.
+import { PATCHWORK_LOOKS } from './cloth.ts'
 import { FACES } from './faces.ts'
 import { MARK_LOOKS } from './slip.ts'
 import { TABLES, TABLE_WORDS } from './tables.ts'
@@ -15,6 +16,7 @@ export type SlipLook = typeof SLIP_LOOKS[number]
 export const LOOK_CHOICES = {
   table: TABLES,
   frame: FRAME_LOOKS,
+  patchwork: PATCHWORK_LOOKS,
   type: FACES,
   layout: ['auto', 'typeset', 'stack', 'row', 'compact'],
   slips: SLIP_LOOKS,
@@ -30,6 +32,11 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
     open: 'The canvas runs to the edge of the window',
     box: 'A wall around the canvas, and everything stays inside it',
     mat: 'A border over the canvas, with what has left the line behind it',
+  },
+  patchwork: {
+    none: 'The line lies on the table itself',
+    print: 'Every word on a patch of cloth, and one cloth for each pair of braces',
+    plain: 'The same patches in the color each cloth has from far off',
   },
   type: {
     mono: 'Every word in the face the language is written in',

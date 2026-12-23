@@ -91,7 +91,7 @@ body[data-looks] #mode-container { display: none; }
 
 .look-words {
   display: grid;
-  grid-template-columns: 4.6rem minmax(0, 1fr);
+  grid-template-columns: 4.9rem minmax(0, 1fr);
   column-gap: .3rem;
   > span { padding-top: .5rem; }
   > div { display: flex; flex-wrap: wrap; gap: .1rem; }
@@ -122,7 +122,7 @@ body[data-looks] #mode-container { display: none; }
     :is(.look-words, .look-foot) button { min-height: 2.4rem; padding-inline: .3rem; }
   }
   #look-tray .look-pictures { grid-template-columns: 2.1rem repeat(length($tables), minmax(0, 1fr)); gap: .4rem; }
-  .look-words { grid-template-columns: 4rem minmax(0, 1fr); > span { padding-top: .7rem; } }
+  .look-words { grid-template-columns: 4.7rem minmax(0, 1fr); > span { padding-top: .7rem; } }
   // It lies where the handle does.
   body[data-looks] :is(#focal-square, #tool-lens) { visibility: hidden; }
 }

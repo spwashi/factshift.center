@@ -5,6 +5,10 @@
 export const TABLES = ['plaster', 'stage', 'threads', 'shell', 'husk'] as const
 export type Table = typeof TABLES[number]
 
+/** The tables of day: pale, with dark ink (aspects/tables.scss names the same ones). */
+export const PALE: readonly Table[] = ['shell', 'husk']
+export const isPale = (table: Table): boolean => PALE.includes(table)
+
 export interface TableWords {
   /** What a reader is told it is. */
   says: string

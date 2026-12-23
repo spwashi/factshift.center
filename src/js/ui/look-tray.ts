@@ -7,14 +7,14 @@
 // the camera counts it as a tool and shows the line beside it (camera.ts).
 import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type LookChoice } from "../../ts/simulation/view/looks";
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
-import { lookNow, setFrameWord, setLayoutMode, setMarksWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
+import { lookNow, setFrameWord, setLayoutMode, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
 import { notifyChanged } from "./canvas-settings";
 
 // A pointer on its way somewhere is not asking to see everything it crosses.
 const REST_MS = 90;
 const SAID_MS = 1800;
 /** The rows under the pictures, by the name each goes by. */
-const ROWS: readonly [Exclude<LookChoice, "table" | "frame">, string][] = [["type", "type"], ["layout", "layout"], ["slips", "words on"], ["marks", "marks"]];
+const ROWS: readonly [Exclude<LookChoice, "table" | "frame">, string][] = [["patchwork", "patchwork"], ["type", "type"], ["layout", "layout"], ["slips", "words on"], ["marks", "marks"]];
 
 let before: Look;
 
@@ -37,6 +37,7 @@ function wear(next: Partial<Look>): void {
   const was = lookNow();
   if (next.table) setTableWord(next.table);
   if (next.frame) setFrameWord(next.frame);
+  if (next.patchwork) setPatchworkWord(next.patchwork);
   if (next.type) setTypeWord(next.type);
   if (next.slips) setSlipsWord(next.slips);
   if (next.layout) setLayoutMode(next.layout);
@@ -185,6 +186,6 @@ export function initLookTray(): void {
     else tryLook(null);
   });
   // A choice made elsewhere: the feel card, a settings line, the empty table.
-  new MutationObserver(show).observe(document.body, { attributes: true, attributeFilter: ["data-table", "data-frame", "data-type", "data-layout", "data-slips", "data-marks"] });
+  new MutationObserver(show).observe(document.body, { attributes: true, attributeFilter: ["data-table", "data-frame", "data-type", "data-layout", "data-slips", "data-marks", "data-patchwork"] });
   show();
 }

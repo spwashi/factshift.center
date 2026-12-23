@@ -45,6 +45,7 @@ import {
   setParticles,
   marksWord,
   slipsWord,
+  patchworkWord,
   tableWord,
   setTableWord,
   typeWord,
@@ -52,6 +53,7 @@ import {
   frameWord,
   setMarksWord,
   setSlipsWord,
+  setPatchworkWord,
   setFrameWord,
 } from '../modes/spw/reading';
 import { getHeldLine, redrawHeldLine } from '../modes/spw/held-line';
@@ -122,6 +124,7 @@ export function readLiveCanvasSettings(): CanvasSettings {
     table: tableWord(),
     type: typeWord(),
     slips: slipsWord(),
+    patchwork: patchworkWord(),
     frame: frameWord(),
     maxCells: budget.maxCells,
     maxCost: budget.maxCost,
@@ -287,6 +290,7 @@ export function applyCanvasSettingsSource(
     needsRedraw = true;
   }
   if (patch.slips !== undefined) setSlipsWord(patch.slips);
+  if (patch.patchwork !== undefined) setPatchworkWord(patch.patchwork);
   if (patch.frame !== undefined) setFrameWord(patch.frame);
   if (patch.maxCells !== undefined || patch.maxCost !== undefined) {
     ensureSpwashiInterface().workbench?.setMemoryBudget?.({ maxCells: patch.maxCells, maxCost: patch.maxCost });

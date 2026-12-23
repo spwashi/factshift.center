@@ -24,6 +24,10 @@
 //                 (view/slip.ts), for reading without signs.
 //   table         what the line is laid on: plaster, stage, threads, shell or
 //                 husk, each with its own ink and light (view/tables.ts).
+//   patchwork     the cloth between the table and the line: none; print, every
+//                 word on a patch of its own, cut from the cloth of the braces
+//                 that hold it; or plain, the same patches in one color each
+//                 (view/patchwork.ts, view/cloth.ts, simulation/quilt.ts).
 //   slips         what a word is written on: film, which the table shows
 //                 through, the more solid the more the word weighs; or paper.
 //   frame         the canvas's own edge: open, none; box, a wall what is on it
@@ -37,6 +41,7 @@ import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-re
 import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
 import { TABLES, type Table } from '../../../ts/simulation/view/tables';
 import { FRAME_LOOKS, inLook, readLook, SLIP_LOOKS, type FrameLook, type Look, type SlipLook } from '../../../ts/simulation/view/looks';
+import { PATCHWORK_LOOKS, type PatchworkLook } from '../../../ts/simulation/view/cloth';
 import { FACES, setFace, type Face } from '../../../ts/simulation/view/faces';
 import { cutClose, MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
@@ -113,6 +118,7 @@ const choices = {
   type: asked.type ?? kept('type', FACES),
   slips: asked.slips ?? kept('slips', SLIP_LOOKS),
   frame: asked.frame ?? kept('frame', FRAME_LOOKS),
+  patchwork: asked.patchwork ?? kept('patchwork', PATCHWORK_LOOKS),
 };
 // The layout makes room for a mark as it is shown, so this one is known before the first line is laid out.
 setMarkLook(asked.marks ?? kept('marks', MARK_LOOKS));
@@ -272,7 +278,7 @@ export function setContrastMode(next: ContrastMode): ContrastMode {
 }
 
 /** A drawing's choice on the page: an attribute, or none for the one it starts with. */
-function paint(name: 'marks' | 'table' | 'type' | 'slips' | 'frame', word: string, first: string): void {
+function paint(name: 'marks' | 'table' | 'type' | 'slips' | 'frame' | 'patchwork', word: string, first: string): void {
   if (word === first) delete document.body.dataset[name];
   else document.body.dataset[name] = word;
 }
@@ -317,6 +323,16 @@ export function setSlipsWord(next: SlipLook): SlipLook {
   return choices.slips;
 }
 
+/** The cloth under the line. */
+export const patchworkWord = (): PatchworkLook => choices.patchwork;
+export function setPatchworkWord(next: PatchworkLook): PatchworkLook {
+  choices.patchwork = PATCHWORK_LOOKS.includes(next) ? next : PATCHWORK_LOOKS[0];
+  write('patchwork', choices.patchwork === PATCHWORK_LOOKS[0] ? '' : choices.patchwork);
+  paint('patchwork', choices.patchwork, PATCHWORK_LOOKS[0]);
+  readdress();
+  return choices.patchwork;
+}
+
 /** The canvas's edge. */
 export const frameWord = (): FrameLook => choices.frame;
 export function setFrameWord(next: FrameLook): FrameLook {
@@ -329,7 +345,7 @@ export function setFrameWord(next: FrameLook): FrameLook {
 
 /** The look chosen, whole (view/looks.ts). */
 export const lookNow = (): Look =>
-  ({ table: choices.table, frame: choices.frame, type: choices.type, layout: choices.layout, slips: choices.slips, marks: markLook() });
+  ({ table: choices.table, frame: choices.frame, patchwork: choices.patchwork, type: choices.type, layout: choices.layout, slips: choices.slips, marks: markLook() });
 
 /** An address that names a look goes on naming the one drawn. */
 function readdress(): void {
@@ -338,8 +354,9 @@ function readdress(): void {
 
 type Trial = Pick<Look, 'table' | 'frame'>;
 let trial: Trial | null = null;
-/** The edge drawn now: one tried on, or the one chosen. */
+/** The edge and the table drawn now: ones tried on, or the ones chosen. */
 export const frameShown = (): FrameLook => trial?.frame ?? choices.frame;
+export const tableShown = (): Table => trial?.table ?? choices.table;
 
 /**
  * Draw the canvas on a table and in a frame without choosing them, or with null
@@ -377,5 +394,6 @@ export function initReading(): void {
   paint('type', choices.type, FACES[0]);
   paint('slips', choices.slips, SLIP_LOOKS[0]);
   paint('frame', choices.frame, FRAME_LOOKS[0]);
+  paint('patchwork', choices.patchwork, PATCHWORK_LOOKS[0]);
   paintContrast();
 }

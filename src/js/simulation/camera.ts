@@ -182,6 +182,10 @@ const LOST = 0.3;
 // Shown this much larger, a line is worth moving the camera for.
 const LARGER = 1.3;
 
+// The cloth past a line's words (view/patchwork.ts) is part of what is held, where there is room for it.
+const SKIRT = 38;
+const skirtOn = (on: Box): number => (document.body.dataset.patchwork && held?.kind === 'line' && on.width >= 640 ? SKIRT : 0);
+
 /** What home shows. */
 let held: { box: Box; kind: 'line' | 'map' } | null = null;
 
@@ -193,15 +197,16 @@ let held: { box: Box; kind: 'line' | 'map' } | null = null;
 function homeNow(): View {
   const now = room();
   if (!now || !held) return { k: 1, x: 0, y: 0 };
-  const beside = frame(held.box, held.kind, now.stage, [...now.over, ...now.tools]);
+  const pad = skirtOn(now.stage);
+  const beside = frame(held.box, held.kind, now.stage, [...now.over, ...now.tools], pad);
   if (!now.tools.length || isClear(held.box, beside, now.stage, now.tools)) return beside;
-  return frame(held.box, held.kind, now.stage, now.over);
+  return frame(held.box, held.kind, now.stage, now.over, pad);
 }
 
 /** Whether home as it is still shows all of what is held, about as large as `next` would. */
 function stillWhole(next: View): boolean {
   const now = room();
-  return Boolean(held && now && next.k / home.k < LARGER && isClear(held.box, home, now.stage, [...now.over, ...now.tools]));
+  return Boolean(held && now && next.k / home.k < LARGER && isClear(grow(held.box, skirtOn(now.stage)), home, now.stage, [...now.over, ...now.tools]));
 }
 
 /** Back home. */
@@ -271,8 +276,8 @@ export function initCamera(): void {
   }).observe(body, { attributes: true, attributeFilter: ['data-tool-window', 'data-looks', 'data-handle'] });
   // Another edge leaves another room, and each table's mat is its own width. One only tried on moves nothing.
   new MutationObserver(changes => {
-    if (!body.hasAttribute('data-trying')) soon({ keep: changes.every(change => change.attributeName === 'data-table') });
-  }).observe(body, { attributes: true, attributeFilter: ['data-frame', 'data-table'] });
+    if (!body.hasAttribute('data-trying')) soon({ keep: changes.every(change => change.attributeName !== 'data-frame') });
+  }).observe(body, { attributes: true, attributeFilter: ['data-frame', 'data-table', 'data-patchwork'] });
   // One tool for another, or a tool that grew.
   const sized = new ResizeObserver(() => { if (open) soon({ keep: true }); });
   document.querySelectorAll(TOOL).forEach(tool => sized.observe(tool));
