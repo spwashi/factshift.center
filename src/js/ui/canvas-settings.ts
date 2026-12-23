@@ -42,6 +42,12 @@ import {
   setNestedWord,
   setPaletteMode,
   setParticles,
+  marksWord,
+  slipsWord,
+  frameWord,
+  setMarksWord,
+  setSlipsWord,
+  setFrameWord,
 } from '../modes/spw/reading';
 import { getHeldLine, redrawHeldLine } from '../modes/spw/held-line';
 import { recordEffect } from './effect-ledger';
@@ -106,6 +112,9 @@ export function readLiveCanvasSettings(): CanvasSettings {
     scale: layoutScale(),
     palette: paletteMode(),
     contrast: contrastMode(),
+    marks: marksWord(),
+    slips: slipsWord(),
+    frame: frameWord(),
     maxCells: budget.maxCells,
     maxCost: budget.maxCost,
   };
@@ -259,6 +268,12 @@ export function applyCanvasSettingsSource(
     needsRedraw = true;
   }
   if (patch.contrast !== undefined) setContrastMode(patch.contrast);
+  if (patch.marks !== undefined) {
+    setMarksWord(patch.marks);
+    needsRedraw = true;
+  }
+  if (patch.slips !== undefined) setSlipsWord(patch.slips);
+  if (patch.frame !== undefined) setFrameWord(patch.frame);
   if (patch.maxCells !== undefined || patch.maxCost !== undefined) {
     ensureSpwashiInterface().workbench?.setMemoryBudget?.({ maxCells: patch.maxCells, maxCost: patch.maxCost });
   }

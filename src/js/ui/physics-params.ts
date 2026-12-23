@@ -37,7 +37,11 @@ import {
   setLayoutMode,
   setLayoutScale,
   setPaletteMode,
+  FRAME_LOOKS, SLIP_LOOKS,
+  frameWord, marksWord, slipsWord,
+  setFrameWord, setMarksWord, setSlipsWord,
 } from "../modes/spw/reading";
+import { MARK_LOOKS } from "../../ts/simulation/view/slip";
 import { getHeldLine, redrawHeldLine } from "../modes/spw/held-line";
 import {
   applyCanvasSettingsSource,
@@ -216,6 +220,11 @@ export function syncPhysicsParams(): void {
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="contrast"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === currentContrast));
   });
+  for (const [param, now] of [['marks', marksWord()], ['slips', slipsWord()], ['frame', frameWord()]] as const) {
+    document.querySelectorAll<HTMLButtonElement>(`.node-feel[data-param="${param}"] button`).forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.word === now));
+    });
+  }
   const docField = document.querySelector<HTMLTextAreaElement>('[data-role="settings-spw"]');
   if (docField && document.activeElement !== docField) {
     const stored = readStoredSettingsSource();
@@ -414,6 +423,21 @@ export function initPhysicsParams(): void {
     },
     false,
   );
+
+  wireChoiceRow('marks', 'marks', MARK_LOOKS, marksWord, setMarksWord, {
+    letters: 'Each mark as its character, beside its word',
+    figures: 'Each mark as its drawing, on a tab',
+    words: 'Each mark by its plain name',
+  }, true);
+  wireChoiceRow('slips', 'words on', SLIP_LOOKS, slipsWord, setSlipsWord, {
+    film: 'The table shows through a word, less the more it weighs',
+    paper: 'Every word on solid paper',
+  }, false);
+  wireChoiceRow('frame', 'frame', FRAME_LOOKS, frameWord, setFrameWord, {
+    open: 'The canvas runs to the edge of the window',
+    box: 'A wall around the canvas, and everything stays inside it',
+    mat: 'A border over the canvas, with what has left the line behind it',
+  }, false);
 
   const docField = document.querySelector<HTMLTextAreaElement>('[data-role="settings-spw"]');
   const docFold = document.querySelector<HTMLElement>('[data-role="settings-doc-fold"]');

@@ -3,16 +3,17 @@
 // here is drawn once around 0,0 and again only when what it says changes.
 import { set, nodeColorKey } from "./circle";
 import { figureOf } from "../../../../ts/simulation/view/marks";
-import type { Look, Paper } from "../../../../ts/simulation/view/slip";
+import { markLook, sheetOf, type Look, type Paper } from "../../../../ts/simulation/view/slip";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 const SVG = 'http://www.w3.org/2000/svg';
 const r1 = (value: number): string => String(Math.round(value * 10) / 10);
 
 export function layPaper(rect: SVGRectElement, paper: Paper, node?: FactshiftSimulationNode): void {
-  rect.setAttribute('x', r1(-paper.w / 2));
+  const { x, w } = sheetOf(paper);
+  rect.setAttribute('x', r1(x));
   rect.setAttribute('y', r1(-paper.h / 2));
-  rect.setAttribute('width', String(paper.w));
+  rect.setAttribute('width', r1(w));
   rect.setAttribute('height', String(paper.h));
   if (!node) return;
   set(rect, 'data-colorindex', nodeColorKey(node));
@@ -43,6 +44,14 @@ export function engrave(host: Element, sigil: string | null, size = 0, x = 0, y 
   }
 }
 
+// A mark set as type is narrow, so a hand is given this much of the table before it.
+const LEAST_HOLD = 24;
+/** What a hand meets of a tab: all of it, and past its outer edge until there is enough to hold. */
+export function holdOf(tab: Paper, edge: 'before' | 'after' = 'before'): Paper {
+  const more = Math.min(0, tab.w - LEAST_HOLD);
+  return markLook() === 'figures' || !more ? tab : { ...tab, hang: { before: edge === 'before' ? more : 0, after: edge === 'after' ? more : 0 } };
+}
+
 /** Where a tab's figure and its sigil stand: the sigil on the word's side, so ~ reads against door and ? after it. */
 export const tabInside = (paper: Paper, edge: 'before' | 'after' = 'before'): { figure: number; sigil: number; size: number } => {
   const s = edge === 'before' ? 1 : -1;
@@ -51,7 +60,8 @@ export const tabInside = (paper: Paper, edge: 'before' | 'after' = 'before'): { 
 
 /** The figure a node wears: a tab's own, or the one printed at the head of a slip whose name starts with a mark. */
 export function drawFigure(shape: SVGGElement, node: FactshiftSimulationNode, look: Look, paper: Paper, printed: { sigil: string; size: number } | null): void {
-  if (look === 'tab') {
+  if (markLook() !== 'figures') engrave(shape, null);
+  else if (look === 'tab') {
     const inside = tabInside(paper, node.rides?.edge);
     engrave(shape, String(node.name), inside.size, inside.figure, 0);
   } else if (look === 'slip' && printed) engrave(shape, printed.sigil, printed.size, -paper.w / 2 + printed.size * 0.95, 0);

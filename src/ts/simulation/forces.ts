@@ -135,10 +135,26 @@ function getCenterStrength(state: FactshiftAppState): number {
 // is brought to it. Both return when it is let go.
 const carried = new Set<string>()
 
+// A word in its line has been given its room by the layout, so it pushes nothing
+// off a line of type unless a rule gave it room of its own (%room).
+const isSeated = (node: FactshiftSimulationNode): boolean => Boolean(node.anchor || node.rides || (node.fx != null && !node.placed && !node.wordPin && node.span))
+
 function getChargeStrength(
   state: FactshiftAppState
 ): (node: FactshiftSimulationNode) => number {
-  return node => (carried.has(String(node.id)) ? 0 : node.charge ?? state.parameters.forces.charge ?? DEFAULT_CHARGE)
+  return node => (carried.has(String(node.id)) || (isSeated(node) && node.room === undefined && !node.particle) ? 0 : node.charge ?? state.parameters.forces.charge ?? DEFAULT_CHARGE)
+}
+
+/**
+ * How hard a relation pulls. Two words that both have a seat are drawn joined
+ * and stay on their lines; tighter ties than the middle word (Feel) pull them
+ * off by as much as they are tighter. A reference read near always pulls.
+ */
+function linkStrength(link: FactshiftSimulationLink): number {
+  const scale = getAppState().parameters.forces.linkScale ?? 1
+  const both = [link.source, link.target].every(end => typeof end === 'object' && isSeated(end as FactshiftSimulationNode))
+  const { strength } = pullOf(link)
+  return strength * (both && relationOf(link) !== 'refers' ? Math.max(0, scale - 1) : scale)
 }
 
 function refreshCarried(): void {
@@ -384,7 +400,7 @@ function setLinkForce(
       // swallowing it; at the usual sizes the relation's length holds.
       .distance(link => linkRestLength(link))
       // The motion card's link pull scales every relation's (physics-params.ts).
-      .strength(link => pullOf(link).strength * (getAppState().parameters.forces.linkScale ?? 1))
+      .strength(linkStrength)
   )
 }
 

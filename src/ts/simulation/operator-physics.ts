@@ -25,6 +25,10 @@
 //   #:  lens     marks a passage without changing it: no force
 //   ~#  stance   a gloss laid beside its noun: no force
 //
+// In a line a word has a seat, and its marks move it as marks in type do: a ^ is
+// raised a little and a . set a little low, like a superscript and a full stop,
+// and every other mark leans along the line, so a row stays on one baseline.
+//
 // A node's own gain (node.act, from a physics shader's %act) scales every act
 // it leads with: 2 acts twice as hard, 0 is still. Unset, it is 1, the field.
 //
@@ -133,9 +137,13 @@ function applyAnchorShare(node: FactshiftSimulationNode, alpha: number, share: n
   node.vy = (node.vy ?? 0) + (anchor.y - (node.y ?? 0)) * anchor.strength * alpha * share
 }
 
+/** How far a word in a seat follows its mark, up or down and along its line, next to one that is loose. */
+const RAISED = 0.9
+const ALONG = 0.5
+
 function applyCenterPull(node: FactshiftSimulationNode, center: { x: number; y: number }, alpha: number, pull: number): void {
-  node.vx = (node.vx ?? 0) + (center.x - (node.x ?? 0)) * pull * alpha
-  node.vy = (node.vy ?? 0) + (center.y - (node.y ?? 0)) * pull * alpha
+  node.vx = (node.vx ?? 0) + (center.x - (node.x ?? 0)) * pull * (node.anchor ? ALONG : 1) * alpha
+  if (!node.anchor) node.vy = (node.vy ?? 0) + (center.y - (node.y ?? 0)) * pull * alpha
 }
 
 function applyRingDetent(node: FactshiftSimulationNode, center: { x: number; y: number }, alpha: number, scale = 1): void {
@@ -155,8 +163,8 @@ function applyCentroidCohesion(subjects: FactshiftSimulationNode[], alpha: numbe
   const sx = subjects.reduce((sum, n) => sum + (n.x ?? 0), 0) / subjects.length
   const sy = subjects.reduce((sum, n) => sum + (n.y ?? 0), 0) / subjects.length
   for (const node of subjects) {
-    node.vx = (node.vx ?? 0) + (sx - (node.x ?? 0)) * COHESION * scale * gainOf(node) * alpha
-    node.vy = (node.vy ?? 0) + (sy - (node.y ?? 0)) * COHESION * scale * gainOf(node) * alpha
+    node.vx = (node.vx ?? 0) + (sx - (node.x ?? 0)) * COHESION * scale * gainOf(node) * (node.anchor ? ALONG : 1) * alpha
+    if (!node.anchor) node.vy = (node.vy ?? 0) + (sy - (node.y ?? 0)) * COHESION * scale * gainOf(node) * alpha
   }
 }
 
@@ -238,8 +246,7 @@ export function operatorForce(
         break
       default: break
     }
-    // In a seat a mark leans half as far, so its slip stays between its container's rims.
-    const lean = node.anchor ? 0.5 : 1
+    const lean = node.anchor ? RAISED : 1
     for (const act of acts) switch (act) {
       case '.': node.vy = (node.vy ?? 0) + settle * lean * gain * alpha; break
       case '^': node.vy = (node.vy ?? 0) - lift * lean * gain * alpha; break
@@ -255,9 +262,9 @@ export function operatorForce(
       case '=': applyAnchorShare(node, alpha, gain); break
       case '@': applyCenterPull(node, center, alpha, LEAN * gain); break
       case '?': applyCenterPull(node, center, alpha, -WONDER * tune.wonder * gain); break
-      case '#': applyRingDetent(node, center, alpha, tune.wonder * gain); break
+      case '#': if (!node.anchor) applyRingDetent(node, center, alpha, tune.wonder * gain); break
       case '&': subjects.push(node); break
-      case '%': measured.push(node); break
+      case '%': if (!node.anchor) measured.push(node); break
       case '!': pushers.push(node); break
       default: break
     }

@@ -9,9 +9,13 @@ import { getNodeCollection } from "../nodes/management/collection";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { titleBottom } from "../nodes/ui/text";
 import { leave } from "../nodes/riding";
+import { paperOn } from "../nodes/attr/paper";
+import { getSpwashiNodeImageHref } from "../../spwashi/simulation-state";
+import { clearRuns } from "../../../ts/simulation/view/gaps";
+import type { Box } from "../../../ts/simulation/view/framing";
 import { engrave, layPaper, tabInside } from "../nodes/ui/paper";
 import { layCast, set } from "../nodes/ui/circle";
-import { lookOf, tabOf, type Spot } from "../../../ts/simulation/view/slip";
+import { lookOf, markLook, setMark, tabOf, type Spot } from "../../../ts/simulation/view/slip";
 import { figureOf } from "../../../ts/simulation/view/marks";
 import type {
   FactshiftRegion,
@@ -49,7 +53,7 @@ function bodySpoke(link: FactshiftSimulationLink): boolean {
 const spokeSlot = globalThis as { __factshiftSpokes?: () => void };
 spokeSlot.__factshiftSpokes?.();
 spokeSlot.__factshiftSpokes = onFramedRegion(() => {
-  document.querySelectorAll("#simulation line.link, #simulation line.link-hit").forEach(line => {
+  document.querySelectorAll("#simulation path.link, #simulation line.link-hit").forEach(line => {
     const link = boundDatum<FactshiftSimulationLink>(line);
     line.classList.toggle("body-spoke", Boolean(link && bodySpoke(link)));
   });
@@ -98,6 +102,35 @@ function endsOf(link: FactshiftSimulationLink): [Spot, Spot] {
   return [leave(source, at(target), gap), leave(target, at(source), gap)];
 }
 
+/** Everything a line may not strike: each word's slip, with the marks that hang off it. */
+type Barrier = Box & { id: string };
+function barriers(): Barrier[] {
+  return getNodeCollection().flatMap(node => {
+    if (lookOf(node) === 'disc' || getSpwashiNodeImageHref(node)) return [];
+    const { w, h } = paperOn(node);
+    return [{ id: String(node.id), x: (node.x ?? 0) - w / 2, y: (node.y ?? 0) - h / 2, width: w, height: h }];
+  });
+}
+
+/** Draw a line between two words in the pieces that strike none of the others, and leave room at its middle for a join's mark. */
+function rule(path: SVGPathElement, link: FactshiftSimulationLink, all: readonly Barrier[]): void {
+  const [from, to] = endsOf(link);
+  // An end's own tabs ride it, and its line has already come out past them.
+  const ends = [getLinkEndpointId(link.source), getLinkEndpointId(link.target)];
+  const others: Box[] = all.filter(box => !ends.some(end => box.id === end || box.id.startsWith(`${end}:`)));
+  const mark = markOf(link);
+  if (mark) {
+    const { w, h } = sealOf(mark);
+    others.push({ x: (from.x + to.x - w) / 2, y: (from.y + to.y - h) / 2, width: w, height: h });
+  }
+  const r = (value: number) => Math.round(value * 10) / 10;
+  const d = clearRuns(from, to, others).map(([a, b]) => `M${r(a.x)} ${r(a.y)}L${r(b.x)} ${r(b.y)}`).join('');
+  if (ways.get(path) === d) return;
+  ways.set(path, d);
+  path.setAttribute('d', d);
+}
+const ways = new WeakMap<SVGPathElement, string>();
+
 /** Move a line, if it moved. */
 function stretch(line: SVGLineElement, [from, to]: [Spot, Spot]): void {
   const at = [from.x, from.y, to.x, to.y].map(value => Math.round(value * 10) / 10);
@@ -110,8 +143,8 @@ const places = new WeakMap<SVGLineElement, string>();
 
 /** What a line looks like, written again only when that changes: a frame moves a few lines and redresses none. */
 interface LineDress { relation: string | null; classes: Record<string, boolean>; color?: string | null; width?: number; dash?: string; points?: boolean }
-const dresses = new WeakMap<SVGLineElement, string>();
-function dressLine(line: SVGLineElement, dress: LineDress): void {
+const dresses = new WeakMap<SVGElement, string>();
+function dressLine(line: SVGElement, dress: LineDress): void {
   const key = JSON.stringify(dress);
   if (dresses.get(line) === key) return;
   dresses.set(line, key);
@@ -126,31 +159,44 @@ function dressLine(line: SVGLineElement, dress: LineDress): void {
 
 // The mark two expressions are joined by (a@b), worn at the middle of the line between them.
 const BOND_MARK: Record<string, string> = { perspective: '@', potential: '~', ascension: '^', subject: '&' };
-const SEAL = tabOf(28);
+const SEAL_TYPE = 17;
+const markOf = (link: FactshiftSimulationLink): string | undefined => BOND_MARK[String((link as { bond?: string }).bond ?? '')];
+/** The paper a join's mark takes. */
+const sealOf = (mark: string) => tabOf(28, mark, SEAL_TYPE);
 
 function sealBonds(edges: Selection<SVGGElement, unknown, null, undefined>, links: FactshiftSimulationLink[]): void {
-  const markOf = (link: FactshiftSimulationLink) => BOND_MARK[String((link as { bond?: string }).bond ?? '')];
   edges
     .selectAll<SVGGElement, FactshiftSimulationLink>('g.link-seal')
     .data(links.filter(markOf), getLinkKey)
     .join(enter => {
       const seal = enter.append('g').classed('link-seal', true)
         .on('click', (event: MouseEvent, d) => openLinkCard(d, { x: event.clientX, y: event.clientY }));
-      seal.append('rect').classed('cast', true).each(function () { layCast(this, SEAL.w, SEAL.h, 3); });
-      seal.append('rect').classed('paper', true).attr('rx', 3).each(function () { layPaper(this, SEAL); });
-      seal.append('text').attr('font-size', 13).attr('x', tabInside(SEAL).sigil).attr('y', 13 * 0.35);
+      seal.append('rect').classed('cast', true);
+      seal.append('rect').classed('paper', true).attr('rx', 3);
+      seal.append('text');
       return seal;
     })
     .each(function (link) {
-      const mark = markOf(link);
+      const mark = markOf(link)!;
       const [from, to] = endsOf(link);
       this.dataset.mark = figureOf(mark)?.ink ?? '';
       this.setAttribute('transform', `translate(${Math.round((from.x + to.x) / 2)} ${Math.round((from.y + to.y) / 2)})`);
-      const text = this.querySelector('text')!;
-      if (text.textContent === mark) return;
-      text.textContent = mark;
-      const inside = tabInside(SEAL);
-      engrave(this, mark, inside.size, inside.figure, 0);
+      const look = `${mark}${markLook()}`;
+      if (this.dataset.drawn === look) return;
+      this.dataset.drawn = look;
+      const [cast, sheet, text] = this.children as unknown as [SVGRectElement, SVGRectElement, SVGTextElement];
+      const engraved = markLook() === 'figures';
+      const { text: says, em } = setMark(mark);
+      const tab = sealOf(mark);
+      const size = engraved ? 13 : SEAL_TYPE * em;
+      const inside = tabInside(tab);
+      layCast(cast, tab.w, tab.h, 3);
+      layPaper(sheet, tab);
+      text.textContent = says;
+      text.setAttribute('font-size', String(size));
+      text.setAttribute('x', String(engraved ? inside.sigil : 0));
+      text.setAttribute('y', String(size * 0.35));
+      engrave(this, engraved ? mark : null, inside.size, inside.figure, 0);
     });
 }
 
@@ -162,18 +208,20 @@ function update(
   // A tab stands on its word, so nothing is drawn between them.
   const links = all.filter(link => !getLinkNode(link.target)?.rides);
   // The line drawn: its relation's width and dash (relations.ts), its colour.
+  const inTheWay = barriers();
+  const holdsShown = document.body.matches('[data-box-cue="line"], [data-box-cue="both"]');
   edges
-    .selectAll<SVGLineElement, FactshiftSimulationLink>('line.link')
+    .selectAll<SVGPathElement, FactshiftSimulationLink>('path.link')
     .data(links, getLinkKey)
     .join(
-      enter => enter.append('line').classed('link', true),
+      enter => enter.append('path').classed('link', true),
       updateSelection => updateSelection,
       exit => exit.remove(),
     )
     .each(function (d) {
       const { width, dash } = pullOf(d);
       dressLine(this, { relation: relationOf(d), classes: { 'selected-tie': isPicked(d), 'body-spoke': bodySpoke(d) }, color: 'spwashi-stroke-' + d.colorindex, width, dash, points: pointsOn(d) });
-      stretch(this, endsOf(d));
+      if (holdsShown || relationOf(d) !== 'holds') rule(this, d, inTheWay);
     });
   // Over each, a wide line no one sees, to be tapped: a tap names the link.
   edges

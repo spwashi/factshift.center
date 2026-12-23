@@ -5,7 +5,8 @@
 import { clip } from "../../../util/fit-text";
 import { titleLines } from "./title-lines";
 import { getNodeText } from "./colors";
-import { lookOf, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
+import { hangOf, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
+import { figureOf } from "../../../../ts/simulation/view/marks";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 // The type a line is set in, by role.
@@ -42,6 +43,7 @@ export function titleRows(node: FactshiftSimulationNode, whole = false): Run[][]
   // The ( ) and the < > are drawn as tall as the slip (rects/region-rects.ts), so they are not written on it again.
   if (role === 'scene' || role === 'concept') return titleLines(text.replace(/^[(<]([\s\S]*)[)>]$/, '$1'), node.wrap, whole).map(line => [{ text: line }]);
   const plain = (node.caption === undefined || node.caption === node.name) && (!node.form || node.form === 'item');
+  if (role === 'word' && plain && !node.frame && figureOf(text)) return [markRuns(text)];
   if (role === 'word' && plain) {
     const mode = !node.frame ? '' : whole ? `[${node.frame}]` : clip(`[${node.frame}]`, MODE_CHARS);
     return wordRows(titleLines(text, node.wrap, whole).join(' '), mode);
@@ -53,18 +55,21 @@ export function titleRows(node: FactshiftSimulationNode, whole = false): Run[][]
   return lines.map((line, index) => [{ text: line, tone: node.form === 'binding' && !index ? 'lead' as const : tone }]);
 }
 
-/** The figure printed at the head of a slip whose name starts with a mark (@rain): the mark's own, a little taller than its letters. */
+/** With marks shown as figures, the one printed at the head of a slip whose name starts with a mark (@rain), a little taller than its letters. */
 export function headFigure(node: FactshiftSimulationNode, rows: Run[][], size = titleSize(node)): { sigil: string; size: number } | null {
+  if (markLook() !== 'figures') return null;
   const first = rows[0]?.[0];
   return first?.tone === 'mark' && lookOf(node) === 'slip' ? { sigil: first.text, size: size * 1.2 } : null;
 }
 
 /** The paper a node is drawn on: a slip as wide as its title, a tab as tall as its word's slip. */
 export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
-  if (lookOf(node) === 'tab') return tabOf((node.r ?? 16) * 2);
+  if (lookOf(node) === 'tab') return tabOf((node.r ?? 16) * 2, String(node.name ?? ''), titleSize(node));
   const rows = titleRows(node, whole);
   const size = titleSize(node);
   const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, node.r);
+  const hang = rows.length === 1 ? hangOf(rows[0]) : null;
+  if (hang?.before || hang?.after) paper.hang = { before: hang.before * size, after: hang.after * size };
   return headFigure(node, rows, size) ? { ...paper, w: paper.w + Math.round(size * 1.2) } : paper;
 }
 

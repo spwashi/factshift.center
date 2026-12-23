@@ -117,7 +117,7 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   /** The statement form the node draws when not a line: binding, prose, scalar, set, path, entry, reference, header, tags */
   form?: string
   /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
-  anchor?: { x: number; y: number; strength: number }
+  anchor?: { x: number; y: number; strength: number; rise?: number }
   /** A mark's tab: the word it stands against, which edge, and how many tabs are nearer (view/slip.ts) */
   rides?: { on: string; edge: 'before' | 'after'; index: number }
   /** One of a pair of braces read as particles: its partner, its signed charge (+ opens, − closes), its depth (particles.ts) */
@@ -155,6 +155,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   shaded?: number
   /** How much a physics shader has it show: its title grows with it and below 1 it fades (text.ts, join.ts) */
   salience?: number
+  /** How much it weighs in its line, 0 to 1: what it holds, how often it is said (view/weight.ts); the more, the more solid its slip */
+  weight?: number
   /** How hard the operators it leads with act on it; 1 is the field (operator-physics.ts) */
   act?: number
   /** How much colour a physics shader has it show, when not its own: 0 grey, 2 twice as vivid (join.ts, shine.scss) */
@@ -165,6 +167,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   heat?: number
   /** Z-order depth (higher = in front, 0 = default plane) */
   z?: number
+  /** How much more or less room a rule has it keep (%room, physics-shader.ts): a word in its line pushes only by a rule */
+  room?: number
   /** Per-node charge override for force layout */
   charge?: number
   /** Collision detection radius (defaults to r * 1.3) */

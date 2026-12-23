@@ -62,7 +62,7 @@ g.node-group.has-image {
 }
 
 // ── links: drawn by relation (relations.ts), tapped to be named ─────────
-#simulation line.link[data-relation="drawn"] {
+#simulation path.link[data-relation="drawn"] {
   stroke: var(--accent-color-main);
 }
 // The wide line no one sees, laid over each link, that takes its tap.

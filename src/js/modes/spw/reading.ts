@@ -19,12 +19,21 @@
 //                 two or one. A body past them reads as written, a card, until
 //                 a hand opens it or the line is entered there, where it is
 //                 the top again (brace-folds.ts, frame-page.ts).
+//   marks         a mark beside its word: letters, the character as written;
+//                 figures, its engraved drawing on a tab; words, its plain name
+//                 (view/slip.ts), for reading without signs.
+//   slips         what a word is written on: film, which the table shows
+//                 through, the more solid the more the word weighs; or paper.
+//   frame         the canvas's own edge: open, none; box, a wall what is on it
+//                 stays inside; mat, a border over it, which what has left the
+//                 line lies behind.
 //   references    how a written @name or ~#anchor reads: drawn, a line to what
 //                 it names; near, a line that draws it near; hidden, none
 //                 (references.ts).
 import { isLayoutMode, isLayoutScale, type LayoutMode, type LayoutScale } from '../../../ts/simulation/layout-profile';
 import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-reach';
 import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
+import { MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
   isContrastMode,
   isPaletteMode,
@@ -79,6 +88,12 @@ const initialScale = (): LayoutScale => {
 export const BOX_CUES = ['auto', 'tint', 'line', 'both'] as const;
 type BoxCue = typeof BOX_CUES[number];
 const savedCue = read('boxCue');
+export const SLIP_LOOKS = ['film', 'paper'] as const;
+export type SlipLook = typeof SLIP_LOOKS[number];
+export const FRAME_LOOKS = ['open', 'box', 'mat'] as const;
+export type FrameLook = typeof FRAME_LOOKS[number];
+/** The choice kept under a name, or the first of its words. */
+const kept = <T extends string>(name: string, words: readonly T[]): T => words.find(word => word === read(name)) ?? words[0];
 
 const choices = {
   boxCue: BOX_CUES.find(cue => cue === savedCue) ?? 'auto',
@@ -91,7 +106,11 @@ const choices = {
   scale: initialScale(),
   palette: initialPalette(),
   contrast: initialContrast(),
+  slips: kept('slips', SLIP_LOOKS),
+  frame: kept('frame', FRAME_LOOKS),
 };
+// The layout makes room for a mark as it is shown, so this one is known before the first line is laid out.
+setMarkLook(kept('marks', MARK_LOOKS));
 
 /** Container labels show on the page through one attribute (region-rects.scss). */
 function paintLabels(): void {
@@ -243,6 +262,39 @@ export function setContrastMode(next: ContrastMode): ContrastMode {
   return choices.contrast;
 }
 
+/** A drawing's choice on the page: an attribute, or none for the one it starts with. */
+function paint(name: 'marks' | 'slips' | 'frame', word: string, first: string): void {
+  if (word === first) delete document.body.dataset[name];
+  else document.body.dataset[name] = word;
+}
+
+/** How a mark is shown beside its word; the caller draws the held line again. */
+export const marksWord = markLook;
+export function setMarksWord(next: MarkLook): MarkLook {
+  setMarkLook(MARK_LOOKS.includes(next) ? next : MARK_LOOKS[0]);
+  write('marks', markLook() === MARK_LOOKS[0] ? '' : markLook());
+  paint('marks', markLook(), MARK_LOOKS[0]);
+  return markLook();
+}
+
+/** What a word is written on. */
+export const slipsWord = (): SlipLook => choices.slips;
+export function setSlipsWord(next: SlipLook): SlipLook {
+  choices.slips = SLIP_LOOKS.includes(next) ? next : SLIP_LOOKS[0];
+  write('slips', choices.slips === SLIP_LOOKS[0] ? '' : choices.slips);
+  paint('slips', choices.slips, SLIP_LOOKS[0]);
+  return choices.slips;
+}
+
+/** The canvas's edge. */
+export const frameWord = (): FrameLook => choices.frame;
+export function setFrameWord(next: FrameLook): FrameLook {
+  choices.frame = FRAME_LOOKS.includes(next) ? next : FRAME_LOOKS[0];
+  write('frame', choices.frame === FRAME_LOOKS[0] ? '' : choices.frame);
+  paint('frame', choices.frame, FRAME_LOOKS[0]);
+  return choices.frame;
+}
+
 export const boxCue = (): BoxCue => choices.boxCue;
 
 export function setBoxCue(next: BoxCue): void {
@@ -259,5 +311,8 @@ export function initReading(): void {
   document.body.dataset.palette = choices.palette;
   if (choices.layout !== 'auto') document.body.dataset.layout = choices.layout;
   if (choices.scale !== 'room') document.body.dataset.scale = choices.scale;
+  paint('marks', markLook(), MARK_LOOKS[0]);
+  paint('slips', choices.slips, SLIP_LOOKS[0]);
+  paint('frame', choices.frame, FRAME_LOOKS[0]);
   paintContrast();
 }

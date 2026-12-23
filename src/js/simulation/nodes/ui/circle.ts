@@ -41,8 +41,8 @@ export function drawDisc(circle: SVGCircleElement, node: FactshiftSimulationNode
 }
 
 /** The shadow under a shape: the same outline, moved by the light (aspects/paper.scss), with nothing to blur. */
-export function layCast(cast: SVGRectElement, w: number, h: number, round: number): void {
-  cast.setAttribute('x', String(-w / 2));
+export function layCast(cast: SVGRectElement, w: number, h: number, round: number, x = -w / 2): void {
+  cast.setAttribute('x', String(x));
   cast.setAttribute('y', String(-h / 2));
   cast.setAttribute('width', String(w));
   cast.setAttribute('height', String(h));

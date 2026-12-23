@@ -13,6 +13,7 @@ import { foldHeldBody, getHeldLine, onHeldLine, setHeldLine } from "./held-line"
 import { bodyPathOf } from "./brace-folds";
 import { setTitleText } from "../../ui/h1";
 import { OPERATORS } from "./operators";
+import { weigh } from "../../../ts/simulation/view/weight";
 import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
@@ -171,6 +172,7 @@ function drawWhole(entries: MapEntry[], width: number, height: number): string {
         node.fy = node.y;
       }
     }
+    weigh(anatomy.nodes).forEach((weight, at) => { anatomy.nodes[at].weight = weight; });
     nodes.push(...anatomy.nodes);
     links.push(...anatomy.links);
     for (const node of anatomy.nodes) {

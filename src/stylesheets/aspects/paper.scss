@@ -1,13 +1,16 @@
 // The table a line is laid on, and the paper it is written on.
 //
-// The canvas is a dark plaster table under one lamp. A word is a slip of paper;
-// a mark is a tab of its own color on the slip's edge; a container has the shape
-// of its braces, pressed a little into the table (interaction/region-rects.scss).
-// What stands up casts a shadow, what holds is sunk, and all of it follows one
-// light: --cast-x and --cast-y say where a shadow falls.
+// The canvas is a dark plaster table under one lamp. A word is written on film,
+// which the table shows through, and the line's own word and whatever a hand has
+// picked on solid paper. A mark hangs beside its word in its own color; a
+// container has the shape of its braces, pressed a little into the table
+// (interaction/region-rects.scss). What stands up casts a shadow, what holds is
+// sunk, and all of it follows one light: --cast-x and --cast-y say where a
+// shadow falls.
 //
 // A state never draws. It says what ring its node wears (--ring, --ring-w,
-// --ring-dash), and the shape, a slip or a disc, draws it once, below.
+// --ring-dash) and whether it is film or paper, and the shape, a slip or a disc,
+// draws it once, below.
 
 :root {
   --table: #101917;
@@ -34,6 +37,27 @@
   --tone-concept: #c2d27f;
 }
 
+// What a slip is made of. The more a word weighs in its line (--weight, 0 to 1:
+// view/weight.ts), the less of the table shows through its film.
+@mixin film {
+  --solid: calc(.045 + .24 * var(--weight, 0));
+  --tint: 42%;
+  --ink: var(--table-ink);
+  --ink-mode: var(--tone-mode);
+  --ink-lead: var(--tone-part);
+  --head-ink: var(--mark);
+  --cast-share: 0;
+}
+@mixin paper {
+  --solid: 1;
+  --tint: var(--sheet-share);
+  --ink: var(--sheet-ink);
+  --ink-mode: hsl(104 36% 23%);
+  --ink-lead: hsl(24 64% 27%);
+  --head-ink: var(--mark-printed);
+  --cast-share: 1;
+}
+
 // The marks' inks where they are printed on paper: the language's own hues, a
 // step darker than the site prints them by day, since a slip is tinted.
 $mark-inks: (
@@ -41,8 +65,9 @@ $mark-inks: (
   subject: hsl(188 46% 25%), binding: hsl(24 52% 29%), action: hsl(176 74% 20%), perspective: hsl(176 74% 20%),
   substrate: hsl(220 38% 33%), value: hsl(160 48% 23%), ground: hsl(42 20% 27%), normalize: hsl(95 32% 25%)
 );
-// And their colors as tabs, bright enough for dark ink. The host carries its
-// own (--spw-op-<ink>); these are the same marks without it.
+// And their colors in the open, bright enough to read on the table and to be
+// read on. The host carries its own (--spw-op-<ink>); these are the same marks
+// without it.
 $mark-tabs: (
   vibration: hsl(180 62% 62%), wonder: hsl(268 48% 72%), potential: hsl(214 58% 68%), integration: hsl(36 70% 64%),
   subject: hsl(188 42% 64%), binding: hsl(24 48% 66%), action: hsl(176 58% 58%), perspective: hsl(176 58% 58%),
@@ -64,9 +89,24 @@ body[data-contrast="high"] { background: var(--table-far); }
 // ── a node: a slip, a tab, or a disc ───────────────────────────────────────
 
 g.node-group, .link-seal {
-  --ring: rgb(255 255 255 / .42);
+  --ring: rgb(244 236 217 / .17);
   --ring-w: .75px;
   --ring-dash: none;
+  --mark: var(--table-ink);
+  --mark-printed: var(--sheet-ink);
+  @include film;
+}
+g.node-group:is([data-subject], .selected, [data-dragging]),
+body[data-slips="paper"] :is(g.node-group, .link-seal),
+body[data-contrast="high"] :is(g.node-group, .link-seal) { @include paper; }
+@media (prefers-contrast: more) {
+  body:not([data-contrast="normal"]) :is(g.node-group, .link-seal) { @include paper; }
+}
+@each $ink, $color in $mark-tabs {
+  g[data-mark="#{$ink}"], g[data-head="#{$ink}"], #simulation tspan[data-mark="#{$ink}"] { --mark: var(--spw-op-#{$ink}, #{$color}); }
+}
+@each $ink, $color in $mark-inks {
+  g[data-mark="#{$ink}"], g[data-head="#{$ink}"], #simulation tspan[data-mark="#{$ink}"] { --mark-printed: #{$color}; }
 }
 g.node-group[data-look="disc"] {
   --ring: transparent;
@@ -79,17 +119,18 @@ g.node-group:not([data-look="disc"]) > .node-shape > circle { display: none; }
 #simulation {
   .cast {
     fill: var(--cast);
-    fill-opacity: .42;
+    fill-opacity: calc(.42 * var(--cast-share));
     // A wider, fainter edge round the same shadow: two steps read as soft, and nothing is blurred.
     stroke: var(--cast);
-    stroke-opacity: .16;
+    stroke-opacity: calc(.16 * var(--cast-share));
     stroke-width: 4px;
     transform: translate(var(--cast-x), var(--cast-y));
     pointer-events: none;
   }
   .paper {
     rx: 3px;
-    fill: color-mix(in oklab, var(--sheet) var(--sheet-share), var(--own-color, var(--hue, var(--sheet))));
+    fill: color-mix(in oklab, var(--sheet) var(--tint), var(--own-color, var(--hue, var(--sheet))));
+    fill-opacity: var(--solid);
     cursor: grab;
   }
   g.node-group > .node-shape > :is(circle, .paper), .link-seal > .paper {
@@ -97,28 +138,36 @@ g.node-group:not([data-look="disc"]) > .node-shape > circle { display: none; }
     stroke-width: var(--ring-w);
     stroke-dasharray: var(--ring-dash);
   }
-  g.node-group:not([data-look="disc"]) > .node-label text, .link-seal text { fill: var(--sheet-ink); }
+  g.node-group:not([data-look="disc"]) > .node-label text { fill: var(--ink); }
   .link-seal text { text-anchor: middle; font-weight: 700; }
   .node-label text { text-anchor: middle; }
   [data-node-kind$="+ word"] > .node-label text { font-weight: 700; }
-  tspan[data-tone="mode"] { fill: hsl(104 36% 23%); font-weight: 500; }
-  tspan[data-tone="lead"] { fill: hsl(24 64% 27%); font-weight: 700; }
+  tspan[data-tone="mode"] { fill: var(--ink-mode); font-weight: 500; }
+  tspan[data-tone="lead"] { fill: var(--ink-lead); font-weight: 700; }
+  // A mark set as type stands on the table, not on its word's slip, so its color is the open one whatever the slip is.
+  tspan[data-tone="mark"], .link-seal text { fill: var(--mark); font-weight: 700; }
+  // One that is the whole word is written on the slip, in the ink that reads there.
+  tspan[data-tone="sign"] { fill: color-mix(in oklab, var(--mark-printed) calc(100% * var(--cast-share)), var(--mark)); font-weight: 700; }
+  // Nothing is under it but the table. The box a hand holds it by shows when something is happening to it.
+  g[data-look="tab"] > .node-shape > .cast, .link-seal > .cast { display: none; }
+  g[data-look="tab"] > .node-shape > .paper { fill: var(--mark); fill-opacity: 0; stroke: none; }
+  g[data-look="tab"]:is(.selected, .asked, [data-dragging], [data-kb-focus], [data-said], [data-tie], [data-link-target], :focus-visible) > .node-shape > .paper { fill-opacity: .16; stroke: var(--ring); }
+  .link-seal > .paper { fill-opacity: 0; stroke: none; }
+}
+
+// Marks as figures: each is a tab of its own color with its drawing beside its
+// letter, and a slip whose name starts with one has it printed at its head.
+body[data-marks="figures"] #simulation {
   .figure-line { fill: none; stroke: var(--sheet-ink); stroke-linecap: round; stroke-linejoin: round; }
   .figure-solid { fill: var(--sheet-ink); }
   :is(.figure-line, .figure-solid) { pointer-events: none; }
-
-  [data-look="tab"] text { font-weight: 700; }
-  @each $ink, $color in $mark-tabs {
-    [data-mark="#{$ink}"]:is(g) > .paper, [data-mark="#{$ink}"]:is(g) > .node-shape > .paper { fill: var(--spw-op-#{$ink}, #{$color}); }
-  }
-  @each $ink, $color in $mark-inks {
-    g[data-head="#{$ink}"] { --head-ink: #{$color}; }
-  }
-  tspan[data-tone="mark"] { fill: var(--head-ink); font-weight: 700; }
-  // A slip whose name starts with a mark has the mark's figure printed at its head.
-  g[data-look="slip"] {
-    .figure-line { stroke: var(--head-ink, var(--sheet-ink)); }
-    .figure-solid { fill: var(--head-ink, var(--sheet-ink)); }
+  :is([data-look="tab"] > .node-shape, .link-seal) > .cast { display: inline; }
+  :is(g[data-look="tab"] > .node-shape, .link-seal) > .paper { fill: var(--mark); fill-opacity: 1; stroke: var(--ring); }
+  :is([data-look="tab"] > .node-label text tspan, .link-seal text) { fill: var(--sheet-ink); }
+  [data-look="slip"] {
+    tspan[data-tone="mark"] { fill: var(--head-ink); }
+    .figure-line { stroke: var(--head-ink); }
+    .figure-solid { fill: var(--head-ink); }
   }
 }
 
@@ -126,7 +175,7 @@ g.node-group:not([data-look="disc"]) > .node-shape > circle { display: none; }
 // An entry's stamp is quieter than what was done, tags than names. A reference
 // is thinner paper: it points away. A folded body reads as source.
 g.node-group[data-node-form="entry"] > .node-label tspan:first-of-type { opacity: .72; }
-g.node-group[data-node-form="reference"] { --sheet-share: 82%; --ring: var(--sheet-ink); --ring-w: 1px; --ring-dash: 4 3; }
+g.node-group[data-node-form="reference"] { --sheet-share: 82%; --ring: color-mix(in oklab, var(--ink) 62%, transparent); --ring-w: 1px; --ring-dash: 4 3; }
 g.node-group:is([data-node-form="prose"], [data-node-form="tags"], [data-node-form="literal"]) { --sheet-share: 84%; }
 
 // ── a node's states: which ring it wears ───────────────────────────────────
@@ -163,7 +212,8 @@ body[data-linking] g.node-group {
 // ── the lines between ──────────────────────────────────────────────────────
 
 #simulation {
-  :is(line.link, line.region-tie) {
+  :is(path.link, line.region-tie) {
+    fill: none;
     stroke-width: var(--tie-width, 2);
     stroke-linecap: round;
     pointer-events: none;
@@ -175,7 +225,7 @@ body[data-linking] g.node-group {
   line.region-tie[data-relation="defines"] { stroke: var(--owner, var(--tone-body)); --tie-width: 2.5; }
   line.region-tie[data-relation="applies"] { stroke: var(--tone-scene); }
   line.region-tie[data-relation="refers"] { stroke: var(--tone-concept); }
-  :is(line.link, line.link-hit)[data-relation="holds"] { display: var(--holds, none); }
+  :is(path.link, line.link-hit)[data-relation="holds"] { display: var(--holds, none); }
 }
 body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
 
@@ -187,13 +237,16 @@ body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
   g.node-group:is(.selected, [data-kb-focus], :focus-visible) { --ring: Highlight; --ring-w: 4px; }
   #simulation {
     .cast { display: none; }
-    .paper { fill: Canvas; }
-    g.node-group { --head-ink: CanvasText; }
+    .paper { fill: Canvas; fill-opacity: 1; }
+    g.node-group { --head-ink: CanvasText; --mark: CanvasText; }
     g.node-group > .node-label :is(text, tspan) { fill: CanvasText; }
+    g.link-seal text { fill: CanvasText; }
+    :is(path.link, line.region-tie) { stroke: CanvasText; }
+  }
+  body[data-marks="figures"] #simulation {
     :is(g[data-look="tab"] > .node-shape, g.link-seal) > :is(.paper, circle) { fill: CanvasText; }
     :is(g[data-look="tab"] > .node-shape, g.link-seal) > .figure-line { stroke: Canvas; }
     :is(g[data-look="tab"] > .node-shape, g.link-seal) > .figure-solid { fill: Canvas; }
     :is(g[data-look="tab"] > .node-label, g.link-seal) :is(text, tspan) { fill: Canvas; }
-    :is(line.link, line.region-tie) { stroke: CanvasText; }
   }
 }

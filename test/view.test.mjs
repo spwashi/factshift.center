@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MARK_FIGURES, figureOf } from '../src/ts/simulation/view/marks.ts';
-import { edgeOf, lookOf, paperOf, ringSeats, runsOf, tabOf, tabSeat, widestRow, wordRows } from '../src/ts/simulation/view/slip.ts';
+import { edgeOf, hangOf, isSubject, lookOf, paperOf, ringSeats, runsOf, setMarkLook, sheetOf, tabOf, tabSeat, widestRow, wordRows } from '../src/ts/simulation/view/slip.ts';
+import { weigh } from '../src/ts/simulation/view/weight.ts';
+import { clearRuns } from '../src/ts/simulation/view/gaps.ts';
 import { bracePath, braceWidth, vesselPath } from '../src/ts/simulation/view/braces.ts';
 
 const numbers = path => [...path.matchAll(/-?\d+(?:\.\d+)?/g)].map(([n]) => Number(n));
@@ -37,12 +39,60 @@ test('a slip fits its words, and a grown node gets more paper around the same ty
 
 test('tabs stand against the slip, nearest mark first, and touch it and each other', () => {
   const slip = { w: 120, h: 40 };
-  const tab = tabOf(slip.h);
+  const tab = tabOf(slip.h, '^', 20);
   assert.equal(tab.h, slip.h);
-  const [near, far] = [tabSeat('before', 0, slip, tab), tabSeat('before', 1, slip, tab)];
+  const [near, far] = [tabSeat('before', 0, slip, tab), tabSeat('before', tab.w, slip, tab)];
   assert.equal(near + tab.w / 2, -slip.w / 2);
   assert.equal(far + tab.w / 2, near - tab.w / 2);
   assert.equal(tabSeat('after', 0, slip, tab), -near);
+});
+
+test('a mark is a letter hung beside its word, a figure on a tab, or its plain name', () => {
+  const lone = { kind: 'anatomy + word', name: '~' };
+  const row = runsOf('?rain');
+  const letters = hangOf(row);
+  assert.ok(letters.before > 0.6 && letters.before < 1 && !letters.after, 'about one character off the paper');
+  assert.equal(lookOf(lone), 'slip', 'a mark that is the whole word is written as one');
+  const narrow = tabOf(40, '?', 20).w;
+  try {
+    setMarkLook('words');
+    const named = runsOf('?rain');
+    assert.deepEqual([named[0].text, named[0].mark, named.at(-1).text], ['wonder', '?', 'rain']);
+    assert.ok(named[0].em < 1 && hangOf(named).before > letters.before);
+    assert.ok(tabOf(40, '?', 20).w > narrow, 'the layout gives a name its room');
+    setMarkLook('figures');
+    assert.deepEqual(hangOf(runsOf('?rain')), { before: 0, after: 0 }, 'a figure is printed on the paper');
+    assert.equal(tabOf(40, '?').w, 48);
+    assert.equal(lookOf(lone), 'tab');
+  } finally {
+    setMarkLook('letters');
+  }
+  assert.deepEqual(hangOf(runsOf('~')), { before: 0, after: 0 });
+  const paper = { w: 100, h: 30, hang: { before: 15, after: 5 } };
+  assert.deepEqual(sheetOf(paper), { x: -35, w: 80 }, 'the slip is what is left between them');
+});
+
+test('a word weighs what it holds and how often it is said', () => {
+  const node = (id, name, role = 'part') => ({ id: `anatomy:${id}`, name, kind: `anatomy + ${role}` });
+  const line = [node('word', 'garden', 'word'), node('part0', 'sun'), node('part1', '?rain'), node('part2:word', 'bed', 'word'), node('part2:part0', 'soil'), node('part2:part1', '@rain'), node('part2:word:before0', '.', 'before'), node('part3', '*light')];
+  const [garden, sun, rain, bed, soil, again, tab, light] = weigh(line);
+  assert.equal(sun, 0, 'said once, holding nothing');
+  assert.equal(tab, 0, 'a mark is not a word');
+  assert.ok(garden > bed && bed > soil, 'the more it holds');
+  assert.ok(rain > sun && rain === again, 'the same word said twice, whatever its marks');
+  assert.ok(light > sun, 'value marks what carries weight');
+  assert.ok(weigh([{ ...line[1], salience: 2 }])[0] > 0 && weigh([{ ...line[2], salience: 0.25 }])[0] === 0, 'a rule scales it');
+  assert.ok(weigh(line).every(share => share >= 0 && share < 1));
+  assert.deepEqual([isSubject(line[0]), isSubject(line[3]), isSubject(line[1])], [true, false, false], 'only the line\'s own word is its subject');
+});
+
+test('a line stops short of a word it would pass behind, and goes on past it', () => {
+  const [from, to] = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+  assert.deepEqual(clearRuns(from, to, []), [[from, to]]);
+  assert.deepEqual(clearRuns(from, to, [{ x: 40, y: -10, width: 20, height: 20 }], 4), [[from, { x: 36, y: 0 }], [{ x: 64, y: 0 }, to]]);
+  assert.deepEqual(clearRuns(from, to, [{ x: 40, y: 20, width: 20, height: 20 }]), [[from, to]], 'beside it, not under it');
+  assert.equal(clearRuns(from, to, [{ x: 30, y: -10, width: 20, height: 20 }, { x: 45, y: -10, width: 20, height: 20 }]).length, 2, 'two that overlap are one gap');
+  assert.deepEqual(clearRuns(from, to, [{ x: -10, y: -10, width: 120, height: 20 }]), []);
 });
 
 test('a line leaves a slip at its edge, not at a circle round it', () => {

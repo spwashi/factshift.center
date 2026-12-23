@@ -31,6 +31,7 @@ import type { ContrastMode, PaletteMode } from '../simulation/expression-palette
 import { INERTIA_MODES, isInertiaMode, type InertiaMode } from '../simulation/inertia-modes.js'
 import type { DepthWord } from '../simulation/depth-reach'
 import type { ReferenceReading } from '../simulation/references'
+import type { MarkLook } from '../simulation/view/slip'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
 export const SETTINGS_SCHEMA = SETTINGS_LINE_SCHEMA
@@ -39,6 +40,8 @@ export type SceneWord = 'field' | 'parlour' | 'hall' | 'carnival' | 'hush'
 export type NestedWord = 'alike' | 'softer' | 'faint'
 export type LabelsWord = 'shown' | 'hidden'
 export type ParticlesWord = 'on' | 'off'
+export type SlipsWord = 'film' | 'paper'
+export type FrameWord = 'open' | 'box' | 'mat'
 
 export const SPACING_STOPS: ReadonlyArray<readonly [word: string, value: number]> = [
   ['huddle', -5],
@@ -83,6 +86,10 @@ export const NESTED_CHOICES: readonly NestedWord[] = ['alike', 'softer', 'faint'
 // The same words as depth-reach.ts DEPTHS and references.ts REFERENCE_READINGS, typed by them.
 export const DEPTH_CHOICES: readonly DepthWord[] = ['all', 'two', 'one']
 export const REFERENCES_CHOICES: readonly ReferenceReading[] = ['drawn', 'near', 'hidden']
+// The same words as view/slip.ts MARK_LOOKS and reading.ts SLIP_LOOKS and FRAME_LOOKS.
+export const MARKS_CHOICES: readonly MarkLook[] = ['letters', 'figures', 'words']
+export const SLIPS_CHOICES: readonly SlipsWord[] = ['film', 'paper']
+export const FRAME_CHOICES: readonly FrameWord[] = ['open', 'box', 'mat']
 
 export const SETTINGS_HEADS = new Set([
   'canvas',
@@ -134,6 +141,9 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   scale: { kind: 'choice', choices: SCALE_CHOICES, marks: ['='], says: 'preferred scale of the layout' },
   palette: { kind: 'choice', choices: PALETTE_CHOICES, marks: ['='], says: 'expression color scheme' },
   contrast: { kind: 'choice', choices: CONTRAST_CHOICES, marks: ['='], says: 'stroke contrast boost' },
+  marks: { kind: 'choice', choices: MARKS_CHOICES, marks: ['='], says: 'a mark as its character, its figure or its name' },
+  slips: { kind: 'choice', choices: SLIPS_CHOICES, marks: ['='], says: 'words on film or on paper' },
+  frame: { kind: 'choice', choices: FRAME_CHOICES, marks: ['='], says: 'the edge of the canvas' },
   maxCells: { kind: 'number', range: [8, 256], integer: true, marks: ['%'], says: 'visit register cell cap' },
   maxCost: { kind: 'number', range: [64, 4096], integer: true, marks: ['%'], says: 'visit register cost budget' },
 })
@@ -154,6 +164,9 @@ export interface CanvasSettings {
   scale: LayoutScale
   palette: PaletteMode
   contrast: ContrastMode
+  marks: MarkLook
+  slips: SlipsWord
+  frame: FrameWord
   maxCells: number
   maxCost: number
 }
@@ -174,6 +187,9 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   scale: 'room',
   palette: 'operator',
   contrast: 'auto',
+  marks: 'letters',
+  slips: 'film',
+  frame: 'open',
   maxCells: 64,
   maxCost: 512,
 })
@@ -416,6 +432,15 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'contrast':
         patch.contrast = val as ContrastMode
         break
+      case 'marks':
+        patch.marks = val as MarkLook
+        break
+      case 'slips':
+        patch.slips = val as SlipsWord
+        break
+      case 'frame':
+        patch.frame = val as FrameWord
+        break
       case 'maxCells':
         if (typeof val === 'number') patch.maxCells = Math.round(val)
         break
@@ -546,6 +571,9 @@ export function formatCanvasSettingsLine(
   add('scale', 'scale', settings.scale)
   add('palette', 'palette', settings.palette)
   add('contrast', 'contrast', settings.contrast)
+  add('marks', 'marks', settings.marks)
+  add('slips', 'slips', settings.slips)
+  add('frame', 'frame', settings.frame)
   add('maxCells', 'maxCells', settings.maxCells)
   add('maxCost', 'maxCost', settings.maxCost)
 
@@ -585,6 +613,9 @@ export function formatCanvasSettingsDoc(
       nested: settings.nested,
       depth: settings.depth,
       references: settings.references,
+      marks: settings.marks,
+      slips: settings.slips,
+      frame: settings.frame,
     }, FACTSHIFT_SETTINGS_VOCAB),
     writeSettingsLine('^palette', {
       palette: settings.palette,

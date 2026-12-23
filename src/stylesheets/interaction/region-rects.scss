@@ -7,10 +7,10 @@
 // well reads (--well); the drawing below reads them once.
 .region-group {
   --tone: var(--accent-color-main);
-  --rim: var(--tone);
-  --rim-w: 3px;
+  --rim: color-mix(in oklab, var(--tone) 78%, var(--table));
+  --rim-w: 2px;
   --rim-dash: none;
-  --well: rgb(0 0 0 / .24);
+  --well: rgb(0 0 0 / .17);
   text { pointer-events: none; }
   > .region-boundary { cursor: move; pointer-events: all; }
   > .region-shape { fill: var(--well); pointer-events: none; }
@@ -88,17 +88,23 @@ body[data-line-drag] .region-group.region-empty { display: inline; }
 }
 
 // A body wears a little of its word's color, so whose it is needs no line.
-.region-body.owned-body { --well: color-mix(in oklab, var(--owner-color) 17%, rgb(0 0 0 / .34)); }
+.region-body.owned-body { --well: color-mix(in oklab, var(--owner-color) 14%, rgb(0 0 0 / .24)); }
 
 // Its tab rises from the rim in the well's own shade: how many parts it holds,
 // and where a tap folds it to its braces as written (brace-folds.ts).
 .region-body {
+  // At rest it is only its count, in small type; a pointer near it, or a fold, gives it its tab.
   > .region-tab {
     fill: color-mix(in oklab, var(--tone) 24%, var(--table));
+    fill-opacity: 0;
     rx: 4px;
     pointer-events: none;
   }
-  > .region-title { font-weight: 600; }
+  > .region-title { font-weight: 500; fill: color-mix(in oklab, var(--table-ink) 72%, var(--table)); }
+  &:is([data-near], .owner-selected, .region-folded) {
+    > .region-tab { fill-opacity: 1; }
+    > .region-title { fill: var(--table-ink); }
+  }
 }
 .region-group > .region-fold-hit {
   fill: transparent;

@@ -275,6 +275,8 @@ export interface ShadedNode {
   light?: Light
   /** How long it keeps moving while the field is warm (operator-physics.ts). */
   heat?: number
+  /** The room a rule has it keep; a word in its line pushes only when a rule gives it some (forces.ts). */
+  room?: number
   placed?: boolean
   /** The [mode] a word wears as a frame, in the reading without particles (join.ts). */
   frame?: string
@@ -406,7 +408,11 @@ export function shadeNodes(
     const hold = (shade.hold ?? 1) * (shade.value ?? 1)
     if (hold !== 1 && node.anchor) node.anchor = { ...node.anchor, strength: node.anchor.strength * hold }
     // Acts: the push it makes; the act gain is read by operator-physics.ts each tick.
-    if (shade.room !== undefined && node.charge !== undefined) node.charge *= shade.room
+    if (shade.room === undefined) delete node.room
+    else {
+      node.room = shade.room
+      if (node.charge !== undefined) node.charge *= shade.room
+    }
     // Sits.
     const pinned = node.fx != null && node.fy != null
     if (shade.toward && !node.placed && (pinned || node.anchor)) {

@@ -1,7 +1,7 @@
 import { getNodeText } from "../attr/colors";
 import { headFigure, paperFor, titleRows, titleSize } from "../attr/paper";
 import { figureOf } from "../../../../ts/simulation/view/marks";
-import { LEAD, lookOf, type Look, type Paper } from "../../../../ts/simulation/view/slip";
+import { LEAD, lookOf, markLook, setMark, sheetOf, type Look, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { createTextDragBehavior } from "../handling/text";
 import { set } from "./circle";
 import { tabInside } from "./paper";
@@ -9,8 +9,9 @@ import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 // What a node says and where. On a slip the words are written on the paper, a
-// row at a time about its middle; on a tab the sigil stands beside its figure;
-// under a disc the title hangs one gap below, sized by the node's role and not
+// row at a time about its middle, and the marks at either end of a name hang off
+// it, on the same line. A mark's tab says the mark alone, at its word's size, so
+// both stand on one line too; beside its figure it is smaller. Under a disc the title hangs one gap below, sized by the node's role and not
 // its radius, so a grown node does not shout and a small one is still read
 // (attr/paper.ts). A long title ends in an ellipsis unless its node is selected
 // or titles are being named (tap-mode.ts); its whole text is its tooltip.
@@ -35,27 +36,43 @@ export function makeText(label: NodeGroupSelection) {
   text.append('title');
 }
 
+/** What a mark's tab says: the mark, or its plain name. */
+function sayTab(node: FactshiftSimulationNode): Run {
+  const mark = String(node.name ?? '');
+  const { text, em } = setMark(mark);
+  return { text, tone: 'mark', mark, ...(em === 1 ? {} : { em }) };
+}
+
 export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look: Look, paper: Paper): void {
   const link = label.firstElementChild as SVGAElement;
   const text = link.firstElementChild as SVGTextElement;
-  const size = look === 'tab' ? Math.round(paper.h * 0.46) : titleSize(node);
-  const rows = titleRows(node, showsWhole(node));
+  const engraved = look === 'tab' && markLook() === 'figures';
+  const size = engraved ? Math.round(paper.h * 0.46) : titleSize(node);
+  const rows = look === 'tab' ? [[sayTab(node)]] : titleRows(node, showsWhole(node));
   set(link, 'href', node.url);
   (text.firstElementChild as SVGTitleElement).textContent = getNodeText(node) ?? '';
   text.setAttribute('font-size', String(size));
   const printed = look === 'slip' ? headFigure(node, rows, size) : null;
-  const x = look === 'tab' ? tabInside(paper, node.rides?.edge).sigil : look === 'slip' ? (printed ? printed.size * 0.62 : 0) : node.text?.fx ?? 0;
+  const sheet = sheetOf(paper);
+  const x = engraved ? tabInside(paper, node.rides?.edge).sigil : look === 'slip' ? (printed ? printed.size * 0.62 : sheet.x + sheet.w / 2) : look === 'tab' ? 0 : node.text?.fx ?? 0;
+  // Where a row starts over: at its first run, and either side of a slip whose marks hang off it.
+  const startsAt = (row: Run[], at: number): number | null => {
+    const hung = paper.hang && row[at].tone === 'mark';
+    if (at && Boolean(paper.hang && row[at - 1].tone === 'mark') === Boolean(hung)) return null;
+    if (!hung) return x;
+    return at ? (sheet.x + sheet.w + paper.w / 2) / 2 : (sheet.x - paper.w / 2) / 2;
+  };
   // The first row's baseline: a slip's rows stand about its middle, a disc's title one gap below it.
   const y = look === 'disc' ? (node.text?.fy ?? 0) + reachBelow(node) + size * 0.8 : size * 0.35 - ((rows.length - 1) * size * LEAD) / 2;
   const spans: SVGTSpanElement[] = [];
   rows.forEach((row, line) => row.forEach((run, at) => {
     const span = document.createElementNS(SVG, 'tspan');
-    if (!at) {
-      span.setAttribute('x', String(Math.round(x * 10) / 10));
-      span.setAttribute('y', String(Math.round((y + line * size * LEAD) * 10) / 10));
-    }
-    if (run.tone) span.dataset.tone = run.tone;
-    if (run.tone === 'mark' || look === 'tab') span.dataset.mark = figureOf(run.text)?.ink ?? '';
+    const from = startsAt(row, at);
+    if (from !== null) span.setAttribute('x', String(Math.round(from * 10) / 10));
+    if (!at) span.setAttribute('y', String(Math.round((y + line * size * LEAD) * 10) / 10));
+    if (run.em) span.setAttribute('font-size', String(Math.round(size * run.em * 10) / 10));
+    if (run.tone) span.dataset.tone = run.tone === 'mark' && look === 'slip' && !paper.hang && !printed ? 'sign' : run.tone;
+    if (run.tone === 'mark') span.dataset.mark = figureOf(run.mark ?? run.text)?.ink ?? '';
     if (node.text?.color) span.setAttribute('fill', node.text.color);
     span.textContent = run.text;
     spans.push(span);
