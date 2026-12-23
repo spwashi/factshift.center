@@ -77,7 +77,7 @@ body[data-scene-light=cool] { --scene-tint: var(--light-cool); --scene-amount: 1
 // and edges, plain paper, and nothing left to a tint.
 @mixin firm {
   svg g.node-group { --ring: var(--accent-color-main, #f5deb3); --ring-w: 2.25px; --sheet-share: 88%; }
-  svg :is(path.link, line.region-tie) { stroke-opacity: .95; }
+  svg :is(path.link, .region-tie) { stroke-opacity: .95; }
   svg g.region-group { --rim-w: 3.5px; }
 }
 body[data-contrast="high"] { @include firm; }

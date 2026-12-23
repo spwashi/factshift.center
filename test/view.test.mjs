@@ -23,6 +23,8 @@ test('words are drawn on paper, and everything else is a disc', () => {
   assert.equal(lookOf({ kind: 'anatomy + absent', name: 'garden' }), 'disc');
   assert.equal(lookOf({ kind: 'anatomy + before', name: '~' }), 'tab');
   assert.equal(lookOf({ kind: 'anatomy + word', name: '·' }), 'disc');
+  assert.equal(lookOf({ kind: 'anatomy + word', name: '·', frame: 'care' }), 'slip', '[care] says something, so it is written');
+  assert.deepEqual(wordRows('·', '[care]'), [[{ text: '[care]', tone: 'mode' }]]);
   assert.equal(lookOf({ kind: 'anatomy + word', name: 'a', braceRoot: true }), 'disc');
   assert.equal(lookOf({ kind: 'anatomy + mode', name: 'care', form: 'mode' }), 'disc');
   assert.equal(lookOf({ kind: 'nominal', name: 'garden' }), 'disc');

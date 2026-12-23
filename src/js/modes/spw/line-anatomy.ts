@@ -349,15 +349,15 @@ function expressionShapeOf(line: string): ExpressionShape {
 /**
  * How far a word reaches from its heart: the slip it is written on, its [ ]
  * mode beside it on the same paper, and past the slip's ends the tabs its
- * marks are, on the side the line writes them. A body with no word hangs from
- * a dot.
+ * marks are, on the side the line writes them. A body with neither a word nor
+ * a mode hangs from a dot.
  */
 function wordReach(path: string, depth: number, word: string, mode: string, caption = "", width = Infinity, trailing: string[] = []) {
   const r = !word ? WORDLESS_R : depth ? (isMarksOnly(word) ? NESTED_OPERATOR_R : activeLayout.nestedWordR) : activeLayout.wordR;
-  if (!word || word === "·") return { r, lift: 0, above: r, below: r, half: r, slip: { w: 2 * r, h: 2 * r }, size: 2 * r };
+  if ((!word || word === "·") && !mode) return { r, lift: 0, above: r, below: r, half: r, slip: { w: 2 * r, h: 2 * r }, size: 2 * r };
   const sides = splitMarks(word);
   const said = caption ? { caption, wrap: captionWrap(width, depth) } : { frame: mode };
-  const slip = paperFor({ kind: `${ANATOMY_KIND} + word`, name: sides.name || word, r, text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE }, ...said, ...wornAt(`${path}:word`) });
+  const slip = paperFor({ kind: `${ANATOMY_KIND} + word`, name: sides.name || word || "·", r, text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE }, ...said, ...wornAt(`${path}:word`) });
   const size = depth ? NESTED_WORD_TITLE : WORD_TITLE;
   const room = (marks: string[]) => marks.reduce((sum, mark) => sum + tabOf(wordsHeight(slip), mark, size).w, 0);
   const tabs = sides.name ? Math.max(room(sides.before), room([...sides.after, ...trailing])) : caption ? room([...word]) : 0;
@@ -508,7 +508,8 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       for (let at = index + 1; at < n && isExpression(parts[at]); at++) run++;
       const shared = (inner - (run - 1) * PAD) / run;
       const given = Math.min(activeLayout.nestedMaxW, shared >= activeLayout.nestedMinW ? shared : inner);
-      return Math.max(given, picturedWidth(parts[index], inner, depth + 1, `${path}:part${index}`));
+      const at = `${path}:part${index}`;
+      return Math.max(given, picturedWidth(parts[index], inner, depth + 1, at), modeWidth(parts[index], inner, depth + 1, at));
     });
     const plans = all.map(index => (box[index] ? planOf(parts[index], box[index], depth + 1, `${path}:part${index}`) : null));
     const room = all.map(index => (box[index] ? box[index] + PAD : widths[index]));
@@ -783,6 +784,15 @@ function picturedWidth(line: string, most: number, depth: number, path: string):
   if (![...pictures.keys()].some(id => id.startsWith(`${path}:part`)) || formOf(line).kind !== "line" || compoundOf(line)) return 0;
   const body = planSlots(shownSlots(readLineSlots(line)), most, depth, path).body;
   return body ? Math.min(most, Math.ceil(body.w / activeLayout.definitionW)) : 0;
+}
+
+/** How wide a line needs to be for a mode with no word to it (see: [garden]), whose label is a slip of its own; 0 for any other. */
+function modeWidth(line: string, most: number, depth: number, path: string): number {
+  const form = formOf(line);
+  if (form.kind === "binding") return modeWidth(form.value, most, depth, path);
+  if (form.kind !== "line" || compoundOf(line)) return 0;
+  const { word, mode } = shownSlots(readLineSlots(line));
+  return word || !mode ? 0 : Math.min(most, Math.ceil(wordReach(path, depth, "", mode).half + PAD) * 2);
 }
 
 /** A set's or a path's region of items, laid out as a body's parts are; its first row is level with a row's plain parts. */

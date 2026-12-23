@@ -46,7 +46,7 @@ const BINDING = /^([~?!*.^#@&=%$]*)([A-Za-z_À-￿][\w.\-À-￿]*)(\s*=(?![=>])\
 const QUOTED = /^(`[^`]*`|"[^"]*")$/;
 const ENTRY = /^>>\[([^\]]*)\]\s*([\s\S]*)$/;
 const VERB = /^([\w-]+)\s+[—–-]\s+([\s\S]+)$/;
-const SET = /^([~?!*.^#@&=%$]+)\[([\s\S]*?)\](?:\[([^\]]*)\])?$/;
+const SET = /^([~?!*.^#@&=%$]*)\[([\s\S]*?)\](?:\[([^\]]*)\])?$/;
 const REFERENCE = /^([~@^&]?)"([^"]+)"$/;
 const LOOKS_LIKE_FILE = /^(\.{0,2}\/|https?:|[\w.-]+\.spw\b|#)/;
 
@@ -176,6 +176,16 @@ const isPhrase = (text: string): boolean => /\s/.test(text) && !/[{}[\]()<>]/.te
 /** Words with no mark and no brace: the contour an operation is about, not a reading that failed. */
 export const isContour = (text: string): boolean => /^[\p{L}\p{N}][\p{L}\p{N}\s'’,.-]*$/u.test(text.trim());
 
+/** Whether every bracket in a text closes inside it: `a, [b]` does, and `a] ~> [b` does not. */
+function isWhole(text: string): boolean {
+  let depth = 0;
+  for (const char of text) {
+    if ("[{(".includes(char)) depth++;
+    else if ("]})".includes(char) && --depth < 0) return false;
+  }
+  return depth === 0;
+}
+
 export function formOf(raw: string): Form {
   const text = raw.trim();
   if (!text) return { kind: "line" };
@@ -196,8 +206,9 @@ export function formOf(raw: string): Form {
   const set = SET.exec(text);
   if (set) {
     const items = splitTop(set[2]);
-    // One item and no register is a mark with a mode (#[episode], ?["…"]): a line.
-    if (items.length > 1 || set[3]) return { kind: "set", marks: set[1], items, register: set[3] ?? "" };
+    // One item and no register is a mark with a mode (#[episode], ?["…"]): a line. With no mark, a list is
+    // a set of its own ([teal, jade]) when its brackets are one pair, not the ends of two ([a, b] ~> [c, d]).
+    if (set[1] ? items.length > 1 || set[3] : items.length > 1 && !set[3] && isWhole(set[2])) return { kind: "set", marks: set[1], items, register: set[3] ?? "" };
   }
   // A flow binds loosest: =seed{rain} -> ~ -> ! is three steps, not a ~ join
   // between arrows. A side that is itself a join leaves the line a line.

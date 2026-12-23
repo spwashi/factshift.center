@@ -114,14 +114,20 @@ function barriers(): Barrier[] {
 /** Draw a line between two words in the pieces that strike none of the others, and leave room at its middle for a join's mark. */
 function rule(path: SVGPathElement, link: FactshiftSimulationLink, all: readonly Barrier[]): void {
   const [from, to] = endsOf(link);
-  // An end's own tabs ride it, and its line has already come out past them.
-  const ends = [getLinkEndpointId(link.source), getLinkEndpointId(link.target)];
-  const others: Box[] = all.filter(box => !ends.some(end => box.id === end || box.id.startsWith(`${end}:`)));
+  const others = besides(all, getLinkEndpointId(link.source), getLinkEndpointId(link.target));
   const mark = markOf(link);
   if (mark) {
     const { w, h } = sealOf(mark, sealType(link));
     others.push({ x: (from.x + to.x - w) / 2, y: (from.y + to.y - h) / 2, width: w, height: h });
   }
+  draw(path, from, to, others);
+}
+
+/** What stands in the way of a line, its own ends aside: an end's tabs ride it, and its line has already come out past them. */
+const besides = (all: readonly Barrier[], ...ends: string[]): Box[] =>
+  all.filter(box => !ends.some(end => box.id === end || box.id.startsWith(`${end}:`)));
+
+function draw(path: SVGPathElement, from: Spot, to: Spot, others: readonly Box[]): void {
   const r = (value: number) => Math.round(value * 10) / 10;
   const d = clearRuns(from, to, others).map(([a, b]) => `M${r(a.x)} ${r(a.y)}L${r(b.x)} ${r(b.y)}`).join('');
   if (ways.get(path) === d) return;
@@ -240,7 +246,7 @@ function update(
       dressLine(this, { relation: relationOf(d), classes: { 'selected-tie': isPicked(d), 'body-spoke': bodySpoke(d) } });
       stretch(this, endsOf(d));
     });
-  updateRegionTies(edges);
+  updateRegionTies(edges, inTheWay);
   sealBonds(edges, links);
   drawEdgeField(all);
 }
@@ -255,7 +261,7 @@ const isPicked = (link: FactshiftSimulationLink): boolean => Boolean(getLinkNode
  */
 // How far an outline stands off what it goes round (line-anatomy.ts OUTLINE_PAD).
 const OUTLINE_ROOM = 10;
-function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>): void {
+function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>, inTheWay: readonly Barrier[]): void {
   const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy && !region.empty);
   const byId = new Map(getNodeCollection().map(node => [String(node.id), node]));
   const ties = regions
@@ -279,12 +285,12 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
   };
   const asLink = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }): FactshiftSimulationLink =>
     ({ source: word, target: { name: region.tieName ?? (region.title.split(' ')[0] === '{' ? '{ }' : region.title) } as FactshiftSimulationNode, kind: `anatomy + ${region.tie ?? 'defines'}` });
-  for (const [selector, hit] of [['line.region-tie', false], ['line.region-tie-hit', true]] as const) {
+  for (const [selector, hit] of [['path.region-tie', false], ['line.region-tie-hit', true]] as const) {
     edges
-      .selectAll<SVGLineElement, (typeof ties)[number]>(selector)
+      .selectAll<SVGLineElement | SVGPathElement, (typeof ties)[number]>(selector)
       .data(ties, tie => tie.region.id)
       .join(enter => {
-        const line = enter.append('line').classed(selector.slice(5), true);
+        const line = enter.append<SVGLineElement | SVGPathElement>(hit ? 'line' : 'path').classed(selector.slice(5), true);
         if (hit) line.on('click', (event: MouseEvent, tie) => openLinkCard(asLink(tie), { x: event.clientX, y: event.clientY }));
         return line;
       })
@@ -293,7 +299,9 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
         const classes = { 'body-connector': tie.region.id.endsWith(':definition') && relation === 'defines', 'selected-tie': !hit && Boolean(tie.word.selected) };
         const { width, dash } = RELATIONS[relation];
         dressLine(this, hit ? { relation: null, classes } : { relation, classes, color: `spwashi-stroke-${RELATION_COLORINDEX[relation] ?? 6}`, width, dash });
-        stretch(this, spanOf(tie));
+        const [from, to] = spanOf(tie);
+        if (this instanceof SVGLineElement) stretch(this, [from, to]);
+        else draw(this, from, to, besides(inTheWay, String(tie.word.id)));
       });
   }
 }

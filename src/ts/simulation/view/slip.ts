@@ -105,13 +105,16 @@ export const isLooseWord = (node: Drawn): boolean =>
 export const isSubject = (node: { kind?: unknown; id?: unknown }): boolean =>
   roleOf(node.kind) === 'word' && !/:part\d/.test(String(node.id ?? ''))
 
+/** The name of a word a line leaves out. */
+const NOTHING = '·'
+
 export function lookOf(node: Drawn): Look {
   const role = roleOf(node.kind)
   // A picture no line holds is a print, with a word or without one.
   if (!role) return isLooseWord(node) || node.image?.href ? 'slip' : 'disc'
   if (role === 'before' || role === 'after') return MARK.test(String(node.name ?? '')) ? 'tab' : 'disc'
-  // A body with no word to its name hangs from a dot: there is nothing to write.
-  if (node.braceRoot || node.name === '·') return 'disc'
+  // A body with no word to its name hangs from a dot: there is nothing to write. A mode with no word is written ([care]).
+  if (node.braceRoot || (node.name === NOTHING && !node.frame)) return 'disc'
   // A mark alone, saying nothing else, is its own figure, or else a word like any other.
   if (marks === 'figures' && role === 'word' && MARK.test(String(node.name ?? '')) && !node.caption && !node.frame) return 'tab'
   return node.form === 'mode' || node.form === 'particle' ? 'disc' : 'slip'
@@ -183,6 +186,7 @@ export function hangOf(row: readonly Run[]): Sides {
 export function wordRows(name: string, mode: string, most = 24): Run[][] {
   if (!mode) return [[{ text: name }]]
   const label: Run = { text: mode, tone: 'mode' }
+  if (name === NOTHING) return [[label]]
   return name.length + mode.length <= most ? [[{ text: name }, label]] : [[{ text: name }], [label]]
 }
 

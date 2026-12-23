@@ -12,7 +12,7 @@ body[data-layout="typeset"] #simulation {
     --ink-lead: color-mix(in oklab, var(--tone-part) 78%, var(--table-ink));
     &[data-subject] { --ink: var(--table-ink); }
   }
-  line:is(.region-tie, .region-tie-hit) { display: none; }
+  :is(.region-tie, .region-tie-hit) { display: none; }
   // An arrow is a character between two words, and a join is its mark alone.
   path.link {
     --tie-width: 1.4;

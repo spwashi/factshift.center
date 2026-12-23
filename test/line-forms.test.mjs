@@ -103,3 +103,12 @@ test('workbench numeric forms get a scalar seat, including ranges and ratios', (
   }
   assert.notEqual(formOf('2026-12-18').kind, 'scalar');
 });
+
+test('a list in brackets with no mark before it is a set, and two lists joined are not one', () => {
+  assert.deepEqual(formOf('[teal, jade, plum]'), { kind: 'set', marks: '', items: ['teal', 'jade', 'plum'], register: '' });
+  assert.deepEqual(formOf('[plan.sibling, [two, three], a{b, c}]').items, ['plan.sibling', '[two, three]', 'a{b, c}']);
+  assert.equal(captionOf('', formOf('[teal, jade]')), '[teal, jade]');
+  assert.deepEqual(formOf('used_by: [garden, kitchen]').value, '[garden, kitchen]');
+  for (const line of ['[care]', '[care]{soil, rain}', '[a][b]', '[a, b]{c}']) assert.equal(formOf(line).kind, 'line', line);
+  assert.deepEqual(formOf('[a, b] ~> [c, d]').items, ['[a, b]', '[c, d]']);
+});

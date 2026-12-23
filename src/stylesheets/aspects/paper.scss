@@ -229,7 +229,7 @@ body[data-linking] g.node-group {
 // ── the lines between ──────────────────────────────────────────────────────
 
 #simulation {
-  :is(path.link, line.region-tie) {
+  :is(path.link, .region-tie) {
     fill: none;
     stroke-width: var(--tie-width, 2);
     stroke-linecap: round;
@@ -239,9 +239,9 @@ body[data-linking] g.node-group {
   // One stem ties a word to its body, always. A part sits inside the body, which
   // says whose it is, so its own line is drawn only for a reader who asks for
   // lines (Reading, box connection).
-  line.region-tie[data-relation="defines"] { stroke: var(--owner, var(--tone-body)); --tie-width: 2.5; }
-  line.region-tie[data-relation="applies"] { stroke: var(--tone-scene); }
-  line.region-tie[data-relation="refers"] { stroke: var(--tone-concept); }
+  .region-tie[data-relation="defines"] { stroke: var(--owner, var(--tone-body)); --tie-width: 2.5; }
+  .region-tie[data-relation="applies"] { stroke: var(--tone-scene); }
+  .region-tie[data-relation="refers"] { stroke: var(--tone-concept); }
   :is(path.link, line.link-hit)[data-relation="holds"] { display: var(--holds, none); }
 }
 body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
@@ -259,7 +259,7 @@ body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
     g.node-group { --head-ink: CanvasText; --mark: CanvasText; }
     g.node-group > .node-label :is(text, tspan) { fill: CanvasText; }
     g.link-seal text { fill: CanvasText; }
-    :is(path.link, line.region-tie) { stroke: CanvasText; }
+    :is(path.link, .region-tie) { stroke: CanvasText; }
   }
   body[data-marks="figures"] #simulation {
     :is(g[data-look="tab"] > .node-shape, g.link-seal) > :is(.paper, circle) { fill: CanvasText; }
