@@ -22,6 +22,8 @@
 //   marks         a mark beside its word: letters, the character as written;
 //                 figures, its engraved drawing on a tab; words, its plain name
 //                 (view/slip.ts), for reading without signs.
+//   table         what the line is laid on: plaster, stage, threads, shell or
+//                 husk, each with its own ink and light (view/tables.ts).
 //   slips         what a word is written on: film, which the table shows
 //                 through, the more solid the more the word weighs; or paper.
 //   frame         the canvas's own edge: open, none; box, a wall what is on it
@@ -33,6 +35,7 @@
 import { isLayoutMode, isLayoutScale, type LayoutMode, type LayoutScale } from '../../../ts/simulation/layout-profile';
 import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-reach';
 import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
+import { TABLES, type Table } from '../../../ts/simulation/view/tables';
 import { MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
   isContrastMode,
@@ -106,6 +109,7 @@ const choices = {
   scale: initialScale(),
   palette: initialPalette(),
   contrast: initialContrast(),
+  table: kept('table', TABLES),
   slips: kept('slips', SLIP_LOOKS),
   frame: kept('frame', FRAME_LOOKS),
 };
@@ -263,7 +267,7 @@ export function setContrastMode(next: ContrastMode): ContrastMode {
 }
 
 /** A drawing's choice on the page: an attribute, or none for the one it starts with. */
-function paint(name: 'marks' | 'slips' | 'frame', word: string, first: string): void {
+function paint(name: 'marks' | 'table' | 'slips' | 'frame', word: string, first: string): void {
   if (word === first) delete document.body.dataset[name];
   else document.body.dataset[name] = word;
 }
@@ -275,6 +279,15 @@ export function setMarksWord(next: MarkLook): MarkLook {
   write('marks', markLook() === MARK_LOOKS[0] ? '' : markLook());
   paint('marks', markLook(), MARK_LOOKS[0]);
   return markLook();
+}
+
+/** What the line is laid on. */
+export const tableWord = (): Table => choices.table;
+export function setTableWord(next: Table): Table {
+  choices.table = TABLES.includes(next) ? next : TABLES[0];
+  write('table', choices.table === TABLES[0] ? '' : choices.table);
+  paint('table', choices.table, TABLES[0]);
+  return choices.table;
 }
 
 /** What a word is written on. */
@@ -312,6 +325,7 @@ export function initReading(): void {
   if (choices.layout !== 'auto') document.body.dataset.layout = choices.layout;
   if (choices.scale !== 'room') document.body.dataset.scale = choices.scale;
   paint('marks', markLook(), MARK_LOOKS[0]);
+  paint('table', choices.table, TABLES[0]);
   paint('slips', choices.slips, SLIP_LOOKS[0]);
   paint('frame', choices.frame, FRAME_LOOKS[0]);
   paintContrast();

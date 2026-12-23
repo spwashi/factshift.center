@@ -25,6 +25,7 @@
 // A nested body's heat is scaled by its depth's share (reading.ts, nested
 // forces): alike at every depth, or softer for each body inside a body.
 import type { FactshiftRegion, FactshiftSimulationNode } from '../types/global'
+import { ALONG } from './anchors.ts'
 
 const SETTLE = 2.4
 const LIFT = 2.4
@@ -99,7 +100,7 @@ export function localForce(
         // Toward the body's middle (@, &), or away from it (?).
         const pull = law.mark === '?' ? -OPEN : GATHER
         for (const node of members) {
-          node.vx = (node.vx ?? 0) + (cx - (node.x ?? 0)) * pull * alpha
+          node.vx = (node.vx ?? 0) + (cx - (node.x ?? 0)) * pull * (node.anchor ? ALONG : 1) * alpha
           node.vy = (node.vy ?? 0) + (cy - (node.y ?? 0)) * pull * alpha
         }
         break

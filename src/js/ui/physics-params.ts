@@ -12,6 +12,7 @@
 // other way lights the word nearest it. The card's parameters toggle shows
 // each row as the parameter it sets (charge, velocityDecay, centerStrength,
 // linkPull) and each choice as its number; this browser keeps the choice.
+import { TABLES, TABLE_WORDS } from '../../ts/simulation/view/tables';
 import { getSpwashiForces } from "../spwashi/parameters";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { FORCE_DEFAULTS } from "../../ts/simulation/force-config";
@@ -38,7 +39,7 @@ import {
   setLayoutScale,
   setPaletteMode,
   FRAME_LOOKS, SLIP_LOOKS,
-  frameWord, marksWord, slipsWord,
+  frameWord, marksWord, slipsWord, tableWord, setTableWord,
   setFrameWord, setMarksWord, setSlipsWord,
 } from "../modes/spw/reading";
 import { MARK_LOOKS } from "../../ts/simulation/view/slip";
@@ -220,7 +221,7 @@ export function syncPhysicsParams(): void {
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="contrast"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === currentContrast));
   });
-  for (const [param, now] of [['marks', marksWord()], ['slips', slipsWord()], ['frame', frameWord()]] as const) {
+  for (const [param, now] of [['marks', marksWord()], ['table', tableWord()], ['slips', slipsWord()], ['frame', frameWord()]] as const) {
     document.querySelectorAll<HTMLButtonElement>(`.node-feel[data-param="${param}"] button`).forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.word === now));
     });
@@ -429,6 +430,8 @@ export function initPhysicsParams(): void {
     figures: 'Each mark as its drawing, on a tab',
     words: 'Each mark by its plain name',
   }, true);
+  wireChoiceRow('table', 'table', TABLES, tableWord, setTableWord,
+    Object.fromEntries(TABLES.map(table => [table, TABLE_WORDS[table].says])), false);
   wireChoiceRow('slips', 'words on', SLIP_LOOKS, slipsWord, setSlipsWord, {
     film: 'The table shows through a word, less the more it weighs',
     paper: 'Every word on solid paper',

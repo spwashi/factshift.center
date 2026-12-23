@@ -37,6 +37,7 @@
 // stills it, the scene scales it (tune.heat), and for a reader who asked for
 // less motion, or on a seat the layout pins, it moves nothing and shows as
 // light instead (physics-shader.ts).
+import { ALONG } from './anchors.ts'
 import type { FactshiftSimulationNode } from '../types/global'
 import type { SceneTune } from './scene-tune'
 import { glyphsOfClass } from '../../js/vendor/spw-reader/reader.min.js'
@@ -137,9 +138,8 @@ function applyAnchorShare(node: FactshiftSimulationNode, alpha: number, share: n
   node.vy = (node.vy ?? 0) + (anchor.y - (node.y ?? 0)) * anchor.strength * alpha * share
 }
 
-/** How far a word in a seat follows its mark, up or down and along its line, next to one that is loose. */
+/** How far a word in a seat follows its mark up or down, next to one that is loose. */
 const RAISED = 0.9
-const ALONG = 0.5
 
 function applyCenterPull(node: FactshiftSimulationNode, center: { x: number; y: number }, alpha: number, pull: number): void {
   node.vx = (node.vx ?? 0) + (center.x - (node.x ?? 0)) * pull * (node.anchor ? ALONG : 1) * alpha

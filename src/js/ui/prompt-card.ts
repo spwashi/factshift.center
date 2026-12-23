@@ -38,6 +38,7 @@ function readCanvasSnapshot() {
     foldedVessels,
     scene: settings.scene,
     palette: settings.palette,
+    table: settings.table,
     labelsHidden: !containerLabelsShown(),
     scale: stageZoom(),
   };

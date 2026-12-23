@@ -1,5 +1,8 @@
 import type { FactshiftSimulationNode } from '../types/global'
 
+/** How far a word in a seat follows what draws it along its line, next to one that is loose: rows keep their shape. */
+export const ALONG = 0.5
+
 /**
  * Nodes with an anchor are drawn back toward it each tick, wherever they are.
  * Regions pull only what is already inside them; an anchor is how a part finds

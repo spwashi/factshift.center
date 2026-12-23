@@ -1,6 +1,6 @@
 #title-md5 {
   padding: 1rem;
-  color: rgba(245, 222, 179, .3);
+  color: color-mix(in oklab, var(--table-ink) 34%, transparent);
   position: absolute;
   top: var(--page-margin-y);
   left: var(--page-margin-x);

@@ -1,0 +1,19 @@
+#>tables
+^"factshift.tables"[ground]{
+  says: "Grounds a line can be laid on."
+  why: "Each was rendered to sit behind words, or cut down until it did."
+  art: "Spwashi, rendered in Midjourney v9, 2026-12"
+  @used_by[canvas]{ "../stylesheets/aspects/tables.scss"; "../ts/simulation/view/tables.ts" }
+
+  .plaster{ "plaster.webp"; "a drawn grain, laid soft over dark green" }
+  .stage{ "table-stage.webp"; "the empty middle of an ornamental page frame: curtain folds, roots, a mossy stage edge, four small lamps" }
+  .threads{ "table-threads.webp"; "a very quiet dark violet ground, fine pale fungus threads, low contrast, meant to sit behind text" }
+  .shell{ "table-shell.webp"; "a very quiet pale ground of fine lime plaster, tiny crushed shell flecks, meant to sit behind text" }
+  .husk{ "table-husk.webp"; "overlapping corn husks lit from behind, long parallel veins, quiet and minimal" }
+  .tables{ "tables.webp"; "the five in a strip, for the buttons that choose them" }
+
+  =made{
+    "threads and shell repeat: the picture is shifted by half and its own middle laid over the seams"
+    "stage and threads are a step darker than rendered, and husk paler and more even, so ink reads at 4.5:1 or better"
+  }
+}

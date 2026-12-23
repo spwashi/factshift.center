@@ -1,6 +1,6 @@
 // ── rectangle selection marquee ──────────────────────────────────
 .selection-rect {
-  fill: rgba(245, 222, 179, 0.08);
+  fill: color-mix(in oklab, var(--table-ink) 8%, transparent);
   stroke: var(--accent-color-main);
   stroke-width: 1;
   stroke-dasharray: 4 3;
@@ -14,18 +14,18 @@
 #home-tether {
   pointer-events: none;
   line {
-    stroke: rgba(245, 222, 179, 0.4);
+    stroke: color-mix(in oklab, var(--table-ink) 40%, transparent);
     stroke-width: 1px;
     stroke-dasharray: 2 4;
   }
   circle {
     fill: none;
-    stroke: rgba(245, 222, 179, 0.6);
+    stroke: color-mix(in oklab, var(--table-ink) 60%, transparent);
     stroke-width: 1px;
   }
   text {
     font: 11px monospace;
-    fill: rgba(245, 222, 179, 0.8);
+    fill: color-mix(in oklab, var(--table-ink) 80%, transparent);
   }
   &[data-throw] {
     line {
@@ -121,21 +121,21 @@ g.node-group[style*="--salience"] { opacity: clamp(.4, var(--salience), 1); }
 #stage-mark {
   cursor: grab;
   .stage-mark-hit { fill: transparent; }
-  .stage-mark-tape { stroke: rgba(245, 222, 179, 0.55); stroke-width: 3px; stroke-linecap: square; fill: none; }
-  .stage-mark-name { fill: rgba(245, 222, 179, 0.55); font: 11px monospace; pointer-events: none; }
+  .stage-mark-tape { stroke: color-mix(in oklab, var(--table-ink) 55%, transparent); stroke-width: 3px; stroke-linecap: square; fill: none; }
+  .stage-mark-name { fill: color-mix(in oklab, var(--table-ink) 55%, transparent); font: 11px monospace; pointer-events: none; }
 }
 // A still for an image model keeps the tape and leaves its name off, as the containers do (reading.ts).
 body[data-container-labels="hidden"] #stage-mark .stage-mark-name { display: none; }
 #stage-spikes {
   pointer-events: none;
-  path { stroke: rgba(245, 222, 179, 0.3); stroke-width: 2px; fill: none; }
-  text { fill: rgba(245, 222, 179, 0.35); font: 10px monospace; }
+  path { stroke: color-mix(in oklab, var(--table-ink) 30%, transparent); stroke-width: 2px; fill: none; }
+  text { fill: color-mix(in oklab, var(--table-ink) 35%, transparent); font: 10px monospace; }
   [data-lit] path { stroke: var(--accent-color-main); stroke-width: 3px; }
   [data-lit] text { fill: var(--accent-color-main); }
 }
 .set-down {
   fill: none;
-  stroke: rgba(245, 222, 179, 0.7);
+  stroke: color-mix(in oklab, var(--table-ink) 70%, transparent);
   stroke-width: 2px;
   pointer-events: none;
   vector-effect: non-scaling-stroke;

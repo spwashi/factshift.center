@@ -1,6 +1,7 @@
 // The table a line is laid on, and the paper it is written on.
 //
-// The canvas is a dark plaster table under one lamp. A word is written on film,
+// The canvas is a table: dark plaster under one lamp, or another a reader has
+// chosen (tables.scss). A word is written on film,
 // which the table shows through, and the line's own word and whatever a hand has
 // picked on solid paper. A mark hangs beside its word in its own color; a
 // container has the shape of its braces, pressed a little into the table
@@ -20,12 +21,25 @@
 
   --sheet: #f4ecd9;
   --sheet-ink: #1d2423;
+  // What film is tinted from, and the edge that finds it on the table.
+  --film: #f4ecd9;
+  --film-edge: rgb(244 236 217 / .17);
+  // What a line's color is drawn a step toward, so a thin one shows.
+  --line-toward: #f4ecd9;
   // How much of a slip is plain paper; the rest is its node's color.
   --sheet-share: 72%;
 
   --cast: #020807;
   --cast-x: 0px;
   --cast-y: 3px;
+  // How far a container is pressed in, and how dark it is under its upper edge.
+  --press: rgb(0 0 0 / .17);
+  // And how much of its word's color it wears.
+  --owned: 20%;
+  --lip: 1;
+  // Over what is not being read, while one body is.
+  --shade: rgb(6 11 10 / .46);
+  --picked: #fff0b8;
 
   // The slots of a line, one color each wherever they are: the prompt's words
   // (modes/spw/window.scss) and the canvas's containers.
@@ -40,6 +54,7 @@
 // What a slip is made of. The more a word weighs in its line (--weight, 0 to 1:
 // view/weight.ts), the less of the table shows through its film.
 @mixin film {
+  --base: var(--film);
   --solid: calc(.045 + .24 * var(--weight, 0));
   --tint: 42%;
   --ink: var(--table-ink);
@@ -49,6 +64,7 @@
   --cast-share: 0;
 }
 @mixin paper {
+  --base: var(--sheet);
   --solid: 1;
   --tint: var(--sheet-share);
   --ink: var(--sheet-ink);
@@ -81,15 +97,16 @@ body {
     var(--table);
   background-blend-mode: normal, soft-light, normal;
 }
-body[data-contrast="high"] { background: var(--table-far); }
+@import "tables";
+body[data-contrast="high"][data-contrast] { background: var(--table-far); }
 @media (prefers-contrast: more) {
-  body:not([data-contrast="normal"]) { background: var(--table-far); }
+  body:not([data-contrast="normal"]):not(#_) { background: var(--table-far); }
 }
 
 // ── a node: a slip, a tab, or a disc ───────────────────────────────────────
 
 g.node-group, .link-seal {
-  --ring: rgb(244 236 217 / .17);
+  --ring: var(--film-edge);
   --ring-w: .75px;
   --ring-dash: none;
   --mark: var(--table-ink);
@@ -103,7 +120,7 @@ body[data-contrast="high"] :is(g.node-group, .link-seal) { @include paper; }
   body:not([data-contrast="normal"]) :is(g.node-group, .link-seal) { @include paper; }
 }
 @each $ink, $color in $mark-tabs {
-  g[data-mark="#{$ink}"], g[data-head="#{$ink}"], #simulation tspan[data-mark="#{$ink}"] { --mark: var(--spw-op-#{$ink}, #{$color}); }
+  g[data-mark="#{$ink}"], g[data-head="#{$ink}"], #simulation tspan[data-mark="#{$ink}"] { --mark: color-mix(in oklab, var(--spw-op-#{$ink}, #{$color}) 86%, var(--table-ink)); }
 }
 @each $ink, $color in $mark-inks {
   g[data-mark="#{$ink}"], g[data-head="#{$ink}"], #simulation tspan[data-mark="#{$ink}"] { --mark-printed: #{$color}; }
@@ -129,7 +146,7 @@ g.node-group:not([data-look="disc"]) > .node-shape > circle { display: none; }
   }
   .paper {
     rx: 3px;
-    fill: color-mix(in oklab, var(--sheet) var(--tint), var(--own-color, var(--hue, var(--sheet))));
+    fill: color-mix(in oklab, var(--base) var(--tint), var(--own-color, var(--hue, var(--base))));
     fill-opacity: var(--solid);
     cursor: grab;
   }
@@ -217,7 +234,7 @@ body[data-linking] g.node-group {
     stroke-width: var(--tie-width, 2);
     stroke-linecap: round;
     pointer-events: none;
-    &.selected-tie { stroke: #fff0b8; stroke-width: calc(var(--tie-width, 2) + 1.5); }
+    &.selected-tie { stroke: var(--picked); stroke-width: calc(var(--tie-width, 2) + 1.5); }
   }
   // One stem ties a word to its body, always. A part sits inside the body, which
   // says whose it is, so its own line is drawn only for a reader who asks for

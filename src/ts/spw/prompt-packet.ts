@@ -9,6 +9,7 @@
 // edited in the Syntax Loom, or projected into Midjourney visual-seed prompts,
 // GPT industrial-design concept-art briefs, and portable .spw prompt packets.
 
+import { TABLE_WORDS, canvasMaterial, type Table } from '../simulation/view/tables.ts';
 export type PromptTarget = 'midjourney' | 'gpt-concept' | 'spw-prompt';
 
 export type CompositionJoin = '~>' | '&' | '~' | 'crawl';
@@ -57,9 +58,21 @@ export interface CanvasPromptSnapshot {
   foldedVessels?: number;
   scene?: string;
   palette?: string;
+  /** What the line is laid on (view/tables.ts). */
+  table?: Table;
   labelsHidden?: boolean;
   scale?: number;
 }
+
+/** The canvas as a subject: one line on its table. */
+const fieldSubject = (table: Table = 'plaster'): string =>
+  `a ${TABLE_WORDS[table].ground}, short words on thin film resting in level rows inside large drawn braces, one cream paper slip above them, fine ink ties between`
+
+// The field is made of whichever table the line is on; every other part of the page is itself on any of them.
+const cueOf = (item: { id: string; materialCue: string }, { table }: CanvasPromptSnapshot): string =>
+  item.id === 'drafting-field' ? canvasMaterial(table) : item.materialCue;
+const subjectOf = (item: { id: string; conceptArtSubject: string }, { table }: CanvasPromptSnapshot): string =>
+  item.id === 'drafting-field' ? fieldSubject(table) : item.conceptArtSubject;
 
 export interface PivotBasisOptions {
   mode?: string;
@@ -180,9 +193,9 @@ export const INTERFACE_ANATOMY: readonly InterfaceComponentSpec[] = Object.freez
     defaultLens: 'plane',
     pivotLenses: ['plane', 'stage', 'substrate'],
     plainRole: 'Interactive force-directed SVG plane holding nodes, links, and kinship clusters',
-    metaphysicalRole: 'Lamplit plaster table where written slips lean toward what they belong to and come to rest',
-    materialCue: 'dark green plaster table under one lamp (#101917 to #2a4038), cut cream paper slips (#f4ecd9) with short flat shadows, engraved mark tabs, thin drawn ties',
-    conceptArtSubject: 'a dark green plaster tabletop under a single lamp, cream paper word slips and small engraved tabs laid inside large drawn braces, thin ink ties between them',
+    metaphysicalRole: 'Lit table where written words rest on their lines and lean toward what they belong to',
+    materialCue: canvasMaterial(),
+    conceptArtSubject: fieldSubject(),
   }),
   makeSpec({
     id: 'folded-vessels',
@@ -442,15 +455,15 @@ function buildMidjourneyPrompt(
   const subjectLine = snapshot.line.trim() || snapshot.title?.trim() || spwExpression;
 
   const subjectClause = primary && partner && join
-    ? `Architectural UI artifact study composing ${primary.metaphysicalName} (${primary.spwSigil}[${mode}]) and ${partner.metaphysicalName} (${partner.spwSigil}) through a ${JOIN_META[join].name} (${JOIN_META[join].artCue}): ${primary.conceptArtSubject}, paired with ${partner.conceptArtSubject}`
+    ? `Architectural UI artifact study composing ${primary.metaphysicalName} (${primary.spwSigil}[${mode}]) and ${partner.metaphysicalName} (${partner.spwSigil}) through a ${JOIN_META[join].name} (${JOIN_META[join].artCue}): ${subjectOf(primary, snapshot)}, paired with ${subjectOf(partner, snapshot)}`
     : primary
-      ? `Architectural UI artifact study of ${primary.metaphysicalName} in [${mode}] posture under <${lens}> lens (duality ${primary.duality}): ${primary.conceptArtSubject}`
+      ? `Architectural UI artifact study of ${primary.metaphysicalName} in [${mode}] posture under <${lens}> lens (duality ${primary.duality}): ${subjectOf(primary, snapshot)}`
       : `Tactile architectural drafting cockpit seeded from "${subjectLine}"`;
 
   const clauses: string[] = [
     subjectClause,
-    `Spatial geometry: ${vessels}${nodes.length ? `, ${nodes.length} paper word slips (${nodes.join(', ')})` : ''}${selected.length ? `, focal emphasis on ${selected.join(', ')}` : ''}`,
-    `Material register: dark green plaster table under one lamp, cut cream paper slips with short flat shadows, large cream-ink braces, engraved mark tabs, smoked dark-glass panels with hairline wheat edges, fine drawn ties`,
+    `Spatial geometry: ${vessels}${nodes.length ? `, ${nodes.length} words (${nodes.join(', ')})` : ''}${selected.length ? `, focal emphasis on ${selected.join(', ')}` : ''}`,
+    `Material register: ${canvasMaterial(snapshot.table)}, smoked dark-glass panels with hairline wheat edges`,
     `Lighting and scene mood (${scene}): ${atmosphere}`,
     snapshot.labelsHidden
       ? 'Pure geometric materiality with no legible lettering or typography, clean recessed chambers and blank paper slips'
@@ -498,8 +511,8 @@ function buildGptConceptPrompt(
       `Create industrial-design concept art depicting the operational composition of "${primary.metaphysicalName}" (${primary.spwSigil}) and "${partner.metaphysicalName}" (${partner.spwSigil}) joined by a ${joinInfo.name} (${joinInfo.symbol}).`,
       `Scholarly Spw design basis: ${spwExpression}`,
       `Operational relation: ${joinInfo.artCue}.`,
-      `Primary instrument ([${mode}] · <${lens}> · duality ${primary.duality}): ${primary.conceptArtSubject}. Materials: ${primary.materialCue}.`,
-      `Partner instrument (duality ${partner.duality}): ${partner.conceptArtSubject}. Materials: ${partner.materialCue}.`,
+      `Primary instrument ([${mode}] · <${lens}> · duality ${primary.duality}): ${subjectOf(primary, snapshot)}. Materials: ${cueOf(primary, snapshot)}.`,
+      `Partner instrument (duality ${partner.duality}): ${subjectOf(partner, snapshot)}. Materials: ${cueOf(partner, snapshot)}.`,
       `Live canvas context: "${subject}" across ${vessels}${nodes.length ? ` with tokens (${nodes.join(', ')})` : ''}; lighting "${scene}" (${atmosphere}).`,
       `Style: orthographic tabletop architectural study with realistic brass hairlines, smoked glass bevels, and recessed stone depth; zero glossy sci-fi clichés.`,
     ].join('\n');
@@ -524,7 +537,7 @@ function buildGptConceptPrompt(
       `Scholarly Spw design basis: ${spwExpression}`,
       `Operational duality: ${primary.duality} — ${primary.metaphysicalRole}.`,
       `Functional purpose: ${primary.plainRole}.`,
-      `Physical form & materials: ${primary.conceptArtSubject}. Palette anchored in ${primary.materialCue}.`,
+      `Physical form & materials: ${subjectOf(primary, snapshot)}. Palette anchored in ${cueOf(primary, snapshot)}.`,
       `Live table context: holding "${subject}" across ${vessels}${nodes.length ? ` with nearby tokens (${nodes.join(', ')})` : ''}.`,
       `Lighting (${scene}): ${atmosphere}.`,
       `Composition: three-quarter orthographic tabletop studio study, crisp architectural draftsmanship, realistic brass hairlines, glass bevels, and recessed depth; clean margins, zero sci-fi clichés.`,
@@ -543,14 +556,14 @@ function buildGptConceptPrompt(
   }
 
   const anatomyLines = INTERFACE_ANATOMY
-    .map(item => `- ${item.metaphysicalName} · ${item.expression} — ${item.materialCue}.`)
+    .map(item => `- ${item.metaphysicalName} · ${item.expression} — ${cueOf(item, snapshot)}.`)
     .join('\n');
 
   const prompt = [
     `Create an architectural UI concept-art sheet illustrating the full spatial drafting cockpit around "${subject}".`,
     `Cockpit Spw crawl: ${spwExpression}`,
     `Active state: ${vessels}${nodes.length ? `; tokens (${nodes.join(', ')})` : ''}; lighting mood "${scene}" (${atmosphere}).`,
-    `Shared material language: dark green plaster table under one lamp (#101917 to #2a4038), cut cream paper slips (#f4ecd9) with short flat shadows, cream-ink braces, engraved mark tabs, smoked dark-glass panels with wheat hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a).`,
+    `Shared material language: ${canvasMaterial(snapshot.table)}, smoked dark-glass panels with wheat hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a).`,
     `Component operads to harmonize in one visual world:`,
     anatomyLines,
     `Style: refined physical-digital studio instrument — architectural print clarity, tactile bevels, restrained shadows, zero generic cyberpunk neon.`,

@@ -141,13 +141,13 @@ g.node-group > g.node-shape circle { cursor: grab; }
   width: 5rem;
   height: 5rem;
   z-index: 900;
-  outline: thin solid rgba(245, 222, 179, .2);
+  outline: thin solid color-mix(in oklab, var(--table-ink) 20%, transparent);
   cursor: pointer;
   touch-action: none;
   -webkit-touch-callout: none;
   user-select: none;
   &:hover {
-    outline-color: rgba(245, 222, 179, .35);
+    outline-color: color-mix(in oklab, var(--table-ink) 36%, transparent);
   }
   &:focus-visible {
     outline: 2px solid var(--accent-color-main);
@@ -164,13 +164,13 @@ g.node-group > g.node-shape circle { cursor: grab; }
     padding: 0.25rem;
     font: 600 0.66rem/1.1 monospace;
     letter-spacing: 0.03em;
-    color: rgba(245, 222, 179, 0.52);
+    color: color-mix(in oklab, var(--table-ink) 62%, transparent);
     text-align: center;
     pointer-events: none;
     transition: color var(--transition-fast), opacity var(--transition-fast);
   }
   &:is(:hover, :focus-visible)::after {
-    color: var(--accent-color-main);
+    color: var(--table-ink);
   }
 }
 /* With a window open, the lens becomes a nub, like the red point at the

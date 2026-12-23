@@ -1,0 +1,83 @@
+// The other tables (view/tables.ts). Each says its colors and lays its ground;
+// what stands on it draws from the same names the plaster does (paper.scss).
+// Only the ground of the table chosen is ever fetched.
+
+body[data-table="stage"] {
+  --table: #122a2b;
+  --table-lit: transparent;
+  --table-far: #0a1717;
+  --table-ink: #f1e6cb;
+  background: url("../../images/table-stage.webp") center / cover, var(--table);
+}
+body[data-table="threads"] {
+  --table: #2b2036;
+  --table-lit: rgb(128 92 150 / .3);
+  --table-far: #1b1323;
+  --table-ink: #f1e6e4;
+  background:
+    radial-gradient(ellipse 78vmax 62vmax at 50% 30%, var(--table-lit), transparent 72%),
+    url("../../images/table-threads.webp") 0 0 / 720px,
+    var(--table);
+}
+
+// By day a table is pale: the ink is dark, film is a shade over it and paper is
+// whiter than it, a mark in the open wears the ink it is printed in, and what
+// is picked is ringed in rust. A container is a sheet of tracing paper, whiter
+// for each one it lies in, so what is written deepest is on the clearest ground.
+// The page's own tools stay the dark plates they are, the handle with them.
+body:is([data-table="shell"], [data-table="husk"]) {
+  --table-ink: #25201a;
+  --sheet: #fffdf6;
+  --film: #4a3a22;
+  --film-edge: rgb(58 42 22 / .3);
+  --line-toward: #2a1d10;
+  --cast: #5a452a;
+  --press: rgb(255 253 246 / .5);
+  --owned: 7%;
+  --lip: .22;
+  --shade: rgb(74 56 30 / .3);
+  --picked: #8a3412;
+}
+body:is([data-table="shell"], [data-table="husk"]) #simulation {
+  --accent-color-main: #8a3412;
+  --tone-mark: #a2411f;
+  --tone-mode: #38582f;
+  --tone-body: #7d5d2b;
+  --tone-part: #82450f;
+  --tone-scene: #34557a;
+  --tone-concept: #55640f;
+  :is(g[data-mark], g[data-head], tspan[data-mark]) { --mark: color-mix(in oklab, var(--mark-printed) 74%, var(--table-ink)); }
+}
+body:is([data-table="shell"], [data-table="husk"]) #focal-square { background: var(--menu-surface); }
+body[data-table="shell"] {
+  --table: #e4dbcc;
+  --table-far: #f3ede1;
+  background:
+    radial-gradient(ellipse 88vmax 74vmax at 50% 30%, transparent 40%, rgb(120 96 62 / .26)),
+    url("../../images/table-shell.webp") 0 0 / 720px,
+    var(--table);
+}
+body[data-table="husk"] {
+  --table: #e6d6b2;
+  --table-far: #f5edda;
+  background: url("../../images/table-husk.webp") center / cover, var(--table);
+}
+
+// The buttons that choose one each show a piece of it.
+.node-feel[data-param="table"] button {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  &::before {
+    content: '';
+    width: 1.9em;
+    height: 1.25em;
+    flex: none;
+    border-radius: 2px;
+    background: url("../../images/tables.webp") calc(var(--nth) * 25%) 0 / 500% 100%;
+    box-shadow: 0 0 0 1px rgb(244 236 217 / .28);
+  }
+  @each $table, $nth in (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4) {
+    &[data-word="#{$table}"] { --nth: #{$nth}; }
+  }
+}

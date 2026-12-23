@@ -19,9 +19,9 @@
     --hue: var(--node-color-#{$i});
     fill: var(--hue);
   }
-  // A line is thin and the table is dark, so it is drawn a step lighter than its slot.
+  // A line is thin, so it is drawn a step away from its table.
   [data-colorindex=spwashi-stroke-#{$i}] {
-    stroke: color-mix(in oklab, var(--node-color-#{$i}) 68%, #f4ecd9);
+    stroke: color-mix(in oklab, var(--node-color-#{$i}) 68%, var(--line-toward));
     stroke-width: 2.5px;
   }
   body [data-dataindex=spwashi-datum-#{$i}] {

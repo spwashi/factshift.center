@@ -32,6 +32,7 @@ import { INERTIA_MODES, isInertiaMode, type InertiaMode } from '../simulation/in
 import type { DepthWord } from '../simulation/depth-reach'
 import type { ReferenceReading } from '../simulation/references'
 import type { MarkLook } from '../simulation/view/slip'
+import { TABLES, type Table } from '../simulation/view/tables.ts'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
 export const SETTINGS_SCHEMA = SETTINGS_LINE_SCHEMA
@@ -88,6 +89,7 @@ export const DEPTH_CHOICES: readonly DepthWord[] = ['all', 'two', 'one']
 export const REFERENCES_CHOICES: readonly ReferenceReading[] = ['drawn', 'near', 'hidden']
 // The same words as view/slip.ts MARK_LOOKS and reading.ts SLIP_LOOKS and FRAME_LOOKS.
 export const MARKS_CHOICES: readonly MarkLook[] = ['letters', 'figures', 'words']
+export const TABLE_CHOICES: readonly Table[] = TABLES
 export const SLIPS_CHOICES: readonly SlipsWord[] = ['film', 'paper']
 export const FRAME_CHOICES: readonly FrameWord[] = ['open', 'box', 'mat']
 
@@ -142,6 +144,7 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   palette: { kind: 'choice', choices: PALETTE_CHOICES, marks: ['='], says: 'expression color scheme' },
   contrast: { kind: 'choice', choices: CONTRAST_CHOICES, marks: ['='], says: 'stroke contrast boost' },
   marks: { kind: 'choice', choices: MARKS_CHOICES, marks: ['='], says: 'a mark as its character, its figure or its name' },
+  table: { kind: 'choice', choices: TABLE_CHOICES, marks: ['='], says: 'what the line is laid on' },
   slips: { kind: 'choice', choices: SLIPS_CHOICES, marks: ['='], says: 'words on film or on paper' },
   frame: { kind: 'choice', choices: FRAME_CHOICES, marks: ['='], says: 'the edge of the canvas' },
   maxCells: { kind: 'number', range: [8, 256], integer: true, marks: ['%'], says: 'visit register cell cap' },
@@ -165,6 +168,7 @@ export interface CanvasSettings {
   palette: PaletteMode
   contrast: ContrastMode
   marks: MarkLook
+  table: Table
   slips: SlipsWord
   frame: FrameWord
   maxCells: number
@@ -188,6 +192,7 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   palette: 'operator',
   contrast: 'auto',
   marks: 'letters',
+  table: 'plaster',
   slips: 'film',
   frame: 'open',
   maxCells: 64,
@@ -435,6 +440,9 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'marks':
         patch.marks = val as MarkLook
         break
+      case 'table':
+        patch.table = val as Table
+        break
       case 'slips':
         patch.slips = val as SlipsWord
         break
@@ -572,6 +580,7 @@ export function formatCanvasSettingsLine(
   add('palette', 'palette', settings.palette)
   add('contrast', 'contrast', settings.contrast)
   add('marks', 'marks', settings.marks)
+  add('table', 'table', settings.table)
   add('slips', 'slips', settings.slips)
   add('frame', 'frame', settings.frame)
   add('maxCells', 'maxCells', settings.maxCells)
@@ -618,6 +627,7 @@ export function formatCanvasSettingsDoc(
       frame: settings.frame,
     }, FACTSHIFT_SETTINGS_VOCAB),
     writeSettingsLine('^palette', {
+      table: settings.table,
       palette: settings.palette,
       layout: settings.layout,
       scale: settings.scale,
