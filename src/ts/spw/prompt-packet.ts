@@ -175,14 +175,14 @@ export const INTERFACE_ANATOMY: readonly InterfaceComponentSpec[] = Object.freez
     head: '.field',
     defaultMode: 'gravitational',
     pivotModes: ['gravitational', 'still', 'constellation'],
-    body: '{ limestone, grid, tokens } & (cohesion ~ separation) ~> %settle',
+    body: '{ plaster, lamp, paper } & (cohesion ~ separation) ~> %settle',
     duality: 'cohesion ~ separation',
     defaultLens: 'plane',
     pivotLenses: ['plane', 'stage', 'substrate'],
     plainRole: 'Interactive force-directed SVG plane holding nodes, links, and kinship clusters',
-    metaphysicalRole: 'Gravitational limestone plane where tokens negotiate kinship cohesion, gutters, and rest',
-    materialCue: 'calibrated warm limestone matte plane (#72706b), 28px precision dot matrix, mineral discs, cyan tension filaments',
-    conceptArtSubject: 'a warm matte limestone drafting plane etched with a millimeter dot grid holding enameled mineral tokens linked by fine cyan hairlines',
+    metaphysicalRole: 'Lamplit plaster table where written slips lean toward what they belong to and come to rest',
+    materialCue: 'dark green plaster table under one lamp (#101917 to #2a4038), cut cream paper slips (#f4ecd9) with short flat shadows, engraved mark tabs, thin drawn ties',
+    conceptArtSubject: 'a dark green plaster tabletop under a single lamp, cream paper word slips and small engraved tabs laid inside large drawn braces, thin ink ties between them',
   }),
   makeSpec({
     id: 'folded-vessels',
@@ -192,14 +192,14 @@ export const INTERFACE_ANATOMY: readonly InterfaceComponentSpec[] = Object.freez
     head: '^vessel',
     defaultMode: 'nested',
     pivotModes: ['nested', 'folded', 'outline'],
-    body: '{ rim, lip, tab } & (well ~ card) ~> =depth(chamber)',
-    duality: 'well ~ card',
+    body: '{ brace, well, tab } & (open ~ folded) ~> =depth(chamber)',
+    duality: 'open ~ folded',
     defaultLens: 'containment',
     pivotLenses: ['containment', 'still', 'topology'],
-    plainRole: 'Nested brace chambers sinking as recessed wells when open and rising as cards when folded',
-    metaphysicalRole: 'Operadic architectural basins collapsing interior complexity into portable raised cards',
-    materialCue: 'recessed translucent shadow wells, warm brass rims, dark inner lips, obsidian fold tabs, raised folded-card shadows',
-    conceptArtSubject: 'nested recessed slate architectural wells cut into stone, labeled by dark brass-rimmed tabs that fold shut into beveled cards',
+    plainRole: 'Containers in the shape of their own braces, a shallow well when open and one slip when folded',
+    metaphysicalRole: 'Nested basins edged by the braces that were written, each folding a whole body into one slip',
+    materialCue: 'shallow dark wells cut to the outline of their braces, cream ink braces at both sides, small count tabs on the rim',
+    conceptArtSubject: 'shallow wells pressed into a plaster table, each bounded left and right by one large drawn curly brace, a small paper tab on the rim',
   }),
   makeSpec({
     id: 'focusing-reticle',
@@ -449,11 +449,11 @@ function buildMidjourneyPrompt(
 
   const clauses: string[] = [
     subjectClause,
-    `Spatial geometry: ${vessels}${nodes.length ? `, constellation of ${nodes.length} weighted mineral nodes (${nodes.join(', ')})` : ''}${selected.length ? `, focal emphasis on ${selected.join(', ')}` : ''}`,
-    `Material register: warm matte limestone drafting ground, smoked obsidian glass panels with hairline warm-wheat brass edges, enameled mineral-pigment tokens, fine cyan tension threads`,
+    `Spatial geometry: ${vessels}${nodes.length ? `, ${nodes.length} paper word slips (${nodes.join(', ')})` : ''}${selected.length ? `, focal emphasis on ${selected.join(', ')}` : ''}`,
+    `Material register: dark green plaster table under one lamp, cut cream paper slips with short flat shadows, large cream-ink braces, engraved mark tabs, smoked dark-glass panels with hairline wheat edges, fine drawn ties`,
     `Lighting and scene mood (${scene}): ${atmosphere}`,
     snapshot.labelsHidden
-      ? 'Pure geometric materiality with no legible lettering or typography, clean recessed chambers and weighted circles'
+      ? 'Pure geometric materiality with no legible lettering or typography, clean recessed chambers and blank paper slips'
       : 'Crisp architectural diagram composition, restrained drafting-plate framing, no cluttered UI chrome',
     `--ar ${ar} --iw ${iw.toFixed(1)}`,
   ];
@@ -550,7 +550,7 @@ function buildGptConceptPrompt(
     `Create an architectural UI concept-art sheet illustrating the full spatial drafting cockpit around "${subject}".`,
     `Cockpit Spw crawl: ${spwExpression}`,
     `Active state: ${vessels}${nodes.length ? `; tokens (${nodes.join(', ')})` : ''}; lighting mood "${scene}" (${atmosphere}).`,
-    `Shared material language: calibrated warm limestone ground (#72706b) with 28px drafting dot grid, smoked obsidian glass chrome (#201f1d), warm-wheat brass hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a), and mineral-pigment force tokens.`,
+    `Shared material language: dark green plaster table under one lamp (#101917 to #2a4038), cut cream paper slips (#f4ecd9) with short flat shadows, cream-ink braces, engraved mark tabs, smoked dark-glass panels with wheat hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a).`,
     `Component operads to harmonize in one visual world:`,
     anatomyLines,
     `Style: refined physical-digital studio instrument — architectural print clarity, tactile bevels, restrained shadows, zero generic cyberpunk neon.`,

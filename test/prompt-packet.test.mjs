@@ -102,7 +102,7 @@ test('gpt-concept target pivots mode/lens and composes a partner operad cleanly'
   assert.match(packet.spwExpression, /^\{\s*\^vessel\[folded\].*\}\.\{\s*\.field\[gravitational\]/);
   assert.equal(parse(packet.spwExpression).success, true);
   assert.match(packet.prompt, /Scholarly Spw design basis:/);
-  assert.match(packet.prompt, /well ~ card/);
+  assert.match(packet.prompt, /open ~ folded/);
   assert.match(packet.prompt, /hall/);
 });
 
