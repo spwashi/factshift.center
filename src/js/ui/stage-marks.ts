@@ -2,7 +2,7 @@
 // a hand can move, and the nine areas shown while something is carried. A
 // release near one lands on it. A set-down leaves a ring that fades.
 import { drag, select } from "d3";
-import { homeOfNode, reheatForThrow, stageMarkNow } from "../../ts/simulation/forces";
+import { homeOfNode, reheatForThrow, stageMarkNow, stageNow } from "../../ts/simulation/forces";
 import { markNear, moveMark, onStageChanged, releaseMark, stageMarks } from "../../ts/simulation/stage-mark";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 import { ensureSpwashiInterface } from "../spwashi/interface";
@@ -11,11 +11,6 @@ import { sayNearHandle } from "./handle-said";
 const SVG = "http://www.w3.org/2000/svg";
 /** How near a release lands on a mark, in canvas units. */
 export const MARK_REACH = 34;
-
-const size = () => {
-  const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
-  return { width, height };
-};
 
 const layer = (): Element | null => document.querySelector(".simulation-edges")?.parentElement ?? null;
 
@@ -52,9 +47,9 @@ function ensureMark(): SVGGElement | null {
       .container(parent as SVGGElement)
       .on("start", () => { showSpikes(true); })
       .on("drag", (event) => {
-        const { width, height } = size();
-        const near = markNear(event.x, event.y, width, height, MARK_REACH);
-        moveMark(near?.x ?? event.x, near?.y ?? event.y, width, height, near?.name ?? "the mark");
+        const stage = stageNow();
+        const near = markNear(event.x, event.y, stage, MARK_REACH);
+        moveMark(near?.x ?? event.x, near?.y ?? event.y, stage, near?.name ?? "the mark");
         lightSpike(near?.name ?? "");
       })
       .on("end", () => {
@@ -81,8 +76,14 @@ export function renderStageMark(): void {
   g.style.display = any ? "" : "none";
   g.setAttribute("transform", `translate(${now.x} ${now.y})`);
   g.setAttribute("aria-label", `Loose nodes rest at ${now.name}`);
-  const name = g.querySelector("text");
-  if (name) name.textContent = now.name;
+  // The wings are narrow: their name is said in two rows.
+  g.querySelector("text")?.replaceChildren(...now.name.split(/(?<=,) /).map((row, index) => {
+    const span = document.createElementNS(SVG, "tspan");
+    span.setAttribute("x", "0");
+    if (index) span.setAttribute("dy", "1.15em");
+    span.textContent = row;
+    return span;
+  }));
 }
 
 function ensureSpikes(): SVGGElement | null {
@@ -103,9 +104,8 @@ export function showSpikes(shown: boolean): void {
   if (!g) return;
   g.style.display = shown ? "" : "none";
   if (!shown) return;
-  const { width, height } = size();
   g.replaceChildren();
-  for (const each of stageMarks(width, height)) {
+  for (const each of stageMarks(stageNow())) {
     const spike = shape(g, "g", { transform: `translate(${each.x} ${each.y})`, "data-spike": each.name });
     shape(spike, "path", { d: "M-6 0H6M0 -6V6" });
     shape(spike, "text", { y: "18", "text-anchor": "middle" }).textContent = each.name;

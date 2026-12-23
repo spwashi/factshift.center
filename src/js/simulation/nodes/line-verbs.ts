@@ -190,8 +190,7 @@ export function applyLineVerb(node: FactshiftSimulationNode, verb: string): bool
     return true;
   }
   if (verb === "rename") {
-    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();
-    renameNode(node, box ? { x: box.left + box.width / 2, y: box.top } : { x: innerWidth / 2, y: innerHeight / 2 });
+    renameNode(node);
     return true;
   }
   if (verb === "mark") {

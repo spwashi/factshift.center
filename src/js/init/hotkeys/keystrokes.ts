@@ -30,12 +30,12 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { sayNearHandle } from "../../ui/handle-said";
 import { showGestureMap } from "../../ui/hand-on";
 import { handWord, toggleHand } from "../../simulation/nodes/hand-feel";
-import { reheatForThrow, stageMarkNow } from "../../../ts/simulation/forces";
+import { reheatForThrow, stageMarkNow, stageNow } from "../../../ts/simulation/forces";
 import { markWasMoved, moveMark, nextMark, releaseMark } from "../../../ts/simulation/stage-mark";
 import { gestureProgress } from "../../ui/gesture-found";
 import { canUndoSelection, clearSelection, getSelectedNodes, setSelection, undoSelection } from "../../simulation/selection";
 import { openInSpw, openPromptCard } from "../../ui/held-expressions";
-import { isStageMoved, resetStageView } from "../../simulation/pinch";
+import { isStageMoved, resetStageView } from "../../simulation/camera";
 import { applyNodeVerb, armLink, linkEachOther, linkInARow } from "../../simulation/nodes/handling/circle";
 import type { NodeVerb } from "../../simulation/nodes/verb-ring";
 import { openNameEditor } from "../../simulation/editable-node";
@@ -268,9 +268,9 @@ const pinWords = (pin: boolean) => {
   sayNearHandle(`${[...words].join(', ')} ${pin ? 'held here in every line that says it' : 'let go'}`);
 };
 const stepStageMark = () => {
-  const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
-  const next = nextMark(stageMarkNow(), width, height);
-  moveMark(next.x, next.y, width, height, next.name);
+  const stage = stageNow();
+  const next = nextMark(stageMarkNow(), stage);
+  moveMark(next.x, next.y, stage, next.name);
   reheatForThrow(getAllNodes());
   sayNearHandle(`@mark[${next.name}]`);
 };

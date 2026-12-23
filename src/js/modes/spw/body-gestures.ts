@@ -27,7 +27,7 @@
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { nodeLandmark, regionLandmark, sayNearHandle } from "../../ui/handle-said";
-import { resetStageView, zoomToBox } from "../../simulation/pinch";
+import { resetStageView, zoomToBox } from "../../simulation/camera";
 import { setSelection } from "../../simulation/selection";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { renameNode } from "../../simulation/editable-node";
@@ -256,7 +256,7 @@ export function flickBody(region: FactshiftRegion, zone: Zone, dx: number, dy: n
     case "edit-written": {
       // Once the release is done with focus, so the editor keeps it.
       const path = pathOf(region);
-      setTimeout(() => renameNode({ id: `${path}:literal`, name: `${region.fold?.word ?? ""}{…}` } as FactshiftSimulationNode, at), 0);
+      setTimeout(() => renameNode({ id: `${path}:literal`, name: `${region.fold?.word ?? ""}{…}` } as FactshiftSimulationNode, { at }), 0);
       return undefined;
     }
     case "frame-in": return frame(firstChild(region), firstChild(region) ? "in one level" : `${nameOf(region)} holds no body`);

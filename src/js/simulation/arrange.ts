@@ -11,9 +11,9 @@
 import { paperFor } from "./nodes/attr/paper";
 import { lookOf } from "../../ts/simulation/view/slip";
 import { easeCubicInOut, packEnclose, packSiblings } from "d3";
+import { stageNow } from "../../ts/simulation/forces";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 import { getHeldLine } from "../modes/spw/held-line";
-import { getSpwashiState } from "../spwashi/state";
 import { getSpwashiSimulationState } from "../spwashi/simulation-state";
 import { openToolWindow } from "../ui/tool-window";
 import { getAllNodes } from "./nodes/data/selectors/multiple";
@@ -123,11 +123,6 @@ function together(feet: Foot[]): Point[] {
   return disks.map((disk, index) => ({ x: disk.x - hull.x, y: disk.y - hull.y - feet[index].h / 2 + feet[index].r }));
 }
 
-function stage(): { width: number; height: number } {
-  const parameters = getSpwashiState().parameters ?? {};
-  return { width: parameters.width ?? window.innerWidth, height: parameters.height ?? window.innerHeight };
-}
-
 /** The open tool's window, in the stage's own units (the camera may be zoomed). */
 function windowBox(): Box | null {
   const panel = openToolWindow();
@@ -147,11 +142,11 @@ function middleFor(places: Point[], feet: Foot[], from: Point): Point {
     y0: Math.min(...places.map((place, i) => place.y - feet[i].r)),
     y1: Math.max(...places.map((place, i) => place.y - feet[i].r + feet[i].h)),
   };
-  const { width, height } = stage();
+  const stage = stageNow();
   const keep = (value: number, low: number, high: number) => (low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value)));
   const inStage = (at: Point): Point => ({
-    x: keep(at.x, MARGIN - box.x0, width - MARGIN - box.x1),
-    y: keep(at.y, MARGIN - box.y0, height - MARGIN - box.y1),
+    x: keep(at.x, stage.x + MARGIN - box.x0, stage.x + stage.width - MARGIN - box.x1),
+    y: keep(at.y, stage.y + MARGIN - box.y0, stage.y + stage.height - MARGIN - box.y1),
   });
   const at = inStage(from);
   const covered = windowBox();
@@ -178,16 +173,16 @@ const placedYet = (node: FactshiftSimulationNode) => Number.isFinite(node.x) && 
 /** Where each node goes in the figure, in the order given. */
 export function figurePlaces(nodes: FactshiftSimulationNode[], figure: Figure): Point[] {
   const feet = nodes.map(footOf);
-  const { width, height } = stage();
-  const places = figure === "row" ? strip(feet, "x", width - 2 * MARGIN)
-    : figure === "column" ? strip(feet, "y", height - 2 * MARGIN)
+  const stage = stageNow();
+  const places = figure === "row" ? strip(feet, "x", stage.width - 2 * MARGIN)
+    : figure === "column" ? strip(feet, "y", stage.height - 2 * MARGIN)
     : figure === "ring" ? ring(feet)
     : together(feet);
   // Their middle; a node made a moment ago has no place yet, and the stage's middle stands in for all unplaced.
   const known = nodes.filter(placedYet);
   const from = known.length
     ? { x: known.reduce((sum, node) => sum + (node.x ?? 0), 0) / known.length, y: known.reduce((sum, node) => sum + (node.y ?? 0), 0) / known.length }
-    : { x: width / 2, y: height / 2 };
+    : { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
   const middle = middleFor(places, feet, from);
   return places.map(place => ({ x: middle.x + place.x, y: middle.y + place.y }));
 }

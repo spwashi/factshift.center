@@ -1,7 +1,7 @@
 import type { FactshiftRegion } from "../../../ts/types/global";
 
 // Which body the camera frames, so the trail can say where in the line's tree
-// a reader is. pinch.ts writes it, since every way of framing goes through
+// a reader is. camera.ts writes it, since every way of framing goes through
 // zoomToBox and every way of leaving through resetStageView.
 let framed = "";
 const listeners = new Set<() => void>();

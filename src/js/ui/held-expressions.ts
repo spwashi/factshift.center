@@ -20,7 +20,7 @@ import {
   parentDirOf,
   setCurrentSpwPath,
 } from "../modes/spw/spw-tree";
-import { isStageMoved, onStageView, resetStageView, stageScale } from "../simulation/pinch";
+import { isStageMoved, onStageView, resetStageView, stageZoom } from "../simulation/camera";
 import { formatScaleCue } from "./scale-cue";
 import { sayNearHandle } from "./handle-said";
 
@@ -45,12 +45,11 @@ function ensureWired(): void {
 function updateScaleChip(): void {
   const chip = document.querySelector<HTMLButtonElement>("#held-expressions .held-scale-chip");
   if (!chip) return;
-  const k = stageScale();
   const moved = isStageMoved();
   const cue = formatScaleCue({
     plane: 'stage',
     label: moved ? undefined : 'home',
-    scale: k,
+    scale: stageZoom(),
   });
   chip.textContent = moved ? cue.text : `.stage · ×1.00`;
   chip.title = moved ? "Reset camera scale to ×1.00" : "Toggle Spw planes drawer";
@@ -207,7 +206,7 @@ export function showHeldExpressions(lines: string[]): void {
   }
 
   const moved = isStageMoved();
-  const scaleLabel = moved ? formatScaleCue({ plane: 'stage', scale: stageScale() }).text : `.stage · ×1.00`;
+  const scaleLabel = moved ? formatScaleCue({ plane: 'stage', scale: stageZoom() }).text : `.stage · ×1.00`;
   const scaleChip = makeButton("held-scale-chip", scaleLabel, moved ? "Reset camera scale" : "Toggle Spw planes drawer", () => {
     if (isStageMoved()) {
       resetStageView();

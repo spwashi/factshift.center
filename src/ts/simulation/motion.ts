@@ -6,6 +6,7 @@
 //   carry   the rest of a selection follows the node in hand, each a little
 //           later than the one before it, instead of moving as one rigid sheet.
 import type { FactshiftSimulationNode } from '../types/global'
+import type { Box } from './view/framing'
 
 const FLIGHT_DECAY = 0.9
 const FLIGHT_END = 1.2
@@ -21,7 +22,7 @@ export function launch(node: FactshiftSimulationNode, vx: number, vy: number): v
   Object.defineProperty(node, 'flight', { value: { vx: vx * scale, vy: vy * scale }, enumerable: false, writable: true, configurable: true })
 }
 
-export function flightForce(nodes: FactshiftSimulationNode[], width: number, height: number, velocityDecay: number): void {
+export function flightForce(nodes: FactshiftSimulationNode[], stage: Box, velocityDecay: number): void {
   const carry = 1 - velocityDecay
   for (const node of nodes) {
     const flight = node.flight
@@ -31,10 +32,10 @@ export function flightForce(nodes: FactshiftSimulationNode[], width: number, hei
       continue
     }
     const r = node.r ?? 10
-    const x = node.x ?? 0
-    const y = node.y ?? 0
-    if ((x < MARGIN + r && flight.vx < 0) || (x > width - MARGIN - r && flight.vx > 0)) flight.vx *= -BOUNCE
-    if ((y < MARGIN + r && flight.vy < 0) || (y > height - MARGIN - r && flight.vy > 0)) flight.vy *= -BOUNCE
+    const x = (node.x ?? 0) - stage.x
+    const y = (node.y ?? 0) - stage.y
+    if ((x < MARGIN + r && flight.vx < 0) || (x > stage.width - MARGIN - r && flight.vx > 0)) flight.vx *= -BOUNCE
+    if ((y < MARGIN + r && flight.vy < 0) || (y > stage.height - MARGIN - r && flight.vy > 0)) flight.vy *= -BOUNCE
     // d3 multiplies by (1 - decay) before it moves the node, so this is the speed it lands at.
     node.vx = flight.vx / carry
     node.vy = flight.vy / carry

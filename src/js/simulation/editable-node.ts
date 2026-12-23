@@ -7,6 +7,8 @@
 // the next or the previous title; in names (tap-mode.ts) Enter walks on too.
 import { quickAddNode } from "./sketch";
 import { svgPoint } from "./selection";
+import { onStageView, stageScale } from "./camera";
+import { shapeOf } from "./nodes/ui/paper";
 import { removeNodeFromCollection } from "./nodes/management/mutation";
 import { getNodeCollection } from "./nodes/management/collection";
 import { reinitSpwashi } from "../spwashi/simulation-state";
@@ -16,10 +18,12 @@ import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 export const PLACEHOLDER = "·";
 
-/** A one-line field at a point; it settles with the typed value, or null on Escape. */
+/** A one-line field on a node, or at a point; it settles with the typed value, or null on Escape. */
 export function openNameEditor(
-  { x, y, value = '', label = 'Name', onSettle, step, walk = false }: {
-    x: number; y: number; value?: string; label?: string; onSettle: (value: string | null) => void;
+  { on, x = innerWidth / 2, y = innerHeight / 2, value = '', label = 'Name', onSettle, step, walk = false }: {
+    /** The node it names, by id: the field lies on its slip and goes where it goes. */
+    on?: unknown;
+    x?: number; y?: number; value?: string; label?: string; onSettle: (value: string | null) => void;
     /** Walk to another title once this one settles: Tab (+1), Shift+Tab (-1), and Enter when walking. */
     step?: (by: 1 | -1) => void; walk?: boolean;
   },
@@ -35,13 +39,29 @@ export function openNameEditor(
   input.setAttribute("autocorrect", "off");
   input.setAttribute("enterkeyhint", "done");
   input.spellcheck = false;
-  input.style.left = `${Math.min(Math.max(x, 90), window.innerWidth - 90)}px`;
-  input.style.top = `${Math.max(y, 60)}px`;
+  const seat = () => {
+    const group = on === undefined ? null : document.querySelector(`#simulation g.node-group[data-node-id="${CSS.escape(String(on))}"]`);
+    const paper = group && shapeOf(group)?.getBoundingClientRect();
+    let at = { x, y };
+    if (paper?.width) {
+      at = { x: paper.x + paper.width / 2, y: paper.y + paper.height / 2 };
+      const title = group!.querySelector("text");
+      input.style.minWidth = `${Math.round(paper.width)}px`;
+      input.style.minHeight = `${Math.round(paper.height)}px`;
+      if (title) input.style.setProperty("--type", `${Math.round(parseFloat(getComputedStyle(title).fontSize) * stageScale())}px`);
+    }
+    const half = input.offsetWidth / 2 + 8;
+    input.style.left = `${Math.min(Math.max(at.x, half), window.innerWidth - half)}px`;
+    input.style.top = `${Math.max(at.y, 40)}px`;
+  };
+  seat();
+  const leave = onStageView(seat);
 
   let settled = false;
   const settle = (result: string | null) => {
     if (settled) return;
     settled = true;
+    leave();
     input.remove();
     onSettle(result);
   };
@@ -143,18 +163,18 @@ function walkFrom(node: FactshiftSimulationNode, by: 1 | -1, walk: boolean): voi
     if (!titles.length) return;
     const at = titles.findIndex(each => String(each.id) === String(node.id));
     const next = titles[((at < 0 ? (by > 0 ? -1 : 0) : at) + by + titles.length) % titles.length];
-    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(next.id ?? ""))}"]`)?.getBoundingClientRect();
-    if (box) renameNode(next, { x: box.left + box.width / 2, y: box.top }, { walk });
+    renameNode(next, { walk });
   });
 }
 
-/** Rename a node where it is; a node of the held line is renamed in the line, its whole composition at hand. */
-export function renameNode(node: FactshiftSimulationNode, at: { x: number; y: number }, { walk = false }: { walk?: boolean } = {}): void {
+/** Rename a node where it is, or `at` a point when it is not drawn; a node of the held line is renamed in the line, its whole composition at hand. */
+export function renameNode(node: FactshiftSimulationNode, { walk = false, at }: { walk?: boolean; at?: { x: number; y: number } } = {}): void {
   const current = String(node.name ?? "");
   const composed = compositionOf(node);
   openNameEditor({
-    x: at.x,
-    y: at.y,
+    on: node.id,
+    x: at?.x,
+    y: at?.y,
     value: composed ? (composed.value === PLACEHOLDER ? "" : composed.value) : current === PLACEHOLDER ? "" : bare(current),
     label: `Rename ${current}`,
     walk,
@@ -191,6 +211,7 @@ export function addEditableNode(clientX: number, clientY: number): void {
   // It arrives named from the names word (node:3), selected: Enter keeps
   // the name, typing replaces it, and an emptied name takes the node back.
   openNameEditor({
+    on: node.id,
     x,
     y,
     value: String(node.name ?? ""),

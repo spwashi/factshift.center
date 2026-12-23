@@ -101,14 +101,15 @@ test('operatorForce applies #, &, and $ physics coherently without mutating pinn
 });
 
 test('stage-mark bottomGuard protects mobile bottom chrome below the line box', () => {
+  const phone = { x: 0, y: 0, width: 390, height: 800 };
   const tightBelow = [{ id: 'anatomy-root', x: 20, y: 100, width: 350, height: 610 }];
   // 800 - 710 = 90 below; on mobile (width 390) bottomGuard=64 leaves 26 < 40 => returns center.
-  const narrowTight = currentMark(tightBelow, 390, 800, [195, 400]);
+  const narrowTight = currentMark(tightBelow, phone, [195, 400]);
   assert.equal(narrowTight.name, 'center');
 
   // With sufficient space below (800 - 650 = 150, minus 64 guard = 86 >= 40), waits down center safely above bottom chrome.
   const spaciousBelow = [{ id: 'anatomy-root', x: 20, y: 100, width: 350, height: 550 }];
-  const narrowRoom = currentMark(spaciousBelow, 390, 800, [195, 400]);
+  const narrowRoom = currentMark(spaciousBelow, phone, [195, 400]);
   assert.equal(narrowRoom.name, 'down center');
   assert.ok(narrowRoom.y < 800 - 64);
 });

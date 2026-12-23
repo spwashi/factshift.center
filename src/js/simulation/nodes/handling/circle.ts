@@ -4,7 +4,7 @@ import { isHandLively } from "../hand-feel";
 import { MARK_REACH, lightSpike, setDown, showSpikes } from "../../../ui/stage-marks";
 import { markNear } from "../../../../ts/simulation/stage-mark";
 import { launch } from "../../../../ts/simulation/motion";
-import { warmForSelection } from "../../../../ts/simulation/forces";
+import { stageNow, warmForSelection } from "../../../../ts/simulation/forces";
 import { identityOf, pinWord } from "../../../modes/spw/identity-pins";
 import { ensureSpwashiInterface } from "../../../spwashi/interface";
 import { actOperatorOnce, playOperatorOnce } from "../operator-tap";
@@ -146,8 +146,7 @@ export function applyNodeVerb(node: FactshiftSimulationNode, verb: NodeVerb): vo
     return;
   }
   if (verb === 'rename') {
-    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id))}"]`)?.getBoundingClientRect();
-    renameNode(node, box ? { x: box.left + box.width / 2, y: box.top } : { x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    renameNode(node);
     refreshKeystrokeStates();
     return;
   }
@@ -238,7 +237,7 @@ function openNodeRing(node: FactshiftSimulationNode, at: { x: number; y: number 
   const own = lineVerbsFor(node);
   openVerbRing<string>(name, at, (verb) => applyNodeVerb(node, verb as NodeVerb), nodeLabel(node), {
     list: own ?? list,
-    onName: () => renameNode(node, at),
+    onName: () => renameNode(node),
   });
 }
 
@@ -408,9 +407,7 @@ export function handleCircleInteraction(
     // In names (tap-mode.ts), a tap opens the node's title at once.
     if (getTapMode() === 'names') {
       cancelRuntimeCard();
-      const box = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect()
-        ?? document.querySelector(`g.node-group[data-node-id="${CSS.escape(String(node.id ?? ''))}"]`)?.getBoundingClientRect();
-      if (box) renameNode(node, { x: box.left + box.width / 2, y: box.top }, { walk: true });
+      renameNode(node, { walk: true });
       return;
     }
     const now = performance.now();
@@ -419,8 +416,7 @@ export function handleCircleInteraction(
       lastTap = { id: null, time: 0 };
       cancelRuntimeCard();
       toggleNodeSelection(node);
-      const box = (event.target as Element | null)?.closest?.('g.node-group')?.getBoundingClientRect();
-      if (box) renameNode(node, { x: box.left + box.width / 2, y: box.top });
+      renameNode(node);
       refreshKeystrokeStates();
       return;
     }
@@ -690,8 +686,7 @@ export function createCircleDragBehavior() {
           const turn = Math.atan2(dragVy, dragVx);
           const body = dragGroup?.querySelector<SVGGElement>('g.node-shape');
           if (body) body.style.transform = `rotate(${turn}rad) scale(${1 + stretch}, ${1 - stretch * 0.7}) rotate(${-turn}rad)`;
-          const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
-          lightSpike(markNear(event.x, event.y, width, height, MARK_REACH)?.name ?? '');
+          lightSpike(markNear(event.x, event.y, stageNow(), MARK_REACH)?.name ?? '');
         }
 
         // The rest of the selection: in lockstep, or with a lively hand each a little behind the last.
@@ -840,8 +835,7 @@ export function createCircleDragBehavior() {
         }
         // A lively hand lands a slow release on a mark near it, unless Shift keeps it exactly here.
         if (moved && !thrown && isHandLively()) {
-          const { width = window.innerWidth, height = window.innerHeight } = ensureSpwashiInterface().parameters;
-          const landed = shift ? undefined : markNear(node.fx ?? 0, node.fy ?? 0, width, height, MARK_REACH);
+          const landed = shift ? undefined : markNear(node.fx ?? 0, node.fy ?? 0, stageNow(), MARK_REACH);
           if (landed) {
             const dx = landed.x - (node.fx ?? 0);
             const dy = landed.y - (node.fy ?? 0);

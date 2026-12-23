@@ -6,7 +6,8 @@ import type { FactshiftRegion, FactshiftSimulationNode } from '../types/global'
  *
  *   placed  where a hand let it go: it stays (fx, fy)
  *   flight  thrown and still travelling: nothing pulls it yet
- *   slot    its slot in the held line (its anchor), inside its container
+ *   slot    its slot in the held line (its anchor), inside its container, or,
+ *           for a mark's tab, its edge of the word it rides
  *   gather  selected with others and loose: it draws in toward them
  *   region  the middle of the innermost region it is in, by that region's pull
  *   stage   the stage's mark (stage-mark.ts): a node nothing else holds
@@ -62,6 +63,7 @@ export function homeOf(
     const label = part ? `${where ? `${where}, ` : ''}slot ${Number(part[1]) + 1}` : where || 'its place in the line'
     return { x, y, reason: 'slot', label }
   }
+  if (node.rides) return { x: node.x ?? 0, y: node.y ?? 0, reason: 'slot', label: 'on its word' }
   if (gather && node.selected) return { x: gather.x, y: gather.y, reason: 'gather', label: 'with the selection' }
   const region = regionPulling(regions, node.x ?? 0, node.y ?? 0)
   if (region) {

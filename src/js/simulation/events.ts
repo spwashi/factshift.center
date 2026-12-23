@@ -1,5 +1,6 @@
 import { disarmLink } from "./nodes/handling/circle";
 import { frameOwnsPointer } from "../ui/frame-refresh";
+import { initCamera } from "./camera";
 import { initStagePinch, pinchAteClick } from "./pinch";
 import { referenceHoldMs } from "../ui/reference-timing";
 import { closeVerbRing, openVerbRing, releaseVerbRing, trackVerbRing } from "./nodes/verb-ring";
@@ -76,10 +77,9 @@ function spawnInLine(verb: string, at: { x: number; y: number }): void {
   setHeldLine(next);
   const nodeId = ['anatomy', ...prefix, target === 'mode' ? 'word' : target].join(':');
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const box = document.querySelector(`g.node-group[data-node-id="${CSS.escape(nodeId)}"]`)?.getBoundingClientRect();
     openNameEditor({
-      x: box ? box.left + box.width / 2 : at.x,
-      y: box ? box.top : at.y,
+      on: nodeId,
+      ...at,
       label: `Name the new ${verb}`,
       onSettle: (value) => {
         if (value) writeSlot([...prefix, target], value);
@@ -107,6 +107,7 @@ function initSelectionEvents(svg: SimulationElements["svg"]): void {
 
   // Two fingers: a node resizes, the stage zooms and pans (pinch.ts).
   initStagePinch(svgEl);
+  initCamera();
 
   // A long-press on empty canvas opens the canvas's ring (spawnInLine).
   let pressTimer: ReturnType<typeof setTimeout> | undefined;

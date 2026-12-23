@@ -1,7 +1,7 @@
 import {generateNodes, sownAt} from "../../../simulation/nodes/data/generate";
 import { sayNearHandle } from "../../../ui/handle-said";
 import { framedRegionId } from "../../../modes/spw/tree-place";
-import { resetStageView } from "../../../simulation/pinch";
+import { resetStageView } from "../../../simulation/camera";
 import {setSelection} from "../../../simulation/selection";
 import {refreshKeystrokeStates} from "../../../ui/keystroke-states";
 import { giveWayTo } from "../../../ui/menu-give-way";

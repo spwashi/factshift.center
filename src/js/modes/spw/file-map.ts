@@ -16,7 +16,8 @@ import { OPERATORS } from "./operators";
 import { getNodeCollection, replaceNodeCollection, NODE_MANAGER } from "../../simulation/nodes/nodes";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
-import { resetStageView, zoomToBox } from "../../simulation/pinch";
+import { resetStageView, showWhole, zoomToBox } from "../../simulation/camera";
+import { extentOf } from "../../simulation/extent";
 import { expressionHeight, lineAnatomy } from "./line-anatomy";
 import { clip } from "../../util/fit-text";
 import { replaceLinkCollection } from "../../simulation/edges/management";
@@ -90,7 +91,7 @@ type MapStage = Stage<FactshiftSimulationNode, FactshiftSimulationLink, Factshif
 // What the stage held that the map is drawn over, set aside while it is shown (map-stage.ts).
 let aside: MapStage | null = null;
 
-/** Set aside all but the map's own, as the map opens; the map's nodes, links and regions are added to what stays. */
+/** Set aside all but the map's own, as the map opens; the map's nodes, links and regions are added to what stays, and the camera shows them whole. */
 function drawMap(nodes: FactshiftSimulationNode[], links: FactshiftSimulationLink[], regions: FactshiftRegion[]): void {
   const spwashi = ensureSpwashiInterface();
   const split = setAsideForMap<FactshiftSimulationNode, FactshiftSimulationLink, FactshiftRegion>({ nodes: getNodeCollection(), links: spwashi.links ?? [], regions: spwashi.regions ?? [] });
@@ -98,12 +99,16 @@ function drawMap(nodes: FactshiftSimulationNode[], links: FactshiftSimulationLin
   replaceNodeCollection([...split.stays.nodes, ...nodes.map((node, index) => NODE_MANAGER.processNode(node, split.stays.nodes.length + index))]);
   replaceLinkCollection([...split.stays.links, ...links]);
   spwashi.regions = [...split.stays.regions, ...regions];
+  showWhole(extentOf(nodes, regions), "map");
 }
 
 /** Leave the map: its nodes and its regions go, what it set aside comes back, the camera comes back, and the canvas is the line's again. */
 function clearMap(): void {
   removeOutline?.();
-  if (framedRegionId() || removeOutline) resetStageView();
+  if (framedRegionId() || removeOutline) {
+    showWhole(null);
+    resetStageView();
+  }
   removeOutline = undefined;
   const spwashi = ensureSpwashiInterface();
   const stage: MapStage = {
@@ -119,7 +124,7 @@ function clearMap(): void {
 }
 
 /** Every line whole at once, each laid out in its own cell, and each cell a region the camera can frame. */
-function showWhole(entries: MapEntry[], width: number, height: number): string {
+function drawWhole(entries: MapEntry[], width: number, height: number): string {
   const grid = mapGridForViewport(entries.length, { width, height, layoutMode: layoutMode() }, "whole");
   const { cols, rows, marginX, marginTop, marginBottom, cellPad, depth } = grid;
   const minCellW = grid.device === "phone" ? 288 : 336;
@@ -212,23 +217,10 @@ function showWhole(entries: MapEntry[], width: number, height: number): string {
   const ids = new Set(nodes.map(node => String(node.id)));
   const cross = naming.filter(link => ids.has(String(link.target)));
   links.push(...cross);
+  // The outline's strip lies over the stage: it is there before the map is framed.
+  if (entries.length > 1) removeOutline = documentOutline(occurrences, { focus: focusCell, read: enterCell, fit: resetStageView });
   drawMap(nodes, links, regions);
   reinitSpwashi();
-  const totalW = cols * cellW;
-  const totalH = layout.height;
-  const bounds = { x: marginX, y: marginTop, width: totalW, height: totalH };
-  const fit = () => zoomToBox(bounds, 20, { top: 36, bottom: 88 }, 0);
-  if (entries.length > 1) {
-    removeOutline = documentOutline(occurrences, {
-      focus: focusCell,
-      read: enterCell,
-      fit,
-    });
-  }
-  const current = occurrences;
-  requestAnimationFrame(() => {
-    if (current === occurrences && !framedRegionId()) fit();
-  });
   const refNote = cross.length ? ` · ${cross.length} tie${cross.length === 1 ? "" : "s"}` : "";
   return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole${refNote}`;
 }
@@ -269,7 +261,7 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
   if (by === "whole") {
     goIn = hold;
     restoreMap = () => showFileMap(lines, "whole", hold, file);
-    return showWhole(entries, width, height);
+    return drawWhole(entries, width, height);
   }
   const groups = [...group(entries.map((entry, index) => ({ ...entry, index })), entry => featureOf(entry.line, by, entry.frame))];
   const grid = mapGridForViewport(groups.length, { width, height, layoutMode: layoutMode() }, "cluster");
@@ -325,7 +317,7 @@ let back: HTMLButtonElement | undefined;
 
 function focusCell(index: number): void {
   const cell = ensureSpwashiInterface().regions?.find(region => region.id === `world-cell:${index}`);
-  if (cell) zoomToBox(cell, 16, { top: 36, bottom: 88 }, 0);
+  if (cell) zoomToBox(cell, 16);
 }
 
 function enterCell(index: number): void {

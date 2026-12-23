@@ -3,6 +3,7 @@
 import { describeLink, relationOf } from "./relations";
 import { getLinkCollection, setLinkCollection } from "./management";
 import { reinitSpwashi } from "../../spwashi/simulation-state";
+import { standBeside } from "../camera";
 import type { FactshiftSimulationLink } from "../../../ts/types/global";
 
 let card: HTMLElement | null = null;
@@ -35,8 +36,6 @@ export function openLinkCard(link: FactshiftSimulationLink, at: { x: number; y: 
       reinitSpwashi();
     });
   }
-  const { width, height } = card.getBoundingClientRect();
-  card.style.left = `${Math.min(Math.max(at.x - width / 2, 8), window.innerWidth - width - 8)}px`;
-  card.style.top = `${Math.min(Math.max(at.y - height - 14, 8), window.innerHeight - height - 8)}px`;
+  standBeside(card, { ...at, width: 0, height: 0 });
   setTimeout(() => document.addEventListener('pointerdown', onOutside, true), 0);
 }

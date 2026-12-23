@@ -7,6 +7,7 @@
 //
 // Places are shares of the stage, so a mark survives a phone turning.
 import type { FactshiftRegion } from '../types/global'
+import type { Box } from './view/framing'
 
 export interface StageMark {
   x: number
@@ -28,16 +29,16 @@ const WINGS_MIN = 130
 /** The least room below the line worth waiting in. */
 const BAND_MIN = 40
 
-/** The nine marks, for a stage of this size. */
-export function stageMarks(width: number, height: number): StageMark[] {
-  return ROWS.flatMap((row, r) => COLUMNS.map((column, c) => ({ x: column * width, y: row * height, name: NAMES[r][c] })))
+/** The nine marks of a stage. */
+export function stageMarks(stage: Box): StageMark[] {
+  return ROWS.flatMap((row, r) => COLUMNS.map((column, c) => ({ x: stage.x + column * stage.width, y: stage.y + row * stage.height, name: NAMES[r][c] })))
 }
 
 /** The nearest of the nine within `reach`, if any. */
-export function markNear(x: number, y: number, width: number, height: number, reach: number): StageMark | undefined {
+export function markNear(x: number, y: number, stage: Box, reach: number): StageMark | undefined {
   let best: StageMark | undefined
   let nearest = reach
-  for (const mark of stageMarks(width, height)) {
+  for (const mark of stageMarks(stage)) {
     const away = Math.hypot(mark.x - x, mark.y - y)
     if (away <= nearest) {
       nearest = away
@@ -72,8 +73,8 @@ function keep(): void {
 export const markWasMoved = (): boolean => moved !== null
 
 /** Put the mark here, by a hand. */
-export function moveMark(x: number, y: number, width: number, height: number, name: string): void {
-  moved = { x: x / width, y: y / height, name }
+export function moveMark(x: number, y: number, stage: Box, name: string): void {
+  moved = { x: (x - stage.x) / stage.width, y: (y - stage.y) / stage.height, name }
   keep()
   stageChanged()
 }
@@ -96,19 +97,21 @@ export function lineBox(regions: FactshiftRegion[]) {
   return { left, top, right, bottom }
 }
 
-/** Where the stage's loose nodes rest now. `center` is the stage's own middle, or an address's ?center=. */
-export function currentMark(regions: FactshiftRegion[], width: number, height: number, center: [number, number]): StageMark {
-  if (moved) return { x: moved.x * width, y: moved.y * height, name: moved.name }
+/** Where the stage's loose nodes rest now. `center` is the stage's own middle, or an address's ?center=. `screen` is the window's own size. */
+export function currentMark(regions: FactshiftRegion[], stage: Box, center: [number, number], screen: { width: number; height: number } = stage): StageMark {
+  if (moved) return { x: stage.x + moved.x * stage.width, y: stage.y + moved.y * stage.height, name: moved.name }
+  const { width, height } = screen
   const box = lineBox(regions)
   if (!box) return { x: center[0], y: center[1], name: 'center' }
-  const right = width - box.right
-  const below = height - box.bottom
+  const left = box.left - stage.x
+  const right = stage.x + stage.width - box.right
+  const below = stage.y + stage.height - box.bottom
   // Stage right is the reader's left. Short landscape screens get wings slightly sooner.
   const wingsMin = height <= 520 && width > height ? 104 : WINGS_MIN
-  if (Math.max(box.left, right) >= wingsMin) {
-    const midY = Math.max(40, Math.min(height - 46, (box.top + box.bottom) / 2))
-    return box.left >= right
-      ? { x: box.left / 2, y: midY, name: 'the wings, stage right' }
+  if (Math.max(left, right) >= wingsMin) {
+    const midY = Math.max(stage.y + 40, Math.min(stage.y + stage.height - 46, (box.top + box.bottom) / 2))
+    return left >= right
+      ? { x: box.left - left / 2, y: midY, name: 'the wings, stage right' }
       : { x: box.right + right / 2, y: midY, name: 'the wings, stage left' }
   }
   // A phone's line fills the stage, so what is loose waits in whatever is left below it,
@@ -120,14 +123,15 @@ export function currentMark(regions: FactshiftRegion[], width: number, height: n
       : width <= 820
         ? 62
         : 28
-  const usableBelow = below - bottomGuard
-  if (usableBelow >= BAND_MIN) return { x: width / 2, y: box.bottom + usableBelow / 2, name: 'down center' }
+  // The chrome is as tall as it is, however near the stage is shown.
+  const usableBelow = below - bottomGuard * (stage.height / height)
+  if (usableBelow >= BAND_MIN) return { x: stage.x + stage.width / 2, y: box.bottom + usableBelow / 2, name: 'down center' }
   return { x: center[0], y: center[1], name: 'center' }
 }
 
 /** The next of the nine after the mark, for a hand with no pointer. */
-export function nextMark(current: StageMark, width: number, height: number): StageMark {
-  const all = stageMarks(width, height)
+export function nextMark(current: StageMark, stage: Box): StageMark {
+  const all = stageMarks(stage)
   const at = all.findIndex(mark => mark.name === current.name)
   return all[(at + 1) % all.length]
 }

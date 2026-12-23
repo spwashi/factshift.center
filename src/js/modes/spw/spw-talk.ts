@@ -22,10 +22,7 @@ import { SPW_PARSER_BUILD } from "../../vendor/spw-reader/reader.min.js";
 // walks every line past one reference.
 import { getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { redrawHeldExpressions } from "../../ui/held-expressions";
-import { ANATOMY_KIND, editLine } from "./line-anatomy";
-import { frameIfOverflowing } from "../../simulation/pinch";
-import { getNodeCollection } from "../../simulation/nodes/management/collection";
-import { ensureSpwashiInterface } from "../../spwashi/interface";
+import { editLine } from "./line-anatomy";
 import { bindingOf, formOf, isBlockForm } from "./line-forms";
 import { compareWith, keptOf, onKept, perspectiveOf, referenceLine } from "./spw-kept";
 import { initSpwCompare, keepingSaid } from "./spw-compare";
@@ -144,36 +141,12 @@ function add(line: string, from: string, file?: string): void {
   keep();
 }
 
-/** The held line's reading as one box: its own regions (line-anatomy.ts names them under "anatomy"; empty seats are not the reading) and its nodes with their labels. */
-function frameHeldReading(): void {
-  const boxes = (ensureSpwashiInterface().regions ?? [])
-    .filter(region => region.id.startsWith(ANATOMY_KIND) && !region.empty)
-    .map(region => ({ left: region.x, top: region.y, right: region.x + region.width, bottom: region.y + region.height }));
-  for (const node of getNodeCollection()) {
-    if (!String(node.kind ?? "").split(" + ").includes(ANATOMY_KIND) || typeof node.x !== "number" || typeof node.y !== "number") continue;
-    const r = Math.max(node.r ?? 12, 12);
-    boxes.push({ left: node.x - r, top: node.y - r, right: node.x + r, bottom: node.y + r + LABEL_ROOM });
-  }
-  if (!boxes.length) return;
-  const left = Math.min(...boxes.map(box => box.left));
-  const top = Math.min(...boxes.map(box => box.top));
-  const right = Math.max(...boxes.map(box => box.right));
-  const bottom = Math.max(...boxes.map(box => box.bottom));
-  frameIfOverflowing({ x: left, y: top, width: right - left, height: bottom - top });
-}
-/** A node's name sits under its circle. */
-const LABEL_ROOM = 22;
-
 function hold(line: string, address = true, step = false): void {
   holding = true;
   // Another line of the thread is not the entered node: its frame stays behind (held-line.ts).
   setHeldLine(line, { leaveFrame: true, address, step });
   holding = false;
   render();
-  // The held reading shows whole: a realistic line can read taller than the
-  // stage leaves open, so the camera fits it once it is laid out (pinch.ts),
-  // on arrival and on every step, unless a hand has moved the camera.
-  requestAnimationFrame(frameHeldReading);
 }
 
 let carried: ReturnType<typeof questFocus> = null;

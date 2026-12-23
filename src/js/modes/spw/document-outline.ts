@@ -33,13 +33,6 @@ export function documentOutline(cells: Cell[], actions: Actions) {
     read.hidden = at < 0;
     if (at >= 0) read.title = cells[at].line;
   }
-  const resize = () => {
-    if (at >= 0) actions.focus(at);
-    else if (!framedRegionId()) actions.fit();
-  };
-  const observer = new ResizeObserver(resize);
-  const stage = document.querySelector("#simulation");
-  if (stage) observer.observe(stage);
   const unsubscribe = onFramedRegion(sync);
   sync();
   prev.onclick = () => actions.focus(at - 1);
@@ -103,7 +96,6 @@ export function documentOutline(cells: Cell[], actions: Actions) {
   };
   return () => {
     unsubscribe();
-    observer.disconnect();
     dialog.close();
     dialog.remove();
     bar.remove();

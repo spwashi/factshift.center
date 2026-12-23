@@ -26,12 +26,11 @@ import { canEnter, enterNode, frameParentName } from "../modes/spw/frame-page";
 import { framedBy, upHref } from "../modes/spw/frame-address";
 import { closeRuntimeCard } from "../modes/spw/runtime-card";
 import { beginBodyPinch, bodyAt, endBodyPinch, moveBodyPinch, type BodyPinch } from "../modes/spw/body-gestures";
-import { setFramedRegion } from "../modes/spw/tree-place";
 import { classifyBodyThreshold, classifyStageThreshold, formatScaleCue } from "../ui/scale-cue";
+import { panBy, stageView, stageZoom, zoomAround } from "./camera";
+import type { View } from "../../ts/simulation/view/framing";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
-const MIN_ZOOM = 0.35;
-const MAX_ZOOM = 3;
 // How far past a node's edge a pinch's middle still counts as around it, and
 // how far apart the fingers may start and still be pinching one node.
 const AROUND = 28;
@@ -52,13 +51,12 @@ export function frameGesture(scale: number, enterable: boolean, inFrame: boolean
   return "resize";
 }
 
-const view = { k: 1, x: 0, y: 0 };
 const pointers = new Map<number, { x: number; y: number; nodeId: string | null }>();
 type Scope = 'node' | 'selection' | 'all';
 let pinch: {
   startDistance: number;
   startMid: { x: number; y: number };
-  startView: typeof view;
+  startView: View;
   nodes: Array<{ node: FactshiftSimulationNode; r: number }>;
   scope: Scope;
   onNode: boolean;
@@ -69,9 +67,6 @@ let pinch: {
 } | null = null;
 
 export const isPinching = (): boolean => Boolean(pinch);
-/** The camera's zoom: canvas units times this are screen pixels. */
-export const stageScale = (): number => view.k;
-export const isStageMoved = (): boolean => view.k !== 1 || view.x !== 0 || view.y !== 0;
 
 let swallowUntil = 0;
 
@@ -83,139 +78,6 @@ export function pinchAteClick(): boolean {
   if (performance.now() > swallowUntil) return false;
   swallowUntil = 0;
   return true;
-}
-
-const stageViewListeners = new Set<(k: number) => void>();
-
-export function onStageView(listener: (k: number) => void): () => void {
-  stageViewListeners.add(listener);
-  return () => stageViewListeners.delete(listener);
-}
-
-function applyView(): void {
-  document.querySelector('#simulation .simulation-content')
-    ?.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.k})`);
-  stageViewListeners.forEach(listener => listener(view.k));
-}
-
-/** Zoom by a factor around a screen point, keeping that point still. */
-function zoomAround(factor: number, at: { x: number; y: number }, from = view): void {
-  const svg = document.querySelector<SVGSVGElement>('#simulation');
-  const box = svg?.getBoundingClientRect();
-  const px = at.x - (box?.left ?? 0);
-  const py = at.y - (box?.top ?? 0);
-  const k = Math.min(MAX_ZOOM, Math.max(Math.min(from.k, MIN_ZOOM), from.k * factor));
-  view.x = px - ((px - from.x) * k) / from.k;
-  view.y = py - ((py - from.y) * k) / from.k;
-  view.k = k;
-  applyView();
-}
-
-export function resetStageView(): void {
-  cancelAnimationFrame(framing);
-  setFramedRegion("");
-  view.k = 1;
-  view.x = 0;
-  view.y = 0;
-  applyView();
-  refreshKeystrokeStates();
-}
-
-const FRAME_MS = 260;
-let framing = 0;
-
-/**
- * Frame a box of the canvas (in the canvas's own units) as a camera move: the
- * box fills the stage with a margin, eased in a quarter second, or at once
- * when motion is reduced. The first step of fractal zoom: a file map's
- * cluster, a line's region (file-map.ts).
- */
-export function zoomToBox(target: { id?: string; x: number; y: number; width: number; height: number }, pad = 24, inset: StageInset = NO_INSET, minimum = MIN_ZOOM): void {
-  setFramedRegion(target.id ?? "");
-  const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
-  if (!size || !target.width || !target.height) return;
-  if (inset === NO_INSET && target.id?.startsWith("anatomy:") && target.id.endsWith(":definition")) {
-    inset = chromeInset(size);
-  }
-  const open = Math.max(1, size.height - inset.top - inset.bottom);
-  const k = Math.min(MAX_ZOOM, Math.max(minimum, Math.min(size.width / (target.width + pad * 2), open / (target.height + pad * 2))));
-  easeView({
-    k,
-    x: size.width / 2 - k * (target.x + target.width / 2),
-    y: inset.top + open / 2 - k * (target.y + target.height / 2),
-  });
-}
-
-/** Move the camera to a view, eased in a quarter second, or at once when motion is reduced. */
-function easeView(to: { k: number; x: number; y: number }): void {
-  const from = { ...view };
-  cancelAnimationFrame(framing);
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    Object.assign(view, to);
-    applyView();
-    refreshKeystrokeStates();
-    return;
-  }
-  const start = performance.now();
-  const step = (now: number) => {
-    const t = Math.min(1, (now - start) / FRAME_MS);
-    const ease = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
-    view.k = from.k + (to.k - from.k) * ease;
-    view.x = from.x + (to.x - from.x) * ease;
-    view.y = from.y + (to.y - from.y) * ease;
-    applyView();
-    if (t < 1) framing = requestAnimationFrame(step);
-    else refreshKeystrokeStates();
-  };
-  framing = requestAnimationFrame(step);
-}
-
-/** The view the reading's fit last set: while the camera still stands there, no hand has moved it, and the next held line may be fitted again. */
-let readingView: { k: number; x: number; y: number } | null = null;
-const atReadingView = (): boolean => Boolean(readingView && Math.abs(view.k - readingView.k) < 1e-3 && Math.abs(view.x - readingView.x) < 0.5 && Math.abs(view.y - readingView.y) < 0.5);
-
-/**
- * The held reading shows whole (spw-talk.ts, whenever a line is held: a file's
- * arrival, a step along its lines). When it is larger than the stage leaves
- * open (on a phone a realistic line runs under the title box and the strip),
- * the camera steps back until all of it shows in the open band; when the next
- * line fits at full size, the camera comes back to it. Never closer than full
- * size, and never on a camera a hand has moved: that view is the hand's.
- * Returns whether it moved the camera.
- */
-export function frameIfOverflowing(target: { x: number; y: number; width: number; height: number }, pad = 24): boolean {
-  const size = document.querySelector<SVGSVGElement>('#simulation')?.getBoundingClientRect();
-  if (!size || !target.width || !target.height) return false;
-  if (isStageMoved() && !atReadingView()) return false;
-  const inset = chromeInset(size);
-  const open = size.height - inset.top - inset.bottom;
-  const k = Math.max(MIN_ZOOM, Math.min(1, size.width / (target.width + pad * 2), open / (target.height + pad * 2)));
-  if (k >= 0.98) {
-    if (!isStageMoved()) return false;
-    // It fits at full size again: back to the open stage.
-    readingView = { k: 1, x: 0, y: 0 };
-    setFramedRegion("");
-    easeView(readingView);
-    return true;
-  }
-  readingView = { k, x: size.width / 2 - k * (target.x + target.width / 2), y: inset.top + open / 2 - k * (target.y + target.height / 2) };
-  setFramedRegion("");
-  easeView(readingView);
-  return true;
-}
-
-type StageInset = { top: number; bottom: number };
-const NO_INSET: StageInset = { top: 0, bottom: 0 };
-
-/** How far the title box and the held strip reach into the stage, counted only where one spans most of its width (a phone). */
-function chromeInset(stage: DOMRect): StageInset {
-  const spans = (box: DOMRect | undefined) => Boolean(box && box.width > stage.width * 0.5 && box.height > 0);
-  const title = document.querySelector<HTMLElement>("h1")?.getBoundingClientRect();
-  const strip = document.querySelector<HTMLElement>("#held-expressions:not([hidden])")?.getBoundingClientRect();
-  return {
-    top: spans(title) ? Math.max(0, title!.bottom - stage.top) : 0,
-    bottom: spans(strip) ? Math.max(0, stage.bottom - strip!.top) : 0,
-  };
 }
 
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -358,7 +220,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
     // Off any node, a pinch on a body is the body's: slow resizes it, quick folds or opens it.
     const body = node ? null : bodyAt(mid.x, mid.y);
     if (body) {
-      pinch = { startDistance: Math.max(span, 1), startMid: mid, startView: { ...view }, nodes: [], scope: 'node', onNode: false, gone: false, body: beginBodyPinch(body), scale: 1 };
+      pinch = { startDistance: Math.max(span, 1), startMid: mid, startView: stageView(), nodes: [], scope: 'node', onNode: false, gone: false, body: beginBodyPinch(body), scale: 1 };
       sayPinch(mid, [], 'all', 1);
       return;
     }
@@ -366,7 +228,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
     pinch = {
       startDistance: Math.max(span, 1),
       startMid: mid,
-      startView: { ...view },
+      startView: stageView(),
       nodes: nodes.map(each => ({ node: each, r: each.r ?? 20 })),
       scope,
       onNode: scope === 'node',
@@ -398,9 +260,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
     }
     const mid = midpoint(first, second);
     zoomAround(scale, pinch.startMid, pinch.startView);
-    view.x += mid.x - pinch.startMid.x;
-    view.y += mid.y - pinch.startMid.y;
-    applyView();
+    panBy(mid.x - pinch.startMid.x, mid.y - pinch.startMid.y);
   }, true);
 
   const lift = (event: PointerEvent) => {
@@ -508,9 +368,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
         reinitSpwashi();
       }, 250);
     } else {
-      view.x -= event.deltaX;
-      view.y -= event.deltaY;
-      applyView();
+      panBy(-event.deltaX, -event.deltaY);
       clearTimeout(settle);
       settle = setTimeout(() => refreshKeystrokeStates(), 180);
       return;
@@ -532,7 +390,7 @@ export function initLensPinch(lens: HTMLElement): void {
   const middle = () => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
   const fingers = new Map<number, { x: number; y: number }>();
   let lensFinger = -1;
-  let start: { distance: number; view: typeof view } | null = null;
+  let start: { distance: number; view: View } | null = null;
   let swallowUntil = 0;
   // The square and the lens are small. A thumb may miss either by this much
   // and still be scaling, and the second finger may land anywhere.
@@ -565,14 +423,15 @@ export function initLensPinch(lens: HTMLElement): void {
       zoomNote.style.left = `${mark.left + mark.width / 2}px`;
       zoomNote.style.top = `${Math.max(8, mark.top - 10)}px`;
     }
-    const nearHome = Math.abs(view.k - 1) < 0.02;
+    const zoom = stageZoom();
+    const nearHome = Math.abs(zoom - 1) < 0.02;
     const frameTag = framedBy() ? frameParentName() || 'frame' : '';
     const cue = formatScaleCue({
       plane: 'stage',
       label: frameTag || undefined,
-      scale: view.k,
-      action: nearHome ? 'home' : view.k > 1.35 ? '#>close' : view.k < 0.7 ? '^wide' : undefined,
-      armed: !nearHome && (view.k >= 1.35 || view.k <= 0.7),
+      scale: zoom,
+      action: nearHome ? 'home' : zoom > 1.35 ? '#>close' : zoom < 0.7 ? '^wide' : undefined,
+      armed: !nearHome && (zoom >= 1.35 || zoom <= 0.7),
     });
     zoomNote.textContent = cue.text;
     zoomNote.toggleAttribute('data-armed', cue.armed);
@@ -589,7 +448,7 @@ export function initLensPinch(lens: HTMLElement): void {
       event.stopPropagation();
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const [a, b] = [...fingers.values()];
-      start = { distance: Math.max(distance(a, b), 1), view: { ...view } };
+      start = { distance: Math.max(distance(a, b), 1), view: stageView() };
       for (const id of ['tool-lens', 'focal-square']) {
         document.getElementById(id)?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: lensFinger, pointerType: 'touch', bubbles: true }));
       }

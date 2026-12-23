@@ -6,7 +6,9 @@ import { getSelectedNodes, setSelection } from '../../simulation/selection';
 import { getNodeCollection, NODE_MANAGER, replaceNodeCollection } from '../../simulation/nodes/nodes';
 import { replaceLinkCollection } from '../../simulation/edges/management';
 import { reinitSpwashi } from '../../spwashi/simulation-state';
-import { zoomToBox } from '../../simulation/pinch';
+import { standBeside, zoomToBox } from '../../simulation/camera';
+import { shapeOf } from '../../simulation/nodes/ui/paper';
+import { extentOf } from '../../simulation/extent';
 import { renameNode } from '../../simulation/editable-node';
 import { sayNearHandle, nodeLandmark } from '../../ui/handle-said';
 import { recordEffect } from '../../ui/effect-ledger';
@@ -292,10 +294,8 @@ function applyContourReduce(node: FactshiftSimulationNode, source: string, key: 
 
 function focusReferenceTarget(target: FactshiftSimulationNode, ref: ExtractedReference): void {
   setSelection([target]);
-  const x = target.x ?? 0;
-  const y = target.y ?? 0;
-  const r = Math.max(target.r ?? 24, 24);
-  zoomToBox({ x: x - r * 3, y: y - r * 3, width: r * 6, height: r * 6 }, 40);
+  const box = extentOf([target]);
+  if (box) zoomToBox(box, 60);
   reinitSpwashi();
   sayNearHandle(`${ref.raw} → ${target.name ?? target.id}`, { at: nodeLandmark(target.id), kind: 'part' });
 }
@@ -314,11 +314,11 @@ export function closeRuntimeCard(): void {
 export const isHeldLineNode = (node: FactshiftSimulationNode): boolean =>
   String(node.kind ?? '').startsWith(ANATOMY_KIND);
 
-function positionCard(element: HTMLElement, at: { x: number; y: number }): void {
-  const { width, height } = element.getBoundingClientRect();
-  const bottomPad = window.innerWidth <= 520 ? 72 : 12;
-  element.style.left = `${Math.min(Math.max(at.x - width / 2, 8), Math.max(8, window.innerWidth - width - 8))}px`;
-  element.style.top = `${Math.min(Math.max(at.y - height - 14, 8), Math.max(8, window.innerHeight - height - bottomPad))}px`;
+/** Beside its node, wherever that has got to; at the tap when the node is no longer drawn. */
+function positionCard(element: HTMLElement, node: FactshiftSimulationNode, at: { x: number; y: number }): void {
+  const group = nodeLandmark(node.id);
+  const paper = group && shapeOf(group)?.getBoundingClientRect();
+  standBeside(element, paper?.width ? paper : { ...at, width: 0, height: 0 });
 }
 
 /**
@@ -353,7 +353,7 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   rename.textContent = `${node.name ?? node.id}`;
   rename.title = String(node.name ?? node.id ?? '');
   rename.setAttribute('aria-label', 'rename');
-  rename.addEventListener('click', () => renameNode(node, at));
+  rename.addEventListener('click', () => renameNode(node));
   const role = head.appendChild(document.createElement('small'));
   // A ( )'s part of speech is open and a < > is not labeled (line-anatomy.ts):
   // each shows as its braces.
@@ -460,9 +460,9 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
         list.appendChild(document.createElement('dd')).append(detail);
       }
     }
-    positionCard(element, at);
+    positionCard(element, node, at);
   });
-  positionCard(element, at);
+  positionCard(element, node, at);
   setTimeout(() => {
     if (card === element) document.addEventListener('pointerdown', onOutside, true);
   }, 0);

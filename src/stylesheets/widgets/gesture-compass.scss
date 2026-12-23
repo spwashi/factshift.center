@@ -48,18 +48,34 @@
   }
 }
 
-// ↑ from the handle: the new node's name, typed where the node appeared.
+// A name is typed on the paper it is written on (editable-node.ts): the field
+// lies over the node's slip, in its size of type, and grows with what is said.
 #node-name-editor {
   position: fixed;
   z-index: 30;
-  translate: -50% calc(-100% - 1.5rem);
-  width: 10rem;
-  padding: .35rem .5rem;
-  background: #222;
-  color: var(--accent-color-main);
-  border: thin solid var(--accent-color-main);
-  font-family: monospace;
-  font-size: 1rem;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: 12rem;
+  max-width: min(34rem, 100vw - 1rem);
+  padding: .3rem .7rem;
+  background: var(--sheet);
+  color: var(--sheet-ink);
+  caret-color: var(--sheet-ink);
+  border: 0;
+  border-radius: 3px;
+  outline: 2px solid var(--tone-mark);
+  outline-offset: 2px;
+  box-shadow: 0 .5rem 1.1rem rgb(0 0 0 / .45);
+  // Never under 16px, which a phone would zoom the page to read.
+  font: 600 max(1rem, var(--type, 1rem))/1.25 monospace;
+  text-align: center;
+  &::placeholder { color: color-mix(in srgb, var(--sheet-ink) 60%, var(--sheet)); }
+  &::selection { background: color-mix(in srgb, var(--tone-mark) 45%, var(--sheet)); }
+  @supports (field-sizing: content) {
+    width: auto;
+    min-width: 6rem;
+    field-sizing: content;
+  }
 }
 
 // A node's verbs in a ring around it (verb-ring.ts). Each verb keeps its

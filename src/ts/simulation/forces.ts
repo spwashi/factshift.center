@@ -25,6 +25,8 @@ import { linkRestLength, pullOf, relationOf } from '../../js/simulation/edges/re
 import { homeOf, type Home } from './homes'
 import { currentMark, stageChanged, type StageMark } from './stage-mark'
 import { carryForce, flightForce } from './motion'
+import { groundOf, stageOf } from './stage'
+import type { Box } from './view/framing'
 import { inertiaForce, isInertiaMode } from './inertia'
 import { stageExtent } from './node-extent'
 import { isHandLively } from '../../js/simulation/nodes/hand-feel'
@@ -102,11 +104,26 @@ function getVelocityDecay(state: FactshiftAppState): number {
   return state.parameters.forces.velocityDecay ?? DEFAULT_VELOCITY_DECAY
 }
 
+const screenOf = (state: FactshiftAppState): { width: number; height: number } => ({
+  width: state.parameters.width ?? window.innerWidth,
+  height: state.parameters.height ?? window.innerHeight,
+})
+
+/** The stage as home shows it (stage.ts). */
+export function stageNow(): Box {
+  const { width, height } = screenOf(getAppState())
+  return stageOf(width, height)
+}
+
+const namesCenter = (): boolean => new URLSearchParams(window.location.search).has('center')
+
+/** The point an address names (?center=), or the middle of the stage. */
 function getCenterPosition(state: FactshiftAppState): [number, number] {
-  return [
-    state.parameters.forces.centerPos?.x ?? window.innerWidth / 2,
-    state.parameters.forces.centerPos?.y ?? window.innerHeight / 2,
-  ]
+  const named = state.parameters.forces.centerPos
+  const { width, height } = screenOf(state)
+  if (named?.x != null && named.y != null && namesCenter()) return [named.x, named.y]
+  const stage = stageOf(width, height)
+  return [stage.x + stage.width / 2, stage.y + stage.height / 2]
 }
 
 function getCenterStrength(state: FactshiftAppState): number {
@@ -166,8 +183,9 @@ function boundingBoxForce(
   alpha: number,
   state: FactshiftAppState
 ): void {
-  const width = state.parameters.width ?? window.innerWidth
-  const height = state.parameters.height ?? window.innerHeight
+  const { width, height } = screenOf(state)
+  const stage = stageOf(width, height)
+  const ground = groundOf(width, height)
   const margin = 20
   const strength = DEFAULT_BOUNDING_ALPHA_MULTIPLIER
     * Math.max(alpha, FORCE_INTERACTION_DEFAULTS.boundingAlphaFloor)
@@ -180,24 +198,25 @@ function boundingBoxForce(
     const y = node.y ?? 0
     const mass = node.mass ?? 1
 
-    // A placed node stays where a hand put it, but inside the stage: a pin
-    // past an edge (let go there, or kept from a larger window) comes back in,
-    // so no node is locked where no hand can reach it.
-    if (node.fx != null) node.fx = Math.max(margin + r, Math.min(width - margin - r, node.fx))
-    if (node.fy != null) node.fy = Math.max(margin + r, Math.min(height - margin - r, node.fy))
+    // What a hand placed, or a line seated, has the whole ground; what is loose keeps to the stage.
+    const field = node.fx != null || node.anchor || node.rides ? ground : stage
+    const left = field.x + margin + r
+    const top = field.y + margin + r
+    const right = field.x + field.width - margin - r
+    const bottom = field.y + field.height - margin - r
+
+    // A placed node stays where a hand put it, but in reach: a pin past an edge
+    // (let go there, or kept from a larger window) comes back in, so no node is
+    // locked where no hand can reach it.
+    if (node.fx != null) node.fx = Math.max(left, Math.min(right, node.fx))
+    if (node.fy != null) node.fy = Math.max(top, Math.min(bottom, node.fy))
 
     // soft repulsion near edges — pushes nodes inward proportional to overshoot
-    if (x < margin + r) {
-      node.vx = (node.vx ?? 0) + (margin + r - x) * strength / mass
-    } else if (x > width - margin - r) {
-      node.vx = (node.vx ?? 0) - (x - (width - margin - r)) * strength / mass
-    }
+    if (x < left) node.vx = (node.vx ?? 0) + (left - x) * strength / mass
+    else if (x > right) node.vx = (node.vx ?? 0) - (x - right) * strength / mass
 
-    if (y < margin + r) {
-      node.vy = (node.vy ?? 0) + (margin + r - y) * strength / mass
-    } else if (y > height - margin - r) {
-      node.vy = (node.vy ?? 0) - (y - (height - margin - r)) * strength / mass
-    }
+    if (y < top) node.vy = (node.vy ?? 0) + (top - y) * strength / mass
+    else if (y > bottom) node.vy = (node.vy ?? 0) - (y - bottom) * strength / mass
 
     // The painted circle and the collision body stay inside. A label wider than that body can still hang past the frame.
     const edgePad = r + 6
@@ -400,15 +419,13 @@ function setChargeForce(enabled: boolean, state: FactshiftAppState): void {
   )
 }
 
-/** The simulation's origin: the point centering pulls toward (the stage's middle unless set). */
 /** Where the stage's loose nodes rest now (stage-mark.ts). An address's ?center= names the place and wins. */
 export function stageMarkNow(): StageMark {
   const state = getAppState()
   const center = getCenterPosition(state)
-  if (new URLSearchParams(window.location.search).has('center')) return { x: center[0], y: center[1], name: 'center' }
-  const width = state.parameters.width ?? window.innerWidth
-  const height = state.parameters.height ?? window.innerHeight
-  return currentMark(state.regions ?? [], width, height, center)
+  if (namesCenter()) return { x: center[0], y: center[1], name: 'center' }
+  const screen = screenOf(state)
+  return currentMark(state.regions ?? [], stageOf(screen.width, screen.height), center, screen)
 }
 
 /** The stage's own middle, which @ leans toward: not the mark, which is where loose nodes wait. */
@@ -509,7 +526,7 @@ export function initializeForces(): void {
   // What a hand leaves behind it: a throw's flight, and a selection trailing the node in hand (motion.ts).
   simulation.force('motion', () => {
     carryForce(nodes)
-    flightForce(nodes, state.parameters.width ?? window.innerWidth, state.parameters.height ?? window.innerHeight, getVelocityDecay(state))
+    flightForce(nodes, stageNow(), getVelocityDecay(state))
   })
   // Each operator moves as it reads. The feel card’s scene word and the held
   // line scale that reading (scene-tune.ts, the pie’s handle leans).

@@ -69,7 +69,8 @@ import {
 } from '../simulation/selection';
 import { getAllNodes } from '../simulation/nodes/data/selectors/multiple';
 import { withNeighbors } from '../simulation/selection-grow';
-import { isStageMoved, resetStageView, zoomToBox } from '../simulation/pinch';
+import { isStageMoved, resetStageView, zoomToBox } from '../simulation/camera';
+import { extentOf } from '../simulation/extent';
 import { canEnter, enterNode, frameParentName } from '../modes/spw/frame-page';
 import { refreshPullStarts, swallowsTap } from './gesture-claim';
 import { framedBy } from '../modes/spw/frame-address';
@@ -117,22 +118,8 @@ function nodeLabel(node: FactshiftSimulationNode | undefined): string {
 }
 
 function fitSelectedNodes(nodes: FactshiftSimulationNode[]): void {
-  if (!nodes.length) return;
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const node of nodes) {
-    const x = node.x ?? 0;
-    const y = node.y ?? 0;
-    const r = Math.max(node.r ?? 20, 20);
-    if (x - r < minX) minX = x - r;
-    if (y - r < minY) minY = y - r;
-    if (x + r > maxX) maxX = x + r;
-    if (y + r > maxY) maxY = y + r;
-  }
-  if (!Number.isFinite(minX)) return;
-  zoomToBox({ x: minX, y: minY, width: Math.max(80, maxX - minX), height: Math.max(80, maxY - minY) }, 48);
+  const box = extentOf(nodes);
+  if (box) zoomToBox(box, 40);
 }
 
 function currentActiveMenu(): ActiveMenu {

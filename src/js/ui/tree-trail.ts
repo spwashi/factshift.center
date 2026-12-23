@@ -6,12 +6,15 @@
 import type { FactshiftRegion } from "../../ts/types/global";
 import { getSelectedNodes, onSelectionChange } from "../simulation/selection";
 import { ensureSpwashiInterface } from "../spwashi/interface";
-import { resetStageView, zoomToBox } from "../simulation/pinch";
+import { resetStageView, showWhole, zoomToBox } from "../simulation/camera";
+import { extentOf } from "../simulation/extent";
+import { getNodeCollection } from "../simulation/nodes/management/collection";
 import { setDocumentMode } from "../modes";
 import { bodyPathOf } from "../modes/spw/brace-folds";
 import { BodyVisits, enclosingBody, framedRegionId, onFramedRegion, onTreeRedrawn } from "../modes/spw/tree-place";
 import { lawOf, membersOf, selectBodyMember } from "../modes/spw/body-gestures";
 import { getHeldLine } from "../modes/spw/held-line";
+import { ANATOMY_KIND, READING_KIND } from "../modes/spw/line-anatomy";
 import type { QuestSnippet } from "../modes/spw/quest-snippet";
 
 let fileFrame = "";
@@ -34,6 +37,18 @@ export function trailLineEdited(before: string, line: string): void {
 
 const bodies = (): FactshiftRegion[] =>
   (ensureSpwashiInterface().regions ?? []).filter(region => region.fold && region.id.startsWith("anatomy") && !region.empty);
+
+/** The held line on the canvas, and under a rule the line it reads. An empty seat is not the line, nor is the mark a pinned word left. */
+const drawnLine = () => {
+  const kinds = [ANATOMY_KIND, READING_KIND];
+  return extentOf(
+    getNodeCollection().filter(node => {
+      const kind = String(node.kind ?? "").split(" + ");
+      return kinds.some(each => kind.includes(each)) && !kind.includes("absent");
+    }),
+    (ensureSpwashiInterface().regions ?? []).filter(region => !region.empty && kinds.some(each => region.id.startsWith(each))),
+  );
+};
 
 const pathOf = (region: FactshiftRegion): string => bodyPathOf(region.id) ?? "";
 const visits = new BodyVisits();
@@ -170,6 +185,7 @@ export function initTreeTrail(): void {
   // The body the address names, framed once the line it belongs to is first drawn.
   let addressed = new URLSearchParams(window.location.search).get("body") ?? "";
   onTreeRedrawn(() => {
+    showWhole(getHeldLine() ? drawnLine() : null);
     if (addressed) {
       const target = bodies().find(region => pathOf(region) === addressed);
       addressed = "";

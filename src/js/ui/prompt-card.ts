@@ -13,7 +13,7 @@ import {
 import { getHeldLine, onHeldLine, setHeldLine } from "../modes/spw/held-line";
 import { getAllNodes } from "../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, onSelectionChange } from "../simulation/selection";
-import { stageScale } from "../simulation/pinch";
+import { stageZoom } from "../simulation/camera";
 import { containerLabelsShown, toggleContainerLabels } from "../modes/spw/reading";
 import { readLiveCanvasSettings, onCanvasSettingsChanged } from "./canvas-settings";
 import { followNodePanel, sayInNodePanel } from "./node-panel";
@@ -39,7 +39,7 @@ function readCanvasSnapshot() {
     scene: settings.scene,
     palette: settings.palette,
     labelsHidden: !containerLabelsShown(),
-    scale: stageScale(),
+    scale: stageZoom(),
   };
 }
 

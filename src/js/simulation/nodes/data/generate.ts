@@ -1,5 +1,5 @@
 import {pushNode} from "./operate";
-import { stageMarkNow } from "../../../../ts/simulation/forces";
+import { stageMarkNow, stageNow } from "../../../../ts/simulation/forces";
 import { lineBox, nextOpenSeat } from "../../../../ts/simulation/stage-mark";
 import { stageExtent } from "../../../../ts/simulation/node-extent";
 import { ensureSpwashiInterface } from "../../../spwashi/interface";
@@ -27,9 +27,10 @@ const getSpwashiRegions = () => ensureSpwashiInterface().regions ?? [];
  * is not pinned.
  */
 export function seatLooseNodes(nodes: FactshiftSimulationNode[]): string {
-  const parameters = getSpwashiParameters();
   const mark = stageMarkNow();
-  const { width = window.innerWidth, height = window.innerHeight } = parameters;
+  const stage = stageNow();
+  const right = stage.x + stage.width;
+  const bottom = stage.y + stage.height;
   const box = lineBox(getSpwashiRegions());
   const present = getNodeCollection().filter(node => !nodes.includes(node) && node.x != null && node.y != null);
   const occupied = present.map(node => ({ x: node.x ?? 0, y: node.y ?? 0, r: stageExtent(node) }));
@@ -42,11 +43,11 @@ export function seatLooseNodes(nodes: FactshiftSimulationNode[]): string {
     const onLine = (seat: { x: number; y: number }) =>
       Boolean(box && seat.x > box.left - padLine && seat.x < box.right + padLine && seat.y > box.top - padLine && seat.y < box.bottom + padLine);
     const offStage = (seat: { x: number; y: number }) =>
-      seat.x < margin || seat.x > width - margin || seat.y < margin || seat.y > height - margin - 14;
+      seat.x < stage.x + margin || seat.x > right - margin || seat.y < stage.y + margin || seat.y > bottom - margin - 14;
     const seat = nextOpenSeat(next, mark, spacing, occupied, r, point => onLine(point) || offStage(point));
     next = seat.at + 1;
-    node.x = Math.max(margin, Math.min(width - margin, seat.x));
-    node.y = Math.max(margin, Math.min(height - margin - 14, seat.y));
+    node.x = Math.max(stage.x + margin, Math.min(right - margin, seat.x));
+    node.y = Math.max(stage.y + margin, Math.min(bottom - margin - 14, seat.y));
     occupied.push({ x: node.x, y: node.y, r });
     // Not enumerable: it is for the moment it appears, and a saved node does not appear again.
     Object.defineProperty(node, "sown", { value: index, enumerable: false, writable: true, configurable: true });
