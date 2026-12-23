@@ -26,7 +26,9 @@
 //                 husk, each with its own ink and light (view/tables.ts).
 //   patchwork     the cloth between the table and the line: none; print, every
 //                 word on a patch of its own, cut from the cloth of the braces
-//                 that hold it; or plain, the same patches in one color each
+//                 that hold it; plain, the same patches in one color each;
+//                 or pattern, the paper they are cut by, with what each is
+//                 cut from written in it
 //                 (view/patchwork.ts, view/cloth.ts, simulation/quilt.ts).
 //   slips         what a word is written on: film, which the table shows
 //                 through, the more solid the more the word weighs; or paper.

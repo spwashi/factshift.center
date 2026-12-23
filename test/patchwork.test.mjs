@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { CLOTH, CLOTHS, CLOTH_OF, scrapColor, toned } from '../src/ts/simulation/view/cloth.ts';
-import { nest, quiltFor, shareOf } from '../src/ts/simulation/view/patchwork.ts';
+import { nest, noteBy, quiltFor, shareOf } from '../src/ts/simulation/view/patchwork.ts';
 import { TABLES, isPale } from '../src/ts/simulation/view/tables.ts';
 import { parse } from '../src/js/vendor/spw-reader/reader.min.js';
 
@@ -117,4 +117,46 @@ test('a scrap is the color of its cloth, lighter or darker, and never far from i
   assert.equal(toned('#808080', -1), '#000000');
   assert.equal(scrapColor('a', 'silk', 'day'), scrapColor('a', 'silk', 'day'));
   assert.ok(new Set(Array.from({ length: 40 }, (_, i) => scrapColor(`s${i}`, 'tile', 'night'))).size === 4);
+});
+
+test('a note finds room by its word: under it, over it, or beside it, and clear of every line', () => {
+  const box = { x: 100, y: 100, width: 80, height: 30 };
+  const patch = (left, top, right, bottom) => [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
+  const size = { width: 40, height: 10 };
+  const roomy = patch(0, 0, 300, 300);
+  assert.deepEqual(noteBy(roomy, box, size, []), { x: 120, y: 134, ...size }, 'under its middle');
+  const stem = [{ x: 140, y: 115 }, { x: 140, y: 260 }];
+  const aside = noteBy(roomy, box, size, [stem]);
+  assert.equal(aside.y, 134);
+  assert.ok(aside.x + size.width <= 136 || aside.x >= 144, 'a stem goes down from the word, so the note stands next to it');
+  assert.equal(noteBy(patch(0, 0, 300, 140), box, size, []).y, 86, 'no room under, so over');
+  const level = noteBy(patch(0, 92, 300, 138), box, size, []);
+  assert.equal(level.y, 110);
+  assert.ok(level.x >= 184 || level.x + size.width <= 96, 'a tight row has room only beside');
+  assert.equal(noteBy(patch(92, 92, 188, 138), box, size, []), null, 'and a close-cut patch has none');
+  const crowded = [{ x: 60, y: 137 }, { x: 260, y: 137 }];
+  assert.equal(noteBy(patch(0, 0, 900, 300), box, size, [crowded]).y, 86, 'over its word sooner than under it and far away');
+});
+
+test('a note is never outside its patch or through a line, wherever they are', () => {
+  let seed = 5;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let placed = 0;
+  for (let round = 0; round < 80; round++) {
+    const words = Array.from({ length: 6 }, (_, i) => ({ id: `w${i}`, name: `w${round}`, box: { x: (i % 3) * 170 + random() * 40, y: Math.floor(i / 3) * 110 + random() * 30, width: 50 + random() * 50, height: 28 } }));
+    const lines = words.slice(1).map(({ box }, i) => [{ x: words[i].box.x + 20, y: words[i].box.y + 14 }, { x: box.x + 20, y: box.y + 14 }]);
+    const { patches } = quiltFor(words);
+    for (const { box, id } of words) {
+      const { corners } = patches.find(patch => patch.id === id && !patch.scrap);
+      const note = noteBy(corners, box, { width: 48, height: 10 }, lines);
+      if (!note) continue;
+      placed++;
+      const spots = [[note.x, note.y], [note.x + 48, note.y], [note.x + 48, note.y + 10], [note.x, note.y + 10]].map(([x, y]) => ({ x, y }));
+      const whole = area(corners);
+      for (const spot of spots) near(corners.reduce((sum, a, i) => sum + area([a, corners[(i + 1) % corners.length], spot]), 0), whole, 0.5, 'inside its patch');
+      for (const [a, b] of lines) assert.ok(!crosses(a, b, note), 'no line through it');
+      assert.ok(note.x + note.width <= box.x || note.x >= box.x + box.width || note.y + note.height <= box.y || note.y >= box.y + box.height, 'and not on its word');
+    }
+  }
+  assert.ok(placed > 300, `${placed} of 480 had room`);
 });

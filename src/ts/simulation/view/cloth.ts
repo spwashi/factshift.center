@@ -6,8 +6,8 @@
 // and .spw/shaders/swatches.spw gives each of the twelve marks its own.
 import { shareOf, type Holder } from './patchwork.ts'
 
-/** How a line lies on its quilt: on none, on printed cloth, or on plain. */
-export const PATCHWORK_LOOKS = ['none', 'print', 'plain'] as const
+/** How a line lies on its quilt: on none, on printed cloth, on plain, or on the paper it would be cut from. */
+export const PATCHWORK_LOOKS = ['none', 'print', 'plain', 'pattern'] as const
 export type PatchworkLook = typeof PATCHWORK_LOOKS[number]
 
 /** In the order of their squares in the strip of swatches (images/cloths.webp). The braces pick from the first five. */

@@ -8,6 +8,13 @@ test('plain words read as prose, punctuation and all', () => {
   assert.equal(formOf('soil, water, and time.').kind, 'prose');
 });
 
+test('a bracket with nothing in it is a list, empty so far', () => {
+  for (const [line, marks, register] of [['[ ]', '', ''], ['#[ ]', '#', ''], ['$%[]', '$%', ''], ['#[ ][reg=list]', '#', 'reg=list']]) {
+    assert.deepEqual(formOf(line), { kind: 'set', marks, items: [], register }, line);
+  }
+  assert.equal(formOf('#[episode]').kind, 'line', 'one word in it is a mark with a mode');
+});
+
 test('a mark that starts a word makes an operation, not a sentence', () => {
   assert.notEqual(formOf('!save the garden').kind, 'prose');
   assert.notEqual(formOf('look at ?harvest').kind, 'prose');

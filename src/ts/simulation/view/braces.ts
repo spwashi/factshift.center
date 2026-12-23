@@ -2,6 +2,8 @@
 // < > a concept, each drawn as tall as what it holds. A reader who knows the
 // line knows the drawing, and one who knows the drawing can write the line.
 
+import type { Spot } from './framing.ts'
+
 export type Pair = '{' | '[' | '(' | '<'
 
 type Point = readonly [dx: number, dy: number]
@@ -56,6 +58,18 @@ function upward({ from, curves }: Stroke): Stroke {
 export function bracePath(pair: Pair, side: 'open' | 'close', x: number, y: number, h: number): string {
   const s = side === 'open' ? 1 : -1
   return drawn(strokeOf(pair, h), ([dx, dy]) => `${f(x + s * dx)} ${f(y + dy)}`, 'M')
+}
+
+/** The same brace as short straight lines, for whatever has to keep clear of it. */
+export function braceLines(pair: Pair, side: 'open' | 'close', x: number, y: number, h: number): Array<readonly [Spot, Spot]> {
+  const s = side === 'open' ? 1 : -1
+  const { from, curves } = strokeOf(pair, h)
+  const spots: Spot[] = [from, ...curves.flatMap(([a, b, to], index) => {
+    const start = index ? curves[index - 1]![2] : from
+    const on = (t: number, axis: 0 | 1): number => (1 - t) ** 3 * start[axis] + 3 * (1 - t) ** 2 * t * a[axis] + 3 * (1 - t) * t ** 2 * b[axis] + t ** 3 * to[axis]
+    return [0.25, 0.5, 0.75, 1].map(t => [on(t, 0), on(t, 1)] as Point)
+  })].map(([dx, dy]) => ({ x: x + s * dx, y: y + dy }))
+  return spots.slice(1).map((spot, index) => [spots[index]!, spot] as const)
 }
 
 /** The room between a pair: its opener's outline down the left, its closer's up the right. */

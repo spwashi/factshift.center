@@ -81,7 +81,7 @@ const HUG = 14
 const NEST = 5
 // A word wider than this share of its row has what it holds under it, not beside it.
 const LABEL = 0.46
-const TAB = 22
+export const TAB = 22
 // The least a pair of braces is given to set its parts in.
 const LEAST = 132
 

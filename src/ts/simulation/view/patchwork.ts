@@ -31,6 +31,9 @@ const STEEP = 0.24
 /** More cloth than this beside a word is cut off as a scrap, leaving this much. */
 const SPARE = 84
 const KEPT = 30
+/** In its own row a word keeps more on the side with more room, enough for a note beside it (noteBy). */
+const SPARE_LONG = 140
+const KEPT_LONG = 92
 /** A scrap longer than this is cut again, across its length, and a broad one when it is far longer. A large quilt is cut in larger scraps. */
 const LONG = 120
 const BROAD = 2.3
@@ -61,6 +64,57 @@ export function around(boxes: readonly Box[]): Box {
 }
 
 const boxOf = (corners: readonly Spot[]): Box => around(corners.map(({ x, y }) => ({ x, y, width: 0, height: 0 })))
+
+/** How far along x a patch goes at a height, or null where it is not. */
+function spanAt(corners: readonly Spot[], y: number): [number, number] | null {
+  const at = corners.flatMap((from, index) => {
+    const to = corners[(index + 1) % corners.length]!
+    if ((from.y - y) * (to.y - y) > 0) return []
+    return from.y === to.y ? [from.x, to.x] : [from.x + ((y - from.y) / (to.y - from.y)) * (to.x - from.x)]
+  })
+  return at.length ? [Math.min(...at), Math.max(...at)] : null
+}
+
+export type Line = readonly [Spot, Spot]
+/** How far along x a straight line goes between two heights, or null when it is never between them. */
+function reachBetween([from, to]: Line, top: number, bottom: number): [number, number] | null {
+  const [high, low] = from.y < to.y ? [from, to] : [to, from]
+  if (high.y > bottom || low.y < top) return null
+  const xAt = (y: number): number => (low.y === high.y ? high.x : high.x + ((y - high.y) / (low.y - high.y)) * (low.x - high.x))
+  const ends = high.y === low.y ? [high.x, low.x] : [xAt(Math.max(high.y, top)), xAt(Math.min(low.y, bottom))]
+  return [Math.min(...ends), Math.max(...ends)]
+}
+
+/** The room a note keeps between itself and its word or any line, and between itself and a seam, where a margin is turned under. */
+const NOTE_GAP = 4
+const NOTE_IN = 8
+/**
+ * Where a note of this size can stand by its word, inside the patch and clear
+ * of every line that crosses it: under the word, or over it, or beside it, and
+ * as near the word's middle as there is room. Null when there is none.
+ */
+export function noteBy(corners: readonly Spot[], word: Box, size: { width: number; height: number }, lines: readonly Line[]): Box | null {
+  const { width, height } = size
+  const middle = word.x + word.width / 2
+  const found: Array<{ x: number; y: number; off: number }> = []
+  for (const [y, isLevel] of [[endOf(word, 'y') + NOTE_GAP, false], [word.y - NOTE_GAP - height, false], [word.y + (word.height - height) / 2, true]] as const) {
+    // A patch has no dents, so where the note fits along a row is one stretch of it.
+    const spans = [y - NOTE_GAP, y + height + NOTE_GAP].map(at => spanAt(corners, at))
+    if (!spans[0] || !spans[1]) continue
+    const from = Math.max(spans[0][0], spans[1][0]) + NOTE_IN
+    const to = Math.min(spans[0][1], spans[1][1]) - NOTE_IN - width
+    const struck = lines.map(line => reachBetween(line, y - 1, y + height + 1)).filter(reach => reach !== null)
+    if (isLevel) struck.push([word.x, endOf(word, 'x')])
+    const [place] = [middle - width / 2, from, to, ...struck.flatMap(([left, right]) => [left - NOTE_GAP - width, right + NOTE_GAP])]
+      .filter(x => x >= from && x <= to && struck.every(([left, right]) => x + width <= left - NOTE_GAP + 0.01 || x >= right + NOTE_GAP - 0.01))
+      .map(x => ({ x, y, off: Math.abs(x + width / 2 - middle) }))
+      .sort((a, b) => a.off - b.off)
+    if (place) found.push(place)
+  }
+  // The first that is right under its word, or over it; else the nearest.
+  const best = found.find(({ off }) => off <= word.width / 2) ?? found.sort((a, b) => a.off - b.off)[0]
+  return best ? { x: best.x, y: best.y, width, height } : null
+}
 
 /** Which side of a seam a spot is on, and how far. */
 const pastSeam = ({ axis, at, lean, mid }: Seam, spot: Spot): number => spot[axis] - at - lean * (spot[other(axis)] - mid)
@@ -164,12 +218,15 @@ function lay(corners: Spot[], piece: Piece, held: Holder, depth: number, into: S
   let kept = corners
   const count = { n: 0 }
   const sides = (['x', 'y'] as const).flatMap(axis => [false, true].map(far => ({ axis, far })))
+  const beside = boxOf(corners)
+  const isLongAfter = endOf(beside, 'x') - endOf(piece.box, 'x') >= startOf(piece.box, 'x') - startOf(beside, 'x')
   for (const { axis, far } of sides) {
     const cloth = boxOf(kept)
     const spare = far ? endOf(cloth, axis) - endOf(piece.box, axis) : startOf(piece.box, axis) - startOf(cloth, axis)
-    if (spare <= SPARE) continue
+    const isLong = !piece.holder && axis === 'x' && far === isLongAfter
+    if (spare <= (isLong ? SPARE_LONG : SPARE)) continue
     const name = `${said(piece)}${axis}${far}`
-    const off = KEPT + shareOf(name) * 20
+    const off = (isLong ? KEPT_LONG : KEPT) + shareOf(name) * 20
     const at = far ? endOf(piece.box, axis) + off : startOf(piece.box, axis) - off
     const [before, after] = cut(kept, seamAt(axis, at, far ? [piece.box] : [], far ? [] : [piece.box], CLEAR, name))
     const [rest, scrap] = far ? [before, after] : [after, before]

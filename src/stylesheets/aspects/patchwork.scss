@@ -9,6 +9,11 @@
   --bind: #40352a;
   --warp: rgb(255 240 210 / .035);
   --weft: rgb(0 0 0 / .1);
+  --paper: color-mix(in oklab, var(--table) 88%, #f4ecd9);
+  --paper-tint: .5;
+  --draft: color-mix(in oklab, var(--paper) 74%, #f4ecd9);
+  --draft-seam: color-mix(in oklab, var(--paper) 42%, #f4ecd9);
+  --draft-ink: color-mix(in oklab, var(--table-ink) 88%, var(--paper));
   pointer-events: none;
   path { stroke-linejoin: round; }
   .quilt-cast { fill: var(--cast); stroke: var(--cast); opacity: .15; transform: translate(4px, 9px); }
@@ -17,6 +22,15 @@
   .quilt-groove { stroke: var(--groove); stroke-width: 1.2px; }
   .quilt-lit { stroke: var(--lit); stroke-width: .9px; transform: translate(.9px, .9px); }
   .quilt-binding { stroke: var(--bind); stroke-width: 6px; }
+  // The pattern: a sheet of paper, a line for every seam, and along each a plain margin that would be turned under.
+  .quilt-paper { fill: var(--paper); }
+  .quilt-tint { fill-opacity: var(--paper-tint); }
+  :is(.quilt-turned, .quilt-allowed, .quilt-seam) { fill: none; }
+  .quilt-turned { stroke: var(--draft); stroke-width: 10px; }
+  .quilt-allowed { stroke: var(--paper); stroke-width: 9px; }
+  .quilt-seam { stroke: var(--draft-seam); stroke-width: 1px; }
+  .quilt-note { fill: var(--draft-ink); font: 500 11px var(--font-family); }
+  .quilt-rule { fill: var(--tone-mode); font-weight: 700; }
   // Who a wider rule would take: not settled, so in dashes.
   .quilt-asked { fill: color-mix(in oklab, var(--picked) 9%, transparent); stroke: var(--picked); stroke-width: 2.4px; stroke-dasharray: 8 5; }
   :is(.weave-under, .weave-over) { fill: none; stroke-width: 1px; }
@@ -32,6 +46,11 @@ body:is([data-table="shell"], [data-table="husk"]) #patchwork {
   --bind: #cdb78f;
   --warp: rgb(255 255 255 / .3);
   --weft: rgb(110 80 40 / .07);
+  --paper: #f8f2e4;
+  --paper-tint: .8;
+  --draft: #cdb893;
+  --draft-seam: #7a6038;
+  --draft-ink: #4d3d25;
   --near: 0;
   --far: .08;
 }

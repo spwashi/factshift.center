@@ -177,7 +177,7 @@ body[data-mode="node"] #simulation .region-body[data-resource-preview="short"] {
     --rim: CanvasText;
     > :is(.region-shape, .region-lip) { fill: none; }
     > .region-tab { fill: Canvas; stroke: CanvasText; }
-    > .region-title { fill: CanvasText; }
+    > .region-title, > .region-title tspan { fill: CanvasText; }
     &.owner-selected { --rim: Highlight; }
   }
 }

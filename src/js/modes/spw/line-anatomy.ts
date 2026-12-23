@@ -48,7 +48,7 @@ import { compoundOf, isOrdinal, partsOf, readLineSlots, separatorOf, splitMarks,
 import { captionOf, formOf, isBlockForm, isAccessPath, isContour, isMarksOnly, itemCaption, sentenceOf, type Form, type FormKind } from "./line-forms";
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
 import { NESTED_WORD_TITLE, PART_TITLE, WORD_TITLE, paperFor } from "../../simulation/nodes/attr/paper";
-import { lookOf as drawnAs, ringSeats, tabOf, tabSeat, type Paper } from "../../../ts/simulation/view/slip";
+import { lookOf as drawnAs, ringSeats, roomBefore, tabOf, tabSeat, type Paper } from "../../../ts/simulation/view/slip";
 import { liftOf, wordsHeight, wordsOf, type Picture } from "../../../ts/simulation/view/picture";
 import { wornIn } from "../../simulation/nodes/data/pictures";
 import { weigh } from "../../../ts/simulation/view/weight";
@@ -91,6 +91,7 @@ export interface Anatomy {
   nodes: FactshiftSimulationNode[];
   links: FactshiftSimulationLink[];
   regions: FactshiftRegion[];
+  /** Where a tie to it lands; empty for a list with nothing in it. */
   root: string;
   /** The word at a chain's far end (a@b~c: c's), where the next join ties on; a single line's is its root. */
   tail?: string;
@@ -206,6 +207,8 @@ const LONG_TEXT_CHARS = 36;
 // shows its title whole (text.ts), so nothing is lost, only folded.
 let terse = false;
 const wrapOf = (wrap: Wrap): Wrap => (terse ? { chars: wrap.chars, lines: Math.max(1, wrap.lines - 1) } : wrap);
+/** The least of its height a line is drawn in. Any closer and its rows touch: past this the camera stands back. */
+const LEAST_SHARE = 0.92;
 const TEXT_R = 9;
 // A statement that is not a line, held alone (a sentence, a number, a
 // reference): a dot with its words under it, wider than a part's.
@@ -454,6 +457,8 @@ function wrap(indexes: number[], widths: number[], inner: number): number[][] {
  * order they are written, starting at the upper left as a line of text does.
  */
 function bodyPlan(parts: string[], separator: string, width: number, depth: number, path: string, listed = false): BodyPlan {
+  // A list with nothing in it yet (#[ ][reg=list]) is its pair, and the room between.
+  if (!parts.length) return { h: EMPTY_BODY, w: Math.min(width, LEAST_BODY), seats: [], blocks: [], looks: [] };
   const partR = activeLayout.partR;
   const inner = Math.max(width - 2 * PAD, 2 * partR);
   const looks = parts.map((part, index) => lookOf(part, inner, `${path}:${listed ? "item" : "part"}${index}`));
@@ -471,6 +476,18 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
   const seats: BodyPlan["seats"] = [];
   const blocks: BodyPlan["blocks"] = [];
   const lowest = () => Math.max(...seats.map(seat => seat.y + looks[seat.index].below)) + TITLE_ROOM;
+  // Rows of as many as fit, each part given its own width, and each row on the body's middle.
+  const seatRows = (cells: number[]): void => {
+    let y = TITLE_ROOM;
+    for (const row of wrap(all, cells, inner)) {
+      let x = width / 2 - row.reduce((sum, index) => sum + cells[index], 0) / 2;
+      for (const index of row) {
+        seats.push({ index, x: x + cells[index] / 2, y: y + rise(row) });
+        x += cells[index];
+      }
+      y += rowH(row) + PAD / 2;
+    }
+  };
   // Tighten the body container around its actual contents with room for the
   // left `{` and right `}` brace shoulders, so `test{boon}` renders as a crisp
   // centered brace enclosure instead of a 500px-wide empty tray.
@@ -509,7 +526,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       const shared = (inner - (run - 1) * PAD) / run;
       const given = Math.min(activeLayout.nestedMaxW, shared >= activeLayout.nestedMinW ? shared : inner);
       const at = `${path}:part${index}`;
-      return Math.max(given, picturedWidth(parts[index], inner, depth + 1, at), modeWidth(parts[index], inner, depth + 1, at));
+      return Math.min(inner, Math.max(given, picturedWidth(parts[index], inner, depth + 1, at), leastWidth(parts[index], inner, depth + 1, at)) + leadOf(parts[index]));
     });
     const plans = all.map(index => (box[index] ? planOf(parts[index], box[index], depth + 1, `${path}:part${index}`) : null));
     const room = all.map(index => (box[index] ? box[index] + PAD : widths[index]));
@@ -580,15 +597,14 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
   if (isOrdinal(separator)) {
     // In order (a; b): one row cut into equal slots, while each slot holds
     // its title and the link floor (a tighter row splays: its parts' charges
-    // push its ends past the body). Past that, rows on the same grid, as text
-    // wraps, unless the body is too narrow for two (a map's cell), where the
-    // row stays and spills. A drop takes the seat nearest it (anatomy-drop.ts).
+    // push its ends past the body). Past that, rows on the same grid. Where
+    // one part is too wide for a grid of two, each row holds as many as fit,
+    // as text wraps. A drop takes the seat nearest it (anatomy-drop.ts).
     const slot = Math.max(widest, 2 * partR + LINK_GAP);
-    const perRow = Math.max(1, Math.floor(inner / slot));
-    const oneRow = width / n >= slot || perRow < 2;
-    all.forEach(index => seats.push(oneRow
-      ? { index, x: (width * (index + 0.5)) / n, y: top }
-      : { index, x: PAD + (inner * ((index % perRow) + 0.5)) / perRow, y: top + Math.floor(index / perRow) * cell }));
+    const perRow = Math.floor(inner / slot);
+    if (width / n >= slot) all.forEach(index => seats.push({ index, x: (width * (index + 0.5)) / n, y: top }));
+    else if (perRow > 1) all.forEach(index => seats.push({ index, x: PAD + (inner * ((index % perRow) + 0.5)) / perRow, y: top + Math.floor(index / perRow) * cell }));
+    else seatRows(widths.map(each => Math.max(each + LINK_GAP - SLIP_GAP, 2 * partR + LINK_GAP)));
     return finish(lowest());
   }
   // In common (a, b): an oval read clockwise from its upper left, so two parts
@@ -605,15 +621,7 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     return finish(lowest());
   }
   // Too narrow for a ring, or a wall of prints: rows, as text wraps.
-  let y = TITLE_ROOM;
-  for (const row of wrap(all, widths, inner)) {
-    let x = width / 2 - row.reduce((sum, index) => sum + widths[index], 0) / 2;
-    for (const index of row) {
-      seats.push({ index, x: x + widths[index] / 2, y: y + rise(row) });
-      x += widths[index];
-    }
-    y += rowH(row) + PAD / 2;
-  }
+  seatRows(widths);
   return finish(lowest());
 }
 
@@ -786,20 +794,48 @@ function picturedWidth(line: string, most: number, depth: number, path: string):
   return body ? Math.min(most, Math.ceil(body.w / activeLayout.definitionW)) : 0;
 }
 
-/** How wide a line needs to be for a mode with no word to it (see: [garden]), whose label is a slip of its own; 0 for any other. */
-function modeWidth(line: string, most: number, depth: number, path: string): number {
+/**
+ * The least width a nested line is whole in, as far as `most`: its own word with
+ * its mode and its marks, or the widest thing it holds, as narrow as that will
+ * wrap. Joined lines can stand one over the other, so they need only the wider.
+ */
+function leastWidth(line: string, most: number, depth: number, path: string): number {
   const form = formOf(line);
-  if (form.kind === "binding") return modeWidth(form.value, most, depth, path);
-  if (form.kind !== "line" || compoundOf(line)) return 0;
-  const { word, mode } = shownSlots(readLineSlots(line));
-  return word || !mode ? 0 : Math.min(most, Math.ceil(wordReach(path, depth, "", mode).half + PAD) * 2);
+  if (form.kind === "binding") return leastWidth(form.value, most, depth, path);
+  const isList = form.kind === "set" || form.kind === "path";
+  if (form.kind !== "line" && !isList) return 0;
+  const compound = isList ? null : compoundOf(line);
+  if (compound) return Math.max(leastWidth(compound.left, most, depth, `${path}:a`), leastWidth(compound.right, most, depth, `${path}:b`));
+  const slots = isList ? null : shownSlots(readLineSlots(line));
+  const said = slots ? sentenceCaption(slots) : "";
+  const named = slots ? wordReach(path, depth, slots.word, said ? "" : slots.mode ?? "", said, activeLayout.nestedMinW).half * 2 + PAD : 0;
+  const held = (isList ? form.items : partsOf(slots?.body ?? "")).map((part, index) => {
+    const at = `${path}:${isList ? "item" : "part"}${index}`;
+    return isExpression(part) ? leastWidth(part, most, depth + 1, at) : lookOf(part, activeLayout.nestedMinW * activeLayout.definitionW - 2 * PAD, at).w;
+  });
+  const body = held.length ? (Math.max(...held) + 2 * PAD) / activeLayout.definitionW + leadOf(line) : 0;
+  return Math.min(most, Math.ceil(Math.max(named, body)));
+}
+
+/** Whether two joined lines stand one over the other: on a narrow stage, and wherever their words have no room side by side. */
+const isStacked = (line: string, width: number, depth: number, path: string): boolean =>
+  (activeLayout.stackCompound && depth === 0) || leastWidth(line, width, depth, path) > (width * (1 - activeLayout.compoundGapX)) / 2;
+
+const listTitle = (form: List): string =>
+  form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : isAccessPath(form) ? ". access" : form.join === "." ? ". crawl" : form.join === "->" ? "-> flow" : "~> path";
+/** How wide a list's region may be: a body's share of what its box leaves beside the marks before it. */
+const listRoom = (form: List, width: number): number => (width - roomBefore(listTitle(form))) * activeLayout.definitionW;
+/** The room a part's marks take before its bracket when it is a list, or a name bound to one. */
+function leadOf(line: string): number {
+  const form = formOf(line);
+  return form.kind === "binding" ? leadOf(form.value) : form.kind === "set" ? roomBefore(listTitle(form)) : 0;
 }
 
 /** A set's or a path's region of items, laid out as a body's parts are; its first row is level with a row's plain parts. */
 function listPlan(form: List, width: number, depth: number, path: string): LinePlan & { body: BodyPlan } {
   const kept = keptRegion(`${path}:items`);
   const sep = form.kind === "set" ? "," : (form.join ?? "~>");
-  const body = bodyPlan(form.items, sep, kept?.width ?? width * activeLayout.definitionW, depth, path, true);
+  const body = bodyPlan(form.items, sep, kept?.width ?? listRoom(form, width), depth, path, true);
   const height = kept?.height ?? body.h;
   return { wordY: TITLE_ROOM + activeLayout.partR, height, written: height, body };
 }
@@ -815,7 +851,7 @@ function planOf(line: string, width: number, depth: number, path: string): LineP
   if (isValueForm(form)) return valuePlan(line, form, depth, path);
   const compound = compoundOf(line);
   if (!compound) return planSlots(shownSlots(readLineSlots(line)), width, depth, path);
-  if (activeLayout.stackCompound && depth === 0) {
+  if (isStacked(line, width, depth, path)) {
     const left = planOf(compound.left, width, depth, `${path}:a`);
     const right = planOf(compound.right, width, depth, `${path}:b`);
     const gapY = activeLayout.compoundGapY;
@@ -916,7 +952,7 @@ function extentOf(anatomy: Anatomy) {
       const y = node.y ?? 0;
       return { left: x - reach.half, right: x + reach.half, top: y - reach.above, bottom: y + reach.below };
     }),
-    ...anatomy.regions.filter(region => !region.empty).map(region => ({ left: region.x, right: region.x + region.width, top: region.y, bottom: region.y + region.height })),
+    ...anatomy.regions.filter(region => !region.empty).map(region => ({ left: region.x - roomBefore(region.title), right: region.x + region.width, top: region.y, bottom: region.y + region.height })),
   ];
   return {
     left: Math.min(...boxes.map(each => each.left)),
@@ -974,7 +1010,7 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
   // Read left to right, spwashi[29].count is count inside spwashi[29] (line-forms.ts).
   const access = isAccessPath(form);
   const flow = form.kind === "path" && form.join === "->";
-  const title = form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : access ? ". access" : crawl ? ". crawl" : flow ? "-> flow" : "~> path";
+  const title = listTitle(form);
   const itemSpans: Array<{ start: number; end: number }> = [];
   let cursor = form.kind === "set" ? Math.max(0, rawLine.indexOf("[") + 1) : 0;
   for (const item of form.items) {
@@ -988,10 +1024,10 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
   }
   const baseRegion = place(box, "definition", `${path}:items`, "", { x: activeLayout.definitionX, w: activeLayout.definitionW, y: 0, h: Math.min(plan.height, Math.max(plan.height / 2, box.h)) });
   const keptList = keptRegion(`${path}:items`);
-  const listW = keptList?.width ?? Math.min(baseRegion.width, Math.max(LEAST_BODY, plan.body.w));
+  const listW = keptList?.width ?? Math.min(listRoom(form, box.w), Math.max(LEAST_BODY, plan.body.w));
   const region: FactshiftRegion = {
     ...baseRegion,
-    x: keptList?.x ?? box.x + (box.w - listW) / 2,
+    x: keptList?.x ?? box.x + (box.w + roomBefore(title) - listW) / 2,
     width: listW,
     title,
     join: form.kind === "set" ? "," : form.join,
@@ -1024,10 +1060,10 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
     const rel = crawl ? "accesses" : "relays";
     const said = access ? { within: "access" } : flow ? { arrow: "->" } : {};
     ids.forEach((id, index) => {
-      if (index && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: RELATIONS[rel].strength, colorindex: RELATION_COLORINDEX[rel], kind: kind(rel), ...said });
+      if (index && id && ids[index - 1]) links.push({ source: ids[index - 1], target: id, strength: RELATIONS[rel].strength, colorindex: RELATION_COLORINDEX[rel], kind: kind(rel), ...said });
     });
   }
-  return { nodes, links, regions, root: ids[0] ?? `${path}:item0` };
+  return { nodes, links, regions, root: ids.find(Boolean) ?? "" };
 }
 
 /**
@@ -1069,7 +1105,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   if (!depth && !terse && planOf(line, box.w, depth, path).written > box.h) {
     terse = true;
     try {
-      return lineAnatomy(line, box, path, depth, offset);
+      const least = path === ANATOMY_KIND ? planOf(line, box.w, depth, path).written * LEAST_SHARE : 0;
+      return lineAnatomy(line, { ...box, h: Math.max(box.h, least) }, path, depth, offset);
     } finally {
       terse = false;
     }
@@ -1083,9 +1120,13 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   if (compound) {
     const palette = paletteMode();
     const bondColor = bondColorIndex(compound.bond, palette);
-    if (activeLayout.stackCompound && depth === 0) {
-      // On narrow portrait viewports (or `layout=stack`), joined clauses flow top to bottom
-      // so each expression keeps full column width instead of crushing side by side.
+    // Two joined lines are tied where one leaves off and the other begins, if there is anything in both.
+    const bond = (left: Anatomy, right: Anatomy): FactshiftSimulationLink[] => {
+      const [source, target] = [left.tail || left.root, right.root];
+      return source && target ? [{ source, target, strength: 0.3, colorindex: bondColor, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond }] : [];
+    };
+    if (isStacked(line, box.w, depth, path)) {
+      // Joined clauses flow top to bottom, so each keeps the full width instead of being crushed side by side.
       const leftPlan = planOf(compound.left, box.w, depth, `${path}:a`);
       const rightPlan = planOf(compound.right, box.w, depth, `${path}:b`);
       const gapY = activeLayout.compoundGapY;
@@ -1100,7 +1141,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
         links: [
           ...left.links,
           ...right.links,
-          { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: bondColor, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond },
+          ...bond(left, right),
         ],
         regions: [...left.regions, ...right.regions],
         root: left.root,
@@ -1122,7 +1163,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
         ...left.links,
         ...right.links,
         // A chain ties each piece to the next: a —@— b —~— c.
-        { source: left.tail ?? left.root, target: right.root, strength: 0.3, colorindex: bondColor, kind: `${ANATOMY_KIND} + bond`, bond: compound.bond },
+        ...bond(left, right),
       ],
       regions: [...left.regions, ...right.regions],
       root: left.root,
@@ -1345,9 +1386,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       nodes.push(...inner.nodes);
       links.push(...inner.links);
       regions.push(...inner.regions);
+      childIds[block.index] = inner.root;
+      if (!inner.root) continue;
       hold(inner.root, "holds", RELATIONS.holds.strength, RELATION_COLORINDEX.holds);
       members.push(inner.root);
-      childIds[block.index] = inner.root;
     }
     // Seats and nested blocks are laid out separately, but the AST joins
     // consecutive parts in source order. A wrapped row keeps its visual gap.

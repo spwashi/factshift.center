@@ -6,7 +6,7 @@ test('each node of the held line is heavy along the axis that carries its relati
   assert.deepEqual(inertiaOf({ kind: 'anatomy + word' }, 'role'), { x: HELD_AXIS, y: HELD_AXIS }, 'a word inside a body holds both its order and its band');
   assert.deepEqual(inertiaOf({ kind: 'anatomy + scene' }, 'role'), { x: 1, y: HELD_AXIS });
   assert.deepEqual(inertiaOf({ kind: 'anatomy + concept' }, 'role'), { x: 1, y: HELD_AXIS });
-  assert.deepEqual(inertiaOf({ kind: 'anatomy + part + resonant' }, 'role'), { x: HELD_AXIS, y: 1 });
+  assert.deepEqual(inertiaOf({ kind: 'anatomy + part' }, 'role'), { x: HELD_AXIS, y: 1 });
   assert.deepEqual(inertiaOf({ kind: 'anatomy + part' }, 'rows'), { x: 1, y: HELD_AXIS });
   assert.deepEqual(inertiaOf({ kind: 'anatomy + word' }, 'columns'), { x: HELD_AXIS, y: 1 });
   assert.equal(inertiaOf({ kind: 'anatomy + literal' }, 'role'), null);

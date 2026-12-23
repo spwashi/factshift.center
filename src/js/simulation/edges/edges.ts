@@ -14,6 +14,7 @@ import { clearRuns } from "../../../ts/simulation/view/gaps";
 import type { Box } from "../../../ts/simulation/view/framing";
 import { engrave, layPaper, tabInside } from "../nodes/ui/paper";
 import { layCast, set } from "../nodes/ui/circle";
+import { marksBox } from "../rects/region-rects";
 import { lookOf, markLook, setMark, tabOf, type Spot } from "../../../ts/simulation/view/slip";
 import { figureOf } from "../../../ts/simulation/view/marks";
 import type {
@@ -101,14 +102,19 @@ function endsOf(link: FactshiftSimulationLink): [Spot, Spot] {
   return [leave(source, at(target), gap), leave(target, at(source), gap)];
 }
 
-/** Everything a line may not strike: each word's slip, with the marks that hang off it. */
+/** Everything a line may not strike: each word's slip, with the marks that hang off it, and the marks before a list. */
 type Barrier = Box & { id: string };
 function barriers(): Barrier[] {
-  return getNodeCollection().flatMap(node => {
+  const words = getNodeCollection().flatMap(node => {
     if (lookOf(node) === 'disc') return [];
     const { w, h } = paperOn(node);
     return [{ id: String(node.id), x: (node.x ?? 0) - w / 2, y: (node.y ?? 0) - h / 2, width: w, height: h }];
   });
+  const lists = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).flatMap(region => {
+    const marks = marksBox(region);
+    return marks ? [{ id: region.id, ...marks }] : [];
+  });
+  return [...words, ...lists];
 }
 
 /** Draw a line between two words in the pieces that strike none of the others, and leave room at its middle for a join's mark. */
@@ -217,7 +223,7 @@ function update(
   const links = all.filter(link => !getLinkNode(link.target)?.rides);
   // The line drawn: its relation's width and dash (relations.ts), its colour.
   const inTheWay = barriers();
-  const holdsShown = document.body.matches('[data-box-cue="line"], [data-box-cue="both"]');
+  const holdsShown = areHoldsDrawn();
   edges
     .selectAll<SVGPathElement, FactshiftSimulationLink>('path.link')
     .data(links, getLinkKey)
@@ -229,7 +235,7 @@ function update(
     .each(function (d) {
       const { width, dash } = pullOf(d);
       dressLine(this, { relation: relationOf(d), classes: { 'selected-tie': isPicked(d), 'body-spoke': bodySpoke(d) }, color: 'spwashi-stroke-' + d.colorindex, width, dash, points: pointsOn(d) });
-      if (holdsShown || relationOf(d) !== 'holds') rule(this, d, inTheWay);
+      if (isLineDrawn(d, holdsShown)) rule(this, d, inTheWay);
     });
   // Over each, a wide line no one sees, to be tapped: a tap names the link.
   edges
@@ -261,24 +267,30 @@ const isPicked = (link: FactshiftSimulationLink): boolean => Boolean(getLinkNode
  */
 // How far an outline stands off what it goes round (line-anatomy.ts OUTLINE_PAD).
 const OUTLINE_ROOM = 10;
+/**
+ * Where a tie from a word meets its region: at the nearest edge. An outline a
+ * ( ) or a < > reaches for is drawn while the slot is selected
+ * (region-rects.scss). At rest the tie goes on to what stands inside it.
+ */
+export function tieEnd(region: FactshiftRegion, from: Spot, isSelected = false): Spot {
+  const inset = region.outline && !isSelected ? (region.tie === 'refers' ? OUTLINE_ROOM * 2 : OUTLINE_ROOM) : 0;
+  const clamp = (value: number, start: number, size: number) => Math.min(Math.max(value, start + inset), start + size - inset);
+  return { x: clamp(from.x, region.x, region.width), y: clamp(from.y, region.y, region.height) };
+}
+/** Whether a link is drawn: a word and what it holds are joined by a line only where the reader has asked for one (reading.ts, box cues). */
+export const isLineDrawn = (link: FactshiftSimulationLink, holdsShown = areHoldsDrawn()): boolean => holdsShown || relationOf(link) !== 'holds';
+const areHoldsDrawn = (): boolean => document.body.matches('[data-box-cue="line"], [data-box-cue="both"]');
 function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>, inTheWay: readonly Barrier[]): void {
   const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy && !region.empty);
   const byId = new Map(getNodeCollection().map(node => [String(node.id), node]));
   const ties = regions
     .map(region => ({ region, word: byId.get(String(region.heldBy)) }))
     .filter((tie): tie is { region: FactshiftRegion; word: FactshiftSimulationNode } => Boolean(tie.word));
-  // An outline a ( ) or a < > reaches for is drawn while the slot is selected
-  // (region-rects.scss). At rest the tie goes on to what stands inside it.
-  const nearest = ({ region, word }: (typeof ties)[number]): Spot => {
-    const inset = region.outline && !word.selected ? (region.tie === 'refers' ? OUTLINE_ROOM * 2 : OUTLINE_ROOM) : 0;
-    const clamp = (value: number, from: number, size: number) => Math.min(Math.max(value, from + inset), from + size - inset);
-    return { x: clamp(word.x ?? 0, region.x, region.width), y: clamp(word.y ?? 0, region.y, region.height) };
-  };
   // A tie leaves its word at the slip's edge. A disc's title hangs under it,
   // so a tie that goes down starts below the name and never strikes it.
   const spanOf = (tie: (typeof ties)[number]): [Spot, Spot] => {
-    const to = nearest(tie);
-    const { word } = tie;
+    const { word, region } = tie;
+    const to = tieEnd(region, { x: word.x ?? 0, y: word.y ?? 0 }, Boolean(word.selected));
     if (lookOf(word) !== 'disc' || word.braceRoot) return [leave(word, to), to];
     const below = (word.y ?? 0) + titleBottom(word);
     return [{ x: word.x ?? 0, y: to.y > below ? below : word.y ?? 0 }, to];

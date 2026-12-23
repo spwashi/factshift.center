@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { reachOf, ruleFor, ruleOf, sayTerm, selectorOf, withoutTerm } from '../src/ts/simulation/reach.ts';
+import { reachOf, ruleFor, ruleOf, sayTerm, selectorOf, whoReads, withoutTerm } from '../src/ts/simulation/reach.ts';
 import { MARK_NAMES, isRuleLine, readShader, shadeOf } from '../src/ts/simulation/physics-shader.ts';
 import { CLOTHS } from '../src/ts/simulation/view/cloth.ts';
 
@@ -44,6 +44,10 @@ test('what is left of a rule is still one', () => {
   assert.equal(withoutTerm('^node{=cloth[own]}', 'cloth'), '');
   assert.equal(selectorOf('^node{ =cloth[own] }'), '');
   assert.equal(selectorOf('^node[ part ]{ =cloth[own] }'), 'part');
+});
+
+test('who a rule reads is said in the fewest words', () => {
+  assert.deepEqual(['', 'part', '~', '"rain"'].map(whoReads), ['all', 'part', '~', '']);
 });
 
 test('the rule a word wears is the last that says so', () => {

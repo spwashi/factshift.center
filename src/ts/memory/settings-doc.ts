@@ -151,7 +151,7 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   table: { kind: 'choice', choices: TABLE_CHOICES, marks: ['='], says: 'what the line is laid on' },
   type: { kind: 'choice', choices: TYPE_CHOICES, marks: ['='], says: 'the face words are set in' },
   slips: { kind: 'choice', choices: SLIPS_CHOICES, marks: ['='], says: 'words on film or on paper' },
-  patchwork: { kind: 'choice', choices: PATCHWORK_CHOICES, marks: ['='], says: 'the cloth under the line: none, printed or plain' },
+  patchwork: { kind: 'choice', choices: PATCHWORK_CHOICES, marks: ['='], says: 'the cloth under the line: none, printed, plain, or the pattern for it' },
   frame: { kind: 'choice', choices: FRAME_CHOICES, marks: ['='], says: 'the edge of the canvas' },
   maxCells: { kind: 'number', range: [8, 256], integer: true, marks: ['%'], says: 'visit register cell cap' },
   maxCost: { kind: 'number', range: [64, 4096], integer: true, marks: ['%'], says: 'visit register cost budget' },

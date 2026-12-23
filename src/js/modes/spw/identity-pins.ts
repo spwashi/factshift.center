@@ -68,8 +68,9 @@ export function resonateNodes(nodes: FactshiftSimulationNode[], anatomyKind = "a
   for (const echoes of byKey.values()) {
     if (echoes.length < 2) continue;
     for (const node of echoes) {
+      // Its color says it echoes. Its kind stays what it is: a part said twice is a part.
       node.colorindex = 9;
-      if (!String(node.kind ?? "").endsWith(" + resonant")) node.kind = `${node.kind ?? anatomyKind} + resonant`;
+      node.kind ??= anatomyKind;
     }
     const tie = (source: FactshiftSimulationNode, target: FactshiftSimulationNode) => {
       links.push({
@@ -106,7 +107,7 @@ export function editWindowOf(prevLine: string, nextLine: string): { editStart: n
 }
 
 const roleKeyOf = (node: FactshiftSimulationNode): string =>
-  `${String(node.kind ?? "").replace(/ \+ resonant$/, "")}|${node.name ?? ""}`;
+  `${node.kind ?? ""}|${node.name ?? ""}`;
 
 function transferNodeState(before: FactshiftSimulationNode, node: FactshiftSimulationNode): void {
   if (node.fx == null && typeof before.x === "number") {

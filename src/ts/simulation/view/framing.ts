@@ -34,10 +34,13 @@ export const restOf = (stage: Box): Spot => ({ x: stage.x + stage.width / 2, y: 
 const fitIn = (what: { width: number; height: number }, room: Box, closest: number): number =>
   Math.min(closest, room.width / what.width, room.height / what.height)
 
-/** The middle of something `k` large in a room: where the eye rests, or as near to it as the room allows. */
+/**
+ * The middle of something `k` large in a room: where the eye rests, or as near
+ * to it as the room allows. Something taller than the room is shown from its top.
+ */
 const middleIn = (what: { width: number; height: number }, room: Box, rest: Spot, k: number): Spot => ({
   x: clamp(rest.x, room.x + (what.width * k) / 2, right(room) - (what.width * k) / 2),
-  y: clamp(rest.y, room.y + (what.height * k) / 2, bottom(room) - (what.height * k) / 2),
+  y: Math.max(room.y + (what.height * k) / 2, Math.min(bottom(room) - (what.height * k) / 2, rest.y)),
 })
 
 // Standing off the middle costs this share of its size for each stage's width it is off.

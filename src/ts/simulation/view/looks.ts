@@ -37,6 +37,7 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
     none: 'The line lies on the table itself',
     print: 'Every word on a patch of cloth, and one cloth for each pair of braces',
     plain: 'The same patches in the color each cloth has from far off',
+    pattern: 'The same patches on paper, each saying what it is cut from, and by which rule',
   },
   type: {
     mono: 'Every word in the face the language is written in',

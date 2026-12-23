@@ -81,6 +81,14 @@ export function setMark(sigil: string): { text: string; em: number; w: number } 
   return { text, em, w: text.length * CHAR * em + OFF[marks] }
 }
 
+/** The marks a list wears before its bracket (#[teal, jade]), as its region's title has them (line-anatomy.ts), the size they are set in, and the room they take. */
+export const marksBefore = (title: string): string => /^([~?!*.^#@&=%$]+)\[ \]/.exec(title)?.[1] ?? ''
+export const LIST_MARK = 17
+export const roomBefore = (title: string): number => {
+  const before = [...marksBefore(title)]
+  return before.length && 4 + before.reduce((sum, mark) => sum + setMark(mark).w * LIST_MARK, 0)
+}
+
 // Paper above and below a title together, and beside it together, in ems.
 const TALL = 0.86
 const WIDE = 1.5
@@ -220,9 +228,11 @@ export function ringRise(angles: readonly number[], rx: number, w: number, h: nu
 /**
  * Seats for parts held in common (a, b, c), about 0,0: an oval read clockwise
  * from its upper left, or from its top when two cannot share the top. It is the
- * smallest that fits in `room`, a little wider than tall; null when none does.
+ * smallest that fits in `room`, a little wider than tall; null when none does,
+ * or when there is nothing to seat.
  */
 export function ringSeats(count: number, w: number, h: number, room: number): Spot[] | null {
+  if (count < 1 || !Number.isFinite(w)) return null
   const turn = (2 * Math.PI) / count
   let best: { cost: number; seats: Spot[] } | null = null
   for (const start of [-Math.PI / 2 - turn / 2, -Math.PI / 2]) {

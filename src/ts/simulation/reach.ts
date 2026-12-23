@@ -52,6 +52,12 @@ export function reachOf(node: ShadedNode, nodes: readonly ShadedNode[]): Rung[] 
   return rungs
 }
 
+/** Who a selector reads, in the fewest words: `~` for each word that begins with one, `part`, `all`, and nothing when it names its word. */
+export function whoReads(selector: string): string {
+  const rule = readSelector(selector)
+  return selector ? [...(rule?.marks ?? []), ...(rule?.roles ?? [])].join(' ') : 'all'
+}
+
 /** The last of some rules that says a term of this word, as written: the one it wears. */
 export function ruleFor(rules: readonly string[], term: keyof ShaderRule['values'], node: ShadedNode): string | null {
   for (const rule of [...rules].reverse()) {

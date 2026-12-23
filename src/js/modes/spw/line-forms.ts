@@ -208,7 +208,8 @@ export function formOf(raw: string): Form {
     const items = splitTop(set[2]);
     // One item and no register is a mark with a mode (#[episode], ?["…"]): a line. With no mark, a list is
     // a set of its own ([teal, jade]) when its brackets are one pair, not the ends of two ([a, b] ~> [c, d]).
-    if (set[1] ? items.length > 1 || set[3] : items.length > 1 && !set[3] && isWhole(set[2])) return { kind: "set", marks: set[1], items, register: set[3] ?? "" };
+    // With nothing in it, it is a list that is empty so far ([ ], #[ ]).
+    if (set[1] ? items.length !== 1 || set[3] : items.length !== 1 && !set[3] && isWhole(set[2])) return { kind: "set", marks: set[1], items, register: set[3] ?? "" };
   }
   // A flow binds loosest: =seed{rain} -> ~ -> ! is three steps, not a ~ join
   // between arrows. A side that is itself a join leaves the line a line.

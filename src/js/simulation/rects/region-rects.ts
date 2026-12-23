@@ -12,6 +12,8 @@ import { getNodeColor, getNodeText } from "../nodes/attr/colors";
 import { set } from "../nodes/ui/circle";
 import { bracePath, vesselPath, type Pair } from "../../../ts/simulation/view/braces";
 import { CHAR } from "../../../ts/simulation/view/faces";
+import { figureOf } from "../../../ts/simulation/view/marks";
+import { LIST_MARK, markLook, markRuns, marksBefore, roomBefore } from "../../../ts/simulation/view/slip";
 import { clip } from "../../util/fit-text";
 import type { Box } from "../../../ts/simulation/view/framing";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
@@ -39,7 +41,7 @@ const PAIRS: Record<string, Pair> = { definition: '{', items: '[', 'scene-region
  * The braces a container is drawn as. Read as particles, or folded, its braces
  * are nodes or words instead; a path (home ~> topics) is written with none.
  */
-function pairOf(d: FactshiftRegion): Pair | null {
+export function pairOf(d: FactshiftRegion): Pair | null {
   const slot = /:(definition|items|scene-region|concept-region)$/.exec(d.id)?.[1] ?? '';
   if (d.outline || d.fold?.folded || (slot === 'items' && !d.title.includes('[ ]'))) return null;
   return PAIRS[slot] ?? null;
@@ -102,8 +104,29 @@ function cornerTitle(d: FactshiftRegion): string {
   // What a line left unread is said in the box it has. The line at the corner still says all of it.
   return d.id.endsWith(':rest') ? clip(d.title, Math.floor((d.width - 12) / (TAB_SIZE * CHAR))) : d.title;
 }
-/** Where a container's own words stand, a count over its rim or a title in its corner, for whatever has to keep clear of them. */
+/** A list's marks, hung before its bracket as a word's are before its slip. */
+function hangMarks(title: SVGElement, marks: string, d: FactshiftRegion): void {
+  title.replaceChildren(...markRuns(marks).map((run, at) => {
+    const span = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+    span.dataset.tone = 'mark';
+    span.dataset.mark = figureOf(run.mark ?? run.text)?.ink ?? '';
+    if (run.em) span.setAttribute('font-size', String(Math.round(LIST_MARK * run.em)));
+    if (run.em && at) span.setAttribute('dx', '6');
+    span.textContent = run.text;
+    return span;
+  }));
+  title.setAttribute('x', String(d.x - 4));
+  title.setAttribute('y', String(d.y + d.height / 2 + LIST_MARK * 0.35));
+}
+/** Where a list's marks hang, or nothing when it has none. */
+export function marksBox({ title, x, y, height }: FactshiftRegion): Box | null {
+  const width = roomBefore(title);
+  return width ? { x: x - width, y: y + (height - LIST_MARK) / 2, width, height: LIST_MARK } : null;
+}
+/** Where a container's own words stand, a count over its rim, a title in its corner or the marks before it, for whatever has to keep clear of them. */
 export function wordsBox(d: FactshiftRegion): Box | null {
+  const before = marksBox(d);
+  if (before) return before;
   const count = tabText(d, false);
   const text = count || cornerTitle(d);
   const width = text.length * TAB_SIZE * CHAR;
@@ -129,7 +152,8 @@ function drawRegion(group: SVGGElement, d: FactshiftRegion, owner: FactshiftSimu
   }
   const near = group.hasAttribute('data-near') || isFramed(d) || Boolean(owner?.selected);
   const color = owner ? owner.color || getNodeColor(owner) : '';
-  const dress = [d.x, d.y, d.width, d.height, d.title, d.fill, d.stroke, d.empty, d.outline, d.fixed, d.fold?.word, d.fold?.folded, near, isFramed(d), owner?.selected, color].join('\u0001');
+  const marks = marksBefore(d.title);
+  const dress = [marks && markLook(), d.x, d.y, d.width, d.height, d.title, d.fill, d.stroke, d.empty, d.outline, d.fixed, d.fold?.word, d.fold?.folded, near, isFramed(d), owner?.selected, color].join('\u0001');
   if (drawings.get(group) === dress) return;
   drawings.set(group, dress);
   if (owner) owners.set(group, owner);
@@ -176,9 +200,15 @@ function drawRegion(group: SVGGElement, d: FactshiftRegion, owner: FactshiftSimu
   const inset = d.fold?.folded ? 6 : TAB_INSET;
   const width = text ? text.length * TAB_SIZE * CHAR + 16 : 0;
   box(tab, d.x + inset, d.y - TAB_H, width, text ? TAB_H : 0);
-  title.textContent = text || cornerTitle(d);
-  title.setAttribute('x', String(text ? d.x + inset + 8 : d.x + 6));
-  title.setAttribute('y', String(text ? d.y - 5 : d.y + 14));
+  const isMarked = Boolean(marks && pair);
+  set(title, 'font-size', String(isMarked ? LIST_MARK : TAB_SIZE));
+  set(title, 'text-anchor', isMarked ? 'end' : null);
+  if (isMarked) hangMarks(title, marks, d);
+  else {
+    title.textContent = text || cornerTitle(d);
+    title.setAttribute('x', String(text ? d.x + inset + 8 : d.x + 6));
+    title.setAttribute('y', String(text ? d.y - 5 : d.y + 14));
+  }
   box(fold, d.x + inset - 4, d.y - TAB_H - 4, d.fold ? width + 8 : 0, d.fold ? FOLD_H : 0);
   resize.setAttribute('x', String(d.x + d.width - HANDLE));
   resize.setAttribute('y', String(d.y + d.height - HANDLE));

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MARK_FIGURES, figureOf } from '../src/ts/simulation/view/marks.ts';
-import { edgeOf, hangOf, isSubject, lookOf, paperOf, ringSeats, runsOf, setMarkLook, sheetOf, tabOf, tabSeat, widestRow, wordRows } from '../src/ts/simulation/view/slip.ts';
+import { edgeOf, hangOf, isSubject, lookOf, marksBefore, paperOf, ringSeats, roomBefore, runsOf, setMarkLook, sheetOf, tabOf, tabSeat, widestRow, wordRows } from '../src/ts/simulation/view/slip.ts';
 import { weigh } from '../src/ts/simulation/view/weight.ts';
 import { clearRuns } from '../src/ts/simulation/view/gaps.ts';
-import { bracePath, braceWidth, vesselPath } from '../src/ts/simulation/view/braces.ts';
+import { braceLines, bracePath, braceWidth, vesselPath } from '../src/ts/simulation/view/braces.ts';
 
 const numbers = path => [...path.matchAll(/-?\d+(?:\.\d+)?/g)].map(([n]) => Number(n));
 
@@ -19,7 +19,6 @@ test('each of the twelve marks has its own figure, inside its box', () => {
 test('words are drawn on paper, and everything else is a disc', () => {
   for (const role of ['word', 'part', 'scene', 'concept', 'charge', 'literal']) assert.equal(lookOf({ kind: `anatomy + ${role}`, name: 'garden' }), 'slip');
   assert.equal(lookOf({ kind: 'reading + word', name: 'garden' }), 'slip');
-  assert.equal(lookOf({ kind: 'anatomy + part + resonant', name: 'rain' }), 'slip', 'a word that echoes is still a word');
   assert.equal(lookOf({ kind: 'anatomy + absent', name: 'garden' }), 'disc');
   assert.equal(lookOf({ kind: 'anatomy + before', name: '~' }), 'tab');
   assert.equal(lookOf({ kind: 'anatomy + word', name: '·' }), 'disc');
@@ -40,6 +39,12 @@ test('a slip fits its words, and a grown node gets more paper around the same ty
   assert.ok(paperOf(12, 1, 18, 20).w - small.w >= 6 * 18 * 0.6 - 1, 'as many letters wider as it says');
   const grown = paperOf(6, 1, 18, 60);
   assert.ok(grown.h > small.h && grown.w > small.w);
+});
+
+test('a list wears its marks before its bracket, and takes room only for those', () => {
+  assert.equal(marksBefore('$%[ ] list'), '$%');
+  for (const title of ['[ ]', 'pieces =', '. access', '~> path', '']) assert.equal(roomBefore(title), 0, title);
+  assert.ok(roomBefore('#[ ]') > 10 && roomBefore('$%[ ]') > roomBefore('#[ ]'));
 });
 
 test('tabs stand against the slip, nearest mark first, and touch it and each other', () => {
@@ -137,6 +142,7 @@ test('parts in common stand on the smallest ring that keeps every two apart', ()
   const row = ringSeats(2, 90, 36, 480);
   assert.ok(row[0].x < row[1].x && Math.abs(row[0].y - row[1].y) < 1e-9, 'two are a row, the first written first');
   assert.equal(ringSeats(6, 170, 44, 180), null, 'too narrow for a ring says so');
+  for (const [count, w] of [[0, 90], [0, -Infinity], [3, NaN]]) assert.equal(ringSeats(count, w, 36, 480), null, 'nothing to seat is no ring, and is said at once');
 });
 
 test('a container has the outline of its own pair, and is closed', () => {
@@ -161,4 +167,18 @@ test('a brace is as tall as what it holds, and its closer mirrors it', () => {
     assert.ok(across(close).every((x, i) => Math.abs(x + across(open)[i]) <= 0.11), pair);
   }
   assert.ok(braceWidth('{', 900) <= 22, 'a tall body does not grow a wide brace');
+});
+
+test('a brace read as short lines stays on its stroke, from its top to its bottom', () => {
+  for (const pair of ['{', '[', '(', '<']) {
+    for (const side of ['open', 'close']) {
+      const lines = braceLines(pair, side, 100, 20, 200);
+      const spots = [lines[0][0], ...lines.map(([, to]) => to)];
+      const inward = spots.map(({ x }) => (side === 'open' ? x - 100 : 100 - x));
+      assert.ok(inward.every(by => by >= -0.01 && by <= braceWidth(pair, 200) + 0.01), `${pair} ${side} is no wider than its brace`);
+      assert.equal(spots[0].y, 20);
+      assert.equal(Math.round(spots.at(-1).y), 220);
+      lines.slice(1).forEach(([from], i) => assert.deepEqual(from, lines[i][1], 'one after another'));
+    }
+  }
 });

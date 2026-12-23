@@ -25,13 +25,25 @@ const SLOT_OF: Record<string, Exclude<SlotKey, "word">> = { "[": "mode", "{": "b
 /** The marks that may stand after an expression: Spw's operator marks, not letters, digits or braces. */
 const POSTFIX = /^[~!?^@&*#$%=+\-.:;|/\\>_`']+$/;
 
+// Laying a line out asks for each part again at every level it is drawn at, so
+// the last readings are kept by their text. A reading is never changed in place.
+const KEPT = 800;
+const kept = new Map<string, SlotReading>();
+
 /**
  * A line as the reader reads it, with a word's own marks kept on the word. The
  * reader joins at the last ~ ^ & @ outside every brace, so it takes `?^wonder`
  * for a bare ? joined to wonder. Marks that touch the word after them are that
  * word's: wonder, marked ^ and then ?. A spaced one (`? ^ wonder`) stays a join.
  */
-export const readLine = (line: string): SlotReading => keepMarks(readSlots(line));
+export function readLine(line: string): SlotReading {
+  const known = kept.get(line);
+  if (known) return known;
+  const reading = keepMarks(readSlots(line));
+  if (kept.size >= KEPT) kept.clear();
+  kept.set(line, reading);
+  return reading;
+}
 
 function keepMarks(reading: SlotReading): SlotReading {
   const parts = reading.parts.map(part => {

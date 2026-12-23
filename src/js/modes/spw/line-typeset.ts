@@ -3,8 +3,8 @@
 // here: ts/simulation/view/typeset.ts composes the page from their sizes alone.
 import { paperFor } from "../../simulation/nodes/attr/paper";
 import { CHAR, charsOf } from "../../../ts/simulation/view/faces";
-import { CLOSE, lookOf, sheetOf, tabOf, tabSeat } from "../../../ts/simulation/view/slip";
-import { settingFor, TEXT, TITLE, typeset, UNIT, type Group, type Piece, type Setting } from "../../../ts/simulation/view/typeset";
+import { CLOSE, lookOf, roomBefore, sheetOf, tabOf, tabSeat } from "../../../ts/simulation/view/slip";
+import { settingFor, TAB, TEXT, TITLE, typeset, UNIT, type Group, type Piece, type Setting } from "../../../ts/simulation/view/typeset";
 import { wordsHeight, wordsOf } from "../../../ts/simulation/view/picture";
 import type { Pair } from "../../../ts/simulation/view/braces";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
@@ -98,6 +98,8 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
       else for (let at = 0; nodes.has(`${path}:${child}${at}`) || inside.has(`${path}:${child}${at}`); at++) paths.push(`${path}:${child}${at}`);
       const group: Group = { id: region.id, pair, flows: flowsBy(region.join), parts: paths.map(each => pieceAt(each)), measure: keptRegion(region.id)?.width };
       piece[named && region.y < level ? "lead" : "holds"].push(group);
+      // A list with no word of its own stands a stop in, and its marks hang there, and past the edge when there are many.
+      if (!named) piece.before = Math.max(piece.before, roomBefore(region.title) - TAB);
       if (word && !named) wordless.set(region.id, region);
     }
     return piece;
@@ -193,12 +195,13 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
     if (region.id.endsWith(":expression")) wrapAround(region, 6, 6, isBody);
     else if (region.id.endsWith(":reading")) wrapAround(region, 12, 12, id => isBody(id) || within("scene-region")(id));
     else if (region.id.endsWith(":binding")) {
-      // Nearer the word it names than the row before it.
-      wrapAround(region, 8, 13, id => id.startsWith(`${path}:`));
-      // Its name is written in its corner (rects/region-rects.ts): the corner is where that puts it on the word's own edge.
+      // Its name is written in its corner (rects/region-rects.ts): the corner is where that puts it on the edge the
+      // word it names is on, or a list's row, nearer that than the row before it.
       const word = nodes.get(`${path}:word`) ?? nodes.get(path);
-      if (!word?.set) continue;
-      const edge = word.x! + sheetOf(paperFor(word)).x + (word.set * CLOSE) / 2 - CORNER;
+      const list = regions.get(`${path}:items`);
+      wrapAround(region, 8, word ? 13 : 19, id => id.startsWith(`${path}:`));
+      if (!word?.set && !list) continue;
+      const edge = (word?.set ? word.x! + sheetOf(paperFor(word)).x + (word.set * CLOSE) / 2 : list!.x - TAB + (TEXT * CLOSE) / 2) - CORNER;
       Object.assign(region, { x: edge, width: region.x + region.width - edge });
     }
   }
