@@ -5,6 +5,7 @@ import { FORCE_DEFAULTS } from '../../ts/simulation/force-config';
 import { SCENE_WORDS } from '../../ts/simulation/scene-tune';
 import { classifyDevice, type DeviceClass } from '../../ts/simulation/layout-profile';
 import { isInertiaMode, type InertiaMode } from '../../ts/simulation/inertia-modes.js';
+import { readLook, type LookChoice } from '../../ts/simulation/view/looks';
 import {
   DEFAULT_CANVAS_SETTINGS,
   formatCanvasSettingsDoc,
@@ -64,7 +65,8 @@ export function onCanvasSettingsChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function notifyChanged(): void {
+/** Say that a setting changed by another way than a settings line (the look tray). */
+export function notifyChanged(): void {
   listeners.forEach(listener => listener());
 }
 
@@ -201,6 +203,7 @@ export function applyCanvasSettingsSource(
       if (params.has('centerStrength')) delete patch.centering;
       if (params.has('linkPull')) delete patch.linkPull;
       if (params.has('inertia')) delete patch.inertia;
+      for (const choice of Object.keys(readLook(params.get('look') ?? '')) as LookChoice[]) delete patch[choice];
     } catch {
       // Ignore URL parsing issues.
     }

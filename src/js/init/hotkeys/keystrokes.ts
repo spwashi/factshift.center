@@ -19,7 +19,9 @@ import { moreNodes } from "./handlers/more-nodes";
 import { clearCachedDocuments, resetInterface } from "./handlers/reset-interface";
 import { toggleMainMenu } from "./handlers/toggle-main-menu";
 import { isForceEnabled, toggleForce } from "../../simulation/active-forces";
-import { containerLabelsShown, depthWord, nextNestedWord, particlesOn, referencesWord, stepDepth, stepNested, stepReferences, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
+import { openLooks } from "../../ui/look-tray";
+import { sayLook } from "../../../ts/simulation/view/looks";
+import { containerLabelsShown, depthWord, lookNow, nextNestedWord, particlesOn, referencesWord, stepDepth, stepNested, stepReferences, toggleContainerLabels, toggleParticles } from "../../modes/spw/reading";
 import { foldEveryBody, getHeldLine, redrawHeldLine, someBodyOpen } from "../../modes/spw/held-line";
 import { clearRules, physicsName, ruleCount, turnPhysics } from "../../modes/spw/physics-shaders";
 import { SPW_LINE_LIMIT, stageHref } from "../../modes/spw/stage-address";
@@ -352,6 +354,7 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // ── interface: signal dimension (honk) — container pairs [ ] ──
   { family: 'interface', section: '.', spw: '.stage', categories: stagePlace, title: 'reset zoom', when: isStageMoved, callback: resetStageView },
   { family: 'interface', section: '.', spw: '.handle', shortcut: ']', categories: stagePlace, title: 'center handle', when: () => !isFocalPointHome(), callback: toggleFocalPoint },
+  { family: 'interface', section: '=', spw: '=look', categories: stagePlace, title: 'table and frame', state: () => sayLook(lookNow()), callback: () => { toggleHotkeyMenu(); openLooks(); } },
   { family: 'interface', section: '@', spw: '@lens', categories: stagePlace, title: 'tool lens', state: () => (isLensShown() ? 'on' : 'off'), callback: () => toggleLens() },
   { family: 'interface', section: '?', spw: '?gestures', categories: stagePlace, title: 'gesture guide', state: () => { const { found, total } = gestureProgress(); return `${found}/${total}`; }, callback: () => { teachFocalGestures(); showGestureMap(); } },
   { family: 'interface', section: '%', spw: '%hold', categories: stagePlace, title: 'hold delay', state: () => referenceTimingWords(), callback: () => { stepReferenceTiming(); sayNearHandle(referenceTimingWords()); } },

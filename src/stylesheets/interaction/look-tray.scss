@@ -1,0 +1,146 @@
+// The look tray (ui/look-tray.ts) and the sample at the corner that opens it.
+// Both show the canvas itself, photographed small: a column for each table, and
+// a row without its mat and one with (aspects/tables.scss, table-picture).
+
+@mixin walled($by) {
+  // A box is a wall on the table: a line, and shade outside it.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: $by;
+    border: 1.5px solid color-mix(in oklab, var(--on) 62%, transparent);
+    box-shadow: 0 0 0 9rem rgb(20 14 4 / .3);
+  }
+}
+
+#look-open {
+  @include table-picture;
+  --on: var(--table-ink);
+  position: absolute;
+  left: calc(6.75rem + var(--edge));
+  bottom: calc(.65rem + var(--edge));
+  width: 4.2rem;
+  font: 600 .8rem/1 var(--font-family);
+}
+body[data-frame="mat"] #look-open { --in-mat: 100%; }
+body[data-frame="box"] #look-open { @include walled(5px); }
+// The menu opens over it.
+body[data-interface-depth="hotkey-menu"] #look-open { visibility: hidden; }
+[data-interface-depth="minimalism"] #look-open { display: none; }
+// An open tool stands where the tray does, and steps back for it.
+body[data-looks] #mode-container { display: none; }
+
+#look-tray {
+  --ink: rgb(245 222 179);
+  --quiet: rgb(245 222 179 / .7);
+  position: fixed;
+  // Clear of the corner's own buttons in every frame: the widest mat moves
+  // them in by 56px, and the tray keeps still while frames are tried on.
+  inset: auto auto 7.4rem 7rem;
+  box-sizing: border-box;
+  width: min(33rem, 100vw - 8rem);
+  max-height: calc(100dvh - 8rem);
+  margin: 0;
+  padding: .9rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: thin solid var(--menu-border);
+  border-radius: var(--menu-radius);
+  background: var(--menu-surface);
+  backdrop-filter: var(--menu-blur);
+  -webkit-backdrop-filter: var(--menu-blur);
+  box-shadow: var(--menu-shadow), var(--menu-sheen);
+  color: var(--ink);
+  font: .82rem/1.2 var(--font-family);
+  &:popover-open { display: grid; gap: .3rem; }
+  span { color: var(--quiet); }
+  &:focus { outline: none; }
+  button { font: inherit; }
+  :is(.look-words, .look-foot) button {
+    min-height: 2rem;
+    padding: .2rem .6rem;
+    border: thin solid transparent;
+    border-radius: 3px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    &:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+    &:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  }
+}
+
+#look-tray .look-pictures {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: 2.9rem repeat(length($tables), minmax(0, 1fr));
+  align-items: center;
+  align-content: start;
+  gap: .5rem;
+  margin-bottom: .5rem;
+  button {
+    @include table-picture;
+    width: 100%;
+    font-size: clamp(.62rem, 2.9cqi, .82rem);
+    &[data-frame="mat"] { --in-mat: 100%; }
+    &[data-frame="box"] { @include walled(11%); }
+    // Kept, a whole ring. Tried, a broken one: nothing is settled yet.
+    &[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+    &:not([aria-pressed="true"]):is(:hover, :focus-visible) { outline: 2px dashed var(--ink); outline-offset: 2px; }
+  }
+}
+
+.look-words {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  column-gap: .3rem;
+  > span { padding-top: .5rem; }
+  > div { display: flex; flex-wrap: wrap; gap: .1rem; }
+}
+#look-tray .look-words button[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+
+.look-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .4rem;
+  margin-top: .4rem;
+  padding-top: .6rem;
+  border-top: thin solid var(--menu-border);
+  b { font-weight: inherit; }
+  small { margin-left: .7em; font-size: 1em; color: var(--quiet); }
+}
+#look-tray .look-foot button { border-color: var(--menu-border); }
+
+@media (max-width: 40rem) {
+  #look-tray {
+    inset: auto .5rem 5.8rem;
+    width: auto;
+    max-height: calc(100dvh - 6.4rem);
+    padding: .7rem;
+    :is(.look-words, .look-foot) button { min-height: 2.4rem; padding-inline: .4rem; }
+  }
+  #look-tray .look-pictures { grid-template-columns: 2.1rem repeat(length($tables), minmax(0, 1fr)); gap: .4rem; }
+  .look-words { grid-template-columns: 4rem minmax(0, 1fr); > span { padding-top: .7rem; } }
+  // It lies where the handle does.
+  body[data-looks] :is(#focal-square, #tool-lens) { visibility: hidden; }
+}
+// A phone on its side: the pictures, and the words beside them.
+@media (max-height: 30rem) {
+  #look-tray {
+    inset: auto .4rem .4rem 13.2rem;
+    width: auto;
+    max-width: 40rem;
+    max-height: calc(100dvh - .8rem);
+    &:popover-open { grid-template-columns: 1.15fr 1fr; column-gap: 1rem; }
+  }
+  #look-tray .look-pictures { grid-row: 1 / span 4; margin: 0; }
+  .look-foot { grid-column: 1 / -1; }
+}
+@supports not selector(:popover-open) {
+  #look-open, #look-tray { display: none; }
+}
+@media (forced-colors: active) {
+  #look-open, .look-pictures button { forced-color-adjust: none; }
+  #look-tray .look-pictures button[aria-pressed="true"] { outline-color: Highlight; }
+  #look-tray .look-words button[aria-pressed="true"] { border-color: Highlight; }
+}

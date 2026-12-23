@@ -16,7 +16,7 @@ import { setWalled, stageOf, wallOf } from "../../ts/simulation/stage";
 import { behind, putBack, type Said } from "../../ts/spw/scope";
 import { splitMarks } from "../vendor/spw-reader/reader.min.js";
 import { getHeldLine, onHeldLine, setHeldLine } from "../modes/spw/held-line";
-import { frameWord } from "../modes/spw/reading";
+import { frameShown } from "../modes/spw/reading";
 import { ensureSpwashiInterface } from "../spwashi/interface";
 import { sayNearHandle } from "./handle-said";
 
@@ -117,7 +117,7 @@ function listOf(side: Side): HTMLUListElement {
 
 function drawMat(): void {
   const header = document.querySelector("body > header");
-  const shown = frameWord() === "mat";
+  const shown = frameShown() === "mat";
   let mat = document.querySelector<HTMLElement>("#canvas-mat");
   if (!shown || !header) {
     document.querySelectorAll("#canvas-mat, .left-scope").forEach(element => element.remove());
@@ -163,7 +163,7 @@ function tintBar(): void {
 }
 
 function drawEdge(): void {
-  setWalled(frameWord() === "box");
+  setWalled(frameShown() === "box");
   drawWall();
   drawMat();
   tintBar();

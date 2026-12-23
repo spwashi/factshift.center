@@ -59,10 +59,7 @@ function build(): HTMLFormElement {
     const button = make("button", { type: "button", title: `${table}: ${TABLE_WORDS[table].says}` });
     button.dataset.word = table;
     button.setAttribute("aria-label", table);
-    button.onclick = () => {
-      setTableWord(table);
-      showTable();
-    };
+    button.onclick = () => setTableWord(table);
     return button;
   }));
   tables.setAttribute("role", "group");
@@ -99,6 +96,8 @@ export function initArrival(): void {
   };
   onStageChanged(follow);
   onHeldLine(follow);
+  // One chosen at the corner shows here too.
+  new MutationObserver(showTable).observe(document.body, { attributes: true, attributeFilter: ["data-table"] });
   // A line in the address lands a moment after this runs; only an address without one starts empty.
   if (!/[?&](?:spw|identity|in|doFetch)=|#spw64=/.test(window.location.href)) follow();
 }

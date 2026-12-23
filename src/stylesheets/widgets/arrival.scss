@@ -70,17 +70,8 @@
   display: flex;
   gap: .5rem;
   button {
-    width: 3.1rem;
-    height: 2.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: 3px;
-    background: url("/images/tables.webp") calc(var(--nth) * 25%) 0 / 500% 100%;
-    background-origin: content-box;
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--table-ink) 30%, transparent);
-    @each $table, $nth in (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4) {
-      &[data-word="#{$table}"] { --nth: #{$nth}; }
-    }
+    @include table-picture;
+    width: 4.1rem;
     &[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--table), 0 0 0 4px var(--picked); }
   }
 }

@@ -63,21 +63,24 @@ body[data-table="husk"] {
   background: url("/images/table-husk.webp") center / cover, var(--table);
 }
 
-// The buttons that choose one each show a piece of it.
-.node-feel[data-param="table"] button {
-  display: inline-flex;
-  align-items: center;
-  gap: .45em;
-  &::before {
-    content: '';
-    width: 1.9em;
-    height: 1.25em;
-    flex: none;
-    border-radius: 2px;
-    background: url("/images/tables.webp") calc(var(--nth) * 25%) 0 / 500% 100%;
-    box-shadow: 0 0 0 1px rgb(244 236 217 / .28);
-  }
-  @each $table, $nth in (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4) {
-    &[data-word="#{$table}"] { --nth: #{$nth}; }
-  }
+// A table's picture, for whatever opens or chooses one: the canvas photographed
+// small, one column a table, bare in the first row and in its mat in the second.
+$tables: (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4);
+@each $table, $nth in $tables {
+  body[data-table="#{$table}"], [data-word="#{$table}"] { --nth: #{$nth}; }
+}
+@mixin table-picture {
+  // Ink on a pale table is dark, as it is on the table itself.
+  --on: #f1e6cb;
+  &:is([data-word="shell"], [data-word="husk"]) { --on: #25201a; }
+  position: relative;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 3px;
+  background: url("/images/looks.webp") calc(var(--nth, 0) * 100% / #{length($tables) - 1}) var(--in-mat, 0%) / #{length($tables) * 100%} 200%;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent-color-main) 34%, transparent);
+  color: var(--on);
+  cursor: pointer;
 }

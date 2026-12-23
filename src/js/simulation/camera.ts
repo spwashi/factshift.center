@@ -106,8 +106,8 @@ export function panBy(dx: number, dy: number): void {
 
 // What lies over the stage and stays there. A menu, a card or the title's own
 // editor passes over it, and nothing moves for those.
-const OVER = "h1, #title-md5, #main-wonder-button, #held-expressions, #document-nav, #hotkey-menu-toggle, #focal-square, #tool-lens, #arrival-next";
-const TOOL = "#mode-container > section";
+const OVER = "h1, #title-md5, #main-wonder-button, #held-expressions, #document-nav, #hotkey-menu-toggle, #look-open, #focal-square, #tool-lens, #arrival-next";
+const TOOL = "#mode-container > section, #look-tray";
 // Between what is framed and the stage's edge or a box over it, in pixels.
 const EDGE = 16;
 const GAP = 12;
@@ -258,18 +258,21 @@ export function initCamera(): void {
     asked = requestAnimationFrame(() => settleInRoom(how));
   };
   window.addEventListener('resize', () => soon({ atOnce: true }));
-  // The body says when a tool shows (tool-window.ts) and when the handle it hangs from is carried (focal-point.ts).
-  let open = body.hasAttribute('data-tool-window');
+  // The body says when a tool shows (tool-window.ts, look-tray.ts) and when the handle it hangs from is carried (focal-point.ts).
+  const isOpen = () => ['data-tool-window', 'data-looks'].filter(name => body.hasAttribute(name)).length;
+  let open = isOpen();
   let carried = false;
   new MutationObserver(() => {
     const wasOpen = open;
     const wasCarried = carried;
-    open = body.hasAttribute('data-tool-window');
+    open = isOpen();
     carried = body.dataset.handle === 'carrying';
-    if (open !== wasOpen || (wasCarried && !carried)) soon({ keep: open || open === wasOpen });
-  }).observe(body, { attributes: true, attributeFilter: ['data-tool-window', 'data-handle'] });
-  // Another edge leaves another room.
-  new MutationObserver(() => soon({})).observe(body, { attributes: true, attributeFilter: ['data-frame'] });
+    if (open !== wasOpen || (wasCarried && !carried)) soon({ keep: open >= wasOpen });
+  }).observe(body, { attributes: true, attributeFilter: ['data-tool-window', 'data-looks', 'data-handle'] });
+  // Another edge leaves another room, and each table's mat is its own width. One only tried on moves nothing.
+  new MutationObserver(changes => {
+    if (!body.hasAttribute('data-trying')) soon({ keep: changes.every(change => change.attributeName === 'data-table') });
+  }).observe(body, { attributes: true, attributeFilter: ['data-frame', 'data-table'] });
   // One tool for another, or a tool that grew.
   const sized = new ResizeObserver(() => { if (open) soon({ keep: true }); });
   document.querySelectorAll(TOOL).forEach(tool => sized.observe(tool));

@@ -45,7 +45,7 @@
 
   &[data-compact] {
     width: max-content;
-    max-width: min(12rem, calc(100vw - 7rem - 2 * var(--edge)));
+    max-width: min(12rem, calc(100vw - 11.5rem - 2 * var(--edge)));
     #tree-trail { display: none; }
     .held-scenario {
       min-height: 2.75rem;

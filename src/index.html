@@ -434,10 +434,6 @@
                         <button type="button" data-inertia-scrub aria-pressed="false" title="Use the right edge to preview and choose axis inertia for held lines">Scrub inertia on right edge</button>
                         <div class="node-feel" data-param="layout"><span>layout</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="scale"><span>scale</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="table"><span>table</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="marks"><span>marks</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="slips"><span>words on</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="frame"><span>frame</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="palette"><span>palette</span><div class="action-group"></div></div>
                         <div class="node-feel" data-param="box-cue">
                             <span>box connection</span>
@@ -541,6 +537,12 @@
         data-spw-expression="!cabinet[indexed]{ { cluster; row; verb } &amp; (lateral ~ expanded) ~> *receipt(foot) }<dispatch>"
         data-action="toggle-hotkeys"
         data-spw-feature="mode-navigation">[...]</button>
+<button id="look-open"
+        type="button"
+        popovertarget="look-tray"
+        title="Choose the table, its frame and how words are set"
+        aria-label="table and frame">table</button>
+<section id="look-tray" popover tabindex="-1" aria-label="Table and frame"></section>
 <nav id="hotkey-container"
      role="navigation"
      aria-label="Action menu"

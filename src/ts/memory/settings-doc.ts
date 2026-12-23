@@ -32,7 +32,8 @@ import { INERTIA_MODES, isInertiaMode, type InertiaMode } from '../simulation/in
 import type { DepthWord } from '../simulation/depth-reach'
 import type { ReferenceReading } from '../simulation/references'
 import type { MarkLook } from '../simulation/view/slip'
-import { TABLES, type Table } from '../simulation/view/tables.ts'
+import type { Table } from '../simulation/view/tables.ts'
+import { LOOK_CHOICES } from '../simulation/view/looks.ts'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
 export const SETTINGS_SCHEMA = SETTINGS_LINE_SCHEMA
@@ -77,7 +78,7 @@ export const TIES_STOPS: ReadonlyArray<readonly [word: string, value: number]> =
 ]
 
 export const SCENE_CHOICES: readonly SceneWord[] = ['field', 'parlour', 'hall', 'carnival', 'hush']
-export const LAYOUT_CHOICES: readonly LayoutMode[] = ['auto', 'typeset', 'stack', 'row', 'compact']
+export const LAYOUT_CHOICES: readonly LayoutMode[] = LOOK_CHOICES.layout
 export const SCALE_CHOICES: readonly LayoutScale[] = ['close', 'room', 'wide']
 export const PALETTE_CHOICES: readonly PaletteMode[] = ['operator', 'role', 'resonance']
 export const CONTRAST_CHOICES: readonly ContrastMode[] = ['auto', 'normal', 'high']
@@ -87,11 +88,10 @@ export const NESTED_CHOICES: readonly NestedWord[] = ['alike', 'softer', 'faint'
 // The same words as depth-reach.ts DEPTHS and references.ts REFERENCE_READINGS, typed by them.
 export const DEPTH_CHOICES: readonly DepthWord[] = ['all', 'two', 'one']
 export const REFERENCES_CHOICES: readonly ReferenceReading[] = ['drawn', 'near', 'hidden']
-// The same words as view/slip.ts MARK_LOOKS and reading.ts SLIP_LOOKS and FRAME_LOOKS.
-export const MARKS_CHOICES: readonly MarkLook[] = ['letters', 'figures', 'words']
-export const TABLE_CHOICES: readonly Table[] = TABLES
-export const SLIPS_CHOICES: readonly SlipsWord[] = ['film', 'paper']
-export const FRAME_CHOICES: readonly FrameWord[] = ['open', 'box', 'mat']
+export const MARKS_CHOICES: readonly MarkLook[] = LOOK_CHOICES.marks
+export const TABLE_CHOICES: readonly Table[] = LOOK_CHOICES.table
+export const SLIPS_CHOICES: readonly SlipsWord[] = LOOK_CHOICES.slips
+export const FRAME_CHOICES: readonly FrameWord[] = LOOK_CHOICES.frame
 
 export const SETTINGS_HEADS = new Set([
   'canvas',

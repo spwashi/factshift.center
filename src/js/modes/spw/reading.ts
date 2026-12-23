@@ -36,6 +36,7 @@ import { isLayoutMode, isLayoutScale, type LayoutMode, type LayoutScale } from '
 import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-reach';
 import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
 import { TABLES, type Table } from '../../../ts/simulation/view/tables';
+import { FRAME_LOOKS, inLook, readLook, SLIP_LOOKS, type FrameLook, type Look, type SlipLook } from '../../../ts/simulation/view/looks';
 import { cutClose, MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
   isContrastMode,
@@ -91,10 +92,8 @@ const initialScale = (): LayoutScale => {
 export const BOX_CUES = ['auto', 'tint', 'line', 'both'] as const;
 type BoxCue = typeof BOX_CUES[number];
 const savedCue = read('boxCue');
-export const SLIP_LOOKS = ['film', 'paper'] as const;
-export type SlipLook = typeof SLIP_LOOKS[number];
-export const FRAME_LOOKS = ['open', 'box', 'mat'] as const;
-export type FrameLook = typeof FRAME_LOOKS[number];
+/** ?look=husk.mat: a look for this visit (view/looks.ts). It is drawn, and what this browser keeps stays as it was. */
+const asked = readLook(new URLSearchParams(window.location.search).get('look') ?? '');
 /** The choice kept under a name, or the first of its words. */
 const kept = <T extends string>(name: string, words: readonly T[]): T => words.find(word => word === read(name)) ?? words[0];
 
@@ -105,16 +104,16 @@ const choices = {
   nested: Number(read('nested')) || 1,
   depth: reachOf(read('depth')),
   references: initialReferences(),
-  layout: initialLayout(),
+  layout: asked.layout ?? initialLayout(),
   scale: initialScale(),
   palette: initialPalette(),
   contrast: initialContrast(),
-  table: kept('table', TABLES),
-  slips: kept('slips', SLIP_LOOKS),
-  frame: kept('frame', FRAME_LOOKS),
+  table: asked.table ?? kept('table', TABLES),
+  slips: asked.slips ?? kept('slips', SLIP_LOOKS),
+  frame: asked.frame ?? kept('frame', FRAME_LOOKS),
 };
 // The layout makes room for a mark as it is shown, so this one is known before the first line is laid out.
-setMarkLook(kept('marks', MARK_LOOKS));
+setMarkLook(asked.marks ?? kept('marks', MARK_LOOKS));
 cutClose(choices.layout === 'typeset');
 
 /** Container labels show on the page through one attribute (region-rects.scss). */
@@ -229,6 +228,7 @@ export function setLayoutMode(next: LayoutMode): LayoutMode {
   cutClose(choices.layout === 'typeset');
   if (choices.layout === 'auto') delete document.body.dataset.layout;
   else document.body.dataset.layout = choices.layout;
+  readdress();
   return choices.layout;
 }
 
@@ -280,6 +280,7 @@ export function setMarksWord(next: MarkLook): MarkLook {
   setMarkLook(MARK_LOOKS.includes(next) ? next : MARK_LOOKS[0]);
   write('marks', markLook() === MARK_LOOKS[0] ? '' : markLook());
   paint('marks', markLook(), MARK_LOOKS[0]);
+  readdress();
   return markLook();
 }
 
@@ -289,6 +290,7 @@ export function setTableWord(next: Table): Table {
   choices.table = TABLES.includes(next) ? next : TABLES[0];
   write('table', choices.table === TABLES[0] ? '' : choices.table);
   paint('table', choices.table, TABLES[0]);
+  readdress();
   return choices.table;
 }
 
@@ -298,6 +300,7 @@ export function setSlipsWord(next: SlipLook): SlipLook {
   choices.slips = SLIP_LOOKS.includes(next) ? next : SLIP_LOOKS[0];
   write('slips', choices.slips === SLIP_LOOKS[0] ? '' : choices.slips);
   paint('slips', choices.slips, SLIP_LOOKS[0]);
+  readdress();
   return choices.slips;
 }
 
@@ -307,7 +310,37 @@ export function setFrameWord(next: FrameLook): FrameLook {
   choices.frame = FRAME_LOOKS.includes(next) ? next : FRAME_LOOKS[0];
   write('frame', choices.frame === FRAME_LOOKS[0] ? '' : choices.frame);
   paint('frame', choices.frame, FRAME_LOOKS[0]);
+  readdress();
   return choices.frame;
+}
+
+/** The look chosen, whole (view/looks.ts). */
+export const lookNow = (): Look =>
+  ({ table: choices.table, frame: choices.frame, layout: choices.layout, slips: choices.slips, marks: markLook() });
+
+/** An address that names a look goes on naming the one drawn. */
+function readdress(): void {
+  if (new URLSearchParams(window.location.search).has('look')) history.replaceState(history.state, '', inLook(window.location.href, lookNow()));
+}
+
+type Trial = Pick<Look, 'table' | 'frame'>;
+let trial: Trial | null = null;
+/** The edge drawn now: one tried on, or the one chosen. */
+export const frameShown = (): FrameLook => trial?.frame ?? choices.frame;
+
+/**
+ * Draw the canvas on a table and in a frame without choosing them, or with null
+ * put back the ones chosen. The page's corners keep the room they have, so
+ * nothing moves under the hand that is trying them.
+ */
+export function tryLook(next: Trial | null): void {
+  if (!next && !trial) return;
+  if (next && !trial) document.body.style.setProperty('--edge', getComputedStyle(document.body).getPropertyValue('--edge'));
+  if (!next) document.body.style.removeProperty('--edge');
+  trial = next;
+  document.body.toggleAttribute('data-trying', Boolean(next));
+  paint('table', (next ?? choices).table, TABLES[0]);
+  paint('frame', (next ?? choices).frame, FRAME_LOOKS[0]);
 }
 
 export const boxCue = (): BoxCue => choices.boxCue;
