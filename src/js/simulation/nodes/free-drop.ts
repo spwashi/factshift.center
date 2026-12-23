@@ -67,7 +67,7 @@ export function dropFreeIntoLine(node: FactshiftSimulationNode, at: { x: number;
       const { x, width } = into.region;
       const index = Math.max(0, Math.min(count, Math.round(((at.x - x) / Math.max(width, 1)) * count)));
       parts.splice(index, 0, partOf(node));
-      said = `${name} into { }`;
+      said = `${partOf(node)} into { }`;
     } else if (into.role === "scene") {
       slots.scene = slots.scene ? `${slots.scene}.${name}` : name;
       said = `${name} into ( )`;

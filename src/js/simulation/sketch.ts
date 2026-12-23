@@ -9,7 +9,7 @@ import { reinitSpwashi } from "../spwashi/simulation-state";
 import { getSelectedNodes, clearSelection } from "./selection";
 
 /** Create a node at (x, y) in simulation coordinates; one with no name is numbered. */
-export function quickAddNode(x: number, y: number, name = '', wrap?: FactshiftSimulationNode['wrap']): FactshiftSimulationNode {
+export function quickAddNode(x: number, y: number, name = '', wrap?: FactshiftSimulationNode['wrap'], image?: FactshiftSimulationNode['image']): FactshiftSimulationNode {
   const baseIndex = getNodeCollection().length;
   const node: FactshiftSimulationNode = {
     id: `sketch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -19,8 +19,9 @@ export function quickAddNode(x: number, y: number, name = '', wrap?: FactshiftSi
     fx: x,
     fy: y,
     // A word written here was put here: a link drawn from it leaves it where it is.
-    ...(name ? { placed: true } : {}),
+    ...(name || image ? { placed: true } : {}),
     ...(wrap ? { wrap } : {}),
+    ...(image ? { image: { ...image } } : {}),
   };
   const normalized = NODE_MANAGER.normalize(node, baseIndex);
   const processed = processNode(normalized, baseIndex);

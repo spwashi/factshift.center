@@ -10,7 +10,6 @@ import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { titleBottom } from "../nodes/ui/text";
 import { leave } from "../nodes/riding";
 import { paperOn } from "../nodes/attr/paper";
-import { getSpwashiNodeImageHref } from "../../spwashi/simulation-state";
 import { clearRuns } from "../../../ts/simulation/view/gaps";
 import type { Box } from "../../../ts/simulation/view/framing";
 import { engrave, layPaper, tabInside } from "../nodes/ui/paper";
@@ -106,7 +105,7 @@ function endsOf(link: FactshiftSimulationLink): [Spot, Spot] {
 type Barrier = Box & { id: string };
 function barriers(): Barrier[] {
   return getNodeCollection().flatMap(node => {
-    if (lookOf(node) === 'disc' || getSpwashiNodeImageHref(node)) return [];
+    if (lookOf(node) === 'disc') return [];
     const { w, h } = paperOn(node);
     return [{ id: String(node.id), x: (node.x ?? 0) - w / 2, y: (node.y ?? 0) - h / 2, width: w, height: h }];
   });

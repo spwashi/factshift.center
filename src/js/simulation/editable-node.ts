@@ -9,15 +9,30 @@ import { quickAddNode } from "./sketch";
 import { svgPoint } from "./selection";
 import { onStageView, stageScale } from "./camera";
 import { shapeOf } from "./nodes/ui/paper";
-import { noteWithin, paperFor } from "./nodes/attr/paper";
+import { noteWithin, paperFor, paperOn } from "./nodes/attr/paper";
+import { namePicture, renamePicture } from "./nodes/data/pictures";
+import { pictureOf, wordsHeight } from "../../ts/simulation/view/picture";
+import { isLooseWord } from "../../ts/simulation/view/slip";
+import { boundDatum } from "../util/bound-datum";
 import { layWord, rowRound, type WordRow } from "../../ts/simulation/view/word-row";
 import { getNodeCollection } from "./nodes/management/collection";
 import { reinitSpwashi } from "../spwashi/simulation-state";
-import { editLine, segmentsOf } from "../modes/spw/line-anatomy";
+import { editLine, readLineSlots, segmentsOf } from "../modes/spw/line-anatomy";
 import { getHeldLine, setHeldLine } from "../modes/spw/held-line";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 
 export const PLACEHOLDER = "·";
+
+/** The part of a node that is written on: its slip, or under a picture the strip its word stands on. */
+function captionBox(group: Element): Pick<DOMRect, "x" | "y" | "width" | "height"> | undefined {
+  const paper = shapeOf(group)?.getBoundingClientRect();
+  const node = boundDatum<FactshiftSimulationNode>(group);
+  const on = node && pictureOf(node) ? paperOn(node) : undefined;
+  if (!paper || !on?.print) return paper;
+  // A picture with no word yet is written on along its lower edge.
+  const height = on.words ? wordsHeight(on) * stageScale() : 34;
+  return { x: paper.x, y: paper.y + paper.height - height, width: paper.width, height };
+}
 
 /** A one-line field on a node, or at a point; it settles with the typed value, or null on Escape. */
 export function openNameEditor(
@@ -46,7 +61,7 @@ export function openNameEditor(
   input.spellcheck = false;
   const seat = () => {
     const group = on === undefined ? null : document.querySelector(`#simulation g.node-group[data-node-id="${CSS.escape(String(on))}"]`);
-    const paper = group && shapeOf(group)?.getBoundingClientRect();
+    const paper = group && captionBox(group);
     let at = { x, y };
     if (paper?.width) {
       at = { x: paper.x + paper.width / 2, y: paper.y + paper.height / 2 };
@@ -182,14 +197,17 @@ function walkFrom(node: FactshiftSimulationNode, by: 1 | -1, walk: boolean): voi
 
 /** Rename a node where it is, or `at` a point when it is not drawn; a node of the held line is renamed in the line, its whole composition at hand. */
 export function renameNode(node: FactshiftSimulationNode, { walk = false, at }: { walk?: boolean; at?: { x: number; y: number } } = {}): void {
-  const current = String(node.name ?? "");
+  // The number a picture stands under is not its word (names.ts).
+  const isUnsaid = Boolean(pictureOf(node)) && !isLineNode(node) && !isLooseWord(node);
+  const current = isUnsaid ? "" : String(node.name ?? "");
   const composed = compositionOf(node);
   openNameEditor({
     on: node.id,
     x: at?.x,
     y: at?.y,
     value: composed ? (composed.value === PLACEHOLDER ? "" : composed.value) : current === PLACEHOLDER ? "" : bare(current),
-    label: `Rename ${current}`,
+    label: isUnsaid ? "Write its word" : `Rename ${current}`,
+    placeholder: isUnsaid ? "its word" : undefined,
     walk,
     step: (by) => walkFrom(node, by, walk),
     onSettle: (value) => {
@@ -198,6 +216,7 @@ export function renameNode(node: FactshiftSimulationNode, { walk = false, at }: 
         if (value === composed.value) return;
         // A body as written is written back inside its braces: {seed, water, sun} → seed, water, sun.
         const written = composed.segments.at(-1) === "body" ? value.trim().replace(/^\{([\s\S]*)\}$/, "$1") : value;
+        renamePicture(node, readLineSlots(written).word || written);
         writeSlot(composed.segments, written || (composed.segments.at(-1) === "word" ? PLACEHOLDER : written));
         return;
       }
@@ -207,7 +226,10 @@ export function renameNode(node: FactshiftSimulationNode, { walk = false, at }: 
       }
       const live = getNodeCollection().find(each => each.id === node.id);
       if (!live || !value) return;
+      const was = String(live.name ?? "");
+      renamePicture(live, value);
       live.name = value;
+      namePicture(live, was);
       reinitSpwashi();
     },
   });

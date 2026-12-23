@@ -1,0 +1,13 @@
+// The print a picture held over the page would make, where it would stand
+// (ui/picture-in.ts). Dashed: it is not there yet.
+#picture-ghost {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  border: 2px dashed var(--table-ink);
+  border-radius: 3px;
+  // Clear at its foot, where the word is.
+  background: linear-gradient(color-mix(in oklab, var(--table) 80%, transparent) calc(100% - var(--foot)), transparent 0);
+  pointer-events: none;
+  &[data-on] { border-color: var(--tone-mark); }
+}

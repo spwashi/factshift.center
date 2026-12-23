@@ -14,10 +14,12 @@
 // A mark hangs past the edge as a quotation mark does, so the letters line up
 // and not the marks. Parts run in on one row while there is room; a list that
 // needs more is set in columns, and a sentence wraps, never leaving one word
-// alone on its last row. Every baseline is on one grid.
+// alone on its last row. Every baseline is on one grid. A picture stands over
+// its word, and the page opens above that row for it.
 //
 // Pure: sizes in, places out. modes/spw/line-typeset.ts measures the slips.
 import { CLOSE, sheetOf, type Paper, type Spot } from './slip.ts'
+import { wordsHeight, wordsOf } from './picture.ts'
 import type { Pair } from './braces.ts'
 
 /** A slip, and what it holds in the order the line writes it. */
@@ -86,10 +88,23 @@ const LEAST = 132
 const pad = (piece: Piece): number => (piece.size * CLOSE) / 2
 const holds = (piece: Piece): boolean => piece.holds.length + piece.lead.length > 0
 const hung = (piece: Piece, side: 'before' | 'after'): number => piece[side] + (piece.paper.hang?.[side] ?? 0)
-/** A slip across, from its paper's left edge to the end of the marks after it. */
-const across = (piece: Piece): number => sheetOf(piece.paper).w + hung(piece, 'after')
-/** The rows a slip takes past its first, in whole units. */
-const taller = (piece: Piece): number => Math.ceil(Math.max(0, piece.paper.h - piece.size * 2.06 - 1) / UNIT) * UNIT
+/** A slip across, from its paper's left edge to the end of the marks after its word. */
+const across = (piece: Piece): number => Math.max(sheetOf(piece.paper).w, sheetOf(wordsOf(piece.paper).paper).w + hung(piece, 'after'))
+/** The rows a slip's words take past their first, in whole units. */
+const taller = (piece: Piece): number => Math.ceil(Math.max(0, wordsHeight(piece.paper) - piece.size * 2.06 - 1) / UNIT) * UNIT
+/** The room a picture takes over the row its word is on, in whole units. */
+const over = (piece: Piece): number => (piece.paper.print ? Math.ceil((piece.paper.h - wordsHeight(piece.paper) + 4) / UNIT) * UNIT : 0)
+/** A piece, all it holds, and what it is joined to. */
+const every = (piece: Piece): Piece[] => [
+  ...(piece.id ? [piece] : []),
+  ...[...piece.lead, ...piece.holds].flatMap(partsIn),
+  ...(piece.next ? every(piece.next) : []),
+]
+const partsIn = (group: Group): Piece[] => group.parts.flatMap(every)
+const groupsIn = (piece: Piece): Group[] => [
+  ...[...piece.lead, ...piece.holds].flatMap(group => [group, ...group.parts.flatMap(groupsIn)]),
+  ...(piece.next ? groupsIn(piece.next) : []),
+]
 const levels = (group: Group): number =>
   Math.max(0, ...group.parts.flatMap(part => [...part.lead, ...part.holds].map(inner => 1 + levels(inner))))
 const gapIn = (group: Group): number => (group.flows ? ARROW : AIR)
@@ -130,6 +145,8 @@ function pageOf(subject: Piece, measure: number, under: boolean): Page {
   const at: Page['at'] = new Map()
   const boxes: Page['boxes'] = new Map()
   const lines: Page['lines'] = new Map()
+  // The first and the last row each pair closes on.
+  const rows = new Map<string, { first: number; last: number }>()
 
   /** Stand a slip on a baseline, its paper's left edge at `left`; what comes back is where its marks end. */
   const stand = (piece: Piece, left: number, base: number): number => {
@@ -146,6 +163,7 @@ function pageOf(subject: Piece, measure: number, under: boolean): Page {
     const middle = TEXT * 0.35
     const end = Math.max(right, x + (group.measure ?? 0))
     boxes.set(group.id, { x, y: first - middle - reach, width: end - x, height: last - first + 2 * reach })
+    rows.set(group.id, { first, last })
     return end
   }
 
@@ -322,18 +340,35 @@ function pageOf(subject: Piece, measure: number, under: boolean): Page {
     y = setRows(groups, y + (index ? ROW + UNIT : subject.id ? 3 * UNIT + (groups.some(levels) ? UNIT / 2 : 0) : 0), false)
   })
 
+  // The rows with pictures over them move down by the tallest of theirs, and
+  // so does all that follows. A pair reaches up round the ones on its first row.
+  const alone = { ...subject, next: undefined }
+  const pieces = every(alone)
+  const open = new Map<number, number>()
+  for (const piece of pieces) if (over(piece)) open.set(lines.get(piece.id)!, Math.max(open.get(lines.get(piece.id)!) ?? 0, over(piece)))
+  if (open.size) {
+    const down = (base: number): number => [...open].reduce((sum, [row, room]) => (row <= base ? sum + room : sum), 0)
+    for (const group of groupsIn(alone)) {
+      const { first, last } = rows.get(group.id)!
+      const box = boxes.get(group.id)!
+      const inside = Math.max(0, ...partsIn(group).filter(part => lines.get(part.id) === first).map(over))
+      boxes.set(group.id, { ...box, y: box.y + down(first) - inside, height: box.height + down(last) - down(first) + inside })
+    }
+    for (const { id } of pieces) {
+      const base = lines.get(id)!
+      const spot = at.get(id)!
+      at.set(id, { x: spot.x, y: spot.y + down(base) })
+      lines.set(id, base + down(base))
+    }
+  }
+
   const edges = [...boxes.values()]
   const from = (piece: Piece): Box => {
     const spot = at.get(piece.id)!
     const sheet = sheetOf(piece.paper)
     return { x: spot.x + sheet.x - hung(piece, 'before'), y: spot.y - piece.paper.h / 2, width: across(piece) + hung(piece, 'before'), height: piece.paper.h }
   }
-  const every = (piece: Piece): Piece[] => [
-    ...(piece.id ? [piece] : []),
-    ...[...piece.lead, ...piece.holds].flatMap(group => group.parts.flatMap(every)),
-    ...(piece.next && piece !== subject ? every(piece.next) : []),
-  ]
-  edges.push(...every(subject).map(from))
+  edges.push(...pieces.map(from))
   return { at, boxes, lines, box: around(edges) }
 }
 

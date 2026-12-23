@@ -1,90 +1,25 @@
-import {
-  createImageDragBehavior,
-  handleImageNodeError,
-  handleImageNodeClick,
-} from "../handling/image";
-import { getSpwashiNodeImageHref } from "../../../spwashi/simulation-state";
+import { sayNearHandle } from "../../../ui/handle-said";
+import { set } from "./circle";
+import { pictureOf } from "../../../../ts/simulation/view/picture";
+import type { Paper } from "../../../../ts/simulation/view/slip";
 import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
-function getImageRadius(node: FactshiftSimulationNode): number {
-  const r = node.image?.r ?? node.r ?? 0;
-  return r > 0 ? r : 0;
+// A word's picture, on its slip (view/picture.ts). The slip under it takes the
+// taps and the drags, so a picture is held as its word is.
+export function makeImage(layer: NodeGroupSelection) {
+  layer.append("image").attr("preserveAspectRatio", "xMidYMid slice").on("error", (_event, node) => {
+    if (!node.image?.href) return;
+    node.image = { ...node.image, href: null };
+    sayNearHandle(`the picture on ${node.name} could not be drawn`);
+  });
 }
 
-function getImageOffsetX(node: FactshiftSimulationNode): number {
-  return node.image?.offsetX ?? 0;
-}
-
-function getImageOffsetY(node: FactshiftSimulationNode): number {
-  return node.image?.offsetY ?? 0;
-}
-
-// Where the node is, its group's transform says (render/join.ts); a picture only says how far it sits from there.
-const getImageCenterX = getImageOffsetX;
-const getImageCenterY = getImageOffsetY;
-
-function getImageHref(node: FactshiftSimulationNode): string | null {
-  return getSpwashiNodeImageHref(node) ?? null;
-}
-
-function getClipId(node: FactshiftSimulationNode): string {
-  const raw = String(node.id ?? "node").replace(/[^a-zA-Z0-9_-]/g, "_");
-  return `node-img-clip-${raw}`;
-}
-
-// Main function to create a circularly framed image node
-export function makeImage(g: NodeGroupSelection) {
-  const clip = g.append('clipPath')
-      .attr('id', getClipId);
-  clip.append('circle')
-      .attr('cx', getImageCenterX)
-      .attr('cy', getImageCenterY)
-      .attr('r', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) : 0);
-
-  g.append('circle')
-      .classed('node-image-backdrop', true)
-      .attr('cx', getImageCenterX)
-      .attr('cy', getImageCenterY)
-      .attr('r', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) : 0);
-
-  g.append('image')
-      .attr('href', getImageHref)
-      .attr('clip-path', d => getSpwashiNodeImageHref(d) ? `url(#${getClipId(d)})` : null)
-      .attr('width', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) * 2 : 0)
-      .attr('height', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) * 2 : 0)
-      .attr('preserveAspectRatio', 'xMidYMid slice')
-      .attr('x', d => getImageCenterX(d) - getImageRadius(d))
-      .attr('y', d => getImageCenterY(d) - getImageRadius(d))
-      .call(createImageDragBehavior())
-      .on('error', handleImageNodeError)
-      .on('click', handleImageNodeClick);
-
-  return g;
-}
-
-// Function to update the node's image attributes
-export function updateNodeImage(image: NodeGroupSelection) {
-  image.select('clipPath')
-      .attr('id', getClipId)
-      .select('circle')
-      .attr('cx', getImageCenterX)
-      .attr('cy', getImageCenterY)
-      .attr('r', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) : 0);
-
-  image.select('circle.node-image-backdrop')
-      .attr('cx', getImageCenterX)
-      .attr('cy', getImageCenterY)
-      .attr('r', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) : 0);
-
-  image.select('image')
-      .attr('href', getImageHref)
-      .attr('clip-path', d => getSpwashiNodeImageHref(d) ? `url(#${getClipId(d)})` : null)
-      .attr('width', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) * 2 : 0)
-      .attr('height', d => getSpwashiNodeImageHref(d) ? getImageRadius(d) * 2 : 0)
-      .attr('preserveAspectRatio', 'xMidYMid slice')
-      .attr('x', d => getImageCenterX(d) - getImageRadius(d))
-      .attr('y', d => getImageCenterY(d) - getImageRadius(d));
-
-  return image;
+export function drawImage(layer: SVGGElement, node: FactshiftSimulationNode, paper: Paper): void {
+  const image = layer.firstElementChild as SVGImageElement;
+  const { print } = paper;
+  const href = print && pictureOf(node)?.href;
+  // An unchanged picture is not fetched and decoded again.
+  if (image.getAttribute("href") !== (href ?? null)) set(image, "href", href);
+  for (const [name, value] of [["x", print?.x], ["y", print?.y], ["width", print?.w], ["height", print?.h]] as const) set(image, name, value === undefined ? null : String(Math.round(value * 10) / 10));
 }

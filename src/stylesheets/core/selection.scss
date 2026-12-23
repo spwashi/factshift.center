@@ -49,18 +49,6 @@ g.node-group .node-label * {
   pointer-events: none;
 }
 
-// A local picture is clipped to its node's disc; the clear disc over it takes the taps and drags.
-g.node-group.has-image {
-  .node-image-backdrop {
-    fill: var(--form-background, #222);
-  }
-  > g.node-shape > circle {
-    fill: transparent;
-    stroke: var(--ring);
-    stroke-width: max(2.5px, var(--ring-w));
-  }
-}
-
 // ── links: drawn by relation (relations.ts), tapped to be named ─────────
 #simulation path.link[data-relation="drawn"] {
   stroke: var(--accent-color-main);

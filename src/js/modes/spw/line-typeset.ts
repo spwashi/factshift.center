@@ -5,6 +5,7 @@ import { paperFor } from "../../simulation/nodes/attr/paper";
 import { CHAR, charsOf } from "../../../ts/simulation/view/faces";
 import { CLOSE, lookOf, sheetOf, tabOf, tabSeat } from "../../../ts/simulation/view/slip";
 import { settingFor, TEXT, TITLE, typeset, UNIT, type Group, type Piece, type Setting } from "../../../ts/simulation/view/typeset";
+import { wordsHeight, wordsOf } from "../../../ts/simulation/view/picture";
 import type { Pair } from "../../../ts/simulation/view/braces";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 import type { Anatomy } from "./line-anatomy";
@@ -54,7 +55,7 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
     const alone = nodes.get(path);
     if (alone) {
       const piece = slipOf(alone, TEXT);
-      piece.own = piece.paper.h > TEXT * 2.2 || alone.form === "binding" || alone.form === "entry" || undefined;
+      piece.own = wordsHeight(piece.paper) > TEXT * 2.2 || alone.form === "binding" || alone.form === "entry" || undefined;
       return piece;
     }
     if (inside.has(`${path}:a`)) {
@@ -73,8 +74,9 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
       for (const node of anatomy.nodes) {
         if (node.rides?.on !== piece.id) continue;
         node.set = size;
-        node.r = piece.paper.h / 2;
-        piece[node.rides.edge] += tabOf(piece.paper.h, String(node.name ?? ""), size).w;
+        const h = wordsHeight(piece.paper);
+        node.r = h / 2;
+        piece[node.rides.edge] += tabOf(h, String(node.name ?? ""), size).w;
       }
       const charge = nodes.get(`${path}:charge`);
       if (charge) piece.before += paperFor(charge).w + 10;
@@ -131,21 +133,22 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
     const id = String(word.id);
     if (!id.endsWith(":word") || !page.at.has(id)) continue;
     const path = id.slice(0, -5);
-    const slip = paperFor(word);
+    const { x, y, paper: slip } = wordsOf(paperFor(word));
+    const heart = { x: word.x! + x, y: word.y! + y };
     const worn = { before: 0, after: 0 };
     for (const node of anatomy.nodes.filter(each => each.rides?.on === id).sort((a, b) => a.rides!.index - b.rides!.index)) {
       const { edge } = node.rides!;
       const tab = paperFor(node);
-      node.x = word.x! + tabSeat(edge, worn[edge], slip, tab);
-      node.y = word.y;
+      node.x = heart.x + tabSeat(edge, worn[edge], slip, tab);
+      node.y = heart.y;
       worn[edge] += tab.w;
     }
     const charge = nodes.get(`${path}:charge`);
-    if (charge) stand(charge, word.x! - slip.w / 2 - worn.before - paperFor(charge).w / 2 - 10, word.y!);
+    if (charge) stand(charge, heart.x - slip.w / 2 - worn.before - paperFor(charge).w / 2 - 10, heart.y);
     const mode = nodes.get(`${path}:mode`);
     if (mode) {
       const r = mode.r ?? 0;
-      stand(mode, word.x! + slip.w / 2 + worn.after + r + 24, word.y!);
+      stand(mode, heart.x + slip.w / 2 + worn.after + r + 24, heart.y);
       for (const [name, side] of [["mode-open", -1], ["mode-close", 1]] as const) {
         const brace = nodes.get(`${path}:${name}`);
         if (brace) stand(brace, mode.x! + side * (r + 12), mode.y!);

@@ -244,12 +244,16 @@ function boundingBoxForce(
       continue
     }
 
-    // What a hand placed, or a line seated, has the whole ground; what is loose keeps to the stage.
+    // What a hand placed, or a line seated, has the whole ground, and is never kept from its own seat; what is loose keeps to the stage.
     const field = node.fx != null || node.anchor || node.rides ? ground : stage
-    const left = field.x + margin + r
-    const top = field.y + margin + r
-    const right = field.x + field.width - margin - r
-    const bottom = field.y + field.height - margin - r
+    const seat = node.anchor
+    const within = (sides: number, foot = sides) => ({
+      left: Math.min(field.x + sides, seat?.x ?? Infinity),
+      top: Math.min(field.y + sides, seat?.y ?? Infinity),
+      right: Math.max(field.x + field.width - sides, seat?.x ?? -Infinity),
+      bottom: Math.max(field.y + field.height - foot, seat?.y ?? -Infinity),
+    })
+    const { left, top, right, bottom } = within(margin + r)
 
     // A placed node stays where a hand put it, but in reach: a pin past an edge
     // (let go there, or kept from a larger window) comes back in, so no node is
@@ -265,14 +269,13 @@ function boundingBoxForce(
     else if (y > bottom) node.vy = (node.vy ?? 0) - (y - bottom) * strength / mass
 
     // The painted circle and the collision body stay inside. A label wider than that body can still hang past the frame.
-    const edgePad = r + 6
-    const bottomPad = r + 18
-    if (x < edgePad || x > width - edgePad) {
-      node.x = Math.max(edgePad, Math.min(width - edgePad, x))
+    const edge = within(r + 6, r + 18)
+    if (x < edge.left || x > edge.right) {
+      node.x = Math.max(edge.left, Math.min(edge.right, x))
       node.vx = (node.vx ?? 0) * -DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
     }
-    if (y < edgePad || y > height - bottomPad) {
-      node.y = Math.max(edgePad, Math.min(height - bottomPad, y))
+    if (y < edge.top || y > edge.bottom) {
+      node.y = Math.max(edge.top, Math.min(edge.bottom, y))
       node.vy = (node.vy ?? 0) * -DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
     }
   }

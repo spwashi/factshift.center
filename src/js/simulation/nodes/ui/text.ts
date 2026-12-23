@@ -1,6 +1,7 @@
 import { getNodeText } from "../attr/colors";
 import { headFigure, paperFor, titleRows, titleSize } from "../attr/paper";
 import { figureOf } from "../../../../ts/simulation/view/marks";
+import { wordsOf } from "../../../../ts/simulation/view/picture";
 import { CLOSE, LEAD, lookOf, markLook, setMark, sheetOf, type Look, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { createTextDragBehavior } from "../handling/text";
 import { set } from "./circle";
@@ -43,17 +44,20 @@ function sayTab(node: FactshiftSimulationNode): Run {
   return { text, tone: 'mark', mark, ...(em === 1 ? {} : { em }) };
 }
 
-export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look: Look, paper: Paper): void {
+export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look: Look, whole: Paper): void {
   const link = label.firstElementChild as SVGAElement;
   const text = link.firstElementChild as SVGTextElement;
   const engraved = look === 'tab' && markLook() === 'figures';
-  const size = engraved ? Math.round(paper.h * 0.46) : titleSize(node);
+  const size = engraved ? Math.round(whole.h * 0.46) : titleSize(node);
   // The dot a nameless body hangs from says nothing.
   const rows = look === 'tab' ? [[sayTab(node)]] : node.braceRoot ? [] : titleRows(node, showsWhole(node));
   set(link, 'href', node.url);
   (text.firstElementChild as SVGTitleElement).textContent = getNodeText(node) ?? '';
   text.setAttribute('font-size', String(size));
   const printed = look === 'slip' ? headFigure(node, rows, size) : null;
+  // A print's words are its caption, and stand where a slip of their own would (view/picture.ts).
+  const on = wordsOf(whole);
+  const { paper } = on;
   const sheet = sheetOf(paper);
   const x = engraved ? tabInside(paper, node.rides?.edge).sigil : look === 'slip' ? (printed ? printed.size * 0.62 : sheet.x + sheet.w / 2) : look === 'tab' ? 0 : node.text?.fx ?? 0;
   // On a page of type the rows of a slip share the edge every other word is on.
@@ -66,12 +70,12 @@ export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look
     return at ? (sheet.x + sheet.w + paper.w / 2) / 2 : (sheet.x - paper.w / 2) / 2;
   };
   // The first row's baseline: a slip's rows stand about its middle, a disc's title one gap below it.
-  const y = look === 'disc' ? (node.text?.fy ?? 0) + reachBelow(node) + size * 0.8 : size * 0.35 - ((rows.length - 1) * size * LEAD) / 2;
+  const y = look === 'disc' ? (node.text?.fy ?? 0) + reachBelow(node) + size * 0.8 : on.y + size * 0.35 - ((rows.length - 1) * size * LEAD) / 2;
   const spans: SVGTSpanElement[] = [];
   rows.forEach((row, line) => row.forEach((run, at) => {
     const span = document.createElementNS(SVG, 'tspan');
     const from = startsAt(row, at);
-    if (from !== null) span.setAttribute('x', String(Math.round((flush ?? from) * 10) / 10));
+    if (from !== null) span.setAttribute('x', String(Math.round((on.x + (flush ?? from)) * 10) / 10));
     if (flush !== null) span.style.textAnchor = 'start';
     if (!at) span.setAttribute('y', String(Math.round((y + line * size * LEAD) * 10) / 10));
     if (run.em) span.setAttribute('font-size', String(Math.round(size * run.em * 10) / 10));

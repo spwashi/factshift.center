@@ -49,6 +49,8 @@ import { captionOf, formOf, isBlockForm, isAccessPath, isContour, isMarksOnly, i
 import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
 import { NESTED_WORD_TITLE, PART_TITLE, WORD_TITLE, paperFor } from "../../simulation/nodes/attr/paper";
 import { lookOf as drawnAs, ringSeats, tabOf, tabSeat, type Paper } from "../../../ts/simulation/view/slip";
+import { liftOf, wordsHeight, wordsOf, type Picture } from "../../../ts/simulation/view/picture";
+import { wornIn } from "../../simulation/nodes/data/pictures";
 import { weigh } from "../../../ts/simulation/view/weight";
 import { setAsType } from "./line-typeset";
 import type { Setting } from "../../../ts/simulation/view/typeset";
@@ -233,15 +235,26 @@ const titleWidth = (name: string, size: number): number => Math.min(name.length,
 // they hold, and this far to either side, where the pair itself is drawn.
 const SLOT_PAD = 9;
 const SLOT_SIDE = 26;
+// The pictures the words of the line being laid out wear, by place (nodes/data/pictures.ts).
+let pictures: ReadonlyMap<string, Picture> = new Map();
+const wornAt = (id: string): { image?: Picture } => {
+  const image = pictures.get(id);
+  return image ? { image: { ...image } } : {};
+};
+/** A word's own height either side of the line it is read on, and how far its middle is over that line: a print stands over its caption. */
+const levelOf = (paper: Paper) => {
+  const lift = liftOf(paper);
+  return { lift, above: paper.h / 2 + lift, below: paper.h / 2 - lift };
+};
 const slotBand = (paper: Paper): number => paper.h + 2 * SLOT_PAD;
 const slotSeat = (region: FactshiftRegion) => ({ x: region.x + region.width / 2, y: region.y + region.height / 2 });
 /** A scene's or a concept's band across, on a line this wide (slot-titles.ts wraps its title to it). */
 const slotAcross = (slot: "scene" | "concept", width: number, leans = false): number =>
   width * (slot === "concept" ? PLACES.concept.w : leans ? SCENE_LEANING.w : PLACES.scene.w);
 /** A scene's or a concept's title as it wraps on a line this wide, and the slip it takes. */
-function slotTitle(slot: "scene" | "concept", text: string, across: number, r: number): { wrap: Wrap; paper: Paper } {
+function slotTitle(slot: "scene" | "concept", text: string, across: number, r: number, path: string): { wrap: Wrap; paper: Paper } {
   const wrap = slotWrap(slot, across);
-  return { wrap, paper: paperFor({ kind: `${ANATOMY_KIND} + ${slot}`, name: text, wrap, r, text: { fontSize: SLOT_TITLE } }) };
+  return { wrap, paper: paperFor({ kind: `${ANATOMY_KIND} + ${slot}`, name: text, wrap, r, text: { fontSize: SLOT_TITLE }, ...wornAt(`${path}:${slot}`) }) };
 }
 /** A ( ) or a < > closes on its slip, so the pair reads as the line writes it. One a hand sized keeps that size. */
 function closeOn(region: FactshiftRegion, paper: Paper): FactshiftRegion {
@@ -339,16 +352,17 @@ function expressionShapeOf(line: string): ExpressionShape {
  * marks are, on the side the line writes them. A body with no word hangs from
  * a dot.
  */
-function wordReach(depth: number, word: string, mode: string, caption = "", width = Infinity, trailing: string[] = []) {
+function wordReach(path: string, depth: number, word: string, mode: string, caption = "", width = Infinity, trailing: string[] = []) {
   const r = !word ? WORDLESS_R : depth ? (isMarksOnly(word) ? NESTED_OPERATOR_R : activeLayout.nestedWordR) : activeLayout.wordR;
-  if (!word || word === "·") return { r, above: r, below: r, half: r, slip: { w: 2 * r, h: 2 * r }, size: 2 * r };
+  if (!word || word === "·") return { r, lift: 0, above: r, below: r, half: r, slip: { w: 2 * r, h: 2 * r }, size: 2 * r };
   const sides = splitMarks(word);
   const said = caption ? { caption, wrap: captionWrap(width, depth) } : { frame: mode };
-  const slip = paperFor({ kind: `${ANATOMY_KIND} + word`, name: sides.name || word, r, text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE }, ...said });
+  const slip = paperFor({ kind: `${ANATOMY_KIND} + word`, name: sides.name || word, r, text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE }, ...said, ...wornAt(`${path}:word`) });
   const size = depth ? NESTED_WORD_TITLE : WORD_TITLE;
-  const room = (marks: string[]) => marks.reduce((sum, mark) => sum + tabOf(slip.h, mark, size).w, 0);
+  const room = (marks: string[]) => marks.reduce((sum, mark) => sum + tabOf(wordsHeight(slip), mark, size).w, 0);
   const tabs = sides.name ? Math.max(room(sides.before), room([...sides.after, ...trailing])) : caption ? room([...word]) : 0;
-  return { r, above: slip.h / 2, below: slip.h / 2, half: slip.w / 2 + tabs, slip, size };
+  // On a print the marks stand by the caption, inside what the picture takes while there is room.
+  return { r, ...levelOf(slip), half: Math.max(slip.w / 2, wordsOf(slip).paper.w / 2 + tabs), slip, size };
 }
 
 /** What an operator word's slip says beside its tab: its mode as one label (~[scene]), its sentence (?["Does it read?"]), or "" for a word. */
@@ -374,9 +388,12 @@ interface Look {
   w: number;
   above: number;
   below: number;
+  /** How far over the line it is read on its middle stands: 0 but for a print. */
+  lift: number;
+  print: boolean;
 }
 
-function lookOf(part: string, inner = Infinity): Look {
+function lookOf(part: string, inner: number, id: string): Look {
   const form = formOf(part);
   // A phrase is a part written in plain words; it keeps its words as written.
   const plain = form.kind === "line" || (form.kind === "prose" && !form.quoted);
@@ -399,8 +416,8 @@ function lookOf(part: string, inner = Infinity): Look {
   const wrap = wrapOf(oneWord ? { ...base, chars: Math.min(said.length, fits) } : fits < base.chars && /\s/.test(said) ? { chars: fits, lines: base.lines + 1 } : widened ?? base);
   const r = text ? TEXT_R : activeLayout.partR;
   const drawn = { form: plain ? undefined : form.kind, caption, wrap, r };
-  const paper = paperFor({ kind: `${ANATOMY_KIND} + part`, name: part, ...drawn, text: { fontSize: PART_TITLE } });
-  return { ...drawn, text, w: paper.w + SLIP_GAP, above: paper.h / 2, below: paper.h / 2 };
+  const paper = paperFor({ kind: `${ANATOMY_KIND} + part`, name: part, ...drawn, text: { fontSize: PART_TITLE }, ...wornAt(id) });
+  return { ...drawn, text, w: paper.w + SLIP_GAP, ...levelOf(paper), print: Boolean(paper.print) };
 }
 
 /** Where a body's parts sit, in pixels from its region's top left: a plain part's seat, a nested part's box. */
@@ -436,10 +453,10 @@ function wrap(indexes: number[], widths: number[], inner: number): number[][] {
  * measured for a region `width` wide. Every figure seats its parts in the
  * order they are written, starting at the upper left as a line of text does.
  */
-function bodyPlan(parts: string[], separator: string, width: number, depth: number, path: string): BodyPlan {
+function bodyPlan(parts: string[], separator: string, width: number, depth: number, path: string, listed = false): BodyPlan {
   const partR = activeLayout.partR;
   const inner = Math.max(width - 2 * PAD, 2 * partR);
-  const looks = parts.map(part => lookOf(part, inner));
+  const looks = parts.map((part, index) => lookOf(part, inner, `${path}:${listed ? "item" : "part"}${index}`));
   const widths = looks.map(look => look.w);
   const widest = Math.max(...widths);
   const n = parts.length;
@@ -490,7 +507,8 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
       for (let at = index - 1; at >= 0 && isExpression(parts[at]); at--) run++;
       for (let at = index + 1; at < n && isExpression(parts[at]); at++) run++;
       const shared = (inner - (run - 1) * PAD) / run;
-      return Math.min(activeLayout.nestedMaxW, shared >= activeLayout.nestedMinW ? shared : inner);
+      const given = Math.min(activeLayout.nestedMaxW, shared >= activeLayout.nestedMinW ? shared : inner);
+      return Math.max(given, picturedWidth(parts[index], inner, depth + 1, `${path}:part${index}`));
     });
     const plans = all.map(index => (box[index] ? planOf(parts[index], box[index], depth + 1, `${path}:part${index}`) : null));
     const room = all.map(index => (box[index] ? box[index] + PAD : widths[index]));
@@ -578,13 +596,14 @@ function bodyPlan(parts: string[], separator: string, width: number, depth: numb
     seats.push({ index: 0, x: width / 2, y: top });
     return finish(lowest());
   }
-  const ring = ringSeats(n, widest, cell + 4, inner);
+  // With a picture among them they stand in rows, their words level, as prints on a wall do.
+  const ring = looks.some(look => look.print) ? null : ringSeats(n, widest, cell + 4, inner);
   if (ring) {
     const lift = top - Math.min(...ring.map(seat => seat.y));
     ring.forEach((seat, index) => seats.push({ index, x: width / 2 + seat.x, y: seat.y + lift }));
     return finish(lowest());
   }
-  // Too narrow for a ring: rows, as text wraps.
+  // Too narrow for a ring, or a wall of prints: rows, as text wraps.
   let y = TITLE_ROOM;
   for (const row of wrap(all, widths, inner)) {
     let x = width / 2 - row.reduce((sum, index) => sum + widths[index], 0) / 2;
@@ -605,7 +624,7 @@ function foldPlan(literal: string, width: number): BodyPlan {
   const chars = Math.max(8, Math.min(LITERAL_WRAP.chars, Math.floor((inner - 12) / (PART_TITLE * CHAR))));
   const wrap = wrapOf({ ...LITERAL_WRAP, chars });
   const paper = paperFor({ kind: `${ANATOMY_KIND} + literal`, name: literal, caption: literal, form: "literal", wrap, r: TEXT_R, text: { fontSize: PART_TITLE } });
-  const look: Look = { r: TEXT_R, wrap, caption: literal, text: true, w: paper.w + SLIP_GAP, above: paper.h / 2, below: paper.h / 2 };
+  const look: Look = { r: TEXT_R, wrap, caption: literal, text: true, w: paper.w + SLIP_GAP, ...levelOf(paper), print: false };
   return { h: paper.h, w: paper.w, seats: [{ index: 0, x: paper.w / 2, y: paper.h / 2 }], blocks: [], looks: [look] };
 }
 
@@ -715,12 +734,12 @@ function planSlots(slots: LineSlots, width: number, depth: number, path: string)
   // Read as particles, a mode is an atom beside its word, not written on the word's slip (lineAnatomy).
   const caption = sentenceCaption(slots);
   const apart = particlesOn() && path.startsWith("anatomy") && !caption;
-  const reach = wordReach(depth, slots.word || (parts.length ? "" : "·"), slots.mode && !apart ? slots.mode : "", caption, width, [...trailingMarksOf(slots)]);
+  const reach = wordReach(path, depth, slots.word || (parts.length ? "" : "·"), slots.mode && !apart ? slots.mode : "", caption, width, [...trailingMarksOf(slots)]);
   const leans = Boolean(slots.concept) && sceneLeans(bandsOf(slots));
   const heights: Record<Slot, number> = {
     definition: kept?.height ?? body?.h ?? EMPTY_BODY,
-    scene: slotBand(slotTitle("scene", `(${slots.scene || "scene"})`, slotAcross("scene", width, leans), activeLayout.sceneR).paper),
-    concept: slotBand(slotTitle("concept", `<${slots.concept || "concept"}>`, slotAcross("concept", width), depth ? activeLayout.nestedPrimedR : activeLayout.primedR).paper),
+    scene: slotBand(slotTitle("scene", `(${slots.scene || "scene"})`, slotAcross("scene", width, leans), activeLayout.sceneR, path).paper),
+    concept: slotBand(slotTitle("concept", `<${slots.concept || "concept"}>`, slotAcross("concept", width), depth ? activeLayout.nestedPrimedR : activeLayout.primedR, path).paper),
   };
   const has: Record<Slot, boolean> = { definition: parts.length > 0, scene: Boolean(slots.scene), concept: Boolean(slots.concept) };
   const spans: SlotsPlan["spans"] = {};
@@ -749,20 +768,28 @@ type List = Extract<Form, { kind: "set" | "path" }>;
 const isValueForm = (form: Form): boolean => !["line", "binding", "set", "path", "header"].includes(form.kind);
 
 /** A value's words, on a slip of their own. */
-function valuePlan(text: string, form: Form, depth: number): LinePlan & { r: number; size: number } {
+function valuePlan(text: string, form: Form, depth: number, path: string): LinePlan & { r: number; size: number; lift: number } {
   const r = depth ? NESTED_VALUE_R : VALUE_R;
   const size = depth ? PART_TITLE : VALUE_TITLE;
-  const paper = paperFor({ kind: `${ANATOMY_KIND} + word`, name: text.trim(), caption: captionOf(text, form), form: form.kind, wrap: VALUE_WRAP, r, text: { fontSize: size } });
-  const wordY = paper.h / 2 + 4;
+  const paper = paperFor({ kind: `${ANATOMY_KIND} + word`, name: text.trim(), caption: captionOf(text, form), form: form.kind, wrap: VALUE_WRAP, r, text: { fontSize: size }, ...wornAt(`${path}:word`) });
+  const { above, lift } = levelOf(paper);
+  const wordY = above + 4;
   const height = paper.h + 12;
-  return { wordY, height, written: height, r, size };
+  return { wordY, height, written: height, r, size, lift };
+}
+
+/** How wide a nested expression needs to be for the pictures in its body to stand side by side, as far as `most`; 0 when it holds none. */
+function picturedWidth(line: string, most: number, depth: number, path: string): number {
+  if (![...pictures.keys()].some(id => id.startsWith(`${path}:part`)) || formOf(line).kind !== "line" || compoundOf(line)) return 0;
+  const body = planSlots(shownSlots(readLineSlots(line)), most, depth, path).body;
+  return body ? Math.min(most, Math.ceil(body.w / activeLayout.definitionW)) : 0;
 }
 
 /** A set's or a path's region of items, laid out as a body's parts are; its first row is level with a row's plain parts. */
 function listPlan(form: List, width: number, depth: number, path: string): LinePlan & { body: BodyPlan } {
   const kept = keptRegion(`${path}:items`);
   const sep = form.kind === "set" ? "," : (form.join ?? "~>");
-  const body = bodyPlan(form.items, sep, kept?.width ?? width * activeLayout.definitionW, depth, path);
+  const body = bodyPlan(form.items, sep, kept?.width ?? width * activeLayout.definitionW, depth, path, true);
   const height = kept?.height ?? body.h;
   return { wordY: TITLE_ROOM + activeLayout.partR, height, written: height, body };
 }
@@ -775,7 +802,7 @@ function planOf(line: string, width: number, depth: number, path: string): LineP
     return { wordY: BIND_ROOM + value.wordY, height: BIND_ROOM + value.height + PAD, written: BIND_ROOM + value.written + PAD };
   }
   if (form.kind === "set" || form.kind === "path") return listPlan(form, width, depth, path);
-  if (isValueForm(form)) return valuePlan(line, form, depth);
+  if (isValueForm(form)) return valuePlan(line, form, depth, path);
   const compound = compoundOf(line);
   if (!compound) return planSlots(shownSlots(readLineSlots(line)), width, depth, path);
   if (activeLayout.stackCompound && depth === 0) {
@@ -969,8 +996,8 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
     const item = form.items[seat.index];
     const look = plan.body.looks[seat.index];
     const id = `${path}:item${seat.index}`;
-    const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) };
-    nodes.push({ id, identity: id, name: item, caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -8, colorindex: partColorIndex(item, look.form, palette), x: at.x, y: at.y, span: itemSpans[seat.index], anchor: seatAt(at) });
+    const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) - look.lift };
+    nodes.push({ id, identity: id, name: item, ...wornAt(id), caption: itemCaption(item), form: look.form ?? "item", wrap: look.wrap, kind: kind("part"), r: look.r, charge: -8, colorindex: partColorIndex(item, look.form, palette), x: at.x, y: at.y, span: itemSpans[seat.index], anchor: seatAt(at) });
     ids[seat.index] = id;
   }
   for (const block of plan.body.blocks) {
@@ -1000,11 +1027,11 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
  * would, and a rename rewrites it whole.
  */
 function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: number, offset = 0): Anatomy {
-  const plan = valuePlan(text, form, depth);
+  const plan = valuePlan(text, form, depth, path);
   const id = `${path}:word`;
   const trimmed = text.trim();
   const start = offset + Math.max(0, text.indexOf(trimmed));
-  const heart = { x: box.x + box.w / 2, y: box.y + plan.wordY };
+  const heart = { x: box.x + box.w / 2, y: box.y + plan.wordY - plan.lift };
   const node: FactshiftSimulationNode = {
     id,
     identity: id,
@@ -1021,6 +1048,7 @@ function valueAnatomy(text: string, form: Form, box: Box, path: string, depth: n
     span: { start, end: start + trimmed.length },
     ...(depth ? { anchor: seatAt(heart) } : { fx: heart.x, fy: heart.y }),
     text: { fontSize: plan.size },
+    ...wornAt(id),
   };
   return { nodes: [node], links: [], regions: [], root: id };
 }
@@ -1132,6 +1160,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     return { x: across.x, w: across.w, y: squeezed(span.y), h: squeezed(span.y + span.h) - squeezed(span.y) };
   };
   const heart = { x: box.x + box.w / 2, y: box.y + squeezed(plan.wordY) };
+  const seat = { x: heart.x, y: heart.y - reach.lift };
   // A word that is marks only wears them as tabs like any other, and its slip
   // says its mode (~[scene]) or the sentence its mode writes (?["Does the ring
   // read?"]).
@@ -1154,11 +1183,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     charge: -36,
     colorindex: wordColor,
     frame: modeAtom || sentence ? undefined : slots.mode,
-    x: heart.x,
-    y: heart.y,
+    ...seat,
     span: spanAt(rawReading.word),
-    ...(depth ? { anchor: seatAt(heart) } : { fx: heart.x, fy: heart.y }),
+    ...(depth ? { anchor: seatAt(seat) } : { fx: seat.x, fy: seat.y }),
     text: { fontSize: depth ? NESTED_WORD_TITLE : WORD_TITLE },
+    ...wornAt(wordId),
   }];
   const links: FactshiftSimulationLink[] = [];
   const regions: FactshiftRegion[] = [];
@@ -1173,12 +1202,13 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   const trailing = trailingMarksOf(slots);
   const sides = splitMarks(slots.word);
   sides.after = [...sides.after, ...trailing];
-  const seatSide = (edge: "before" | "after", marks: string[], seat: string = edge) => {
+  const seatSide = (edge: "before" | "after", marks: string[], as: string = edge) => {
     const nearestFirst = edge === "before" ? [...marks].reverse() : marks;
     let within = 0;
     nearestFirst.forEach((mark, index) => {
-      const tab = tabOf(reach.slip.h, mark, reach.size);
-      const id = `${wordId}:${seat}${index}`;
+      const words = wordsOf(reach.slip);
+      const tab = tabOf(words.paper.h, mark, reach.size);
+      const id = `${wordId}:${as}${index}`;
       const markColor = sideMarkColorIndex(mark, palette);
       nodes.push({
         id,
@@ -1190,8 +1220,8 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
         collisionRadius: 0,
         charge: 0,
         colorindex: markColor,
-        x: heart.x + tabSeat(edge, within, reach.slip, tab),
-        y: heart.y,
+        x: seat.x + words.x + tabSeat(edge, within, words.paper, tab),
+        y: seat.y + words.y,
         rides: { on: wordId, edge, index },
         text: { fontSize: reach.size },
       });
@@ -1220,7 +1250,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
     const id = `${path}:mode`;
     const size = depth ? NESTED_WORD_TITLE : PART_TITLE;
     const r = Math.max(12, (slots.mode.length * size * CHAR) / 2 + 6);
-    const at = { x: heart.x + reach.half + r + 26, y: heart.y - reach.slip.h * 0.35 };
+    const at = { x: heart.x + reach.half + r + 26, y: heart.y - wordsHeight(reach.slip) * 0.35 };
     nodes.push({ id, identity: id, name: slots.mode, form: "mode", kind: kind("mode"), r, charge: -8, colorindex: RELATION_COLORINDEX.modes, x: at.x, y: at.y, span: spanAt(rawReading.slots.mode), anchor: seatAt(at), text: { fontSize: size, fy: onCenter(r, size) } });
     hold(id, "modes", RELATIONS.modes.strength, RELATION_COLORINDEX.modes);
     const pair = bracePair(["[", "]"], [`${path}:mode-open`, `${path}:mode-close`], [{ x: at.x - r - 12, y: at.y }, { x: at.x + r + 12, y: at.y }], 1, depth, kind);
@@ -1284,10 +1314,10 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       const part = parts[seat.index];
       const look = body.looks[seat.index];
       const id = `${path}:part${seat.index}`;
-      const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) };
+      const at = { x: region.x + shiftX + seat.x, y: region.y + lower + squeeze.y(seat.y) - look.lift };
       // A part that is text (a field, a sentence, an entry) is a lighter dot under its words.
       const said = look.form ? { form: look.form, caption: look.caption } : {};
-      nodes.push({ id, identity: id, name: part, ...said, wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -6 : -12, colorindex: partColorIndex(part, look.form, palette), x: at.x, y: at.y, span: spanAt(rawReading.parts[seat.index]), anchor: seatAt(at) });
+      nodes.push({ id, identity: id, name: part, ...said, ...wornAt(id), wrap: look.wrap, kind: kind("part"), r: look.r, charge: look.text ? -6 : -12, colorindex: partColorIndex(part, look.form, palette), x: at.x, y: at.y, span: spanAt(rawReading.parts[seat.index]), anchor: seatAt(at) });
       // Connect owner word directly to interior parts (zero pull so seats hold) so containment topology reads clearly.
       if (connectDirectParts) hold(id, "holds", 0, RELATION_COLORINDEX.holds);
       members.push(id);
@@ -1355,11 +1385,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   if (slots.concept) {
     const id = `${path}:concept`;
     const name = `<${slots.concept}>`;
-    const title = slotTitle("concept", name, slotAcross("concept", box.w), depth ? activeLayout.nestedPrimedR : activeLayout.primedR);
+    const title = slotTitle("concept", name, slotAcross("concept", box.w), depth ? activeLayout.nestedPrimedR : activeLayout.primedR, path);
     const region = closeOn(place(box, "concept", `${path}:concept-region`, "", geometry("concept")), title.paper);
     regions.push(region);
     const at = slotSeat(region);
-    nodes.push({ id, identity: id, name, wrap: title.wrap, kind: kind("concept"), r: depth ? activeLayout.nestedPrimedR : activeLayout.primedR, charge: -20, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: seatAt(at) });
+    nodes.push({ id, identity: id, name, ...wornAt(id), wrap: title.wrap, kind: kind("concept"), r: depth ? activeLayout.nestedPrimedR : activeLayout.primedR, charge: -20, colorindex: 8, x: at.x, y: at.y, span: spanAt(rawReading.slots.concept), anchor: seatAt(at) });
     // Tied once the rest of the reading is laid out (below).
   }
   // The word as drawn: its circle, its frame and the frame's label, and its
@@ -1368,11 +1398,11 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
   if (slots.scene) {
     const id = `${path}:scene`;
     const name = `(${slots.scene})`;
-    const title = slotTitle("scene", name, slotAcross("scene", box.w, leans), activeLayout.sceneR);
+    const title = slotTitle("scene", name, slotAcross("scene", box.w, leans), activeLayout.sceneR, path);
     const region = closeOn(place(box, "scene", `${path}:scene-region`, "", geometry("scene")), title.paper);
     regions.push(region);
     const at = slotSeat(region);
-    nodes.push({ id, identity: id, name, wrap: title.wrap, kind: kind("scene"), r: activeLayout.sceneR, charge: -8, colorindex: 12, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: seatAt(at) });
+    nodes.push({ id, identity: id, name, ...wornAt(id), wrap: title.wrap, kind: kind("scene"), r: activeLayout.sceneR, charge: -8, colorindex: 12, x: at.x, y: at.y, span: spanAt(rawReading.slots.scene), anchor: seatAt(at) });
     // A ( ) applies to the word with its body, not to the word alone
     // (creator, 2026-10-30): it is tied to an outline of the two, and what
     // it is (a scope, an argument) is left to the line.
@@ -1533,8 +1563,12 @@ function readUnderRules(reading: string, viewport: Parameters<typeof stageBoxFor
 /** How the held line is set, on a page of type (line-typeset.ts). */
 let heldSetting: Setting | undefined;
 
-/** A line laid out for the stage as it is, and nothing drawn. `setting`: how to set it as type, rather than as suits it. */
-function layOut(line: string, setting?: Setting) {
+/**
+ * A line laid out for the stage as it is, and nothing drawn. `setting`: how to
+ * set it as type, rather than as suits it. `inHand`: a loose word that is on its
+ * way into it.
+ */
+function layOut(line: string, setting?: Setting, inHand?: FactshiftSimulationNode) {
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
@@ -1547,7 +1581,7 @@ function layOut(line: string, setting?: Setting) {
   const prevLayout = activeLayout;
   activeLayout = profile;
   try {
-    const anatomy = lineAnatomy(line, lineBox);
+    const anatomy = layPictured(line, lineBox, inHand);
     const set = layoutMode() === "typeset" ? setAsType(anatomy, lineBox, { w: width * 0.92, h: lineBox.h * 0.9 }, setting) : undefined;
     return { anatomy, set, profile, reading, viewport };
   } finally {
@@ -1555,9 +1589,25 @@ function layOut(line: string, setting?: Setting) {
   }
 }
 
+/**
+ * A line laid out with its words' pictures. Which word wears one is read off the
+ * line laid out without any, and a line that has them is as tall as it needs to
+ * be: a picture is not squeezed, the camera stands back.
+ */
+function layPictured(line: string, box: Box, inHand?: FactshiftSimulationNode): Anatomy {
+  const plain = lineAnatomy(line, box);
+  pictures = wornIn(plain.nodes, inHand);
+  if (!pictures.size) return plain;
+  try {
+    return lineAnatomy(line, { ...box, h: Math.max(box.h, planOf(line, box.w, 0, ANATOMY_KIND).height) });
+  } finally {
+    pictures = new Map();
+  }
+}
+
 /** Where everything in a line would stand if it were the one held: what a word in hand is shown before it is let go (type-draft.ts). */
-export function draftAnatomy(line: string): Anatomy {
-  const { anatomy, profile } = layOut(line, heldSetting);
+export function draftAnatomy(line: string, inHand?: FactshiftSimulationNode): Anatomy {
+  const { anatomy, profile } = layOut(line, heldSetting, inHand);
   if (!isRuleLine(line)) shadeLine(anatomy.nodes, anatomy.regions, profile.box);
   return anatomy;
 }

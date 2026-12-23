@@ -1,5 +1,7 @@
 import { clearLineUp, lineUp } from "./line-up";
 import { elbowRoom } from "../attr/paper";
+import { keepPictureSize, pictureSide, sizePicture } from "../data/pictures";
+import { redrawHeldLine } from "../../../modes/spw/held-line";
 import { gapTo } from "../ui/paper";
 import { isHandLively } from "../hand-feel";
 import { MARK_REACH, lightSpike, setDown, showSpikes } from "../../../ui/stage-marks";
@@ -300,6 +302,16 @@ function paintAndWarmNodeEffect(warmPhysics: boolean): void {
   }
 }
 
+/** Make a node's picture this many times as tall, and the line round it with it. False when it has none. */
+function growPicture(node: FactshiftSimulationNode, by: number): boolean {
+  const side = pictureSide(node);
+  if (side === null) return false;
+  sizePicture(node, side * by);
+  node.collisionRadius = elbowRoom(node);
+  if (keepPictureSize(node)) redrawHeldLine();
+  return true;
+}
+
 function handleSuperpowerAction(
   node: FactshiftSimulationNode,
   intent: number,
@@ -327,6 +339,7 @@ function handleSuperpowerAction(
       break;
     }
     case 'grow': {
+      if (growPicture(node, 1 + 0.1 * intent)) break;
       node.r = Math.min(MAX_R, (node.r ?? 20) * (1 + 0.1 * intent));
       node.collisionRadius = elbowRoom(node);
       node.mass = deriveMass(node.r);
@@ -334,6 +347,7 @@ function handleSuperpowerAction(
       break;
     }
     case 'shrink': {
+      if (growPicture(node, 1 - 0.1 * intent)) break;
       node.r = Math.max(MIN_R, (node.r ?? 20) * (1 - 0.1 * intent));
       node.collisionRadius = elbowRoom(node);
       node.mass = deriveMass(node.r);
@@ -500,6 +514,8 @@ export function createCircleDragBehavior() {
   let startedAt = { x: 0, y: 0 };
   let lastDragAt = 0;
   let ringBaseR = 0;
+  // And how tall its picture was drawn, when it has one.
+  let ringBaseSide: number | null = null;
   // Whether the ring's grow or shrink has changed the node's size, so letting
   // go elsewhere puts the size back; nothing else does.
   let ringResized = false;
@@ -525,6 +541,7 @@ export function createCircleDragBehavior() {
           heldNodes.add(node);
           ringOpen = true;
           ringBaseR = node.r ?? 20;
+          ringBaseSide = pictureSide(node);
           ringResized = false;
           markGestureFound('node:hold');
           openNodeRing(node, at);
@@ -584,14 +601,16 @@ export function createCircleDragBehavior() {
           } else if (verb === 'grow' || verb === 'shrink') {
             const steps = 1 + reachPastRing(at.x, at.y) / AMOUNT_STEP;
             const factor = verb === 'grow' ? 1 + 0.1 * steps : Math.max(0.1, 1 - 0.1 * steps);
-            node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
+            if (ringBaseSide === null) node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
+            else sizePicture(node, ringBaseSide * factor);
             node.collisionRadius = elbowRoom(node);
             ringResized = true;
-            sayAmount(verb, `×${(node.r / ringBaseR).toFixed(1)}`);
+            sayAmount(verb, `×${(ringBaseSide === null ? (node.r ?? ringBaseR) / ringBaseR : pictureSide(node)! / ringBaseSide).toFixed(1)}`);
             getSpwashiSimulationState().internalTicker?.();
           } else {
             if (ringResized) {
               node.r = ringBaseR;
+              if (ringBaseSide !== null) sizePicture(node, ringBaseSide);
               node.collisionRadius = elbowRoom(node);
               getSpwashiSimulationState().internalTicker?.();
             }
@@ -751,9 +770,14 @@ export function createCircleDragBehavior() {
             invalidateWellCache();
             // The reinit builds its nodes from the cache: keep the size first.
             cacheNodesNow();
-            reinitSpwashi();
+            // A line lays itself out again round a picture that has changed its size.
+            if (keepPictureSize(node)) redrawHeldLine();
+            else reinitSpwashi();
           } else {
-            if (ringResized) node.r = ringBaseR;
+            if (ringResized) {
+              node.r = ringBaseR;
+              if (ringBaseSide !== null) sizePicture(node, ringBaseSide);
+            }
             ringResized = false;
             if (verb) {
               markGestureFound(`node:${verb}`);

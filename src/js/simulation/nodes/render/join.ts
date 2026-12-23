@@ -1,7 +1,7 @@
 import { applyLineVerb } from "../line-verbs";
 import { getSpwashiNodeImageHref } from "../../../spwashi/simulation-state";
 import { drawDisc, layCast, makeShapes, set } from "../ui/circle";
-import { makeImage, updateNodeImage } from "../ui/image";
+import { drawImage, makeImage } from "../ui/image";
 import { drawFigure, holdOf, layPaper } from "../ui/paper";
 import { drawText, makeText, showsWhole } from "../ui/text";
 import type { NodeEnterSelection, NodeGroupSelection } from "../ui/selection";
@@ -12,7 +12,6 @@ import { isLooseWord, isSubject, lookOf, markLook, sheetOf, slipCut } from "../.
 import { isAsked } from "../../asked";
 import { shareDatum } from "../../../util/bound-datum";
 import { tieOf } from "../link-confirm";
-import { select } from "d3";
 import type { SimulationElements } from "../../basic";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -39,8 +38,8 @@ function enterNodes(enter: NodeEnterSelection): NodeGroupSelection {
       if (applyLineVerb(node, 'turn')) event.preventDefault();
     });
 
-  makeImage(outerG.append('g').classed('node-image', true));
   makeShapes(outerG.append('g').classed('node-shape', true));
+  makeImage(outerG.append('g').classed('node-image', true));
   makeText(outerG.append('g').classed('node-label', true));
 
   return outerG;
@@ -73,13 +72,12 @@ function dressOf(node: FactshiftSimulationNode): string {
     node.id, node.kind, node.form, node.name, node.caption, node.r, node.frame, node.selected, node.braceRoot, node.rides?.edge,
     node.colorindex, node.color, node.stroke, node.strokeWidth, node.salience, node.weight, markLook(), slipCut(), node.vivid, node.light, node.layer, node.url,
     node.placed, node.wordPin, node.absent, node.sown, isAsked(node), tieOf(node.id), showsWhole(node), getSpwashiNodeImageHref(node),
-    node.set, text?.fontSize, text?.fx, text?.fy, text?.color, wrap?.chars, wrap?.lines, image?.r, image?.offsetX, image?.offsetY,
+    node.set, text?.fontSize, text?.fx, text?.fy, text?.color, wrap?.chars, wrap?.lines, image?.ratio, image?.side,
   ].join('\u0001');
 }
 
 function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
-  const picture = Boolean(getSpwashiNodeImageHref(node));
-  const look = picture ? 'disc' : lookOf(node);
+  const look = lookOf(node);
   const whole = showsWhole(node);
   const paper = paperFor(node, whole);
   const mark = look === 'tab' ? figureOf(node.name) : undefined;
@@ -87,7 +85,7 @@ function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
 
   group.classList.toggle('selected', Boolean(node.selected));
   group.classList.toggle('asked', isAsked(node));
-  group.classList.toggle('has-image', picture);
+  group.classList.toggle('has-image', Boolean(paper.print));
   group.classList.toggle('brace-root', Boolean(node.braceRoot));
   set(group, 'data-look', look);
   set(group, 'data-subject', isSubject(node) ? '' : null);
@@ -113,7 +111,7 @@ function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
     else group.style.setProperty(name, String(value));
   }
 
-  const [image, shape, label] = group.children as unknown as SVGGElement[];
+  const [shape, image, label] = group.children as unknown as SVGGElement[];
   const [cast, disc, sheet] = shape.children as unknown as [SVGRectElement, SVGCircleElement, SVGRectElement];
   const r = node.r ?? 1;
   if (look === 'disc') layCast(cast, 2 * r, 2 * r, r);
@@ -122,5 +120,5 @@ function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
   layPaper(sheet, look === 'disc' ? { w: 0, h: 0 } : look === 'tab' ? holdOf(paper, node.rides?.edge) : paper, node);
   drawFigure(shape, node, look, paper, head);
   drawText(label, node, look, paper);
-  updateNodeImage(select<SVGGElement, FactshiftSimulationNode>(image) as unknown as NodeGroupSelection);
+  drawImage(image, node, paper);
 }

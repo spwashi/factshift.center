@@ -9,6 +9,7 @@
 // Places are shares of the stage, so a pin survives a phone turning. The first
 // node to say a pinned word takes the pin; the others stay in their seats and
 // the resonance tie already draws them together.
+import { identityOf } from "../../../ts/spw/word.ts";
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
 const KEY = "factshift.pins";
@@ -39,14 +40,7 @@ function keep(): void {
   }
 }
 
-/** A node's word with its marks and braces taken off: ~water, (water), <water> and (~water) are one identity. */
-export const identityOf = (name: unknown): string =>
-  String(name ?? "")
-    .trim()
-    .replace(/^[~?!@*^#&=%$.:]+/, "")
-    .replace(/^[[(<{]|[\])>}]$/g, "")
-    .replace(/^[~?!@*^#&=%$.>:]+|[~?!@*^#&=%$.>:]+$/g, "")
-    .trim();
+export { identityOf };
 
 const SYMBOL_RE = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u;
 const SIDE_MARK_RE = /\b(before|after)\b/;

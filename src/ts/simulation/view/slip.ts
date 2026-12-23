@@ -1,8 +1,9 @@
 // How a line is drawn. A word is written on a slip as wide as its letters; each
 // mark written on it stands against the slip's edge, in the order the line has
-// them, so the row reads as the line does. A loose word is a slip of its own.
-// What says nothing yet (a numbered node, a picture, a brace read as a
-// particle) stays a disc with its name under it.
+// them, so the row reads as the line does. A loose word is a slip of its own,
+// and a word given a picture is a print of it (picture.ts). What says nothing
+// yet (a numbered node, a brace read as a particle) stays a disc with its name
+// under it.
 //
 // Shared: the layout makes room for the same paper the renderer draws, and the
 // lines between words stop at its edge.
@@ -18,6 +19,10 @@ export interface Paper {
   row?: number
   /** How much of its width is not paper: the marks its name begins or ends with, hung past either edge. */
   hang?: Sides
+  /** The picture on it, from its middle (view/picture.ts). */
+  print?: { x: number; y: number; w: number; h: number }
+  /** Where its words stand when a picture has the rest of it: their middle from its own, and the slip they would have. */
+  words?: { x: number; y: number; paper: Paper }
 }
 
 /** Two widths, either side of a word. */
@@ -92,9 +97,9 @@ const MARK = /^[~?!*.^#@&=%$]$/
 /** The slot a node has in its line, or '' for one no line holds. */
 export const roleOf = (kind: unknown): string => ROLE.exec(String(kind ?? ''))?.[1] ?? ''
 
-/** A word on the table that no line holds. A picture is not one, nor a node known only by its number (node:3) or a mark, nor a point with no size. */
+/** A word on the table that no line holds. A node known only by its number (node:3) or a mark is not one, nor a point with no size. */
 export const isLooseWord = (node: Drawn): boolean =>
-  !node.kind && !node.image?.href && node.r !== 0 && /[\p{L}\p{N}]/u.test(String(node.name ?? '')) && !/^\S*:\d+$/.test(String(node.name))
+  !node.kind && node.r !== 0 && /[\p{L}\p{N}]/u.test(String(node.name ?? '')) && !/^\S*:\d+$/.test(String(node.name))
 
 /** A line's own word, and not one inside its body. */
 export const isSubject = (node: { kind?: unknown; id?: unknown }): boolean =>
@@ -102,7 +107,8 @@ export const isSubject = (node: { kind?: unknown; id?: unknown }): boolean =>
 
 export function lookOf(node: Drawn): Look {
   const role = roleOf(node.kind)
-  if (!role) return isLooseWord(node) ? 'slip' : 'disc'
+  // A picture no line holds is a print, with a word or without one.
+  if (!role) return isLooseWord(node) || node.image?.href ? 'slip' : 'disc'
   if (role === 'before' || role === 'after') return MARK.test(String(node.name ?? '')) ? 'tab' : 'disc'
   // A body with no word to its name hangs from a dot: there is nothing to write.
   if (node.braceRoot || node.name === '·') return 'disc'

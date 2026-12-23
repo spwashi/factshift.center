@@ -42,11 +42,6 @@ function ensureValidDimensions(node: FactshiftSimulationNode): void {
   node.angle ??= 0;
 
   node.image ??= {};
-  node.image.r = Number.isNaN(node.image.r) ? node.r : Math.max(10, node.image.r ?? node.r);
-  node.image.offsetX = !Number.isNaN(node.image.offsetX) ? node.image.offsetX : 0;
-  node.image.offsetY = !Number.isNaN(node.image.offsetY)
-    ? node.image.offsetY
-    : node.r;
 }
 
 export function normalize(

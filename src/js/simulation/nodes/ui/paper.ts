@@ -3,6 +3,7 @@
 // here is drawn once around 0,0 and again only when what it says changes.
 import { set, nodeColorKey } from "./circle";
 import { figureOf } from "../../../../ts/simulation/view/marks";
+import { wordsOf } from "../../../../ts/simulation/view/picture";
 import { markLook, sheetOf, type Look, type Paper } from "../../../../ts/simulation/view/slip";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -64,7 +65,10 @@ export function drawFigure(shape: SVGGElement, node: FactshiftSimulationNode, lo
   else if (look === 'tab') {
     const inside = tabInside(paper, node.rides?.edge);
     engrave(shape, String(node.name), inside.size, inside.figure, 0);
-  } else if (look === 'slip' && printed) engrave(shape, printed.sigil, printed.size, -paper.w / 2 + printed.size * 0.95, 0);
+  } else if (look === 'slip' && printed) {
+    const { x, y, paper: slip } = wordsOf(paper);
+    engrave(shape, printed.sigil, printed.size, x - slip.w / 2 + printed.size * 0.95, y);
+  }
   else engrave(shape, null);
 }
 

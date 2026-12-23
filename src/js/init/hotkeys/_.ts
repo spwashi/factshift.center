@@ -3,7 +3,8 @@ import {setDocumentMode}    from "../../modes";
 import {initMainMenuToggle} from "../../ui/main-menu-toggle";
 import {initHotkeyButtons}  from "../../ui/hotkey-buttons";
 import {processPastedText}  from "./handlers/pasted-text";
-import {extractClipboardImage, handlePastedImage} from "./handlers/pasted-image";
+import {pastePicture} from "../../ui/picture-in";
+import {pictureFileIn} from "../../util/picture-file";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { getSpwashiModeOrder } from "../../spwashi/navigation";
 import {
@@ -243,10 +244,10 @@ export function initKeystrokes() {
   // ── paste handler ──
   document.addEventListener('paste', (event: ClipboardEvent) => {
     if (isTextInputTarget(event.target)) return;
-    const imageFile = extractClipboardImage(event.clipboardData);
-    if (imageFile) {
+    const picture = pictureFileIn(event.clipboardData);
+    if (picture) {
       event.preventDefault();
-      void handlePastedImage(imageFile);
+      void pastePicture(picture);
       return;
     }
     const clipboardText = event.clipboardData?.getData('text/plain') ?? '';

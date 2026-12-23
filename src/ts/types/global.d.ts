@@ -27,11 +27,11 @@ export interface NodeTextStyle {
 
 /** Image attachment configuration */
 export interface NodeImageConfig {
-  /** Image display radius */
-  r?: number
-  offsetX?: number
-  offsetY?: number
   href?: string | null
+  /** Width over height, of the whole picture */
+  ratio?: number
+  /** How tall a hand has made it (view/picture.ts) */
+  side?: number
 }
 
 /** Per-dimension weight vector — the 7 axes of the Factshift model.

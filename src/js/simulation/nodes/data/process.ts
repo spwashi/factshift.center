@@ -103,9 +103,6 @@ export function processNode(
   node.text            = node.text || {};
   node.text.fontSize   = fontSize;
   node.image           = node.image || {};
-  node.image.r         = 100;
-  node.image.offsetX   = 0;
-  node.image.offsetY   = 0;
   setNodeHash(node);
   const urlParams = getNextUrlSearchParams();
   node.url        = getIdentityPath(node.md5, node.identity, urlParams)

@@ -7,6 +7,7 @@ import { titleLines, type Wrap } from "./title-lines";
 import { getNodeText } from "./colors";
 import { hangOf, isLooseWord, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { figureOf } from "../../../../ts/simulation/view/marks";
+import { pictureOf, printOf, wordsHeight } from "../../../../ts/simulation/view/picture";
 import type { Cut } from "../../../../ts/simulation/view/faces";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -52,6 +53,8 @@ function roleTitleSize(node: FactshiftSimulationNode): number {
 export function titleRows(node: FactshiftSimulationNode, whole = false): Run[][] {
   const text = getNodeText(node);
   if (!text) return [];
+  // A picture nobody has named is not captioned with its number.
+  if (node.image?.href && !roleOf(node.kind) && !isLooseWord(node)) return [];
   if (lookOf(node) !== 'slip') return titleLines(text, node.wrap, whole).map(line => [{ text: line }]);
   if (isLooseWord(node)) return noteRows(titleLines(text, node.wrap ?? NOTE, whole));
   const role = roleOf(node.kind);
@@ -95,10 +98,12 @@ export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
   const rows = titleRows(node, whole);
   const size = titleSize(node);
   // A loose word is as large as it is said, not as the disc it might have been.
-  const paper = paperOf(widestRow(rows, cutOf(node)), Math.max(1, rows.length), size, isLooseWord(node) ? 0 : node.r);
+  const paper = paperOf(widestRow(rows, cutOf(node)), Math.max(1, rows.length), size, isLooseWord(node) || node.image?.href ? 0 : node.r);
   const hang = rows.length === 1 ? hangOf(rows[0]) : null;
   if (hang?.before || hang?.after) paper.hang = { before: hang.before * size, after: hang.after * size };
-  return headFigure(node, rows, size) ? { ...paper, w: paper.w + Math.round(size * 1.2) } : paper;
+  if (headFigure(node, rows, size)) paper.w += Math.round(size * 1.2);
+  const picture = lookOf(node) === 'slip' ? pictureOf(node) : undefined;
+  return picture ? printOf(picture, rows.length ? paper : null, size, node.r, Boolean(node.set)) : paper;
 }
 
 /**
@@ -108,7 +113,11 @@ export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
  */
 export function elbowRoom(node: FactshiftSimulationNode): number {
   const look = lookOf(node);
-  return look === 'tab' && node.rides ? 0 : look === 'disc' ? (node.r ?? 0) * 1.3 : paperFor(node).h / 2;
+  if (look === 'tab' && node.rides) return 0;
+  if (look === 'disc') return (node.r ?? 0) * 1.3;
+  const paper = paperFor(node);
+  // A loose print is met anywhere on its sheet.
+  return (paper.print && !roleOf(node.kind) ? Math.max(paper.w, paper.h) : wordsHeight(paper)) / 2;
 }
 
 // What each node was last drawn on. The lines and the tabs ask on every frame,

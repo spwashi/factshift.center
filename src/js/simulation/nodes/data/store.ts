@@ -8,7 +8,8 @@ let pendingNodeCacheHandle: number | null = null;
 
 function flushNodeCache(): void {
   pendingNodeCacheHandle = null;
-  setSpwashiItem('nodes', getAllNodes());
+  // Pictures are kept by their words (pictures.ts), not a second time here.
+  setSpwashiItem('nodes', getAllNodes().map(node => (node.image?.href ? { ...node, image: {} } : node)));
 }
 
 export function cacheNodes(

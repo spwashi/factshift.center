@@ -11,6 +11,7 @@ import { initSpwTalk } from "./modes/spw/spw-talk";
 import { initArrival } from "./ui/arrival";
 import { initCanvasEdge } from "./ui/canvas-edge";
 import { initLookTray } from "./ui/look-tray";
+import { initPicturesIn } from "./ui/picture-in";
 import { initReading } from "./modes/spw/reading";
 import { initCanvasSettings } from "./ui/canvas-settings";
 import {initUi} from "./init/ui";
@@ -89,6 +90,7 @@ export async function app(): Promise<void> {
   initArrival();
   // The table, its frame and its type, picked at the corner (look-tray.ts).
   initLookTray();
+  initPicturesIn();
   // Kept `.spw` settings expression/document (`factshift.settings`) and device-class redraws.
   initCanvasSettings();
   initHashGestures();

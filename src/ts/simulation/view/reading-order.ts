@@ -10,6 +10,8 @@ export interface Written {
   bottom: number
   /** Nothing else stands on its rows. */
   alone?: boolean
+  /** How far a picture stands over it. */
+  over?: number
 }
 
 const middle = (word: Written): number => (word.top + word.bottom) / 2
@@ -25,7 +27,7 @@ export function readBefore(words: readonly Written[], at: Spot): number {
   let near: number[] | null = null
   let least = Infinity
   for (const row of rows) {
-    const top = Math.min(...row.map(index => words[index].top))
+    const top = Math.min(...row.map(index => words[index].top - (words[index].over ?? 0)))
     const bottom = Math.max(...row.map(index => words[index].bottom))
     // Inside a row counts as on it; between two, the nearer middle settles it.
     const off = Math.max(0, top - at.y, at.y - bottom) * 1000 + Math.abs((top + bottom) / 2 - at.y)

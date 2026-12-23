@@ -13,10 +13,11 @@ import { layoutMode } from "../../modes/spw/reading";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { isWithin, moveInLine, placeAfter, type Move } from "../../../ts/spw/line-move";
 import { readBefore, type Written } from "../../../ts/simulation/view/reading-order";
+import { isOneRow, wordsHeight } from "../../../ts/simulation/view/picture";
 import { CLOSE, lookOf, sheetOf } from "../../../ts/simulation/view/slip";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 import { getDragMode } from "./drag-mode";
-import { isFreeForLine, partOf, settle, wordOf } from "./free-drop";
+import { isFreeForLine, partOf, settle } from "./free-drop";
 import { getNodeCollection } from "./management/collection";
 import { paperOn, titleSize } from "./attr/paper";
 import { showLines } from "./handling/line-up";
@@ -83,17 +84,19 @@ function wordsIn(body: string[], from: string[] | null): Written[] {
         const paper = paperOn(each);
         const sheet = sheetOf(paper);
         const { x, y } = seatOf(each);
-        return { left: x + sheet.x, right: x + sheet.x + sheet.w, top: y - paper.h / 2, bottom: y + paper.h / 2 };
+        return { left: x + sheet.x, right: x + sheet.x + sheet.w, top: y + paper.h / 2 - wordsHeight(paper), bottom: y + paper.h / 2 };
       }),
       ...pairs.map(each => ({ left: each.x, right: each.x + each.width, top: each.y, bottom: each.y + each.height })),
     ];
-    const isTall = slips.some(each => paperOn(each).h > titleSize(each) * 2.2);
+    const isTall = slips.some(each => !isOneRow(paperOn(each), titleSize(each)));
+    const over = Math.max(0, ...slips.map(each => paperOn(each).h - wordsHeight(paperOn(each))));
     words.push({
       left: Math.min(...boxes.map(each => each.left)),
       right: Math.max(...boxes.map(each => each.right)),
       top: Math.min(...boxes.map(each => each.top)),
       bottom: Math.max(...boxes.map(each => each.bottom)),
       alone: Boolean(pairs.length) || isTall,
+      over,
     });
   }
 }
@@ -112,7 +115,7 @@ function putBack({ node, seats, boxes }: Draft): void {
 /** Set the page as the line would read, round the line's own word, which stays where it is. */
 function setAs(now: Draft): void {
   const { line, move, node, seats } = now;
-  const next = draftAnatomy(line);
+  const next = draftAnatomy(line, isOfLine(node) ? undefined : node);
   const slips = new Map(next.nodes.map(each => [String(each.id), each]));
   const pairs = new Map(next.regions.map(each => [each.id, each]));
   const then = (id: unknown): string => idOf(placeAfter(placeOf(id), move));
@@ -199,7 +202,7 @@ export function setDraft(node: FactshiftSimulationNode): "set" | "home" | null {
   if (!draft || draft.node !== node) return null;
   const { line, move } = draft;
   end();
-  if (!move.from) return settle(node, line, `${wordOf(node)} into { }`) ? "set" : null;
+  if (!move.from) return settle(node, line, `${partOf(node)} into { }`) ? "set" : null;
   // In the line's hands again, not a person's: it goes to its seat.
   node.placed = false;
   node.fx = node.fy = undefined;

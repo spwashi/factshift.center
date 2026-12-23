@@ -3,7 +3,7 @@
 // may lift one, and let go it is back on its word.
 import { paperFor, paperOn } from "./attr/paper";
 import { edgeOf, lookOf, markLook, tabSeat, type Sides, type Spot } from "../../../ts/simulation/view/slip";
-import { getSpwashiNodeImageHref } from "../../spwashi/simulation-state";
+import { wordsOf } from "../../../ts/simulation/view/picture";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 // How wide the tabs on either side of a word are, together.
@@ -24,13 +24,14 @@ export function seatTabs(nodes: readonly FactshiftSimulationNode[]): void {
     const { on, edge } = node.rides!;
     const word = words.get(on);
     if (!word) continue;
-    const slip = paperOn(word);
+    // A mark stands by its word, which on a print is the caption.
+    const { x, y: row, paper: slip } = wordsOf(paperOn(word));
     node.r = slip.h / 2;
     const tab = paperFor(node);
     const tabs = worn.get(word)!;
     // A mark set as type stands on the line its word stands on, the first of two when the mode took a row.
-    const y = (word.y ?? 0) + (markLook() === 'figures' ? 0 : slip.row ?? 0);
-    const seat = { x: (word.x ?? 0) + tabSeat(edge, tabs[edge], slip, tab), y, label: String(word.name ?? '') };
+    const y = (word.y ?? 0) + row + (markLook() === 'figures' ? 0 : slip.row ?? 0);
+    const seat = { x: (word.x ?? 0) + x + tabSeat(edge, tabs[edge], slip, tab), y, label: String(word.name ?? '') };
     tabs[edge] += tab.w;
     seats.set(node, seat);
     if (node.fx != null) continue;
@@ -43,7 +44,7 @@ export function seatTabs(nodes: readonly FactshiftSimulationNode[]): void {
 /** Where a line from this node toward a point comes out: at its slip's edge, past any tabs there, or at its disc's rim. */
 export function leave(node: FactshiftSimulationNode, toward: Spot, gap = 0): Spot {
   const heart = { x: node.x ?? 0, y: node.y ?? 0 };
-  if (lookOf(node) !== 'disc' && !getSpwashiNodeImageHref(node)) return edgeOf(heart, toward, paperOn(node), gap, worn.get(node));
+  if (lookOf(node) !== 'disc') return edgeOf(heart, toward, paperOn(node), gap, worn.get(node));
   const length = Math.hypot(toward.x - heart.x, toward.y - heart.y);
   const at = length ? Math.min(1, ((node.r ?? 0) + gap) / length) : 0;
   return { x: heart.x + (toward.x - heart.x) * at, y: heart.y + (toward.y - heart.y) * at };

@@ -29,7 +29,7 @@ test('words are drawn on paper, and everything else is a disc', () => {
   assert.equal(lookOf({ name: 'garden' }), 'slip', 'a loose word is a slip of its own');
   assert.equal(lookOf({ name: 'what the garden is for' }), 'slip');
   for (const name of ['node:3', 'seed:0', '*', '', undefined]) assert.equal(lookOf({ name }), 'disc', `${name} says nothing yet`);
-  assert.equal(lookOf({ name: 'garden', image: { href: 'data:,' } }), 'disc', 'a picture is a picture');
+  assert.equal(lookOf({ name: 'garden', image: { href: 'data:,' } }), 'slip', 'a word with a picture is a print (pictures.test.mjs)');
 });
 
 test('a slip fits its words, and a grown node gets more paper around the same type', () => {

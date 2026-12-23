@@ -1,6 +1,7 @@
 import type { SimulationRenderPipeline } from "../../ts/simulation/render/pipeline";
 
 import { initializeForces } from "./forces";
+import { dressLoose } from "./nodes/data/pictures";
 import { initSvgProperties, simulationElements } from "./basic";
 import {
   assignSpwashiBindings,
@@ -27,6 +28,7 @@ export async function reinit(): Promise<void> {
     initSvgProperties(simulationElements.svg);
 
     assignSpwashiState({ counter: 0 });
+    dressLoose();
 
     const renderPipeline = await loadRenderPipeline();
     const scene = renderPipeline.createScene(spwashi);

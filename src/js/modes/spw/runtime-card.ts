@@ -8,6 +8,7 @@ import { replaceLinkCollection } from '../../simulation/edges/management';
 import { reinitSpwashi } from '../../spwashi/simulation-state';
 import { standBeside, zoomToBox } from '../../simulation/camera';
 import { shapeOf } from '../../simulation/nodes/ui/paper';
+import { isLooseWord, lookOf } from '../../../ts/simulation/view/slip';
 import { extentOf } from '../../simulation/extent';
 import { renameNode } from '../../simulation/editable-node';
 import { sayNearHandle, nodeLandmark } from '../../ui/handle-said';
@@ -338,9 +339,31 @@ function wonderOf(node: FactshiftSimulationNode, line: string): string {
   return wonderAt(expression, mark, OPERATORS.find(op => op.sigil === mark)?.name ?? '');
 }
 
+/** What else a node's card offers, told by what offers it (ui/picture-in.ts). */
+type Offer = (node: FactshiftSimulationNode, add: (text: string, title: string, act: () => void) => void) => void;
+const offers = new Set<Offer>();
+export const offerOnCard = (offer: Offer): void => void offers.add(offer);
+
+function addOffers(node: FactshiftSimulationNode, actions: HTMLElement): void {
+  for (const offer of offers) offer(node, (text, title, act) => {
+    const button = actions.appendChild(document.createElement('button'));
+    button.type = 'button';
+    button.textContent = text;
+    button.title = title;
+    button.addEventListener('click', () => {
+      closeRuntimeCard();
+      act();
+    });
+  });
+}
+
+/** A word or a picture on the table that no line holds. */
+const isLoose = (node: FactshiftSimulationNode): boolean => !node.kind && lookOf(node) === 'slip';
+
 export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; y: number }): void {
   const line = getHeldLine();
-  if (!line || !isHeldLineNode(node)) return;
+  const loose = isLoose(node);
+  if (!loose && (!line || !isHeldLineNode(node))) return;
   closeRuntimeCard();
   const element = document.body.appendChild(document.createElement('div'));
   card = element;
@@ -350,14 +373,30 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   const rename = head.appendChild(document.createElement('button'));
   rename.type = 'button';
   rename.className = 'rename';
-  rename.textContent = `${node.name ?? node.id}`;
-  rename.title = String(node.name ?? node.id ?? '');
+  const isUnnamed = loose && !isLooseWord(node);
+  rename.textContent = isUnnamed ? 'write its word' : `${node.name ?? node.id}`;
+  rename.title = isUnnamed ? 'Write the word this is a picture of' : String(node.name ?? node.id ?? '');
   rename.setAttribute('aria-label', 'rename');
   rename.addEventListener('click', () => renameNode(node));
   const role = head.appendChild(document.createElement('small'));
   // A ( )'s part of speech is open and a < > is not labeled (line-anatomy.ts):
   // each shows as its braces.
-  role.textContent = ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
+  role.textContent = loose ? 'on the table' : ({ scene: '( )', concept: '< >' } as Record<string, string>)[roleOf(node)] ?? roleOf(node);
+
+  const actions = document.createElement('div');
+  actions.className = 'card-actions';
+  const stand = () => {
+    positionCard(element, node, at);
+    setTimeout(() => {
+      if (card === element) document.addEventListener('pointerdown', onOutside, true);
+    }, 0);
+  };
+  if (loose) {
+    addOffers(node, actions);
+    card.appendChild(actions);
+    stand();
+    return;
+  }
 
   const wondered = wonderOf(node, line);
   if (wondered) {
@@ -373,9 +412,6 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
     ref,
     target: resolveReferenceNode(ref, allNodes, String(node.id ?? '')),
   }));
-  const actions = document.createElement('div');
-  actions.className = 'card-actions';
-
   if (canEnter(node)) {
     const enter = actions.appendChild(document.createElement('button'));
     enter.type = 'button';
@@ -442,6 +478,7 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
     }
   }
 
+  addOffers(node, actions);
   if (actions.childElementCount) card.appendChild(actions);
 
   const fold = card.appendChild(document.createElement('details'));
@@ -462,10 +499,7 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
     }
     positionCard(element, node, at);
   });
-  positionCard(element, node, at);
-  setTimeout(() => {
-    if (card === element) document.addEventListener('pointerdown', onOutside, true);
-  }, 0);
+  stand();
 }
 
 /** After a tap: once a double-tap can no longer follow, a node selected alone shows its card. */
