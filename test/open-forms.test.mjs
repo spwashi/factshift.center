@@ -80,6 +80,13 @@ test('crossing a mark says what changes', () => {
   assert.equal(crossingSaid('foo?', '?foo'), 'foo? to ?foo: foo is now the label its marks act on');
 });
 
+test('a word after a join keeps every mark that touches it', () => {
+  const { compound } = readLine('wonder{a} @ ~&home[kept]{b, c}');
+  assert.deepEqual([compound.mark, compound.left.word.text, compound.right.word.text, compound.right.slots.mode.text], ['@', 'wonder', '~&home', 'kept']);
+  assert.equal(readLine('a @ ~ & home').compound.mark, '&', 'spaced marks still join');
+  assert.equal(readLine('a @ b & home').compound.left.compound.mark, '@', 'and so does one between two words');
+});
+
 test('marks stacked before a word are its own, not a join with a bare mark', () => {
   for (const [line, word] of [['?^wonder[in mind]{a}', '?^wonder'], ['^^sky', '^^sky'], ['!~cut', '!~cut'], ['.^bed(noon)', '.^bed']]) {
     const reading = readLine(line);

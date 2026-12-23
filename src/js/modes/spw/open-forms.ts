@@ -48,6 +48,16 @@ function keepMarks(reading: SlotReading): SlotReading {
   if (!compound.spaced && stacked.before.length && !stacked.name && !stacked.after.length && right.word.text && !right.compound && !right.lead.length && !right.charge.length) {
     return { ...right, start, word: { ...right.word, text: source.slice(start, right.word.end), start, innerStart: start } };
   }
+  // The same after a join: in a @ ~&home the ~ and the & are both home's, and the @ is what joins.
+  const before = left.compound;
+  if (!compound.spaced && before && right.word.text && !right.compound && !right.lead.length && !right.charge.length) {
+    const from = before.right.start + (source.slice(before.right.start, compound.right.start).length - source.slice(before.right.start, compound.right.start).trimStart().length);
+    const own = splitMarks(source.slice(from, compound.right.start));
+    if (own.before.length && !own.name && !own.after.length) {
+      const joined = { ...right, start: from, word: { ...right.word, text: source.slice(from, right.word.end), start: from, innerStart: from } };
+      return { ...reading, parts, compound: { ...before, right: joined } };
+    }
+  }
   return left === compound.left && right === compound.right ? own : { ...own, compound: { ...compound, left, right } };
 }
 
