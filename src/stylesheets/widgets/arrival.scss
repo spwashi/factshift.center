@@ -1,0 +1,111 @@
+// An empty table (ui/arrival.ts): a blank slip, a few lines, and the tables.
+#arrival {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  translate: -50% -54%;
+  width: min(34rem, calc(100vw - 2rem - 2 * var(--edge)));
+  display: grid;
+  gap: 1.05rem;
+  justify-items: center;
+  padding: 0;
+  background: none;
+  color: var(--table-ink);
+  font-family: var(--font-family);
+  // The table between its slips is still the table: a press there reaches the canvas.
+  pointer-events: none;
+  > label { display: block; padding: 0; color: inherit; font-size: clamp(1.1rem, 2.4vw, 1.45rem); line-height: 1.35; text-align: center; }
+  input, button { pointer-events: auto; font: inherit; margin: 0; }
+  button { cursor: pointer; }
+  :is(input, button):focus-visible { outline: 2px solid var(--picked); outline-offset: 2px; }
+}
+#arrival .arrival-slip {
+  width: 100%;
+  display: flex;
+  border-radius: 3px;
+  background: var(--sheet);
+  box-shadow: 0 3px 8px var(--cast);
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: .62em .8em;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--sheet-ink);
+    font-size: clamp(1.15rem, 2.6vw, 1.5rem);
+    font-weight: 600;
+    caret-color: var(--picked);
+    &::placeholder { color: color-mix(in oklab, var(--sheet-ink) 66%, var(--sheet)); font-weight: 400; opacity: 1; }
+  }
+  button {
+    flex: none;
+    padding: 0 1.05em;
+    border: 0;
+    border-left: 1px solid color-mix(in oklab, var(--sheet-ink) 16%, transparent);
+    border-radius: 0 3px 3px 0;
+    background: transparent;
+    color: var(--sheet-ink);
+    font-size: .95rem;
+    &:hover { background: color-mix(in oklab, var(--sheet-ink) 7%, transparent); }
+  }
+}
+#arrival .arrival-lines {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .55rem;
+  button {
+    padding: .5em .85em;
+    border: .75px solid var(--film-edge);
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--film) 11%, transparent);
+    color: color-mix(in oklab, var(--table-ink) 88%, var(--table));
+    font-size: .9rem;
+    line-height: 1.35;
+    b { font-weight: 700; color: var(--table-ink); }
+    &:hover { background: color-mix(in oklab, var(--film) 24%, transparent); }
+  }
+}
+#arrival .arrival-tables {
+  display: flex;
+  gap: .5rem;
+  button {
+    width: 3.1rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: url("/images/tables.webp") calc(var(--nth) * 25%) 0 / 500% 100%;
+    background-origin: content-box;
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--table-ink) 30%, transparent);
+    @each $table, $nth in (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4) {
+      &[data-word="#{$table}"] { --nth: #{$nth}; }
+    }
+    &[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--table), 0 0 0 4px var(--picked); }
+  }
+}
+// A tool open over the table has the room.
+body:not([data-mode="nothing"], [data-mode=""]) #arrival { display: none; }
+
+#arrival-next {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--edge) + 1.4rem);
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(27rem, calc(100vw - 2rem - 2 * var(--edge)));
+  margin: 0;
+  color: var(--table-ink);
+  font: .95rem/1.45 var(--font-family);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+// Above the tool square on a phone, where both stand at the foot of the screen.
+@media (max-width: 40rem) { #arrival-next { bottom: calc(var(--edge) + 11.5rem); } }
+@media (max-height: 30rem) { #arrival { gap: .6rem; } .arrival-tables { display: none; } }
+@media (forced-colors: active) {
+  .arrival-slip, .arrival-lines button { border: 1px solid ButtonBorder; }
+  .arrival-tables button { forced-color-adjust: none; }
+}

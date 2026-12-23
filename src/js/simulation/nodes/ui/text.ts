@@ -48,7 +48,8 @@ export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look
   const text = link.firstElementChild as SVGTextElement;
   const engraved = look === 'tab' && markLook() === 'figures';
   const size = engraved ? Math.round(paper.h * 0.46) : titleSize(node);
-  const rows = look === 'tab' ? [[sayTab(node)]] : titleRows(node, showsWhole(node));
+  // The dot a nameless body hangs from says nothing.
+  const rows = look === 'tab' ? [[sayTab(node)]] : node.braceRoot ? [] : titleRows(node, showsWhole(node));
   set(link, 'href', node.url);
   (text.firstElementChild as SVGTitleElement).textContent = getNodeText(node) ?? '';
   text.setAttribute('font-size', String(size));

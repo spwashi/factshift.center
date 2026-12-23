@@ -8,6 +8,7 @@ import { initConceptHistory } from "./ui/concept-history";
 import { getHeldLine, setHeldLine } from "./modes/spw/held-line";
 import { initSpwInterpret } from "./modes/spw/spw-interpret";
 import { initSpwTalk } from "./modes/spw/spw-talk";
+import { initArrival } from "./ui/arrival";
 import { initCanvasEdge } from "./ui/canvas-edge";
 import { initReading } from "./modes/spw/reading";
 import { initCanvasSettings } from "./ui/canvas-settings";
@@ -83,6 +84,8 @@ export async function app(): Promise<void> {
   initReading();
   // The canvas's edge, and what has left the line behind it (canvas-edge.ts).
   initCanvasEdge();
+  // What an empty table offers (arrival.ts).
+  initArrival();
   // Kept `.spw` settings expression/document (`factshift.settings`) and device-class redraws.
   initCanvasSettings();
   initHashGestures();

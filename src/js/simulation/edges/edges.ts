@@ -271,9 +271,9 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
   const spanOf = (tie: (typeof ties)[number]): [Spot, Spot] => {
     const to = nearest(tie);
     const { word } = tie;
-    if (lookOf(word) !== 'disc') return [leave(word, to), to];
+    if (lookOf(word) !== 'disc' || word.braceRoot) return [leave(word, to), to];
     const below = (word.y ?? 0) + titleBottom(word);
-    return [{ x: word.x ?? 0, y: !word.braceRoot && to.y > below ? below : word.y ?? 0 }, to];
+    return [{ x: word.x ?? 0, y: to.y > below ? below : word.y ?? 0 }, to];
   };
   const asLink = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }): FactshiftSimulationLink =>
     ({ source: word, target: { name: region.tieName ?? (region.title.split(' ')[0] === '{' ? '{ }' : region.title) } as FactshiftSimulationNode, kind: `anatomy + ${region.tie ?? 'defines'}` });

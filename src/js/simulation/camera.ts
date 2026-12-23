@@ -106,7 +106,7 @@ export function panBy(dx: number, dy: number): void {
 
 // What lies over the stage and stays there. A menu, a card or the title's own
 // editor passes over it, and nothing moves for those.
-const OVER = "h1, #title-md5, #main-wonder-button, #held-expressions, #document-nav, #hotkey-menu-toggle, #focal-square, #tool-lens";
+const OVER = "h1, #title-md5, #main-wonder-button, #held-expressions, #document-nav, #hotkey-menu-toggle, #focal-square, #tool-lens, #arrival-next";
 const TOOL = "#mode-container > section";
 // Between what is framed and the stage's edge or a box over it, in pixels.
 const EDGE = 16;
