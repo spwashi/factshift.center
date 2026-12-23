@@ -46,6 +46,13 @@ export function onSelectionChange(listener: (nodes: FactshiftSimulationNode[]) =
   return () => selectionListeners.delete(listener);
 }
 
+// A pick is drawn at once, also while nothing on the canvas moves.
+let picked = 0;
+function drawPick(): void {
+  cancelAnimationFrame(picked);
+  picked = requestAnimationFrame(() => tickSpwashi());
+}
+
 function replaceSelection(nodes: FactshiftSimulationNode[]): FactshiftSimulationNode[] {
   const previous = selectionState.nodes;
   const changed = nodes.length !== previous.length || nodes.some((node, index) => node !== previous[index]);
@@ -55,6 +62,7 @@ function replaceSelection(nodes: FactshiftSimulationNode[]): FactshiftSimulation
   }
   selectionState.nodes = nodes;
   if (changed && !selectionState.dragging) warmForSelection();
+  if (changed) drawPick();
   replaceSpwashiSelectedNodes([...nodes]);
   renderSpwSelectionContext(nodes);
   for (const listener of selectionListeners) listener(nodes);
