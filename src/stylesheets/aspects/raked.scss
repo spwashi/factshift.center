@@ -1,0 +1,22 @@
+// The lines raked around the words (simulation/raked.ts), lit as everything on
+// the table is from the upper left: a groove, with light on its far lip.
+#raked {
+  --rake-groove: rgb(4 8 7 / .42);
+  --rake-lit: rgb(255 240 210 / .13);
+  pointer-events: none;
+  g { fill: none; stroke-linejoin: round; }
+  .rake-groove { stroke: var(--rake-groove); stroke-width: 1.6px; }
+  .rake-lit { stroke: var(--rake-lit); stroke-width: 1.1px; transform: translate(1.2px, 1.2px); }
+}
+body:is([data-table="shell"], [data-table="husk"]) #raked {
+  --rake-groove: rgb(96 66 32 / .2);
+  --rake-lit: rgb(255 254 249 / .85);
+}
+// What is said at the foot of the canvas is not on it, so no line can go around it: the table is smoothed under it.
+body[data-lines="raked"] #arrival-next {
+  background: var(--table);
+  box-shadow: 0 0 9px 7px var(--table);
+}
+@media (forced-colors: active) {
+  #raked { display: none; }
+}

@@ -15,12 +15,10 @@ import { ruleMatches } from "../../ts/simulation/physics-shader";
 import { whoReads } from "../../ts/simulation/reach";
 import { braceLines } from "../../ts/simulation/view/braces";
 import { CHAR } from "../../ts/simulation/view/faces";
-import { lookOf } from "../../ts/simulation/view/slip";
 import { isPale } from "../../ts/simulation/view/tables";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../ts/types/global";
 import { getSpwashiState } from "../spwashi/state";
-import { paperOn } from "./nodes/attr/paper";
-import { wornBy } from "./nodes/riding";
+import { roomOf } from "./nodes/riding";
 import { isLineDrawn, tieEnd } from "./edges/edges";
 import { pairOf, wordsBox } from "./rects/region-rects";
 import { contrastMode, patchworkWord, tableShown } from "../modes/spw/reading";
@@ -30,8 +28,6 @@ const SVG = "http://www.w3.org/2000/svg";
 /** How long everything keeps still before the cloth is cut again, and how long the new quilt takes to come up over the old. */
 const REST_MS = 140;
 const LAY_MS = 240;
-/** The name under a disc. */
-const NAME_H = 20;
 /** What a patch's id ends with when it is only there for a container's own words. */
 const LABEL = ":label";
 
@@ -52,18 +48,7 @@ function seatOf(node: FactshiftSimulationNode): { x: number; y: number } {
   return seat && (isMoving || Math.hypot(seat.x - here.x, seat.y - here.y) < 2) ? { x: seat.x, y: seat.y } : here;
 }
 
-function pieceOf(node: FactshiftSimulationNode): Piece {
-  const { x, y } = seatOf(node);
-  const id = String(node.id);
-  const name = String(node.name ?? "");
-  if (lookOf(node) === "disc") {
-    const r = node.r ?? 16;
-    return { id, name, box: { x: x - Math.max(r, 24), y: y - r, width: Math.max(r, 24) * 2, height: r * 2 + NAME_H } };
-  }
-  const { w, h } = paperOn(node);
-  const { before, after } = wornBy(node);
-  return { id, name, box: { x: x - w / 2 - before, y: y - h / 2, width: w + before + after, height: h } };
-}
+const pieceOf = (node: FactshiftSimulationNode): Piece => ({ id: String(node.id), name: String(node.name ?? ""), box: roomOf(node, seatOf(node)) });
 
 /** A cloth given by a rule, and what that rule has in its brackets. */
 interface Dressed { cloth: Cloth; by: string }
@@ -151,6 +136,7 @@ function noteOn(corners: Quilt["edge"], word: Piece["box"], cloth: Cloth, rule: 
   const said = [rule === null ? "" : whoReads(rule), cloth].filter(Boolean).join(" ");
   const at = noteBy(corners, word, { width: said.length * NOTE * CHAR, height: NOTE }, lines);
   if (!at) return [];
+  noted.push(at);
   const note = make("text", { class: rule === null ? "quilt-note" : "quilt-note quilt-rule", x: String(Math.round(at.x)), y: String(Math.round(at.y + NOTE * 0.84)) });
   note.textContent = said;
   return [note];
@@ -252,6 +238,8 @@ let next = "";
 /** The quilt that is laid, and who in it is dressed by a rule. */
 let cut: Quilt | null = null;
 let worn: ReadonlyMap<string, Dressed> = new Map();
+/** Where the notes on a pattern stand. */
+let noted: Piece["box"][] = [];
 let asked: readonly string[] | null = null;
 let waiting: ReturnType<typeof setTimeout> | undefined;
 
@@ -260,6 +248,13 @@ export function patchOf(id: string): { cloth: Cloth; held: Holder; isGiven: bool
   const patch = cut?.patches.find(each => each.id === id && !each.scrap);
   return patch ? { cloth: worn.get(id)?.cloth ?? CLOTH_OF[patch.held], held: patch.held, isGiven: worn.has(id) } : null;
 }
+
+/** The cloth on the table now, for the lines sewn through it (raked.ts): its edge, and the notes they keep clear of. */
+export const clothNow = (): { edge: Quilt["edge"]; notes: readonly Piece["box"][] } | null => cut && { edge: cut.edge, notes: noted };
+
+let told = (): void => {};
+/** Whoever draws on the cloth is told when another has been laid. */
+export const whenLaid = (tell: () => void): void => void (told = tell);
 
 /** Outline the patches of these words, for who would take a cloth; null takes the outline away. */
 export function showAsked(ids: readonly string[] | null): void {
@@ -280,6 +275,7 @@ export function lay(): void {
     under?.remove();
     laid = next = "";
     cut = null;
+    told();
     return;
   }
   const dye = dyeShown();
@@ -291,6 +287,7 @@ export function lay(): void {
   laid = sign;
   cut = quiltFor(pieces);
   worn = dressed;
+  noted = [];
   const old = under?.querySelector(":scope > .quilt");
   if (!cut) {
     under?.replaceChildren();
@@ -308,6 +305,7 @@ export function lay(): void {
     }, () => {});
   }
   if (asked) showAsked(asked);
+  told();
 }
 
 /** Called with every frame: cut the cloth again once what lies on it has come to rest somewhere else. */

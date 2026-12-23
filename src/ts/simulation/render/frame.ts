@@ -3,6 +3,7 @@ import { getNodeLayerOpacity } from '../../domains/layers'
 import { updateRegionRects } from '../../../js/simulation/rects/region-rects'
 import { seatTabs } from '../../../js/simulation/nodes/riding'
 import { updateQuilt } from '../../../js/simulation/quilt'
+import { updateRaked } from '../../../js/simulation/raked'
 import { getSpwashiState } from '../../spwashi/state'
 
 import type {
@@ -63,5 +64,6 @@ export function createSimulationFrameRenderer(
     const regions = getSpwashiState().regions ?? []
     updateRegionRects(simulationElements.wrapper, regions, scene.nodes)
     updateQuilt()
+    updateRaked()
   }
 }

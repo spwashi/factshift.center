@@ -4,6 +4,7 @@
 // and a choice it does not name stays as it was. The first word of each choice
 // is the one a new visitor gets.
 import { PATCHWORK_LOOKS } from './cloth.ts'
+import { LINE_LOOKS } from './rake.ts'
 import { FACES } from './faces.ts'
 import { MARK_LOOKS } from './slip.ts'
 import { TABLES, TABLE_WORDS } from './tables.ts'
@@ -17,6 +18,7 @@ export const LOOK_CHOICES = {
   table: TABLES,
   frame: FRAME_LOOKS,
   patchwork: PATCHWORK_LOOKS,
+  lines: LINE_LOOKS,
   type: FACES,
   layout: ['auto', 'typeset', 'stack', 'row', 'compact'],
   slips: SLIP_LOOKS,
@@ -38,6 +40,10 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
     print: 'Every word on a patch of cloth, and one cloth for each pair of braces',
     plain: 'The same patches in the color each cloth has from far off',
     pattern: 'The same patches on paper, each saying what it is cut from, and by which rule',
+  },
+  lines: {
+    smooth: 'Nothing is drawn on the table',
+    raked: 'Lines raked around the words, and every mark bends them its own way',
   },
   type: {
     mono: 'Every word in the face the language is written in',

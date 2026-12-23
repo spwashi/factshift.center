@@ -12,6 +12,7 @@ import { initArrival } from "./ui/arrival";
 import { initCanvasEdge } from "./ui/canvas-edge";
 import { initLookTray } from "./ui/look-tray";
 import { initQuilt } from "./simulation/quilt";
+import { initRaked } from "./simulation/raked";
 import { initPicturesIn } from "./ui/picture-in";
 import { initDress } from "./ui/dress";
 import { initReading } from "./modes/spw/reading";
@@ -89,8 +90,9 @@ export async function app(): Promise<void> {
   // The canvas's edge, and what has left the line behind it (canvas-edge.ts).
   initCanvasEdge();
   initQuilt();
-  // What an empty table offers (arrival.ts).
+  // What an empty table offers (arrival.ts), and the lines that go around it.
   initArrival();
+  initRaked();
   // The table, its frame and its type, picked at the corner (look-tray.ts).
   initLookTray();
   initPicturesIn();

@@ -45,6 +45,7 @@ export type LabelsWord = 'shown' | 'hidden'
 export type ParticlesWord = 'on' | 'off'
 export type SlipsWord = 'film' | 'paper'
 export type PatchworkWord = typeof LOOK_CHOICES.patchwork[number]
+export type LinesWord = typeof LOOK_CHOICES.lines[number]
 export type FrameWord = 'open' | 'box' | 'mat'
 
 export const SPACING_STOPS: ReadonlyArray<readonly [word: string, value: number]> = [
@@ -95,6 +96,7 @@ export const TABLE_CHOICES: readonly Table[] = LOOK_CHOICES.table
 export const TYPE_CHOICES: readonly Face[] = LOOK_CHOICES.type
 export const SLIPS_CHOICES: readonly SlipsWord[] = LOOK_CHOICES.slips
 export const PATCHWORK_CHOICES: readonly PatchworkWord[] = LOOK_CHOICES.patchwork
+export const LINES_CHOICES: readonly LinesWord[] = LOOK_CHOICES.lines
 export const FRAME_CHOICES: readonly FrameWord[] = LOOK_CHOICES.frame
 
 export const SETTINGS_HEADS = new Set([
@@ -152,6 +154,7 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   type: { kind: 'choice', choices: TYPE_CHOICES, marks: ['='], says: 'the face words are set in' },
   slips: { kind: 'choice', choices: SLIPS_CHOICES, marks: ['='], says: 'words on film or on paper' },
   patchwork: { kind: 'choice', choices: PATCHWORK_CHOICES, marks: ['='], says: 'the cloth under the line: none, printed, plain, or the pattern for it' },
+  lines: { kind: 'choice', choices: LINES_CHOICES, marks: ['='], says: 'the table smooth, or raked with lines that bend around the words' },
   frame: { kind: 'choice', choices: FRAME_CHOICES, marks: ['='], says: 'the edge of the canvas' },
   maxCells: { kind: 'number', range: [8, 256], integer: true, marks: ['%'], says: 'visit register cell cap' },
   maxCost: { kind: 'number', range: [64, 4096], integer: true, marks: ['%'], says: 'visit register cost budget' },
@@ -178,6 +181,7 @@ export interface CanvasSettings {
   type: Face
   slips: SlipsWord
   patchwork: PatchworkWord
+  lines: LinesWord
   frame: FrameWord
   maxCells: number
   maxCost: number
@@ -204,6 +208,7 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   type: 'mono',
   slips: 'film',
   patchwork: 'none',
+  lines: 'smooth',
   frame: 'open',
   maxCells: 64,
   maxCost: 512,
@@ -462,6 +467,9 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'patchwork':
         patch.patchwork = val as PatchworkWord
         break
+      case 'lines':
+        patch.lines = val as LinesWord
+        break
       case 'frame':
         patch.frame = val as FrameWord
         break
@@ -600,6 +608,7 @@ export function formatCanvasSettingsLine(
   add('type', 'type', settings.type)
   add('slips', 'slips', settings.slips)
   add('patchwork', 'patchwork', settings.patchwork)
+  add('lines', 'lines', settings.lines)
   add('frame', 'frame', settings.frame)
   add('maxCells', 'maxCells', settings.maxCells)
   add('maxCost', 'maxCost', settings.maxCost)
@@ -647,6 +656,7 @@ export function formatCanvasSettingsDoc(
     writeSettingsLine('^palette', {
       table: settings.table,
       patchwork: settings.patchwork,
+      lines: settings.lines,
       type: settings.type,
       palette: settings.palette,
       layout: settings.layout,

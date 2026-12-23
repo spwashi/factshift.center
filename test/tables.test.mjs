@@ -44,6 +44,14 @@ test('an image prompt describes the table the line is on', () => {
   }
 });
 
+test('an image prompt says what is between the table and the line', () => {
+  const said = under => buildPromptPacket({ line: 'garden{soil}', nodes: ['garden', 'soil'], openVessels: 1, scene: 'field', table: 'shell', under }, { target: 'midjourney', focus: 'cockpit' }).prompt;
+  assert.equal(said({ patchwork: 'none', lines: 'smooth' }), said(undefined));
+  assert.match(said({ lines: 'raked' }), /raked in fine even lines/);
+  assert.match(said({ patchwork: 'print', lines: 'raked' }), /quilt in small muted prints.*quilting lines/);
+  assert.doesNotMatch(said({ patchwork: 'print', lines: 'raked' }), /gravel/);
+});
+
 test('a picture is named from the root, so a build carries it', () => {
   // A path relative to a partial is left as written: right on the dev server, missing once built.
   const at = new URL('../src/', import.meta.url);

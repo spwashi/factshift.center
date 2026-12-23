@@ -27,8 +27,21 @@ export const TABLE_WORDS: Readonly<Record<Table, TableWords>> = {
   husk: { says: 'Corn husks lit from behind', ground: 'overlapping corn husks lit from behind, long parallel veins in cream and pale green', tones: '#dfc79a to #f3ecd6', ink: 'umber-ink' },
 }
 
-/** The canvas as a material: the table, and what a line is on it. */
-export function canvasMaterial(table: Table = 'plaster'): string {
+/** What is between the table and the line: a cloth (cloth.ts), and lines raked on the table or sewn through the cloth (rake.ts). */
+export interface Under { patchwork?: string; lines?: string }
+const CLOTH_SAID: Readonly<Record<string, string>> = {
+  print: 'a hand-sewn patchwork quilt in small muted prints under the words',
+  plain: 'a hand-sewn quilt of plain cloth patches under the words',
+  pattern: 'a paper sewing pattern under the words, its seams in fine drawn lines',
+}
+function underSaid({ patchwork = '', lines = '' }: Under): string {
+  const cloth = CLOTH_SAID[patchwork]
+  const raked = lines === 'raked' && (cloth ? 'quilting lines pressed through it that part around every word' : 'raked in fine even lines that part around every word as gravel does around stones')
+  return [cloth, raked].filter(Boolean).map(said => `${said}, `).join('')
+}
+
+/** The canvas as a material: the table, what is laid on it, and what a line is there. */
+export function canvasMaterial(table: Table = 'plaster', under: Under = {}): string {
   const { ground, tones, ink } = TABLE_WORDS[table]
-  return `${ground} (${tones}), words on thin see-through film, the main word on a cut cream paper slip (#f4ecd9) with a short flat shadow, a small typeset mark beside each word, large ${ink} braces, fine drawn ties`
+  return `${ground} (${tones}), ${underSaid(under)}words on thin see-through film, the main word on a cut cream paper slip (#f4ecd9) with a short flat shadow, a small typeset mark beside each word, large ${ink} braces, fine drawn ties`
 }

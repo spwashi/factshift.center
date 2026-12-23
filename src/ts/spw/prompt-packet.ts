@@ -9,7 +9,7 @@
 // edited in the Syntax Loom, or projected into Midjourney visual-seed prompts,
 // GPT industrial-design concept-art briefs, and portable .spw prompt packets.
 
-import { TABLE_WORDS, canvasMaterial, type Table } from '../simulation/view/tables.ts';
+import { TABLE_WORDS, canvasMaterial, type Table, type Under } from '../simulation/view/tables.ts';
 export type PromptTarget = 'midjourney' | 'gpt-concept' | 'spw-prompt';
 
 export type CompositionJoin = '~>' | '&' | '~' | 'crawl';
@@ -58,8 +58,9 @@ export interface CanvasPromptSnapshot {
   foldedVessels?: number;
   scene?: string;
   palette?: string;
-  /** What the line is laid on (view/tables.ts). */
+  /** What the line is laid on, and what is between the two (view/tables.ts). */
   table?: Table;
+  under?: Under;
   labelsHidden?: boolean;
   scale?: number;
 }
@@ -69,8 +70,8 @@ const fieldSubject = (table: Table = 'plaster'): string =>
   `a ${TABLE_WORDS[table].ground}, short words on thin film resting in level rows inside large drawn braces, one cream paper slip above them, fine ink ties between`
 
 // The field is made of whichever table the line is on; every other part of the page is itself on any of them.
-const cueOf = (item: { id: string; materialCue: string }, { table }: CanvasPromptSnapshot): string =>
-  item.id === 'drafting-field' ? canvasMaterial(table) : item.materialCue;
+const cueOf = (item: { id: string; materialCue: string }, { table, under }: CanvasPromptSnapshot): string =>
+  item.id === 'drafting-field' ? canvasMaterial(table, under) : item.materialCue;
 const subjectOf = (item: { id: string; conceptArtSubject: string }, { table }: CanvasPromptSnapshot): string =>
   item.id === 'drafting-field' ? fieldSubject(table) : item.conceptArtSubject;
 
@@ -463,7 +464,7 @@ function buildMidjourneyPrompt(
   const clauses: string[] = [
     subjectClause,
     `Spatial geometry: ${vessels}${nodes.length ? `, ${nodes.length} words (${nodes.join(', ')})` : ''}${selected.length ? `, focal emphasis on ${selected.join(', ')}` : ''}`,
-    `Material register: ${canvasMaterial(snapshot.table)}, smoked dark-glass panels with hairline wheat edges`,
+    `Material register: ${canvasMaterial(snapshot.table, snapshot.under)}, smoked dark-glass panels with hairline wheat edges`,
     `Lighting and scene mood (${scene}): ${atmosphere}`,
     snapshot.labelsHidden
       ? 'Pure geometric materiality with no legible lettering or typography, clean recessed chambers and blank paper slips'
@@ -563,7 +564,7 @@ function buildGptConceptPrompt(
     `Create an architectural UI concept-art sheet illustrating the full spatial drafting cockpit around "${subject}".`,
     `Cockpit Spw crawl: ${spwExpression}`,
     `Active state: ${vessels}${nodes.length ? `; tokens (${nodes.join(', ')})` : ''}; lighting mood "${scene}" (${atmosphere}).`,
-    `Shared material language: ${canvasMaterial(snapshot.table)}, smoked dark-glass panels with wheat hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a).`,
+    `Shared material language: ${canvasMaterial(snapshot.table, snapshot.under)}, smoked dark-glass panels with wheat hairlines (#f5deb3), burnished oxblood control nub (#8e2f2a).`,
     `Component operads to harmonize in one visual world:`,
     anatomyLines,
     `Style: refined physical-digital studio instrument — architectural print clarity, tactile bevels, restrained shadows, zero generic cyberpunk neon.`,

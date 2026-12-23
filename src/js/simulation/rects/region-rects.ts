@@ -31,6 +31,8 @@ const DOUBLE_TAP_MS = 320;
 // holds, and folds it to its literal (brace-folds.ts); folded, only the tab is
 // left, on the literal's own slip.
 const TAB_SIZE = 11;
+/** The title of a line in a file's map (document-outline.scss). */
+const CELL_TITLE = 12;
 const TAB_H = 17;
 const TAB_INSET = 20;
 const FOLD_H = 26;
@@ -129,7 +131,7 @@ export function wordsBox(d: FactshiftRegion): Box | null {
   if (before) return before;
   const count = tabText(d, false);
   const text = count || cornerTitle(d);
-  const width = text.length * TAB_SIZE * CHAR;
+  const width = text.length * (d.id.startsWith('world-cell:') ? CELL_TITLE : TAB_SIZE) * CHAR;
   if (!text) return null;
   return count ? { x: d.x + TAB_INSET + 8, y: d.y - TAB_H, width, height: TAB_H } : { x: d.x + 6, y: d.y + 3, width: Math.min(width, d.width - 12), height: 15 };
 }

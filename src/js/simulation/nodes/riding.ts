@@ -6,6 +6,19 @@ import { edgeOf, lookOf, markLook, tabSeat, type Sides, type Spot } from "../../
 import { wordsOf } from "../../../ts/simulation/view/picture";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
+/** The name under a disc. */
+const NAME_H = 20;
+/** The room a word takes where it stands, or anywhere else: its slip and its tabs, or its disc and the name under it. */
+export function roomOf(node: FactshiftSimulationNode, { x, y }: Spot = { x: node.x ?? 0, y: node.y ?? 0 }): { x: number; y: number; width: number; height: number } {
+  if (lookOf(node) === 'disc') {
+    const r = node.r ?? 16;
+    return { x: x - Math.max(r, 24), y: y - r, width: Math.max(r, 24) * 2, height: r * 2 + NAME_H };
+  }
+  const { w, h } = paperOn(node);
+  const { before, after } = wornBy(node);
+  return { x: x - w / 2 - before, y: y - h / 2, width: w + before + after, height: h };
+}
+
 // How wide the tabs on either side of a word are, together.
 const worn = new WeakMap<FactshiftSimulationNode, Sides>();
 /** How far a word's tabs reach past its slip on either side. */

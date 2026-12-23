@@ -44,6 +44,7 @@ import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulatio
 import { TABLES, type Table } from '../../../ts/simulation/view/tables';
 import { FRAME_LOOKS, inLook, readLook, SLIP_LOOKS, type FrameLook, type Look, type SlipLook } from '../../../ts/simulation/view/looks';
 import { PATCHWORK_LOOKS, type PatchworkLook } from '../../../ts/simulation/view/cloth';
+import { LINE_LOOKS, type LineLook } from '../../../ts/simulation/view/rake';
 import { FACES, setFace, type Face } from '../../../ts/simulation/view/faces';
 import { cutClose, MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
@@ -121,6 +122,7 @@ const choices = {
   slips: asked.slips ?? kept('slips', SLIP_LOOKS),
   frame: asked.frame ?? kept('frame', FRAME_LOOKS),
   patchwork: asked.patchwork ?? kept('patchwork', PATCHWORK_LOOKS),
+  lines: asked.lines ?? kept('lines', LINE_LOOKS),
 };
 // The layout makes room for a mark as it is shown, so this one is known before the first line is laid out.
 setMarkLook(asked.marks ?? kept('marks', MARK_LOOKS));
@@ -280,7 +282,7 @@ export function setContrastMode(next: ContrastMode): ContrastMode {
 }
 
 /** A drawing's choice on the page: an attribute, or none for the one it starts with. */
-function paint(name: 'marks' | 'table' | 'type' | 'slips' | 'frame' | 'patchwork', word: string, first: string): void {
+function paint(name: 'marks' | 'table' | 'type' | 'slips' | 'frame' | 'patchwork' | 'lines', word: string, first: string): void {
   if (word === first) delete document.body.dataset[name];
   else document.body.dataset[name] = word;
 }
@@ -335,6 +337,16 @@ export function setPatchworkWord(next: PatchworkLook): PatchworkLook {
   return choices.patchwork;
 }
 
+/** The lines on the table. */
+export const linesWord = (): LineLook => choices.lines;
+export function setLinesWord(next: LineLook): LineLook {
+  choices.lines = LINE_LOOKS.includes(next) ? next : LINE_LOOKS[0];
+  write('lines', choices.lines === LINE_LOOKS[0] ? '' : choices.lines);
+  paint('lines', choices.lines, LINE_LOOKS[0]);
+  readdress();
+  return choices.lines;
+}
+
 /** The canvas's edge. */
 export const frameWord = (): FrameLook => choices.frame;
 export function setFrameWord(next: FrameLook): FrameLook {
@@ -347,7 +359,7 @@ export function setFrameWord(next: FrameLook): FrameLook {
 
 /** The look chosen, whole (view/looks.ts). */
 export const lookNow = (): Look =>
-  ({ table: choices.table, frame: choices.frame, patchwork: choices.patchwork, type: choices.type, layout: choices.layout, slips: choices.slips, marks: markLook() });
+  ({ table: choices.table, frame: choices.frame, patchwork: choices.patchwork, lines: choices.lines, type: choices.type, layout: choices.layout, slips: choices.slips, marks: markLook() });
 
 /** An address that names a look goes on naming the one drawn. */
 function readdress(): void {
@@ -397,5 +409,6 @@ export function initReading(): void {
   paint('slips', choices.slips, SLIP_LOOKS[0]);
   paint('frame', choices.frame, FRAME_LOOKS[0]);
   paint('patchwork', choices.patchwork, PATCHWORK_LOOKS[0]);
+  paint('lines', choices.lines, LINE_LOOKS[0]);
   paintContrast();
 }

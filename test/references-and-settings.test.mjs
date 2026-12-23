@@ -173,6 +173,7 @@ test('settings lines and multi-section .spw documents round-trip cleanly via wri
       table: 'husk',
       frame: 'mat',
       patchwork: 'print',
+      lines: 'raked',
       type: 'book',
       slips: 'paper',
       marks: 'words',

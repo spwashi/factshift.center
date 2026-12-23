@@ -39,6 +39,7 @@ function readCanvasSnapshot() {
     scene: settings.scene,
     palette: settings.palette,
     table: settings.table,
+    under: { patchwork: settings.patchwork, lines: settings.lines },
     labelsHidden: !containerLabelsShown(),
     scale: stageZoom(),
   };
