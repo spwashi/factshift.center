@@ -8,7 +8,7 @@
 // A binding compares its name and then its value, as the canvas draws it
 // (line-forms.ts). Lines the slot reader does not take as one expression (a
 // join, a set, a sentence) compare whole, with their shapes beside them.
-import { readLine } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
 import { FORM_NAMES, bindingOf, formOf } from "./line-forms";
 import { shapeOf } from "../mapfilter/shape";
 

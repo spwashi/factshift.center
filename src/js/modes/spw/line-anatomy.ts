@@ -14,7 +14,6 @@
 import { applyPins, carryAcrossEdit, resonateNodes } from "./identity-pins";
 import { readingLine, shadeLine } from "./physics-shaders";
 import { isRuleLine } from "../../../ts/simulation/physics-shader";
-import { readLine } from "../../vendor/spw-reader/reader.min.js";
 import { treeRedrawn } from "./tree-place";
 import {
   getNodeCollection,
@@ -58,7 +57,7 @@ import type {
   FactshiftSimulationNode,
 } from "../../../ts/types/global";
 import { shownSlots, trailingMarksOf } from "./line-slots";
-import { actingMarks } from "./open-forms";
+import { actingMarks, readLine } from "./open-forms.ts";
 
 export const ANATOMY_KIND = "anatomy";
 

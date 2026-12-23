@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readLine } from '../src/js/vendor/spw-reader/reader.min.js';
+import { readLine as readSlots, writeLine } from '../src/js/vendor/spw-reader/reader.min.js';
 import {
   actingMarks,
   crossingSaid,
@@ -9,10 +9,11 @@ import {
   nestingOf,
   openFormOf,
   postfixMarksOf,
+  readLine,
 } from '../src/js/modes/spw/open-forms.ts';
 
 const sidesOfJoin = line => {
-  const { compound, source } = readLine(line);
+  const { compound, source } = readSlots(line);
   return compound && { mark: compound.mark, spaced: compound.spaced, leftJoined: Boolean(compound.left.compound), right: source.slice(compound.right.start, compound.right.end) };
 };
 
@@ -77,4 +78,28 @@ test('a word acts by its outermost mark on either side', () => {
 test('crossing a mark says what changes', () => {
   assert.equal(crossingSaid('=foo', 'foo='), '=foo to foo=: foo is now the subject its marks observe');
   assert.equal(crossingSaid('foo?', '?foo'), 'foo? to ?foo: foo is now the label its marks act on');
+});
+
+test('marks stacked before a word are its own, not a join with a bare mark', () => {
+  for (const [line, word] of [['?^wonder[in mind]{a}', '?^wonder'], ['^^sky', '^^sky'], ['!~cut', '!~cut'], ['.^bed(noon)', '.^bed']]) {
+    const reading = readLine(line);
+    assert.equal(reading.compound, undefined, line);
+    assert.equal(reading.word.text, word);
+    assert.equal(reading.source.slice(reading.word.start, reading.word.end), word);
+  }
+  assert.equal(writeLine(readLine('?^wonder[in mind]{a}'), { slots: { word: '?^idea' } }), '?^idea[in mind]{a}');
+});
+
+test('two words joined stay joined, and so does a spaced mark', () => {
+  assert.equal(readLine('garden@noon').compound.mark, '@');
+  assert.equal(readLine('? ^ wonder').compound.mark, '^');
+  const { compound } = readLine('?^dawn@garden');
+  assert.equal(compound.mark, '@');
+  assert.equal(compound.left.word.text, '?^dawn');
+});
+
+test('a part keeps its marks as the line it is would', () => {
+  const [sky, tie] = readLine('garden{?^sky{sun}, bed@rain}').parts;
+  assert.equal(sky.reading.word.text, '?^sky');
+  assert.equal(tie.reading.compound.mark, '@');
 });

@@ -6,7 +6,9 @@
 // reader left over or a join with an empty line. A mark that crosses to the
 // other side of its word changes what it does: glued prefix marks bind right
 // to left, postfix marks left to right (docs/learn/perspective-and-form.md),
-// so `~!x` is ~(!(x)) and `x~!` is !(~(x)).
+// so `~!x` is ~(!(x)) and `x~!` is !(~(x)). Marks stacked before a word are
+// its own as well, and readLine here says so (?^wonder); every module that
+// lays out, paints or edits a line reads it with this one.
 //
 // This module reads only; line-slots.ts and line-anatomy.ts draw and edit with it.
 // It imports nothing but the reader build, so the tests can load it alone.
@@ -14,7 +16,7 @@
 // Workbench relation: bridge. The reader keeps an unclosed opener as rest
 // (release 2026.12.13); workbench PR #4 reports it as a hole, which this can
 // use once a release with holes is vendored.
-import { readLine, splitMarks, type SlotKey } from "../../vendor/spw-reader/reader.min.js";
+import { readLine as readSlots, splitMarks, type SlotKey, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
 
 const CLOSER: Record<string, string> = { "[": "]", "{": "}", "(": ")", "<": ">" };
 const OPENER: Record<string, string> = { "]": "[", "}": "{", ")": "(", ">": "<" };
@@ -22,6 +24,32 @@ const SLOT_OF: Record<string, Exclude<SlotKey, "word">> = { "[": "mode", "{": "b
 
 /** The marks that may stand after an expression: Spw's operator marks, not letters, digits or braces. */
 const POSTFIX = /^[~!?^@&*#$%=+\-.:;|/\\>_`']+$/;
+
+/**
+ * A line as the reader reads it, with a word's own marks kept on the word. The
+ * reader joins at the last ~ ^ & @ outside every brace, so it takes `?^wonder`
+ * for a bare ? joined to wonder. Marks that touch the word after them are that
+ * word's: wonder, marked ^ and then ?. A spaced one (`? ^ wonder`) stays a join.
+ */
+export const readLine = (line: string): SlotReading => keepMarks(readSlots(line));
+
+function keepMarks(reading: SlotReading): SlotReading {
+  const parts = reading.parts.map(part => {
+    const inner = part.reading && keepMarks(part.reading);
+    return inner === part.reading ? part : { ...part, reading: inner };
+  });
+  const own = parts.some((part, index) => part !== reading.parts[index]) ? { ...reading, parts } : reading;
+  const { compound, source } = reading;
+  if (!compound) return own;
+  const left = keepMarks(compound.left);
+  const right = keepMarks(compound.right);
+  const { start } = compound.left;
+  const stacked = splitMarks(source.slice(start, compound.right.start));
+  if (!compound.spaced && stacked.before.length && !stacked.name && !stacked.after.length && right.word.text && !right.compound && !right.lead.length && !right.charge.length) {
+    return { ...right, start, word: { ...right.word, text: source.slice(start, right.word.end), start, innerStart: start } };
+  }
+  return left === compound.left && right === compound.right ? own : { ...own, compound: { ...compound, left, right } };
+}
 
 /**
  * The closers a text leaves implied, innermost first, or "" when every pair

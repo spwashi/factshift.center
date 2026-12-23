@@ -21,7 +21,8 @@
 //
 // Workbench relation: harmony. The forms are the workbench's file dialect,
 // read at the canvas's grain: enough to draw a statement, never a second parser.
-import { readLine, readNumberForm } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
+import { readNumberForm } from "../../vendor/spw-reader/reader.min.js";
 
 export type Form =
   | { kind: "line" }

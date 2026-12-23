@@ -15,7 +15,8 @@
 // .spw/caches/factshift-control-alignment: the context chooses the object,
 // never the verb). The tones are the canvas's: parts as its orange part
 // nodes, the concept as its olive node, the word in the ink.
-import { readLine, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
+import type { SlotReading } from "../../vendor/spw-reader/reader.min.js";
 import { markToneType } from "../../../ts/simulation/expression-palette";
 import { bindingOf, formOf } from "./line-forms";
 

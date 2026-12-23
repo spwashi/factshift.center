@@ -21,7 +21,7 @@ import { expressionHeight, lineAnatomy } from "./line-anatomy";
 import { clip } from "../../util/fit-text";
 import { replaceLinkCollection } from "../../simulation/edges/management";
 import { shapeOf } from "../mapfilter/shape";
-import { readLine } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
 import { layoutMode, paletteMode, referencesWord } from "./reading";
 import { expressionRows, mapGridForViewport } from "../../../ts/simulation/layout-profile";
 import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";

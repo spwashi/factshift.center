@@ -1,7 +1,8 @@
 // The expression under consideration, laid out by its slots. The textarea keeps
 // the source; this is the face until a person chooses to edit it.
 // Styles: stylesheets/modes/spw/face-slots.scss. This string is a view.
-import { readLine, type PairKey, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
+import type { PairKey, SlotReading } from "../../vendor/spw-reader/reader.min.js";
 
 const OPEN: Record<PairKey, string> = { mode: "[", body: "{", scene: "(", concept: "<" };
 const CLOSE: Record<PairKey, string> = { mode: "]", body: "}", scene: ")", concept: ">" };

@@ -5,7 +5,7 @@
 // then what the cast reaches, so [mode]{warm ~> hot} lands on the lines alike.
 // The shapes two or more lines share are offered as chips, each a way in when
 // nothing is in hand.
-import { readLine } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "../spw/open-forms.ts";
 import { getAllNodes } from "../../simulation/nodes/data/selectors/multiple";
 import { getSelectedNodes, setSelection } from "../../simulation/selection";
 import { onHeldLine } from "../spw/held-line";

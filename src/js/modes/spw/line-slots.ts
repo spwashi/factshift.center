@@ -8,7 +8,6 @@
 // Workbench relation: harmony. One reader for the canvas, the workbench and
 // the pages that load its reader build.
 import {
-  readLine,
   writeLine,
   joinParts as joinWith,
   pivotsOf,
@@ -27,7 +26,7 @@ import {
 } from "../../vendor/spw-reader/reader.min.js";
 import { sayInNodePanel } from "../../ui/node-panel";
 import { FORM_NAMES, bindingOf, formOf, isContour, isLineForm, joinedPath, type Form } from "./line-forms";
-import { isPostfixJoin, openFormOf, postfixMarksOf, type OpenForm } from "./open-forms";
+import { isPostfixJoin, openFormOf, postfixMarksOf, readLine, type OpenForm } from "./open-forms.ts";
 
 export interface LineSlots {
   charge: string;

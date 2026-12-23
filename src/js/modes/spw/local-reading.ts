@@ -1,6 +1,7 @@
 // A local reading of what is written. No value, provenance or exchange rate
 // is inferred from a node's radius, color, or distance from another node.
-import { readLine, readNumberForm, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
+import { readNumberForm, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
 
 type Span = { start: number; end: number };
 type Quantity = { written: string; value: number; unit: string; high?: number; uncertainty?: number; exact: boolean };

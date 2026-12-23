@@ -21,7 +21,8 @@
 // title box, a held line's row or a still keeps the line's shape where a cut
 // at a character count would end it mid-word. Where it is drawn, the title
 // attribute and the address keep the whole line.
-import { readLine, type SlotReading } from "../../vendor/spw-reader/reader.min.js";
+import { readLine } from "./open-forms.ts";
+import type { SlotReading } from "../../vendor/spw-reader/reader.min.js";
 
 const FOLD = "…";
 // How many tails one summary may re-read as siblings. A tail is read again
