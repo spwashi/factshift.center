@@ -600,9 +600,12 @@ export function initializeForces(): void {
   if (!firstLayout) {
     const anchored = nodes.filter(node => node.anchor && node.fx == null)
     if (anchored.length > 0) {
+      const { reinitAlpha, reinitFar, reinitFarAlpha } = FORCE_INTERACTION_DEFAULTS
+      const farthest = Math.max(...anchored.map(node => Math.hypot(node.anchor!.x - (node.x ?? 0), node.anchor!.y - (node.y ?? 0))))
+      const heat = reinitAlpha + (reinitFarAlpha - reinitAlpha) * Math.min(1, farthest / reinitFar)
       warmUntilHome(anchored, {
-        alpha: FORCE_INTERACTION_DEFAULTS.reinitAlpha,
-        alphaTarget: FORCE_INTERACTION_DEFAULTS.reinitAlphaTarget,
+        alpha: heat,
+        alphaTarget: Math.max(FORCE_INTERACTION_DEFAULTS.reinitAlphaTarget, heat),
         within: FORCE_INTERACTION_DEFAULTS.reinitHomeWithin,
         ms: FORCE_INTERACTION_DEFAULTS.reinitMs,
         orStill: true,

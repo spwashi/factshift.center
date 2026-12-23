@@ -25,6 +25,10 @@ export const FORCE_INTERACTION_DEFAULTS = {
   // After a later setup (a link drawn, a rename, a resize, a line edit): a
   // gentle, steady warmth until the line's parts are near their slots.
   reinitAlpha: 0.15,
+  // More for parts with farther to go: this much heat at this far from home
+  // (px), so a new line is on its seats in about a second, as an edit is.
+  reinitFarAlpha: 0.34,
+  reinitFar: 160,
   reinitAlphaTarget: 0.15,
   reinitHomeWithin: 24,
   reinitMs: 4000,

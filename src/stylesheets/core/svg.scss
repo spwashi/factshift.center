@@ -17,19 +17,19 @@ text {
   fill: black;
   --text-color: white;
 }
-[data-displaymode=nodes] :is(text, line) {
+[data-displaymode=nodes] #simulation :is(text, line, path.link, .link-seal) {
   display: none;
 }
 [data-displaymode=words] {
-  :is(.node-shape, .link-seal, line) { display: none; }
+  #simulation :is(.node-shape, .link-seal, line, path.link) { display: none; }
   #simulation .node-label :is(text, tspan) { fill: var(--table-ink); }
 }
-:is([data-displaymode^=edges], [data-displaymode$=edges]) :is(.node-shape, .link-seal, text) {
+:is([data-displaymode^=edges], [data-displaymode$=edges]) #simulation :is(.node-shape, .link-seal, text) {
   display: none;
 }
-:is([data-displaymode^=nodes], [data-displaymode$=nodes]) .node-shape {
+:is([data-displaymode^=nodes], [data-displaymode$=nodes]) #simulation .node-shape {
   display: unset;
 }
-:is([data-displaymode^=edges], [data-displaymode$=edges]) :is(line) {
+:is([data-displaymode^=edges], [data-displaymode$=edges]) #simulation :is(line, path.link) {
   display: unset;
 }
