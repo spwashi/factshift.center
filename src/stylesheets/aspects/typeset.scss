@@ -1,0 +1,64 @@
+// A line set as a page of type (=layout[typeset], modes/spw/line-typeset.ts).
+// Words are printed on the table, not laid on it: whatever a hand, a key or an
+// eye is on lifts onto its slip. Shared edges say what a stem or a well would,
+// so neither is drawn, and a brace is a hairline in the margin.
+body[data-layout="typeset"] #simulation {
+  g.node-group:not([data-look="disc"], .selected, .asked, :hover, :focus-visible, [data-dragging], [data-kb-focus], [data-said], [data-pinched], [data-tie], [data-link-target], [data-line-lean], [data-placed], [data-word-pin]) {
+    @include film;
+    --solid: 0;
+    --ring: transparent;
+    // Type on a table is read as ink is: what weighs less in its line is a little fainter.
+    --ink: color-mix(in oklab, var(--table-ink) calc(80% + 20% * min(1, 2 * var(--weight, 0))), var(--table));
+    --ink-lead: color-mix(in oklab, var(--tone-part) 78%, var(--table-ink));
+    &[data-subject] { --ink: var(--table-ink); }
+  }
+  line:is(.region-tie, .region-tie-hit) { display: none; }
+  // An arrow is a character between two words, and a join is its mark alone.
+  path.link {
+    --tie-width: 1.4;
+    stroke-opacity: .72;
+    &[data-relation="bond"] { display: none; }
+  }
+  // The place a word came from is shown there, in its own words, so the line home names nothing.
+  #home-tether[data-reason="slot"] :is(text, circle), #home-tether[data-reason="region"] :is(text, circle) { display: none; }
+  .body-seat {
+    rect, &[aria-pressed="true"] rect { fill: transparent; stroke-width: 1px; stroke-dasharray: 2 4; }
+    text, &[aria-pressed="true"] text { font-size: 15px; font-weight: 400; fill-opacity: .62; }
+    &:is(:hover, :focus-visible) text { fill-opacity: 1; }
+  }
+  path.line-up {
+    fill: none;
+    stroke: var(--picked);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .region-group {
+    --rim-w: 1.5px;
+    --well: transparent;
+    --lip: 0;
+    --rim: color-mix(in oklab, var(--tone) 58%, var(--table));
+    &:is([data-near], .owner-selected, .region-framed) { --rim: var(--tone); --rim-w: 2.5px; }
+    @media (forced-colors: active) { --rim: CanvasText; }
+  }
+  // A body says how many it holds when it is asked.
+  .region-body:not([data-near], .owner-selected, .region-framed, .region-folded) > :is(.region-title, .region-tab) { visibility: hidden; }
+  .brace-root { opacity: 0; }
+  // A name a line is bound to stands on the line's own edge, as a field's does over its value.
+  .region-binding {
+    &:not([data-near], .region-framed) { --rim: transparent; }
+    > .region-title { font-size: 15px; font-weight: 700; fill: color-mix(in oklab, var(--tone-part) 78%, var(--table-ink)); }
+  }
+}
+// A mark drawn as a figure is printed as its letter is: in its own ink, on nothing.
+body[data-layout="typeset"][data-marks="figures"] #simulation {
+  :is(g[data-look="tab"]:not(.selected, .asked, [data-dragging], [data-kb-focus]) > .node-shape, .link-seal) > .paper { fill-opacity: 0; stroke: none; }
+  :is([data-look="tab"] > .node-shape, .link-seal) > .cast { display: none; }
+  :is([data-look="tab"] > .node-label text tspan, .link-seal text) { fill: var(--mark); }
+  :is([data-look="tab"], .link-seal) {
+    .figure-line { stroke: var(--mark); }
+    .figure-solid { fill: var(--mark); }
+  }
+}
+// While the page is set round a word in hand, only the words are on it: its blank says where it goes, not the line to where it was.
+body[data-layout="typeset"][data-type-draft] #simulation :is(.region-title, .region-tab, #home-tether) { visibility: hidden; }

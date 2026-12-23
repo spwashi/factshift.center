@@ -1,3 +1,4 @@
+import { clearLineUp, lineUp } from "./line-up";
 import { elbowRoom } from "../attr/paper";
 import { gapTo } from "../ui/paper";
 import { isHandLively } from "../hand-feel";
@@ -43,6 +44,7 @@ import { nodeLabel } from "../attr/label";
 import { NODE_VERBS, closeVerbRing, openVerbRing, reachPastRing, releaseVerbRing, sayAmount, trackVerbRing, type NodeVerb } from "../verb-ring";
 import { renameNode } from "../../editable-node";
 import { dropIntoLine, leanSeat } from "../anatomy-drop";
+import { draftAt, dropDraft, setDraft } from "../type-draft";
 import { isPinching, pinchAteClick } from "../../pinch";
 import { canEnter, enterNode } from "../../../modes/spw/frame-page";
 import { hideTether, showTether } from "../home-tether";
@@ -616,6 +618,13 @@ export function createCircleDragBehavior() {
         }
         node.fx = event.x;
         node.fy = event.y;
+        // On a page of type the body it is over opens for it (type-draft.ts), and off them all it lines up with
+        // the words it is near (line-up.ts). Shift holds it free.
+        const isFree = !moved || groupOffsets.length || (event.sourceEvent as MouseEvent | undefined)?.shiftKey;
+        if (isFree) dropDraft();
+        const isTaken = !isFree && draftAt(node, { x: event.x, y: event.y });
+        if (isFree) clearLineUp();
+        else if (!isTaken) lineUp(node, getAllNodes(), each => each.rides?.on === String(node.id));
         node.ondrag?.(event, node);
 
         // Near another node: it is ringed, and letting go links to it. The
@@ -623,7 +632,7 @@ export function createCircleDragBehavior() {
         // A wider catch turned a move into a link. Nodes moving with this
         // one (its selection) are not targets. A finger, until someone
         // chooses otherwise, arranges: joining two nodes is the two-tap.
-        const point = linksNodesOnDrop(fromFinger(event.sourceEvent)) ? clientPoint(event.sourceEvent) : null;
+        const point = !isTaken && linksNodesOnDrop(fromFinger(event.sourceEvent)) ? clientPoint(event.sourceEvent) : null;
         let under: SVGGElement | null = null;
         if (point) {
           const carried = isNodeSelected(node);
@@ -710,6 +719,7 @@ export function createCircleDragBehavior() {
           setTimeout(() => { if (skipTap === node) skipTap = null; }, 0);
         }
         leanToward(null);
+        clearLineUp();
         hideTether();
         clearCarried();
         showSpikes(false);
@@ -790,6 +800,16 @@ export function createCircleDragBehavior() {
         const rested = performance.now() - lastDragAt > REST_MS;
         const shift = (_event.sourceEvent as MouseEvent | undefined)?.shiftKey;
         const thrown = moved && !shift && !rested && Math.hypot(dragVx, dragVy) >= THROW_SPEED;
+        // Where a page of type had opened for it, the line is written that way; in its own place it goes back to its seat.
+        if (thrown) dropDraft();
+        const landed = moved ? setDraft(node) : null;
+        if (landed) {
+          if (landed === 'home') restLine();
+          restoreSimulationAfterInteraction();
+          delete node.ondrag;
+          cacheNodesNow();
+          return;
+        }
         // Let go inside one of its expression's containers, a node of the held
         // line changes the line (anatomy-drop.ts).
         if (moved && getDragMode() === 'forms' && dropIntoLine(node, { x: _event.x, y: _event.y })) {

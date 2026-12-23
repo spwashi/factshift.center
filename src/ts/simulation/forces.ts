@@ -581,9 +581,11 @@ export function initializeForces(): void {
   const query = new URLSearchParams(window.location.search)
   const stored = getSpwashiItem('parameters.spw-parse-field')
   const tune = tuneFrom(typeof stored === 'string' && stored ? stored : (query.get('spw') || ''), query.get('scene'))
+  // Set as type, a word keeps to its edge: its mark says what it does, and does not push it off.
+  const acting = nodes.filter(node => !node.set)
   simulation.force('operators', alpha => {
     const [x, y] = stageOrigin()
-    operatorForce(nodes, alpha, { x, y }, tune)
+    operatorForce(acting, alpha, { x, y }, tune)
     orientOperationalParticles(nodes, state.links ?? [], alpha, { x, y }, tune)
   })
 

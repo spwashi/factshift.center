@@ -135,6 +135,9 @@ body[data-line-drag] .region-group.region-empty { display: inline; }
   #simulation .body-shade { display: none; }
 }
 body[data-contrast="high"] #simulation .body-shade { display: none; }
+@media (forced-colors: active) {
+  .region-group { --rim: CanvasText; }
+}
 
 // Container labels hidden (reading.ts): the shapes stay and the words go, for a
 // still an image model reads.

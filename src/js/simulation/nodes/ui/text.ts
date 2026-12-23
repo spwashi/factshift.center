@@ -1,7 +1,7 @@
 import { getNodeText } from "../attr/colors";
 import { headFigure, paperFor, titleRows, titleSize } from "../attr/paper";
 import { figureOf } from "../../../../ts/simulation/view/marks";
-import { LEAD, lookOf, markLook, setMark, sheetOf, type Look, type Paper, type Run } from "../../../../ts/simulation/view/slip";
+import { CLOSE, LEAD, lookOf, markLook, setMark, sheetOf, type Look, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { createTextDragBehavior } from "../handling/text";
 import { set } from "./circle";
 import { tabInside } from "./paper";
@@ -56,6 +56,8 @@ export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look
   const printed = look === 'slip' ? headFigure(node, rows, size) : null;
   const sheet = sheetOf(paper);
   const x = engraved ? tabInside(paper, node.rides?.edge).sigil : look === 'slip' ? (printed ? printed.size * 0.62 : sheet.x + sheet.w / 2) : look === 'tab' ? 0 : node.text?.fx ?? 0;
+  // On a page of type the rows of a slip share the edge every other word is on.
+  const flush = node.set && look === 'slip' && rows.length > 1 && !printed ? sheet.x + (size * CLOSE) / 2 : null;
   // Where a row starts over: at its first run, and either side of a slip whose marks hang off it.
   const startsAt = (row: Run[], at: number): number | null => {
     const hung = paper.hang && row[at].tone === 'mark';
@@ -69,7 +71,8 @@ export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look
   rows.forEach((row, line) => row.forEach((run, at) => {
     const span = document.createElementNS(SVG, 'tspan');
     const from = startsAt(row, at);
-    if (from !== null) span.setAttribute('x', String(Math.round(from * 10) / 10));
+    if (from !== null) span.setAttribute('x', String(Math.round((flush ?? from) * 10) / 10));
+    if (flush !== null) span.style.textAnchor = 'start';
     if (!at) span.setAttribute('y', String(Math.round((y + line * size * LEAD) * 10) / 10));
     if (run.em) span.setAttribute('font-size', String(Math.round(size * run.em * 10) / 10));
     if (run.tone) span.dataset.tone = run.tone === 'mark' && look === 'slip' && !paper.hang && !printed ? 'sign' : run.tone;

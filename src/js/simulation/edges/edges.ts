@@ -120,7 +120,7 @@ function rule(path: SVGPathElement, link: FactshiftSimulationLink, all: readonly
   const others: Box[] = all.filter(box => !ends.some(end => box.id === end || box.id.startsWith(`${end}:`)));
   const mark = markOf(link);
   if (mark) {
-    const { w, h } = sealOf(mark);
+    const { w, h } = sealOf(mark, sealType(link));
     others.push({ x: (from.x + to.x - w) / 2, y: (from.y + to.y - h) / 2, width: w, height: h });
   }
   const r = (value: number) => Math.round(value * 10) / 10;
@@ -161,8 +161,10 @@ function dressLine(line: SVGElement, dress: LineDress): void {
 const BOND_MARK: Record<string, string> = { perspective: '@', potential: '~', ascension: '^', subject: '&' };
 const SEAL_TYPE = 17;
 const markOf = (link: FactshiftSimulationLink): string | undefined => BOND_MARK[String((link as { bond?: string }).bond ?? '')];
+/** The size a join's mark is set in: on a page of type, nearly its words' own. */
+const sealType = (link: FactshiftSimulationLink): number => Math.max(SEAL_TYPE, Math.round((getLinkNode(link.source)?.set ?? 0) * 0.9));
 /** The paper a join's mark takes. */
-const sealOf = (mark: string) => tabOf(28, mark, SEAL_TYPE);
+const sealOf = (mark: string, size: number) => tabOf(Math.round(size * 1.65), mark, size);
 
 function sealBonds(edges: Selection<SVGGElement, unknown, null, undefined>, links: FactshiftSimulationLink[]): void {
   edges
@@ -181,14 +183,15 @@ function sealBonds(edges: Selection<SVGGElement, unknown, null, undefined>, link
       const [from, to] = endsOf(link);
       this.dataset.mark = figureOf(mark)?.ink ?? '';
       this.setAttribute('transform', `translate(${Math.round((from.x + to.x) / 2)} ${Math.round((from.y + to.y) / 2)})`);
-      const look = `${mark}${markLook()}`;
+      const type = sealType(link);
+      const look = `${mark}${markLook()}${type}`;
       if (this.dataset.drawn === look) return;
       this.dataset.drawn = look;
       const [cast, sheet, text] = this.children as unknown as [SVGRectElement, SVGRectElement, SVGTextElement];
       const engraved = markLook() === 'figures';
       const { text: says, em } = setMark(mark);
-      const tab = sealOf(mark);
-      const size = engraved ? 13 : SEAL_TYPE * em;
+      const tab = sealOf(mark, type);
+      const size = engraved ? 13 : type * em;
       const inside = tabInside(tab);
       layCast(cast, tab.w, tab.h, 3);
       layPaper(sheet, tab);

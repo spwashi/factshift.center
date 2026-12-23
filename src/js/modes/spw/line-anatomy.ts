@@ -50,6 +50,8 @@ import { titleLines, type Wrap } from "../../simulation/nodes/attr/title-lines";
 import { NESTED_WORD_TITLE, PART_TITLE, WORD_TITLE, paperFor } from "../../simulation/nodes/attr/paper";
 import { lookOf as drawnAs, ringSeats, tabOf, tabSeat, type Paper } from "../../../ts/simulation/view/slip";
 import { weigh } from "../../../ts/simulation/view/weight";
+import { setAsType } from "./line-typeset";
+import type { Setting } from "../../../ts/simulation/view/typeset";
 import { SLOT_TITLE, roomForSceneTitle, slotWrap } from "./slot-titles";
 import { clip } from "../../util/fit-text";
 import type {
@@ -955,6 +957,7 @@ function listAnatomy(form: List, rawLine: string, box: Box, path: string, depth:
     x: keptList?.x ?? box.x + (box.w - listW) / 2,
     width: listW,
     title,
+    join: form.kind === "set" ? "," : form.join,
   };
   const palette = paletteMode();
   regions.push(region);
@@ -1250,6 +1253,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
       ...(paired ? { outline: true } : {}),
       heldBy: wordId,
       fold,
+      join: separatorOf(slots.body),
     };
     regions.push(region);
     // What this body's own law moves: its parts, and the words of the expressions it holds (local-forces.ts).
@@ -1315,7 +1319,7 @@ export function lineAnatomy(line: string, box: Box, path = "anatomy", depth = 0,
         const target = byId.get(childIds[index]);
         if (!source || !target) continue;
         const alongRow = Math.abs((source.y ?? 0) - (target.y ?? 0)) < PART_R && (source.x ?? 0) < (target.x ?? 0);
-        if (alongRow || relation === "relays") {
+        if (alongRow || relation === "relays" || layoutMode() === "typeset") {
           links.push({ source: childIds[index - 1], target: childIds[index], strength: RELATIONS[relation].strength, colorindex: RELATION_COLORINDEX[relation], kind: kind(relation), ...(relation === "accesses" ? { within: "body" } : {}) });
         }
       }
@@ -1526,29 +1530,46 @@ function readUnderRules(reading: string, viewport: Parameters<typeof stageBoxFor
   return read;
 }
 
-/** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
-export function projectLineAnatomy(line: string): number {
+/** How the held line is set, on a page of type (line-typeset.ts). */
+let heldSetting: Setting | undefined;
+
+/** A line laid out for the stage as it is, and nothing drawn. `setting`: how to set it as type, rather than as suits it. */
+function layOut(line: string, setting?: Setting) {
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
   const coarse = typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
-  const profile = stageBoxForLine(
-    { width, height, coarse, layoutMode: layoutMode(), scale: layoutScale(), ...readSafeInsets() },
-    expressionShapeOf(line),
-  );
-  if (typeof document !== "undefined") {
-    document.body.dataset.device = profile.device;
-  }
+  const viewport = { width, height, coarse, layoutMode: layoutMode(), scale: layoutScale(), ...readSafeInsets() };
+  const profile = stageBoxForLine(viewport, expressionShapeOf(line));
   // A rule in hand (physics-shaders.ts) takes the top of the stage, and the line it reads the rest.
   const reading = readingLine(line);
   const lineBox = reading ? { ...profile.box, h: profile.box.h * RULE_SHARE } : profile.box;
   const prevLayout = activeLayout;
   activeLayout = profile;
-  let anatomy: Anatomy;
   try {
-    anatomy = lineAnatomy(line, lineBox);
+    const anatomy = lineAnatomy(line, lineBox);
+    const set = layoutMode() === "typeset" ? setAsType(anatomy, lineBox, { w: width * 0.92, h: lineBox.h * 0.9 }, setting) : undefined;
+    return { anatomy, set, profile, reading, viewport };
   } finally {
     activeLayout = prevLayout;
+  }
+}
+
+/** Where everything in a line would stand if it were the one held: what a word in hand is shown before it is let go (type-draft.ts). */
+export function draftAnatomy(line: string): Anatomy {
+  const { anatomy, profile } = layOut(line, heldSetting);
+  if (!isRuleLine(line)) shadeLine(anatomy.nodes, anatomy.regions, profile.box);
+  return anatomy;
+}
+
+/** Replace whatever line was on the canvas with this one; other nodes and regions stay. */
+export function projectLineAnatomy(line: string): number {
+  const spwashi = ensureSpwashiInterface();
+  const { anatomy, set, profile, reading, viewport } = layOut(line);
+  const { width, height } = viewport;
+  heldSetting = set;
+  if (typeof document !== "undefined") {
+    document.body.dataset.device = profile.device;
   }
   const echoes = resonate(anatomy.nodes);
   const refs = linkNodeReferences(anatomy.nodes, [...anatomy.links, ...echoes], ANATOMY_KIND, RELATION_COLORINDEX.refers, referencesWord());
@@ -1565,7 +1586,7 @@ export function projectLineAnatomy(line: string): number {
   // is drawn as written: the rules read the line it reads, not the rule.
   if (!isRuleLine(line)) shadeLine(anatomy.nodes, anatomy.regions, profile.box);
   const read = reading
-    ? readUnderRules(reading, { width, height, coarse, layoutMode: layoutMode(), scale: layoutScale(), ...readSafeInsets() }, profile.box, existing)
+    ? readUnderRules(reading, viewport, profile.box, existing)
     : null;
   for (const drawn of [anatomy.nodes, read?.nodes ?? []]) weigh(drawn).forEach((weight, at) => { drawn[at].weight = weight; });
   lastProjectionDevice = profile.device;

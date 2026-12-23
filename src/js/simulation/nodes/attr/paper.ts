@@ -5,7 +5,7 @@
 import { clip } from "../../../util/fit-text";
 import { titleLines } from "./title-lines";
 import { getNodeText } from "./colors";
-import { hangOf, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
+import { CLOSE, hangOf, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { figureOf } from "../../../../ts/simulation/view/marks";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -21,10 +21,12 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 /** A title's size: its role's, grown or shrunk with how much a shader has it show (physics-shader.ts). */
 export function titleSize(node: FactshiftSimulationNode): number {
   const base = roleTitleSize(node);
-  return node.salience === undefined ? base : clamp(Math.round(base * Math.sqrt(node.salience)), 9, 24);
+  return node.salience === undefined ? base : clamp(Math.round(base * Math.sqrt(node.salience)), 9, Math.max(24, base));
 }
 
 function roleTitleSize(node: FactshiftSimulationNode): number {
+  // A page of type sets its own sizes (modes/spw/line-typeset.ts).
+  if (node.set) return node.set;
   if (node.text?.fontSize) return clamp(node.text.fontSize, 10, 22);
   const role = roleOf(node.kind);
   if (role === 'word') return String(node.id ?? '').split(':').length > 2 ? NESTED_WORD_TITLE : WORD_TITLE;
@@ -67,7 +69,7 @@ export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
   if (lookOf(node) === 'tab') return tabOf((node.r ?? 16) * 2, String(node.name ?? ''), titleSize(node));
   const rows = titleRows(node, whole);
   const size = titleSize(node);
-  const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, node.r);
+  const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, node.r, node.set ? CLOSE : undefined);
   const hang = rows.length === 1 ? hangOf(rows[0]) : null;
   if (hang?.before || hang?.after) paper.hang = { before: hang.before * size, after: hang.after * size };
   return headFigure(node, rows, size) ? { ...paper, w: paper.w + Math.round(size * 1.2) } : paper;

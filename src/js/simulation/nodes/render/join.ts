@@ -73,7 +73,7 @@ function dressOf(node: FactshiftSimulationNode): string {
     node.id, node.kind, node.form, node.name, node.caption, node.r, node.frame, node.selected, node.braceRoot, node.rides?.edge,
     node.colorindex, node.color, node.stroke, node.strokeWidth, node.salience, node.weight, markLook(), node.vivid, node.light, node.layer, node.url,
     node.placed, node.wordPin, node.absent, node.sown, isAsked(node), tieOf(node.id), showsWhole(node), getSpwashiNodeImageHref(node),
-    text?.fontSize, text?.fx, text?.fy, text?.color, wrap?.chars, wrap?.lines, image?.r, image?.offsetX, image?.offsetY,
+    node.set, text?.fontSize, text?.fx, text?.fy, text?.color, wrap?.chars, wrap?.lines, image?.r, image?.offsetX, image?.offsetY,
   ].join('\u0001');
 }
 

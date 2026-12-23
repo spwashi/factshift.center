@@ -4,27 +4,31 @@
 // this line. The line lights while a release would be a throw.
 import { homeOfNode } from "../../../ts/simulation/forces";
 import { seatOnWord } from "./riding";
+import { paperOn } from "./attr/paper";
+import { clearRuns } from "../../../ts/simulation/view/gaps";
+import { lookOf } from "../../../ts/simulation/view/slip";
+import { getNodeCollection } from "./management/collection";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 const SVG = "http://www.w3.org/2000/svg";
 
 /** The tether's group and the three parts drawn in it, kept by name as they are made. */
-type Tether = { g: SVGGElement; line: SVGLineElement; mark: SVGCircleElement; text: SVGTextElement };
+type Tether = { g: SVGGElement; line: SVGPathElement; mark: SVGCircleElement; text: SVGTextElement };
 let tether: Tether | null = null;
 
 function ensureTether(): Tether | null {
   if (tether?.g.isConnected) return tether;
-  const layer = document.querySelector<SVGGElement>(".simulation-edges")?.parentElement;
-  if (!layer) return null;
+  const nodes = document.querySelector<SVGGElement>(".simulation-nodes");
+  if (!nodes) return null;
   const g = document.createElementNS(SVG, "g");
   g.id = "home-tether";
   g.setAttribute("aria-hidden", "true");
-  const line = document.createElementNS(SVG, "line");
+  const line = document.createElementNS(SVG, "path");
   const mark = document.createElementNS(SVG, "circle");
   mark.setAttribute("r", "5");
   const text = document.createElementNS(SVG, "text");
   g.append(line, mark, text);
-  layer.append(g);
+  nodes.before(g);
   tether = { g, line, mark, text };
   return tether;
 }
@@ -38,10 +42,13 @@ export function showTether(node: FactshiftSimulationNode, throwing = false): voi
   const home = seat ? { ...seat, reason: "slot" } : homeOfNode(node, { placed: false });
   const x = node.x ?? 0;
   const y = node.y ?? 0;
-  line.setAttribute("x1", String(x));
-  line.setAttribute("y1", String(y));
-  line.setAttribute("x2", String(home.x));
-  line.setAttribute("y2", String(home.y));
+  // Broken where it would strike a word, as every line here is (view/gaps.ts).
+  const words = getNodeCollection().filter(each => each !== node && lookOf(each) !== "disc").map(each => {
+    const { w, h } = paperOn(each);
+    return { x: (each.x ?? 0) - w / 2, y: (each.y ?? 0) - h / 2, width: w, height: h };
+  });
+  const f = (value: number) => Math.round(value * 10) / 10;
+  line.setAttribute("d", clearRuns({ x, y }, home, words).map(([a, b]) => `M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}`).join(""));
   mark.setAttribute("cx", String(home.x));
   mark.setAttribute("cy", String(home.y));
   text.setAttribute("x", String(home.x + 9));

@@ -36,8 +36,16 @@ function write(): void {
   }
 }
 
+/** The held line's word. A layout asks for it once a container, so a line is read for it once. */
+let said = { line: '', word: '' };
+function heldWord(): string {
+  const line = getHeldLine();
+  if (said.line !== line) said = { line, word: readLineSlots(line).word || line };
+  return said.word;
+}
+
 /** A container's key: the held line's word, and its place in the line. */
-const keyOf = (id: string) => `${readLineSlots(getHeldLine()).word || getHeldLine()}|${id}`;
+const keyOf = (id: string) => `${heldWord()}|${id}`;
 
 export const keptRegion = (id: string): Rect | undefined => read()[keyOf(id)];
 

@@ -373,6 +373,7 @@ export function initPhysicsParams(): void {
     setLayoutMode,
     {
       auto: 'Adapt column width and compound stacking to viewport and expression shape',
+      typeset: 'Set the line as a page of type: words share edges and baselines, and marks hang in the margin',
       stack: 'Stack joined expressions vertically',
       row: 'Keep joined expressions side by side',
       compact: 'Tighter radii and band gaps',

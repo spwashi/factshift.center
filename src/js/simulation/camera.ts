@@ -138,12 +138,21 @@ function room(): { stage: Box; over: Box[]; tools: Box[] } | null {
 const frame = (box: Box, what: Shown, on: Box, covers: Box[], pad = 0): View =>
   framing(box, grow(on, -edgeWidth() - (on.width < 640 ? EDGE / 2 : EDGE)), covers.map(cover => grow(cover, GAP)), reachOf(what, on), pad);
 
+/** Whether two boxes are about the same thing: one's middle is inside the other. */
+const isSame = (box: Box, about: Box): boolean => {
+  const x = about.x + about.width / 2;
+  const y = about.y + about.height / 2;
+  return x >= box.x - 1 && x <= box.x + box.width + 1 && y >= box.y - 1 && y <= box.y + box.height + 1;
+};
+
 /** Stand a card beside what it is about, a box of the page, clear of what lies over the stage. */
 export function standBeside(card: HTMLElement, about: Box): void {
   const { width, height } = card.getBoundingClientRect();
   const page = { x: 0, y: 0, width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
   const over = [OVER, TOOL].flatMap(each => boxesOf(each, page)).map(box => grow(box, 4));
-  const { x, y } = beside({ width, height }, about, grow(page, -8), over);
+  // The words round it, each its slip: a card stands off them while there is table to stand on.
+  const words = boxesOf("#simulation g.node-group:not([data-look='tab']) > .node-shape", page).filter(box => box.width && !isSame(box, about));
+  const { x, y } = beside({ width, height }, about, grow(page, -8), over, words);
   card.style.left = `${Math.round(x)}px`;
   card.style.top = `${Math.round(y)}px`;
 }

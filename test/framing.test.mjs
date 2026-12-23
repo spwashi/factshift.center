@@ -77,6 +77,21 @@ test('a card stands over what it is about, and beside it where the title is', ()
   assert.ok(at.y >= title.y + title.height, 'clear of the title')
 })
 
+test('a card stands on clear table, a little off, before it covers a word', () => {
+  const card = { width: 130, height: 100 }
+  const word = (x, y, width = 60, height = 32) => ({ x, y, width, height })
+  // A title over it, a row either side of it, and a row under it.
+  const about = word(300, 300)
+  const words = [word(220, 200, 180, 60), word(210, 300), word(390, 300), word(220, 350, 90), word(330, 350, 90)]
+  const at = beside(card, about, desk, [], words)
+  const box = { ...at, ...card }
+  for (const each of [about, ...words]) {
+    const clear = box.x + box.width <= each.x || each.x + each.width <= box.x || box.y + box.height <= each.y || each.y + each.height <= box.y
+    assert.ok(clear, `clear of the word at ${each.x}, ${each.y}`)
+  }
+  assert.ok(Math.abs(at.x - about.x) < 260 && Math.abs(at.y - about.y) < 160, 'and still near what it is about')
+})
+
 test('what a view shows of a box is measured against what it could show', () => {
   const near = { k: 6, x: -6 * 400, y: -6 * 160 }
   assert.ok(shareSeen(line, near, desk) > 0.95, 'close in on a part, the stage is full of it')

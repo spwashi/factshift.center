@@ -7,11 +7,11 @@
 
 export type DeviceClass = 'phone' | 'compact' | 'landscape-short' | 'desktop' | 'wide'
 
-export type LayoutMode = 'auto' | 'stack' | 'row' | 'compact'
+export type LayoutMode = 'auto' | 'stack' | 'row' | 'compact' | 'typeset'
 /** Preferred size of the same layout: close packs in, room is the measure, wide opens it. */
 export type LayoutScale = 'close' | 'room' | 'wide'
 
-export const LAYOUT_MODES: readonly LayoutMode[] = ['auto', 'stack', 'row', 'compact']
+export const LAYOUT_MODES: readonly LayoutMode[] = ['auto', 'stack', 'row', 'compact', 'typeset']
 export const LAYOUT_SCALES: readonly LayoutScale[] = ['close', 'room', 'wide']
 
 export interface ViewportMetrics {

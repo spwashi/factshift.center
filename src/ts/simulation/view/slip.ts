@@ -76,6 +76,8 @@ export function setMark(sigil: string): { text: string; em: number; w: number } 
 // Paper above and below a title together, and beside it together, in ems.
 const TALL = 0.86
 const WIDE = 1.5
+/** On a page of type (typeset.ts) a slip is cut close to its word, so a mark hangs by the letter. */
+export const CLOSE = 0.7
 
 const ROLE = /^(?:anatomy|reading) \+ (word|part|scene|concept|charge|literal|before|after)(?: \+|$)/
 const MARK = /^[~?!*.^#@&=%$]$/
@@ -102,10 +104,10 @@ export function lookOf(node: Drawn): Look {
  * The paper a title needs. The type keeps its size, so a node grown by a hand
  * (a larger `r`) is given more paper around the same words, never louder ones.
  */
-export function paperOf(chars: number, lines: number, size: number, r = 0): Paper {
+export function paperOf(chars: number, lines: number, size: number, r = 0, wide = WIDE): Paper {
   const least = lines * size * LEAD + size * TALL
   const h = Math.max(least, r * 1.2)
-  return { w: Math.round(chars * size * CHAR + size * WIDE + (h - least)), h: Math.round(h), row: lines > 1 ? -((lines - 1) * size * LEAD) / 2 : 0 }
+  return { w: Math.round(chars * size * CHAR + size * wide + (h - least)), h: Math.round(h), row: lines > 1 ? -((lines - 1) * size * LEAD) / 2 : 0 }
 }
 
 /** The part of a slip that is paper, from its middle: all of it but the marks that hang off it. */

@@ -20,7 +20,8 @@ export function displacedSeats(regions: FactshiftRegion[], nodes: ReadonlyMap<st
       const py = node.fy ?? node.y ?? node.anchor.y;
       if (px >= x && px <= x + width && py >= y && py <= y + height) continue;
       const at = node.anchor;
-      if (at.y < y + 23 || at.y > y + height - 16) continue;
+      // A page of type sets one row between its braces (modes/spw/line-typeset.ts), with less over and under it.
+      if (at.y < y + (node.set ? 9 : 23) || at.y > y + height - (node.set ? 9 : 16)) continue;
       let room = Math.min(144, 2 * (Math.min(at.x - x, x + width - at.x) - 20));
       for (const other of members) {
         if (other === node || !other?.anchor || Math.abs(other.anchor.y - at.y) >= 28) continue;

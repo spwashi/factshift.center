@@ -16,7 +16,7 @@ import type { FactshiftSimulationNode } from "../../../ts/types/global";
 const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
 
 /** A node's name as a word of a line: trimmed, its spaces and colons (node:0, an unnamed node's) joined. */
-const wordOf = (node: FactshiftSimulationNode) => String(node.name ?? node.identity ?? "").trim().replace(/[\s:]+/g, "_");
+export const wordOf = (node: FactshiftSimulationNode) => String(node.name ?? node.identity ?? "").trim().replace(/[\s:]+/g, "_");
 
 /** Whether this node, carried, could join the held line. */
 export function isFreeForLine(node: FactshiftSimulationNode): boolean {
@@ -29,7 +29,8 @@ export function freeTargetKind(node: FactshiftSimulationNode, under: Element): "
   return isFreeForLine(node) && under.getAttribute("data-node-kind") === "anatomy + word" ? "into" : null;
 }
 
-function settle(node: FactshiftSimulationNode, next: string, said: string): boolean {
+/** The node gives way to the word it has become in the line. */
+export function settle(node: FactshiftSimulationNode, next: string, said: string): boolean {
   if (next === getHeldLine()) return false;
   removeNodeFromCollection(node);
   removeNodeEdges(node);

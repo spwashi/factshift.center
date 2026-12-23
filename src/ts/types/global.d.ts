@@ -118,6 +118,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   form?: string
   /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
   anchor?: { x: number; y: number; strength: number; rise?: number }
+  /** The size it is set in, on a page of type (modes/spw/line-typeset.ts) */
+  set?: number
   /** A mark's tab: the word it stands against, which edge, and how many tabs are nearer (view/slip.ts) */
   rides?: { on: string; edge: 'before' | 'after'; index: number }
   /** One of a pair of braces read as particles: its partner, its signed charge (+ opens, − closes), its depth (particles.ts) */
@@ -277,6 +279,8 @@ export interface FactshiftRegion {
   local?: { mark: string; members: string[]; depth: number }
   /** A body that can fold to its braces as written, and whether it is (brace-folds.ts) */
   fold?: { word: string; folded: boolean; members?: string[] }
+  /** What its parts are joined by: , ; ~> . */
+  join?: string
 }
 
 export interface FactshiftRect {

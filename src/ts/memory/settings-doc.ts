@@ -77,7 +77,7 @@ export const TIES_STOPS: ReadonlyArray<readonly [word: string, value: number]> =
 ]
 
 export const SCENE_CHOICES: readonly SceneWord[] = ['field', 'parlour', 'hall', 'carnival', 'hush']
-export const LAYOUT_CHOICES: readonly LayoutMode[] = ['auto', 'stack', 'row', 'compact']
+export const LAYOUT_CHOICES: readonly LayoutMode[] = ['auto', 'typeset', 'stack', 'row', 'compact']
 export const SCALE_CHOICES: readonly LayoutScale[] = ['close', 'room', 'wide']
 export const PALETTE_CHOICES: readonly PaletteMode[] = ['operator', 'role', 'resonance']
 export const CONTRAST_CHOICES: readonly ContrastMode[] = ['auto', 'normal', 'high']

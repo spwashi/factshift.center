@@ -83,27 +83,41 @@ export function framing(box: Box, stage: Box, covers: readonly Box[], reach: Rea
 
 const shared = (a: Box, b: Box): number => Math.max(0, Math.min(right(a), right(b)) - Math.max(a.x, b.x)) * Math.max(0, Math.min(bottom(a), bottom(b)) - Math.max(a.y, b.y))
 
+/** How far apart two boxes are, edge to edge; 0 when they touch. */
+const between = (a: Box, b: Box): number => Math.hypot(Math.max(0, a.x - right(b), b.x - right(a)), Math.max(0, a.y - bottom(b), b.y - bottom(a)))
+
 /**
- * Where a card about something stands: beside it, on the side where it covers
- * least of the page, and above it when nothing decides. It never covers the
- * thing itself while there is room not to.
+ * Where a card about something stands: beside it, where it covers least of the
+ * page and of the words round it, and above it when nothing decides. Rather
+ * than cover a word it stands a little farther off, past the end of the row or
+ * the last of the rows. It never covers the thing itself while there is room
+ * not to.
  */
-export function beside(card: { width: number; height: number }, about: Box, stage: Box, covers: readonly Box[], gap = 12): Spot {
+export function beside(card: { width: number; height: number }, about: Box, stage: Box, covers: readonly Box[], words: readonly Box[] = [], gap = 12): Spot {
   const { width, height } = card
-  const midX = about.x + (about.width - width) / 2
-  const midY = about.y + (about.height - height) / 2
-  const seats: Array<[Spot, number]> = [
-    [{ x: midX, y: about.y - gap - height }, 0],
-    [{ x: right(about) + gap, y: midY }, 1],
-    [{ x: about.x - gap - width, y: midY }, 1],
-    [{ x: midX, y: bottom(about) + gap }, 2],
+  const middle = { x: about.x + (about.width - width) / 2, y: about.y + (about.height - height) / 2 }
+  const all = [about, ...words]
+  const past = {
+    left: Math.min(...all.map(box => box.x)) - gap - width,
+    right: Math.max(...all.map(right)) + gap,
+    top: Math.min(...all.map(box => box.y)) - gap - height,
+    bottom: Math.max(...all.map(bottom)) + gap,
+  }
+  // Beside it first, each side in turn; then level with it or in line with it, farther off.
+  const seats: Array<[x: number, y: number, turn: number]> = [
+    [middle.x, about.y - gap - height, 0],
+    [right(about) + gap, middle.y, 1],
+    [about.x - gap - width, middle.y, 1],
+    [middle.x, bottom(about) + gap, 2],
+    ...(words.length ? [past.right, past.left].flatMap(x => [middle.y, about.y, bottom(about) - height].map(y => [x, y, 1] as [number, number, number])) : []),
+    ...(words.length ? [past.bottom, past.top].flatMap(y => [middle.x, about.x].map(x => [x, y, 2] as [number, number, number])) : []),
   ]
-  let best = seats[0][0]
+  let best = { x: middle.x, y: about.y - gap - height }
   let least = Infinity
-  for (const [seat, turn] of seats) {
-    const at = { x: clamp(seat.x, stage.x, right(stage) - width), y: clamp(seat.y, stage.y, bottom(stage) - height) }
+  for (const [x, y, turn] of seats) {
+    const at = { x: clamp(x, stage.x, right(stage) - width), y: clamp(y, stage.y, bottom(stage) - height) }
     const box = { ...at, width, height }
-    const cost = turn * 60 + shared(box, about) * 4 + covers.reduce((sum, cover) => sum + shared(box, cover), 0)
+    const cost = turn * 60 + shared(box, about) * 4 + [...covers, ...words].reduce((sum, cover) => sum + shared(box, cover), 0) + Math.max(0, between(box, about) - gap - 1) * 4
     if (cost >= least) continue
     best = at
     least = cost
