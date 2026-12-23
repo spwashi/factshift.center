@@ -6,6 +6,7 @@
 //
 // Shared: the layout makes room for the same paper the renderer draws, and the
 // lines between words stop at its edge.
+import { CHAR, charsOf, type Cut } from './faces.ts'
 import { figureOf } from './marks.ts'
 
 export type Look = 'slip' | 'tab' | 'disc'
@@ -51,8 +52,7 @@ export interface Drawn {
   r?: number
 }
 
-// A monospace character, and a line to the next, in ems.
-export const CHAR = 0.6
+// A line to the next, in ems.
 export const LEAD = 1.2
 // The three ways to show a mark (modes/spw/reading.ts keeps the choice). As a
 // letter it is the mark as written, hung beside its word on the same line, as a
@@ -180,11 +180,14 @@ export function wordRows(name: string, mode: string, most = 24): Run[][] {
   return name.length + mode.length <= most ? [[{ text: name }, label]] : [[{ text: name }], [label]]
 }
 
-/** The widest row, in characters, with the room its marks keep. */
-export const widestRow = (rows: readonly Run[][]): number =>
+// A mark and a mode are the language's own, whatever the words are set in, and a field's name is set as a title.
+const RUN_CUTS: Partial<Record<NonNullable<Run['tone']>, Cut>> = { mark: 'mono', mode: 'mono', lead: 'title' }
+
+/** The widest row, in characters, with the room its marks keep. `cut` is what its words are set in. */
+export const widestRow = (rows: readonly Run[][], cut: Cut = 'text'): number =>
   Math.max(0, ...rows.map(row => {
     const hang = hangOf(row)
-    const letters = row.reduce((sum, run) => sum + (run.tone === 'mark' && (hang.before || hang.after) ? 0 : run.text.length * (run.em ?? 1)), 0)
+    const letters = row.reduce((sum, run) => sum + (run.tone === 'mark' && (hang.before || hang.after) ? 0 : charsOf(run.text, (run.tone && RUN_CUTS[run.tone]) ?? cut) * (run.em ?? 1)), 0)
     return letters + (hang.before + hang.after) / CHAR
   }))
 

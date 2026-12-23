@@ -249,7 +249,8 @@ body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
 // Forced colors: the reader's own two, and no table. A slip is an outlined box
 // and a mark's tab a filled one, so the two are still told apart.
 @media (forced-colors: active) {
-  body { background: Canvas; }
+  // Whichever table it was, and it outranks every one of them.
+  body:not(#_) { background: Canvas; }
   g.node-group, .link-seal { --ring: CanvasText; --ring-w: 1.5px; }
   g.node-group:is(.selected, [data-kb-focus], :focus-visible) { --ring: Highlight; --ring-w: 4px; }
   #simulation {

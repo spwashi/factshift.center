@@ -1,0 +1,18 @@
+#>fonts
+^"factshift.fonts"[type]{
+  says: "The faces a line can be set in."
+  @used_by[canvas]{ "../stylesheets/aspects/faces.scss"; "../ts/simulation/view/faces.ts" }
+
+  .jetbrains_mono{ "jetbrains-mono.woff2"; "The JetBrains Mono Project Authors"; "OFL-jetbrains-mono.txt" }
+  .newsreader{
+    "newsreader-text.woff2"; "weight 400, drawn for 16 points"
+    "newsreader-title.woff2"; "weight 580, drawn for 40 points"
+    "newsreader-italic.woff2"; "weight 400, drawn for 16 points"
+    "The Newsreader Project Authors"; "OFL-newsreader.txt"
+  }
+
+  =made{
+    "the three are cut from the variable Newsreader to the Latin letters and one weight each"
+    "a letter's width in faces.ts is read from these files"
+  }
+}

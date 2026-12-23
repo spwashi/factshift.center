@@ -33,6 +33,7 @@ import type { DepthWord } from '../simulation/depth-reach'
 import type { ReferenceReading } from '../simulation/references'
 import type { MarkLook } from '../simulation/view/slip'
 import type { Table } from '../simulation/view/tables.ts'
+import type { Face } from '../simulation/view/faces.ts'
 import { LOOK_CHOICES } from '../simulation/view/looks.ts'
 
 export const SETTINGS_STORAGE_KEY = 'factshift.settings'
@@ -90,6 +91,7 @@ export const DEPTH_CHOICES: readonly DepthWord[] = ['all', 'two', 'one']
 export const REFERENCES_CHOICES: readonly ReferenceReading[] = ['drawn', 'near', 'hidden']
 export const MARKS_CHOICES: readonly MarkLook[] = LOOK_CHOICES.marks
 export const TABLE_CHOICES: readonly Table[] = LOOK_CHOICES.table
+export const TYPE_CHOICES: readonly Face[] = LOOK_CHOICES.type
 export const SLIPS_CHOICES: readonly SlipsWord[] = LOOK_CHOICES.slips
 export const FRAME_CHOICES: readonly FrameWord[] = LOOK_CHOICES.frame
 
@@ -145,6 +147,7 @@ export const FACTSHIFT_SETTINGS_VOCAB: SettingsVocabulary = Object.freeze({
   contrast: { kind: 'choice', choices: CONTRAST_CHOICES, marks: ['='], says: 'stroke contrast boost' },
   marks: { kind: 'choice', choices: MARKS_CHOICES, marks: ['='], says: 'a mark as its character, its figure or its name' },
   table: { kind: 'choice', choices: TABLE_CHOICES, marks: ['='], says: 'what the line is laid on' },
+  type: { kind: 'choice', choices: TYPE_CHOICES, marks: ['='], says: 'the face words are set in' },
   slips: { kind: 'choice', choices: SLIPS_CHOICES, marks: ['='], says: 'words on film or on paper' },
   frame: { kind: 'choice', choices: FRAME_CHOICES, marks: ['='], says: 'the edge of the canvas' },
   maxCells: { kind: 'number', range: [8, 256], integer: true, marks: ['%'], says: 'visit register cell cap' },
@@ -169,6 +172,7 @@ export interface CanvasSettings {
   contrast: ContrastMode
   marks: MarkLook
   table: Table
+  type: Face
   slips: SlipsWord
   frame: FrameWord
   maxCells: number
@@ -193,6 +197,7 @@ export const DEFAULT_CANVAS_SETTINGS: Readonly<CanvasSettings> = Object.freeze({
   contrast: 'auto',
   marks: 'letters',
   table: 'plaster',
+  type: 'mono',
   slips: 'film',
   frame: 'open',
   maxCells: 64,
@@ -443,6 +448,9 @@ function applyParsedBlock(parsed: SettingsLine, patch: Partial<CanvasSettings>):
       case 'table':
         patch.table = val as Table
         break
+      case 'type':
+        patch.type = val as Face
+        break
       case 'slips':
         patch.slips = val as SlipsWord
         break
@@ -581,6 +589,7 @@ export function formatCanvasSettingsLine(
   add('contrast', 'contrast', settings.contrast)
   add('marks', 'marks', settings.marks)
   add('table', 'table', settings.table)
+  add('type', 'type', settings.type)
   add('slips', 'slips', settings.slips)
   add('frame', 'frame', settings.frame)
   add('maxCells', 'maxCells', settings.maxCells)
@@ -628,6 +637,7 @@ export function formatCanvasSettingsDoc(
     }, FACTSHIFT_SETTINGS_VOCAB),
     writeSettingsLine('^palette', {
       table: settings.table,
+      type: settings.type,
       palette: settings.palette,
       layout: settings.layout,
       scale: settings.scale,

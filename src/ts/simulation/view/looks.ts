@@ -1,8 +1,9 @@
-// A look, said in words: husk.mat.typeset. It is what a line is laid on, the
-// canvas's edge, and how the words are set, and none of what the line says.
+// A look, said in words: husk.mat.book.typeset. It is what a line is laid on,
+// the canvas's edge, and how the words are set, and none of what the line says.
 // Every word belongs to one choice alone, so a look can be said in any order,
 // and a choice it does not name stays as it was. The first word of each choice
 // is the one a new visitor gets.
+import { FACES } from './faces.ts'
 import { MARK_LOOKS } from './slip.ts'
 import { TABLES, TABLE_WORDS } from './tables.ts'
 
@@ -14,6 +15,7 @@ export type SlipLook = typeof SLIP_LOOKS[number]
 export const LOOK_CHOICES = {
   table: TABLES,
   frame: FRAME_LOOKS,
+  type: FACES,
   layout: ['auto', 'typeset', 'stack', 'row', 'compact'],
   slips: SLIP_LOOKS,
   marks: MARK_LOOKS,
@@ -28,6 +30,10 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
     open: 'The canvas runs to the edge of the window',
     box: 'A wall around the canvas, and everything stays inside it',
     mat: 'A border over the canvas, with what has left the line behind it',
+  },
+  type: {
+    mono: 'Every word in the face the language is written in',
+    book: 'Words as a page sets them, a scene or a concept in italic, and marks still in mono',
   },
   layout: {
     auto: 'Adapt column width and compound stacking to viewport and expression shape',

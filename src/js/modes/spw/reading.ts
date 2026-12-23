@@ -37,6 +37,7 @@ import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-re
 import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
 import { TABLES, type Table } from '../../../ts/simulation/view/tables';
 import { FRAME_LOOKS, inLook, readLook, SLIP_LOOKS, type FrameLook, type Look, type SlipLook } from '../../../ts/simulation/view/looks';
+import { FACES, setFace, type Face } from '../../../ts/simulation/view/faces';
 import { cutClose, MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
   isContrastMode,
@@ -109,12 +110,14 @@ const choices = {
   palette: initialPalette(),
   contrast: initialContrast(),
   table: asked.table ?? kept('table', TABLES),
+  type: asked.type ?? kept('type', FACES),
   slips: asked.slips ?? kept('slips', SLIP_LOOKS),
   frame: asked.frame ?? kept('frame', FRAME_LOOKS),
 };
 // The layout makes room for a mark as it is shown, so this one is known before the first line is laid out.
 setMarkLook(asked.marks ?? kept('marks', MARK_LOOKS));
 cutClose(choices.layout === 'typeset');
+setFace(choices.type);
 
 /** Container labels show on the page through one attribute (region-rects.scss). */
 function paintLabels(): void {
@@ -269,7 +272,7 @@ export function setContrastMode(next: ContrastMode): ContrastMode {
 }
 
 /** A drawing's choice on the page: an attribute, or none for the one it starts with. */
-function paint(name: 'marks' | 'table' | 'slips' | 'frame', word: string, first: string): void {
+function paint(name: 'marks' | 'table' | 'type' | 'slips' | 'frame', word: string, first: string): void {
   if (word === first) delete document.body.dataset[name];
   else document.body.dataset[name] = word;
 }
@@ -294,6 +297,16 @@ export function setTableWord(next: Table): Table {
   return choices.table;
 }
 
+/** The face words are set in; the caller draws the held line again. */
+export const typeWord = (): Face => choices.type;
+export function setTypeWord(next: Face): Face {
+  choices.type = setFace(FACES.includes(next) ? next : FACES[0]);
+  write('type', choices.type === FACES[0] ? '' : choices.type);
+  paint('type', choices.type, FACES[0]);
+  readdress();
+  return choices.type;
+}
+
 /** What a word is written on. */
 export const slipsWord = (): SlipLook => choices.slips;
 export function setSlipsWord(next: SlipLook): SlipLook {
@@ -316,7 +329,7 @@ export function setFrameWord(next: FrameLook): FrameLook {
 
 /** The look chosen, whole (view/looks.ts). */
 export const lookNow = (): Look =>
-  ({ table: choices.table, frame: choices.frame, layout: choices.layout, slips: choices.slips, marks: markLook() });
+  ({ table: choices.table, frame: choices.frame, type: choices.type, layout: choices.layout, slips: choices.slips, marks: markLook() });
 
 /** An address that names a look goes on naming the one drawn. */
 function readdress(): void {
@@ -361,6 +374,7 @@ export function initReading(): void {
   if (choices.scale !== 'room') document.body.dataset.scale = choices.scale;
   paint('marks', markLook(), MARK_LOOKS[0]);
   paint('table', choices.table, TABLES[0]);
+  paint('type', choices.type, FACES[0]);
   paint('slips', choices.slips, SLIP_LOOKS[0]);
   paint('frame', choices.frame, FRAME_LOOKS[0]);
   paintContrast();

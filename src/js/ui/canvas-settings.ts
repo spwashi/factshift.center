@@ -47,6 +47,8 @@ import {
   slipsWord,
   tableWord,
   setTableWord,
+  typeWord,
+  setTypeWord,
   frameWord,
   setMarksWord,
   setSlipsWord,
@@ -118,6 +120,7 @@ export function readLiveCanvasSettings(): CanvasSettings {
     contrast: contrastMode(),
     marks: marksWord(),
     table: tableWord(),
+    type: typeWord(),
     slips: slipsWord(),
     frame: frameWord(),
     maxCells: budget.maxCells,
@@ -279,6 +282,10 @@ export function applyCanvasSettingsSource(
     needsRedraw = true;
   }
   if (patch.table !== undefined) setTableWord(patch.table);
+  if (patch.type !== undefined) {
+    setTypeWord(patch.type);
+    needsRedraw = true;
+  }
   if (patch.slips !== undefined) setSlipsWord(patch.slips);
   if (patch.frame !== undefined) setFrameWord(patch.frame);
   if (patch.maxCells !== undefined || patch.maxCost !== undefined) {

@@ -67,7 +67,7 @@
   outline-offset: 2px;
   box-shadow: 0 .5rem 1.1rem rgb(0 0 0 / .45);
   // Never under 16px, which a phone would zoom the page to read.
-  font: 600 max(1rem, var(--type, 1rem))/1.25 monospace;
+  font: 600 max(1rem, var(--type, 1rem))/1.25 var(--font-family);
   text-align: center;
   &::placeholder { color: color-mix(in srgb, var(--sheet-ink) 60%, var(--sheet)); }
   &::selection { background: color-mix(in srgb, var(--tone-mark) 45%, var(--sheet)); }

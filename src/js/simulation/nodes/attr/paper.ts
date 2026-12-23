@@ -7,6 +7,7 @@ import { titleLines, type Wrap } from "./title-lines";
 import { getNodeText } from "./colors";
 import { hangOf, isLooseWord, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { figureOf } from "../../../../ts/simulation/view/marks";
+import type { Cut } from "../../../../ts/simulation/view/faces";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 // The type a line is set in, by role.
@@ -79,13 +80,22 @@ export function headFigure(node: FactshiftSimulationNode, rows: Run[][], size = 
   return first?.tone === 'mark' && lookOf(node) === 'slip' ? { sigil: first.text, size: size * 1.2 } : null;
 }
 
+/** What a node's words are set in, when a line is set in the book face (aspects/faces.scss draws the same). */
+function cutOf(node: FactshiftSimulationNode): Cut {
+  const role = roleOf(node.kind);
+  if (role === 'word') return 'title';
+  if (role === 'scene' || role === 'concept') return 'italic';
+  // A charge is a mark, and a folded body reads as source.
+  return role === 'charge' || node.form === 'literal' ? 'mono' : 'text';
+}
+
 /** The paper a node is drawn on: a slip as wide as its title, a tab as tall as its word's slip. */
 export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
   if (lookOf(node) === 'tab') return tabOf((node.r ?? 16) * 2, String(node.name ?? ''), titleSize(node));
   const rows = titleRows(node, whole);
   const size = titleSize(node);
   // A loose word is as large as it is said, not as the disc it might have been.
-  const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, isLooseWord(node) ? 0 : node.r);
+  const paper = paperOf(widestRow(rows, cutOf(node)), Math.max(1, rows.length), size, isLooseWord(node) ? 0 : node.r);
   const hang = rows.length === 1 ? hangOf(rows[0]) : null;
   if (hang?.before || hang?.after) paper.hang = { before: hang.before * size, after: hang.after * size };
   return headFigure(node, rows, size) ? { ...paper, w: paper.w + Math.round(size * 1.2) } : paper;

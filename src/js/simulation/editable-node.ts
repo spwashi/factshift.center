@@ -53,7 +53,11 @@ export function openNameEditor(
       const title = group!.querySelector("text");
       input.style.minWidth = `${Math.round(paper.width)}px`;
       input.style.minHeight = `${Math.round(paper.height)}px`;
-      if (title) input.style.setProperty("--type", `${Math.round(parseFloat(getComputedStyle(title).fontSize) * stageScale())}px`);
+      if (title) {
+        const { fontSize, fontStyle, fontWeight } = getComputedStyle(title);
+        input.style.setProperty("--type", `${Math.round(parseFloat(fontSize) * stageScale())}px`);
+        Object.assign(input.style, { fontStyle, fontWeight });
+      }
     }
     const half = input.offsetWidth / 2 + 8;
     const middle = from === "start" ? at.x + input.offsetWidth / 2 : at.x;

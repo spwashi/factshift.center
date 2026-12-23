@@ -2,6 +2,7 @@
 // out as ever (line-anatomy.ts), and its slips and braces are given new places
 // here: ts/simulation/view/typeset.ts composes the page from their sizes alone.
 import { paperFor } from "../../simulation/nodes/attr/paper";
+import { CHAR, charsOf } from "../../../ts/simulation/view/faces";
 import { CLOSE, lookOf, sheetOf, tabOf, tabSeat } from "../../../ts/simulation/view/slip";
 import { settingFor, TEXT, TITLE, typeset, UNIT, type Group, type Piece, type Setting } from "../../../ts/simulation/view/typeset";
 import type { Pair } from "../../../ts/simulation/view/braces";
@@ -43,7 +44,7 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
     node.r = Math.min(node.r ?? size, size * 1.6);
     const wrap = wraps.get(node);
     if (wrap) {
-      const chars = Math.min(PHRASE, Math.max(12, Math.floor((measure - 2 * size) / (size * 0.6))));
+      const chars = Math.min(PHRASE, Math.max(12, Math.floor((measure - 2 * size) / (size * CHAR))));
       node.wrap = { chars, lines: wrap.lines + Math.ceil((PHRASE - chars) / 10) + 1 };
     }
     return { id: String(node.id), size, paper: paperFor(node), before: 0, after: 0, lead: [], holds: [] };
@@ -65,8 +66,8 @@ export function setAsType(anatomy: Anatomy, box: Box, stage: { w: number; h: num
     }
     const word = nodes.get(`${path}:word`);
     const named = word && lookOf(word) !== "disc";
-    const letters = String(word?.caption ?? word?.name ?? "").length + (word?.frame ? word.frame.length + 2 : 0);
-    const size = isTitle && letters < 34 ? Math.max(TEXT + 3, Math.min(TITLE, Math.floor((measure - 40) / (letters * 0.6 + 1.5)))) : TEXT;
+    const letters = charsOf(String(word?.caption ?? word?.name ?? ""), "title") + (word?.frame ? word.frame.length + 2 : 0);
+    const size = isTitle && letters < 34 ? Math.max(TEXT + 3, Math.min(TITLE, Math.floor((measure - 40) / (letters * CHAR + 1.5)))) : TEXT;
     const piece: Piece = named ? slipOf(word, size) : { id: "", size: TEXT, paper: { w: 0, h: 0 }, before: 0, after: 0, lead: [], holds: [] };
     if (named) {
       for (const node of anatomy.nodes) {

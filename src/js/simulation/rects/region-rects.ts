@@ -11,6 +11,7 @@ import { toggleNodeSelection } from "../selection";
 import { getNodeColor, getNodeText } from "../nodes/attr/colors";
 import { set } from "../nodes/ui/circle";
 import { bracePath, vesselPath, type Pair } from "../../../ts/simulation/view/braces";
+import { CHAR } from "../../../ts/simulation/view/faces";
 import { clip } from "../../util/fit-text";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
@@ -95,7 +96,11 @@ function tabText(d: FactshiftRegion, near: boolean): string {
   return d.width < 150 ? String(count) : `${count} ${count === 1 ? 'part' : 'parts'}`;
 }
 /** A region with no braces of its own is titled in its corner; a pair needs no words. */
-const cornerTitle = (d: FactshiftRegion): string => (pairOf(d) || isBody(d) || d.id.endsWith(':items') ? '' : d.title);
+function cornerTitle(d: FactshiftRegion): string {
+  if (pairOf(d) || isBody(d) || d.id.endsWith(':items')) return '';
+  // What a line left unread is said in the box it has. The line at the corner still says all of it.
+  return d.id.endsWith(':rest') ? clip(d.title, Math.floor((d.width - 12) / (TAB_SIZE * CHAR))) : d.title;
+}
 // When each container's corner was last tapped, by the container.
 const lastTaps = new Map<string, number>();
 
@@ -160,7 +165,7 @@ function drawRegion(group: SVGGElement, d: FactshiftRegion, owner: FactshiftSimu
   // The tab stands on the rim, so it covers nothing the body holds.
   const text = tabText(d, near);
   const inset = d.fold?.folded ? 6 : TAB_INSET;
-  const width = text ? text.length * TAB_SIZE * 0.6 + 16 : 0;
+  const width = text ? text.length * TAB_SIZE * CHAR + 16 : 0;
   box(tab, d.x + inset, d.y - TAB_H, width, text ? TAB_H : 0);
   title.textContent = text || cornerTitle(d);
   title.setAttribute('x', String(text ? d.x + inset + 8 : d.x + 6));

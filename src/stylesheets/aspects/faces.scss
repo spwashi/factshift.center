@@ -1,0 +1,43 @@
+// The faces (view/faces.ts). Mono is the page's own, and every tool stays in it.
+// The book face loads when a line is first set in it, one cut at a time.
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono.woff2") format("woff2");
+}
+// Its small letters stand lower than mono's, so it is drawn larger. The layout
+// measures it at this size too (view/faces.ts, GROWN).
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 118%;
+  src: url("/fonts/newsreader-text.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 118%;
+  src: url("/fonts/newsreader-title.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Newsreader";
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  size-adjust: 118%;
+  src: url("/fonts/newsreader-italic.woff2") format("woff2");
+}
+
+body[data-type="book"] {
+  --words: "Newsreader", Georgia, serif;
+  #simulation {
+    g[data-look="slip"]:not([data-node-form="literal"], [data-node-kind$="+ charge"]) > .node-label text { font-family: var(--words); }
+    g:is([data-node-kind$="+ scene"], [data-node-kind$="+ concept"]) > .node-label text { font-style: italic; }
+    tspan:is([data-tone="mode"], [data-tone="mark"], [data-tone="sign"]) { font-family: var(--font-family); }
+  }
+  // A word being written is in the face it will be read in.
+  #node-name-editor { font-family: var(--words); }
+}
