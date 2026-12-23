@@ -49,10 +49,24 @@ const SET = /^([~?!*.^#@&=%$]+)\[([\s\S]*?)\](?:\[([^\]]*)\])?$/;
 const REFERENCE = /^([~@^&]?)"([^"]+)"$/;
 const LOOKS_LIKE_FILE = /^(\.{0,2}\/|https?:|[\w.-]+\.spw\b|#)/;
 
+const PAIRS = "{}[]()<>";
+
+/**
+ * The pairs still open after this character, outermost first. A > closes only
+ * a <: the head of an arrow inside a body (cut{rough ~> fine ~> locked}) closes
+ * nothing, or the second arrow would read as standing outside the braces.
+ */
+function openAfter(open: string, char: string): string {
+  const at = PAIRS.indexOf(char);
+  if (at < 0) return open;
+  if (at % 2 === 0) return open + char;
+  return char !== ">" || open.endsWith("<") ? open.slice(0, -1) : open;
+}
+
 /** Items at the top of a list: split on `sep` outside quotes and pairs. */
 export function splitTop(text: string, sep = ","): string[] {
   const items: string[] = [];
-  let depth = 0;
+  let open = "";
   let quote = "";
   let start = 0;
   for (let at = 0; at < text.length; at++) {
@@ -62,9 +76,8 @@ export function splitTop(text: string, sep = ","): string[] {
       continue;
     }
     if (char === "`" || char === '"') quote = char;
-    else if ("{[(<".includes(char)) depth++;
-    else if ("}])>".includes(char)) depth = Math.max(0, depth - 1);
-    else if (!depth && text.startsWith(sep, at)) {
+    else if (PAIRS.includes(char)) open = openAfter(open, char);
+    else if (!open && text.startsWith(sep, at)) {
       items.push(text.slice(start, at));
       start = at + sep.length;
       at += sep.length - 1;
@@ -77,7 +90,7 @@ export function splitTop(text: string, sep = ","): string[] {
 /** Stages joined by a tight top-level dot ({a}.{b}, (m){u}.<atlas>), never across whitespace. */
 function splitTightDot(text: string): string[] {
   const items: string[] = [];
-  let depth = 0;
+  let open = "";
   let quote = "";
   let start = 0;
   for (let at = 0; at < text.length; at++) {
@@ -87,9 +100,8 @@ function splitTightDot(text: string): string[] {
       continue;
     }
     if (char === "`" || char === '"') quote = char;
-    else if ("{[(<".includes(char)) depth++;
-    else if ("}])>".includes(char)) depth = Math.max(0, depth - 1);
-    else if (!depth && char === "." && at > 0 && at + 1 < text.length && !/\s/.test(text[at - 1]) && !/\s/.test(text[at + 1])) {
+    else if (PAIRS.includes(char)) open = openAfter(open, char);
+    else if (!open && char === "." && at > 0 && at + 1 < text.length && !/\s/.test(text[at - 1]) && !/\s/.test(text[at + 1])) {
       items.push(text.slice(start, at));
       start = at + 1;
     }
@@ -104,7 +116,7 @@ function splitTightDot(text: string): string[] {
  */
 export function splitArrows(text: string): string[] {
   const items: string[] = [];
-  let depth = 0;
+  let open = "";
   let quote = "";
   let start = 0;
   for (let at = 0; at < text.length; at++) {
@@ -114,15 +126,11 @@ export function splitArrows(text: string): string[] {
       continue;
     }
     if (char === "`" || char === '"') quote = char;
-    // An arrow's head closes nothing: step over it, whatever the depth.
-    else if ((char === "-" || char === "~" || char === "=") && text[at + 1] === ">") {
-      if (char === "-" && !depth && !"<-".includes(text[at - 1] ?? "")) {
-        items.push(text.slice(start, at));
-        start = at + 2;
-      }
+    else if (char === "-" && text[at + 1] === ">" && !open && !"<-".includes(text[at - 1] ?? "")) {
+      items.push(text.slice(start, at));
+      start = at + 2;
       at++;
-    } else if ("{[(<".includes(char)) depth++;
-    else if ("}])>".includes(char)) depth = Math.max(0, depth - 1);
+    } else if (PAIRS.includes(char)) open = openAfter(open, char);
   }
   items.push(text.slice(start));
   return items.map(item => item.trim());

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captionOf, formOf, isAccessPath, isBlockForm, isContour, splitArrows } from '../src/js/modes/spw/line-forms.ts';
+import { captionOf, formOf, isAccessPath, isBlockForm, isContour, splitArrows, splitTop } from '../src/js/modes/spw/line-forms.ts';
 
 test('plain words read as prose, punctuation and all', () => {
   assert.equal(formOf('hello there').kind, 'prose');
@@ -33,6 +33,17 @@ test('top-level ~> paths admit container-bearing steps while keeping inner ~> in
   });
   assert.equal(captionOf('', formOf('[ket] ~> [bra]')), '[ket] ~> [bra]');
   assert.equal(formOf('catalyze{ a ~> b }').kind, 'line');
+});
+
+test('the head of an arrow inside a body closes nothing', () => {
+  for (const line of ['cut{rough ~> fine ~> locked}(deadline)<reel>', 'cut[x]{a ~> b ~> c}<out>', 'steps{a -> b -> c}<out>', 'a{x => y ~> z}']) {
+    assert.equal(formOf(line).kind, 'line', line);
+  }
+  assert.deepEqual(formOf('a{b ~> c ~> d} ~> e').items, ['a{b ~> c ~> d}', 'e']);
+  assert.deepEqual(splitTop('a{x ~> y ~> z}, b'), ['a{x ~> y ~> z}', 'b']);
+  assert.deepEqual(splitTop('a <-> b, c'), ['a <-> b', 'c'], 'a two-way arrow opens with < and closes with >');
+  assert.deepEqual(splitTop('<person~>home, b'), ['<person~>home', 'b'], 'a mark before the > leaves it closing its <');
+  assert.deepEqual(splitArrows('a{x -> y -> z} -> b'), ['a{x -> y -> z}', 'b']);
 });
 
 test('tight container crawls split on top-level dots without touching qualified names or charges', () => {
