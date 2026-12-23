@@ -12,9 +12,11 @@
 // Whatever stands at the window's corners stands inside the mat.
 body[data-frame="mat"] { --edge: var(--mat); }
 body[data-frame="box"] { --page-margin-x: 1.75rem; --page-margin-y: 1.5rem; }
-// The painted frame has more to show.
-body[data-table="stage"] { --mat: 56px; }
-@media (max-width: 40rem) { body[data-table="stage"] { --mat: 24px; } }
+// The painted frame has more to show. Its corners are whole numbers of pixels at
+// the usual screen scales, so no hairline opens where one meets the molding.
+body[data-table="stage"] { --mat: 56px; --corners: 144px 180px 252px; }
+@media (max-width: 40rem) { body[data-table="stage"] { --mat: 24px; --corners: 60px 76px 108px; } }
+@media (max-height: 30rem) { body[data-table="stage"] { --mat: 24px; --corners: 60px 76px 108px; } }
 
 #canvas-wall {
   pointer-events: none;
@@ -53,7 +55,7 @@ body[data-table="husk"] #canvas-mat {
 // stretch between them. Its curtains and threads hang a little over the opening.
 body[data-table="stage"] #canvas-mat {
   border-color: #14282a;
-  border-image: url("../../images/mat-stage.webp") 330 420 598 420 / calc(var(--mat) * 2.52) calc(var(--mat) * 3.2) calc(var(--mat) * 4.56) stretch;
+  border-image: url("../../images/mat-stage.webp") 330 420 598 420 / var(--corners) stretch;
   box-shadow: none;
 }
 

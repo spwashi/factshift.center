@@ -56,8 +56,8 @@
 }
 
 /* Spw opens from its handle, at the window's bottom-left corner, at a fixed
-   size that fits the stage with a margin each side (the frame is inset 5%,
-   the handle's home 1.75rem more). */
+   size that fits the stage with a margin each side, clear of the handle at
+   home and of the widest mat (interaction/canvas-edge.scss). */
 #mode-container > #spw-mode-container {
   width: min(40rem, calc(90vw - 3.5rem));
   box-sizing: border-box;

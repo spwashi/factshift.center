@@ -150,10 +150,23 @@ function drawMat(): void {
   }
 }
 
+/** The browser's own bar wears what the window's edge does: the mat's color, or the table's. */
+function tintBar(): void {
+  const mat = document.querySelector("#canvas-mat");
+  const color = mat ? getComputedStyle(mat).borderTopColor : getComputedStyle(document.body).getPropertyValue("--table").trim();
+  let bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!bar) {
+    bar = document.head.appendChild(document.createElement("meta"));
+    bar.name = "theme-color";
+  }
+  if (color) bar.content = color;
+}
+
 function drawEdge(): void {
   setWalled(frameWord() === "box");
   drawWall();
   drawMat();
+  tintBar();
 }
 
 /** Draw the edge, and keep it with the stage, the line and the reader's choice. */
@@ -173,7 +186,7 @@ export function initCanvasEdge(): void {
     drawMat();
     noteSides();
   });
-  new MutationObserver(drawEdge).observe(document.body, { attributes: true, attributeFilter: ["data-frame"] });
+  new MutationObserver(drawEdge).observe(document.body, { attributes: true, attributeFilter: ["data-frame", "data-table"] });
   drawEdge();
   noteSides();
 }

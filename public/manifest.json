@@ -1,7 +1,7 @@
 {
   "name": "factshift",
   "short_name": "factshift",
-  "theme_color": "#4c1d1d",
+  "theme_color": "#101917",
   "background_color": "#f5deb3",
   "display": "standalone",
   "scope": "/",
