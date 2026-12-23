@@ -8,6 +8,7 @@ import { initConceptHistory } from "./ui/concept-history";
 import { getHeldLine, setHeldLine } from "./modes/spw/held-line";
 import { initSpwInterpret } from "./modes/spw/spw-interpret";
 import { initSpwTalk } from "./modes/spw/spw-talk";
+import { initCanvasEdge } from "./ui/canvas-edge";
 import { initReading } from "./modes/spw/reading";
 import { initCanvasSettings } from "./ui/canvas-settings";
 import {initUi} from "./init/ui";
@@ -80,6 +81,8 @@ export async function app(): Promise<void> {
   initEdgeField();
   // How this browser reads the line: brace labels, particles, nested forces (reading.ts).
   initReading();
+  // The canvas's edge, and what has left the line behind it (canvas-edge.ts).
+  initCanvasEdge();
   // Kept `.spw` settings expression/document (`factshift.settings`) and device-class redraws.
   initCanvasSettings();
   initHashGestures();

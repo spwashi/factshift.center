@@ -22,6 +22,16 @@ test('every table has its words, its colors, its ground and its button', () => {
   for (const table of TABLES) assert.ok(sidecar.includes(`.${table}{`), `${table} says where it comes from`);
 });
 
+test('every table brings its own mat', () => {
+  const edge = readFileSync(new URL('../src/stylesheets/interaction/canvas-edge.scss', import.meta.url), 'utf8');
+  const sidecar = readFileSync(new URL('../src/images/tables.spw', import.meta.url), 'utf8');
+  for (const table of TABLES) {
+    const file = `mat-${table}.webp`;
+    assert.ok(edge.includes(`images/${file}`) && sidecar.includes(`"${file}"`) && existsSync(new URL(`../src/images/${file}`, import.meta.url)), file);
+    if (table !== TABLES[0]) assert.ok(edge.includes(`body[data-table="${table}"] #canvas-mat {`), table);
+  }
+});
+
 test('an image prompt describes the table the line is on', () => {
   const snapshot = { line: 'garden{soil, rain}', nodes: ['garden', 'soil', 'rain'], openVessels: 1, scene: 'field' };
   for (const target of ['midjourney', 'gpt-concept']) {

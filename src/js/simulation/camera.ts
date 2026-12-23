@@ -6,7 +6,7 @@
 // or what is held next would be out of its sight.
 import { setFramedRegion } from "../modes/spw/tree-place";
 import { refreshKeystrokeStates } from "../ui/keystroke-states";
-import { setStage } from "../../ts/simulation/stage";
+import { WALL, setStage } from "../../ts/simulation/stage";
 import { stageChanged } from "../../ts/simulation/stage-mark";
 import { beside, framing, isClear, reachOf, shareSeen, type Box, type Shown, type View } from "../../ts/simulation/view/framing";
 
@@ -20,7 +20,13 @@ let home: View = { ...view };
 function settleHome(next: View): void {
   home = next;
   const box = stage();
-  setStage(box && { x: -next.x / next.k, y: -next.y / next.k, width: box.width / next.k, height: box.height / next.k });
+  const by = matWidth();
+  setStage(box && {
+    x: (by - next.x) / next.k,
+    y: (by - next.y) / next.k,
+    width: (box.width - by * 2) / next.k,
+    height: (box.height - by * 2) / next.k,
+  }, 1 / next.k);
   stageChanged();
 }
 
@@ -111,6 +117,11 @@ function stage(): Box | null {
   return box?.width && box.height ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
 }
 
+/** What the mat hides on every side, when there is one (ui/canvas-edge.ts): its border. */
+const matWidth = (): number => document.querySelector<HTMLElement>("#canvas-mat")?.clientLeft ?? 0;
+/** What the canvas's edge takes of the stage: a mat, or the room round a wall. */
+const edgeWidth = (): number => (document.body.dataset.frame === "box" ? WALL : matWidth());
+
 const grow = (box: Box, by: number): Box => ({ x: box.x - by, y: box.y - by, width: box.width + by * 2, height: box.height + by * 2 });
 
 const boxesOf = (selector: string, from: Box): Box[] => [...document.querySelectorAll<HTMLElement>(selector)]
@@ -125,7 +136,7 @@ function room(): { stage: Box; over: Box[]; tools: Box[] } | null {
 }
 
 const frame = (box: Box, what: Shown, on: Box, covers: Box[], pad = 0): View =>
-  framing(box, grow(on, on.width < 640 ? -EDGE / 2 : -EDGE), covers.map(cover => grow(cover, GAP)), reachOf(what, on), pad);
+  framing(box, grow(on, -edgeWidth() - (on.width < 640 ? EDGE / 2 : EDGE)), covers.map(cover => grow(cover, GAP)), reachOf(what, on), pad);
 
 /** Stand a card beside what it is about, a box of the page, clear of what lies over the stage. */
 export function standBeside(card: HTMLElement, about: Box): void {
@@ -248,6 +259,8 @@ export function initCamera(): void {
     carried = body.dataset.handle === 'carrying';
     if (open !== wasOpen || (wasCarried && !carried)) soon({ keep: open || open === wasOpen });
   }).observe(body, { attributes: true, attributeFilter: ['data-tool-window', 'data-handle'] });
+  // Another edge leaves another room.
+  new MutationObserver(() => soon({})).observe(body, { attributes: true, attributeFilter: ['data-frame'] });
   // One tool for another, or a tool that grew.
   const sized = new ResizeObserver(() => { if (open) soon({ keep: true }); });
   document.querySelectorAll(TOOL).forEach(tool => sized.observe(tool));

@@ -2,8 +2,8 @@
    active specimen + thread stepper, and collapsible .spw tree / refs drawer). */
 #held-expressions {
   position: absolute;
-  bottom: 0;
-  right: 0;
+  bottom: var(--edge);
+  right: var(--edge);
   left: auto;
   z-index: 15;
   display: grid;
@@ -13,7 +13,7 @@
   /* Clear of the lens (and the nub) at the handle's corner, so the strip never
      slides under them: the lens reaches 5rem past the handle's center. Carried
      far to the right, the handle leaves the strip at least 16rem. */
-  width: min(26rem, calc(100vw - 7rem), max(16rem, calc(100vw - var(--focal-x, 0px) - 5.5rem)));
+  width: min(26rem, calc(100vw - 7rem - 2 * var(--edge)), max(16rem, calc(100vw - var(--focal-x, 0px) - 5.5rem)));
   max-height: min(65vh, 26rem);
   touch-action: pan-y;
   &:not([data-compact]):has(#tree-trail:not([hidden])) { touch-action: pan-x pan-y; }
@@ -45,7 +45,7 @@
 
   &[data-compact] {
     width: max-content;
-    max-width: min(12rem, calc(100vw - 7rem));
+    max-width: min(12rem, calc(100vw - 7rem - 2 * var(--edge)));
     #tree-trail { display: none; }
     .held-scenario {
       min-height: 2.75rem;
@@ -267,7 +267,7 @@ h1[data-expression] {
    editor shows it whole. The held line under the stage carries it too. */
 @media (max-width: 40rem) {
   h1[data-expression] {
-    max-width: calc(100vw - var(--title-inset) - 9.5rem);
+    max-width: calc(100vw - var(--title-inset) - 9.5rem - 2 * var(--edge));
     font-size: 1rem;
     line-height: 1.15;
   }

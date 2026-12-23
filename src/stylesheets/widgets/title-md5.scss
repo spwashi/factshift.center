@@ -2,15 +2,15 @@
   padding: 1rem;
   color: color-mix(in oklab, var(--table-ink) 34%, transparent);
   position: absolute;
-  top: var(--page-margin-y);
-  left: var(--page-margin-x);
+  top: calc(var(--page-margin-y) + var(--edge));
+  left: calc(var(--page-margin-x) + var(--edge));
 }
 body:not([data-mode=null]):not([data-mode=""]):not([data-mode=nothing]) {
   #title-md5 {
     top: unset;
     left: unset;
-    bottom: var(--page-margin-y);
-    right: var(--page-margin-x);
+    bottom: calc(var(--page-margin-y) + var(--edge));
+    right: calc(var(--page-margin-x) + var(--edge));
   }
 }
 /* The title's editor takes the screen's width at the top, where the hash
@@ -20,8 +20,8 @@ body:has(> header > h1 > .h1-form--visible) {
   #title-md5 {
     top: unset;
     left: unset;
-    bottom: var(--page-margin-y);
-    right: var(--page-margin-x);
+    bottom: calc(var(--page-margin-y) + var(--edge));
+    right: calc(var(--page-margin-x) + var(--edge));
   }
 }
 
@@ -60,8 +60,14 @@ body:has(> header > h1 > .h1-form--visible) {
   left: 1rem;
   font-size: .7rem;
   white-space: nowrap;
-  color: rgba(245, 222, 179, .7);
+  color: color-mix(in oklab, var(--table-ink) 62%, transparent);
   pointer-events: none;
+  // The title stands beside it on a phone, so it keeps to the address's width.
+  @media (max-width: 40rem) {
+    max-width: 5.4rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 body:not([data-mode=null]):not([data-mode=""]):not([data-mode=nothing]) #title-md5[data-anchor]::after,
 body:has(> header > h1 > .h1-form--visible) #title-md5[data-anchor]::after {

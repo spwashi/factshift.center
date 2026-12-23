@@ -3,7 +3,7 @@
   says: "Grounds a line can be laid on."
   why: "Each was rendered to sit behind words, or cut down until it did."
   art: "Spwashi, rendered in Midjourney v9, 2026-12"
-  @used_by[canvas]{ "../stylesheets/aspects/tables.scss"; "../ts/simulation/view/tables.ts" }
+  @used_by[canvas]{ "../stylesheets/aspects/tables.scss"; "../ts/simulation/view/tables.ts"; "../stylesheets/interaction/canvas-edge.scss" }
 
   .plaster{ "plaster.webp"; "a drawn grain, laid soft over dark green" }
   .stage{ "table-stage.webp"; "the empty middle of an ornamental page frame: curtain folds, roots, a mossy stage edge, four small lamps" }
@@ -12,8 +12,18 @@
   .husk{ "table-husk.webp"; "overlapping corn husks lit from behind, long parallel veins, quiet and minimal" }
   .tables{ "tables.webp"; "the five in a strip, for the buttons that choose them" }
 
+  "Each table has its own mat, and it is what the table comes out of."
+  .mats{
+    "mat-plaster.webp"; "a brushed board in Factshift's old maroon, drawn here"
+    "mat-stage.webp"; "the frame the stage was cut from, its middle cleared: four corners at their own size, plain molding between them"
+    "mat-threads.webp"; "dark soil with threads through it"
+    "mat-shell.webp"; "nacre in low ridges"
+    "mat-husk.webp"; "a board pressed from mycelium and husk"
+  }
+
   =made{
     "threads and shell repeat: the picture is shifted by half and its own middle laid over the seams"
+    "a mat repeats round the window: its corners are 110px, and what lies between them is one 420px piece"
     "stage and threads are a step darker than rendered, and husk paler and more even, so ink reads at 4.5:1 or better"
   }
 }

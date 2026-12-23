@@ -447,14 +447,14 @@ export function isMenuOpen(): boolean {
   return depth === HOTKEY_OPTION || depth === MAIN_MENU_OPTION;
 }
 
-/** Home: just above the [...] box, inset from the canvas frame's left edge. */
+/** Home: just above the [...] box, inset a little from its left edge. */
 export function focalHome(): FocalPointPosition {
   const frame = document.querySelector('#simulation')?.getBoundingClientRect();
   const keys = document.querySelector('#hotkey-menu-toggle')?.getBoundingClientRect();
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const { halfWidth, halfHeight } = getFocalElementBounds();
   return {
-    x: (frame?.left ?? 0) + rem * 0.75 + halfWidth,
+    x: (keys?.left ?? frame?.left ?? 0) + rem * 0.75 + halfWidth,
     y: (keys?.top ?? window.innerHeight) - rem * 0.75 - halfHeight,
   };
 }
@@ -522,6 +522,9 @@ export function initFocalSquare(): void {
       if (focalPointMeta.placed) updateFocalPoint({ x: focalPoint.x, y: focalPoint.y }, true);
       else restFocalPoint();
     });
+    // [...] stands inside a mat (canvas-edge.scss), and the handle at home stays above it.
+    new MutationObserver(() => { if (!focalPointMeta.placed) restFocalPoint(); })
+      .observe(document.body, { attributes: true, attributeFilter: ['data-frame'] });
 
     // The handle: a tap shows or hides the lens; any drag carries the tool.
     attachGestures(focalPointElement, handleGestures);

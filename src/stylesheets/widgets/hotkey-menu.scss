@@ -3,9 +3,9 @@
   width: auto;
   height: auto;
   position: absolute;
-  bottom: 0;
-  left: 6rem;
-  right: .5rem;
+  bottom: var(--edge);
+  left: calc(6rem + var(--edge));
+  right: calc(.5rem + var(--edge));
   margin: 0;
   padding: 0;
   line-height: 1.5rem;
@@ -14,8 +14,8 @@
 }
 #hotkey-menu-toggle {
   position: absolute;
-  bottom: 0;
-  left: 0;
+  bottom: var(--edge);
+  left: var(--edge);
   background: var(--menu-surface);
   backdrop-filter: var(--menu-blur);
   -webkit-backdrop-filter: var(--menu-blur);
@@ -68,7 +68,7 @@
   align-items: center;
   box-sizing: border-box;
   width: max-content;
-  max-width: calc(100vw - 6.5rem);
+  max-width: calc(100vw - 6.5rem - 2 * var(--edge));
   /* The menu grows up from the corner; taller than the screen (a long row
      open on a phone), it scrolls in its own box. */
   max-height: calc(100vh - 2rem);
@@ -359,11 +359,11 @@
    button before the list would widen past the screen. */
 @media (max-width: 40rem) {
   #hotkey-container {
-    left: .5rem;
-    bottom: 4rem;
+    left: calc(.5rem + var(--edge));
+    bottom: calc(4rem + var(--edge));
   }
   #keystroke-options {
-    max-width: calc(100vw - 1.4rem);
+    max-width: calc(100vw - 1.4rem - 2 * var(--edge));
     max-height: calc(100vh - 5rem);
     max-height: calc(100dvh - 5rem);
     padding: .45rem .75rem 0;

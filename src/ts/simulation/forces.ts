@@ -25,10 +25,11 @@ import { linkRestLength, pullOf, relationOf } from '../../js/simulation/edges/re
 import { homeOf, type Home } from './homes'
 import { currentMark, stageChanged, type StageMark } from './stage-mark'
 import { carryForce, flightForce } from './motion'
-import { groundOf, stageOf } from './stage'
+import { groundOf, wallOf, stageOf } from './stage'
 import type { Box } from './view/framing'
 import { inertiaForce, isInertiaMode } from './inertia'
 import { stageExtent } from './node-extent'
+import { paperOn } from '../../js/simulation/nodes/attr/paper'
 import { isHandLively } from '../../js/simulation/nodes/hand-feel'
 import { getSelectedNodes } from '../../js/simulation/selection'
 
@@ -108,6 +109,9 @@ const screenOf = (state: FactshiftAppState): { width: number; height: number } =
   width: state.parameters.width ?? window.innerWidth,
   height: state.parameters.height ?? window.innerHeight,
 })
+
+/** The canvas's own size, as it is laid out. */
+export const screenSize = (): { width: number; height: number } => screenOf(getAppState())
 
 /** The stage as home shows it (stage.ts). */
 export function stageNow(): Box {
@@ -194,6 +198,26 @@ function getCollisionRadius(node: FactshiftSimulationNode): number {
   return carried.has(String(node.id)) ? 0 : node.collisionRadius ?? node.r ?? DEFAULT_NODE_RADIUS
 }
 
+/** How near the wall a node may come. */
+const OFF_WALL = 4
+
+/** The wall is solid: what a hand or a throw takes to it stops there, all of its paper inside, and a thrown node turns back. */
+function holdInside(node: FactshiftSimulationNode, wall: Box): void {
+  const { w, h } = paperOn(node)
+  for (const [at, pin, speed, from, length, half] of [
+    ['x', 'fx', 'vx', wall.x, wall.width, w / 2],
+    ['y', 'fy', 'vy', wall.y, wall.height, h / 2],
+  ] as const) {
+    const least = from + half + OFF_WALL
+    const most = Math.max(least, from + length - half - OFF_WALL)
+    if (node[pin] != null) node[pin] = Math.max(least, Math.min(most, node[pin]!))
+    const now = node[at] ?? least
+    if (now >= least && now <= most) continue
+    node[at] = Math.max(least, Math.min(most, now))
+    node[speed] = Math.abs(node[speed] ?? 0) * (now < least ? 1 : -1) * DEFAULT_BOUNDING_VELOCITY_MULTIPLIER
+  }
+}
+
 function boundingBoxForce(
   nodes: FactshiftSimulationNode[],
   alpha: number,
@@ -202,6 +226,7 @@ function boundingBoxForce(
   const { width, height } = screenOf(state)
   const stage = stageOf(width, height)
   const ground = groundOf(width, height)
+  const wall = wallOf(width, height)
   const margin = 20
   const strength = DEFAULT_BOUNDING_ALPHA_MULTIPLIER
     * Math.max(alpha, FORCE_INTERACTION_DEFAULTS.boundingAlphaFloor)
@@ -213,6 +238,11 @@ function boundingBoxForce(
     const x = node.x ?? 0
     const y = node.y ?? 0
     const mass = node.mass ?? 1
+
+    if (wall) {
+      if (!node.rides) holdInside(node, wall)
+      continue
+    }
 
     // What a hand placed, or a line seated, has the whole ground; what is loose keeps to the stage.
     const field = node.fx != null || node.anchor || node.rides ? ground : stage

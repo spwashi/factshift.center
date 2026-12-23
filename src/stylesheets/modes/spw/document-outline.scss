@@ -28,7 +28,7 @@
 #document-nav, #document-back {
   position: fixed;
   z-index: 12;
-  bottom: max(10px, env(safe-area-inset-bottom));
+  bottom: calc(var(--edge) + max(10px, env(safe-area-inset-bottom)));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -39,7 +39,7 @@
   button[aria-label] { font-size: 24px; }
   output { text-align: center; min-width: 7ch; }
   @media (max-width: 520px) {
-    bottom: calc(58px + env(safe-area-inset-bottom));
+    bottom: calc(var(--edge) + 58px + env(safe-area-inset-bottom));
     button { min-width: 36px; padding: 0 6px; }
   }
 }

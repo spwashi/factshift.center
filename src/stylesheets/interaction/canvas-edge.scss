@@ -1,0 +1,113 @@
+// The canvas's edge (ui/canvas-edge.ts): nothing, a wall on the table, or a mat
+// on the window. A table brings its own mat, and it is what the table comes out
+// of: soil for the threads, nacre for the shell, a board pressed from husk for
+// the husks, its curtains and roots for the stage, and Factshift's maroon.
+
+:root {
+  --edge: 0px;
+  --mat: 44px;
+}
+@media (max-width: 40rem) { :root { --mat: 20px; } }
+@media (max-height: 30rem) { :root { --mat: 22px; } }
+// Whatever stands at the window's corners stands inside the mat.
+body[data-frame="mat"] { --edge: var(--mat); }
+body[data-frame="box"] { --page-margin-x: 1.75rem; --page-margin-y: 1.5rem; }
+// The painted frame has more to show.
+body[data-table="stage"] { --mat: 56px; }
+@media (max-width: 40rem) { body[data-table="stage"] { --mat: 24px; } }
+
+#canvas-wall {
+  pointer-events: none;
+  path { fill: var(--shade); fill-rule: evenodd; }
+  rect { fill: none; stroke: color-mix(in oklab, var(--tone-body) 78%, var(--table)); stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+}
+
+#canvas-mat {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  border: var(--mat) solid #35151a;
+  border-image: url("../../images/mat-plaster.webp") 110 / var(--mat) round;
+  // Cut at a slant: a line of the board's own core, then its shadow on the table.
+  box-shadow: inset 0 0 0 1.5px var(--bevel, #cdb88f), inset 0 4px 0 1.5px var(--mat-shade, rgb(0 0 0 / .3));
+  pointer-events: none;
+}
+body[data-table="threads"] #canvas-mat {
+  border-color: #0c1512;
+  border-image-source: url("../../images/mat-threads.webp");
+  --bevel: #8d7a96;
+}
+body[data-table="shell"] #canvas-mat {
+  border-color: #c9bda9;
+  border-image-source: url("../../images/mat-shell.webp");
+  --bevel: #7d6a4c;
+  --mat-shade: rgb(74 56 30 / .22);
+}
+body[data-table="husk"] #canvas-mat {
+  border-color: #a58c5a;
+  border-image-source: url("../../images/mat-husk.webp");
+  --bevel: #5f4a26;
+  --mat-shade: rgb(74 56 30 / .26);
+}
+// The painted one is four corners at their own proportions and four strips that
+// stretch between them. Its curtains and threads hang a little over the opening.
+body[data-table="stage"] #canvas-mat {
+  border-color: #14282a;
+  border-image: url("../../images/mat-stage.webp") 330 420 598 420 / calc(var(--mat) * 2.52) calc(var(--mat) * 3.2) calc(var(--mat) * 4.56) stretch;
+  box-shadow: none;
+}
+
+// What has left the line: a slip tucked under the mat, legible, with one end out.
+.left-scope {
+  position: fixed;
+  top: 47%;
+  translate: 0 -50%;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  &[data-side="left"] { left: 0; justify-items: start; --out: 1; }
+  &[data-side="right"] { right: 0; justify-items: end; --out: -1; }
+  button {
+    display: block;
+    max-width: calc(var(--mat) + 10rem);
+    padding: .42em .8em;
+    border: .75px solid var(--film-edge);
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--film) 13%, var(--table));
+    color: color-mix(in oklab, var(--table-ink) 84%, var(--table));
+    font: 500 .875rem/1.3 var(--font-family);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: transform 160ms ease-out;
+  }
+  &[data-side="left"] button { padding-left: calc(var(--mat) + .55em); }
+  &[data-side="right"] button { padding-right: calc(var(--mat) + .55em); }
+  // Reached for, it comes to the front: out from under, and on paper.
+  button:is(:hover, :focus-visible, [data-out]) {
+    transform: translateX(calc(var(--out) * var(--mat) * .72));
+    background: var(--sheet);
+    color: var(--sheet-ink);
+  }
+  button:focus-visible { outline: 2px solid var(--picked); outline-offset: 2px; }
+}
+@media (max-width: 40rem) {
+  .left-scope button {
+    min-height: 32px;
+    // The last letters of a word on the left, the first of one on the right.
+    transform: translateX(calc(var(--out) * (var(--mat) + 2.6em - 100%)));
+    &:is(:focus-visible, [data-out]) { transform: translateX(calc(var(--out) * var(--mat) * .4)); }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .left-scope button { animation: slip-behind 280ms ease-out backwards; }
+  @keyframes slip-behind { from { transform: translateX(calc(var(--out) * 5rem)); opacity: 0; } }
+}
+@media (forced-colors: active) {
+  body[data-frame] #canvas-mat { border-image: none; border-color: Canvas; box-shadow: none; outline: 2px solid CanvasText; outline-offset: calc(-1 * var(--mat)); }
+  #canvas-wall rect { stroke: CanvasText; }
+  #canvas-wall path { display: none; }
+}

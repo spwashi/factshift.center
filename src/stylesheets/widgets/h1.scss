@@ -1,7 +1,7 @@
 h1 {
   position: fixed;
-  top: 0;
-  right: 0;
+  top: var(--edge);
+  right: var(--edge);
   background: var(--menu-surface);
   backdrop-filter: var(--menu-blur);
   -webkit-backdrop-filter: var(--menu-blur);
