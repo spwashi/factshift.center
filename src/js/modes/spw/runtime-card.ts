@@ -308,6 +308,8 @@ function onOutside(event: PointerEvent): void {
 export function closeRuntimeCard(): void {
   clearTimeout(pending);
   document.removeEventListener('pointerdown', onOutside, true);
+  for (const close of closers) close();
+  closers.clear();
   card?.remove();
   card = null;
 }
@@ -357,6 +359,21 @@ function addOffers(node: FactshiftSimulationNode, actions: HTMLElement): void {
   });
 }
 
+/** A part of the card that is used while it stays open, told by what offers it (ui/dress.ts); `close` is called as it goes. */
+type Section = (node: FactshiftSimulationNode) => { element: HTMLElement; close?: () => void } | null;
+const sections = new Set<Section>();
+const closers = new Set<() => void>();
+export const sectionOnCard = (section: Section): void => void sections.add(section);
+
+function addSections(node: FactshiftSimulationNode, to: HTMLElement): void {
+  for (const section of sections) {
+    const made = section(node);
+    if (!made) continue;
+    to.append(made.element);
+    if (made.close) closers.add(made.close);
+  }
+}
+
 /** A word or a picture on the table that no line holds. */
 const isLoose = (node: FactshiftSimulationNode): boolean => !node.kind && lookOf(node) === 'slip';
 
@@ -394,6 +411,7 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
   if (loose) {
     addOffers(node, actions);
     card.appendChild(actions);
+    addSections(node, card);
     stand();
     return;
   }
@@ -480,6 +498,7 @@ export function openRuntimeCard(node: FactshiftSimulationNode, at: { x: number; 
 
   addOffers(node, actions);
   if (actions.childElementCount) card.appendChild(actions);
+  addSections(node, card);
 
   const fold = card.appendChild(document.createElement('details'));
   fold.appendChild(document.createElement('summary')).textContent = 'Source trace';

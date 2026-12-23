@@ -5,31 +5,39 @@
 //
 // It is cut once things are still. While a hand or a force moves a word the
 // quilt stays as it was, and the new one is laid over it when the word rests.
-import { CLOTH, CLOTH_OF, grainOf, grainTransform, scrapColor, type Cloth, type Dye, type PatchworkLook } from "../../ts/simulation/view/cloth";
+//
+// A patch wears the cloth of what holds its word, or the one a rule gives it.
+// Before a rule reaches further (ui/dress.ts), the patches it would take are
+// outlined in dashes, as anything is that is not settled.
+import { CLOTH, CLOTH_OF, grainOf, grainTransform, labelColor, scrapColor, type Cloth, type Dye, type PatchworkLook } from "../../ts/simulation/view/cloth";
 import { nest, quiltFor, type Holder, type Piece, type Quilt } from "../../ts/simulation/view/patchwork";
+import { shadeOf } from "../../ts/simulation/physics-shader";
 import { lookOf } from "../../ts/simulation/view/slip";
 import { isPale } from "../../ts/simulation/view/tables";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../ts/types/global";
 import { getSpwashiState } from "../spwashi/state";
 import { paperOn } from "./nodes/attr/paper";
 import { wornBy } from "./nodes/riding";
+import { wordsBox } from "./rects/region-rects";
 import { contrastMode, patchworkWord, tableShown } from "../modes/spw/reading";
+import { activeShader } from "../modes/spw/physics-shaders";
 
 const SVG = "http://www.w3.org/2000/svg";
 /** How long everything keeps still before the cloth is cut again, and how long the new quilt takes to come up over the old. */
 const REST_MS = 140;
 const LAY_MS = 240;
-/** The count that stands on a body's rim, which belongs to it. */
-const COUNT_H = 17;
 /** The name under a disc. */
 const NAME_H = 20;
+/** What a patch's id ends with when it is only there for a container's own words. */
+const LABEL = ":label";
 
 const HOLDERS: Record<string, Holder> = { definition: "body", items: "mode", "scene-region": "scene", "concept-region": "concept" };
 
 /** What a container holds things as, or nothing for a region that is no container: a path, a folded body, what a slot reaches. */
 function holderOf({ id, title, fold }: FactshiftRegion): Holder | null {
   const slot = /:(definition|items|scene-region|concept-region)$/.exec(id)?.[1] ?? "";
-  return fold?.folded || (slot === "items" && !title.includes("[ ]")) ? null : HOLDERS[slot] ?? (id.startsWith("world-cell:") ? "line" : null);
+  // A line in a file's map, and the one a rule in hand reads, is a block of its own.
+  return fold?.folded || (slot === "items" && !title.includes("[ ]")) ? null : HOLDERS[slot] ?? (/^world-cell:|^reading:frame$/.test(id) ? "line" : null);
 }
 
 /** Where a word stands, or is on its way to: a word that rests somewhere else is taken at its word. */
@@ -53,16 +61,36 @@ function pieceOf(node: FactshiftSimulationNode): Piece {
   return { id, name, box: { x: x - w / 2 - before, y: y - h / 2, width: w + before + after, height: h } };
 }
 
+/** The cloth a rule gives each word it reads. A rule in hand is read by the line under it, not by itself. */
+function dressedNow(): Map<string, Cloth> {
+  const dressed = new Map<string, Cloth>();
+  const shader = activeShader();
+  if (!shader?.rules.some(rule => rule.values.cloth)) return dressed;
+  const { nodes = [] } = getSpwashiState();
+  const ruleInHand = nodes.some(node => String(node.kind ?? "").startsWith("reading"));
+  for (const node of nodes) {
+    if (node.rides || (ruleInHand && String(node.kind ?? "").startsWith("anatomy"))) continue;
+    const { cloth } = shadeOf(shader, node);
+    if (cloth && cloth !== "own") dressed.set(String(node.id), cloth);
+  }
+  return dressed;
+}
+
 /** The words and the containers, each inside what holds it, to the nearest unit. */
 function piecesNow(): Piece[] {
   const { nodes = [], regions = [] } = getSpwashiState();
   const words = nodes.filter(node => !node.rides).map(pieceOf);
   const wells: Piece[] = [];
+  const { layout, containerLabels } = document.body.dataset;
+  const isCounted = layout !== "typeset" && containerLabels !== "hidden";
   for (const region of regions) {
     const holder = holderOf(region);
     const unread = region.id.endsWith(":rest");
     if ((!holder && !unread) || (region.empty && holder)) continue;
-    const rise = holder === "body" ? COUNT_H : 0;
+    // Its own words, a body's count over its rim or a title in its corner, stand on a label sewn in for them.
+    const label = holder === "line" || (holder === "body" && isCounted) ? wordsBox(region) : null;
+    if (label) words.push({ id: `${region.id}${LABEL}`, box: label });
+    const rise = label && holder === "body" ? label.height : 0;
     const piece = { id: region.id, name: region.title, box: { x: region.x, y: region.y - rise, width: region.width, height: region.height + rise } };
     if (holder) wells.push({ ...piece, holder });
     else words.push(piece);
@@ -73,6 +101,9 @@ function piecesNow(): Piece[] {
 
 const signOf = (pieces: readonly Piece[]): string =>
   pieces.map(({ id, name, box, holds }) => `${id} ${name} ${box.x} ${box.y} ${box.width} ${box.height}${holds ? `{${signOf(holds)}}` : ""}`).join("|");
+/** What the quilt would be cut from now, and in what. */
+const signNow = (pieces: readonly Piece[], dressed: ReadonlyMap<string, Cloth>): string =>
+  `${lookShown()} ${dyeShown()} ${[...dressed].join(" ")} ${signOf(pieces)}`;
 
 const make = (tag: string, set: Record<string, string>, ...inside: Element[]): SVGElement => {
   const element = document.createElementNS(SVG, tag);
@@ -103,15 +134,15 @@ const light = (): SVGElement =>
   make("linearGradient", { id: "cloth-light", x1: "0.1", y1: "0", x2: "0.9", y2: "1" },
     make("stop", { class: "light-near", offset: "0" }), make("stop", { class: "light-far", offset: "1" }));
 
-function drawn(quilt: Quilt, look: PatchworkLook, dye: Dye): SVGElement {
+function drawn(quilt: Quilt, dressed: ReadonlyMap<string, Cloth>, look: PatchworkLook, dye: Dye): SVGElement {
   const prints = new Map<string, SVGElement>();
   const scraps = new Map<string, string>();
   const patches: SVGElement[] = [];
   for (const { id, held, scrap, corners } of quilt.patches) {
-    const cloth = CLOTH_OF[held];
+    const cloth = dressed.get(id) ?? CLOTH_OF[held];
     const d = outline(corners);
-    if (scrap) {
-      const color = scrapColor(id, held, dye);
+    if (scrap || id.endsWith(LABEL)) {
+      const color = scrap ? scrapColor(id, cloth, dye) : labelColor(cloth, dye);
       scraps.set(color, (scraps.get(color) ?? "") + d);
       continue;
     }
@@ -149,9 +180,29 @@ const dyeShown = (): Dye => (isPale(tableShown()) ? "day" : "night");
 
 let laid = "";
 let next = "";
+/** The quilt that is laid, and who in it is dressed by a rule. */
+let cut: Quilt | null = null;
+let worn: ReadonlyMap<string, Cloth> = new Map();
+let asked: readonly string[] | null = null;
 let waiting: ReturnType<typeof setTimeout> | undefined;
 
-function lay(): void {
+/** What a word's patch is cut from, and what holds it there; nothing when it has no patch. */
+export function patchOf(id: string): { cloth: Cloth; held: Holder; isGiven: boolean } | null {
+  const patch = cut?.patches.find(each => each.id === id && !each.scrap);
+  return patch ? { cloth: worn.get(id) ?? CLOTH_OF[patch.held], held: patch.held, isGiven: worn.has(id) } : null;
+}
+
+/** Outline the patches of these words, for who would take a cloth; null takes the outline away. */
+export function showAsked(ids: readonly string[] | null): void {
+  asked = ids;
+  const home = document.querySelector("#patchwork");
+  home?.querySelector(".quilt-asked")?.remove();
+  const d = (cut?.patches ?? []).filter(patch => !patch.scrap && ids?.includes(patch.id)).map(patch => outline(patch.corners)).join("");
+  if (home && d) home.append(make("path", { class: "quilt-asked", d }));
+}
+
+/** Cut and lay the quilt for what is on the table now. */
+export function lay(): void {
   clearTimeout(waiting);
   waiting = undefined;
   const look = lookShown();
@@ -159,38 +210,41 @@ function lay(): void {
   if (look === "none") {
     under?.remove();
     laid = next = "";
+    cut = null;
     return;
   }
   const dye = dyeShown();
   const pieces = piecesNow();
-  const sign = `${look} ${dye} ${signOf(pieces)}`;
+  const dressed = dressedNow();
+  const sign = signNow(pieces, dressed);
   next = sign;
   if (sign === laid && under) return;
   laid = sign;
-  const quilt = quiltFor(pieces);
-  const old = under?.querySelector(":scope > .quilt:last-child");
-  if (!quilt) {
+  cut = quiltFor(pieces);
+  worn = dressed;
+  const old = under?.querySelector(":scope > .quilt");
+  if (!cut) {
     under?.replaceChildren();
     return;
   }
   const home = under ?? make("g", { id: "patchwork", "aria-hidden": "true" });
-  const cloth = drawn(quilt, look, dye);
+  const cloth = drawn(cut, dressed, look, dye);
   home.append(cloth);
   if (!under) document.querySelector("#simulation .simulation-content")?.prepend(home);
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!old || calm) {
-    home.replaceChildren(cloth);
-    return;
+  if (!old || calm) home.replaceChildren(cloth);
+  else {
+    void cloth.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LAY_MS, easing: "ease-out" }).finished.then(() => {
+      while (home.firstChild && home.firstChild !== cloth && home.contains(cloth)) home.firstChild.remove();
+    }, () => {});
   }
-  void cloth.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LAY_MS, easing: "ease-out" }).finished.then(() => {
-    while (home.firstChild && home.firstChild !== cloth && home.contains(cloth)) home.firstChild.remove();
-  }, () => {});
+  if (asked) showAsked(asked);
 }
 
 /** Called with every frame: cut the cloth again once what lies on it has come to rest somewhere else. */
 export function updateQuilt(): void {
   if (patchworkWord() === "none") return;
-  const sign = `${lookShown()} ${dyeShown()} ${signOf(piecesNow())}`;
+  const sign = signNow(piecesNow(), dressedNow());
   if (sign === next) return;
   next = sign;
   clearTimeout(waiting);

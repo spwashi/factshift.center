@@ -17,6 +17,8 @@
   .quilt-groove { stroke: var(--groove); stroke-width: 1.2px; }
   .quilt-lit { stroke: var(--lit); stroke-width: .9px; transform: translate(.9px, .9px); }
   .quilt-binding { stroke: var(--bind); stroke-width: 6px; }
+  // Who a wider rule would take: not settled, so in dashes.
+  .quilt-asked { fill: color-mix(in oklab, var(--picked) 9%, transparent); stroke: var(--picked); stroke-width: 2.4px; stroke-dasharray: 8 5; }
   :is(.weave-under, .weave-over) { fill: none; stroke-width: 1px; }
   .weave-under { stroke: var(--weft); }
   .weave-over { stroke: var(--warp); }

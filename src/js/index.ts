@@ -13,6 +13,7 @@ import { initCanvasEdge } from "./ui/canvas-edge";
 import { initLookTray } from "./ui/look-tray";
 import { initQuilt } from "./simulation/quilt";
 import { initPicturesIn } from "./ui/picture-in";
+import { initDress } from "./ui/dress";
 import { initReading } from "./modes/spw/reading";
 import { initCanvasSettings } from "./ui/canvas-settings";
 import {initUi} from "./init/ui";
@@ -93,6 +94,7 @@ export async function app(): Promise<void> {
   // The table, its frame and its type, picked at the corner (look-tray.ts).
   initLookTray();
   initPicturesIn();
+  initDress();
   // Kept `.spw` settings expression/document (`factshift.settings`) and device-class redraws.
   initCanvasSettings();
   initHashGestures();

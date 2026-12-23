@@ -9,6 +9,7 @@ import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type Loo
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
 import { lookNow, setFrameWord, setLayoutMode, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
 import { notifyChanged } from "./canvas-settings";
+import { buttonsIn, make, rove } from "./make";
 
 // A pointer on its way somewhere is not asking to see everything it crosses.
 const REST_MS = 90;
@@ -19,17 +20,6 @@ const ROWS: readonly [Exclude<LookChoice, "table" | "frame">, string][] = [["pat
 let before: Look;
 
 const tray = (): HTMLElement | null => document.querySelector("#look-tray");
-const buttonsIn = (group: Element): HTMLButtonElement[] => [...group.querySelectorAll("button")];
-
-function make<K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]> & { data?: Record<string, string>; label?: string }, ...inside: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const { data, label, ...rest } = set;
-  const element = Object.assign(document.createElement(tag), rest);
-  if (tag === "button") element.setAttribute("type", "button");
-  if (data) Object.assign(element.dataset, data);
-  if (label) element.setAttribute("aria-label", label);
-  element.append(...inside);
-  return element;
-}
 
 /** Take a look, or part of one: what it does not say stays as it is. */
 function wear(next: Partial<Look>): void {
@@ -47,18 +37,6 @@ function wear(next: Partial<Look>): void {
   if ((["type", "layout", "marks"] as const).some(choice => was[choice] !== now[choice]) && getHeldLine()) redrawHeldLine();
   notifyChanged();
   show();
-}
-
-/** One stop for the Tab key in a group, with the arrows going along it, and up and down when it is `across` wide. */
-function rove(group: HTMLElement, across = 1): void {
-  group.addEventListener("keydown", event => {
-    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[event.key];
-    if (!by) return;
-    event.preventDefault();
-    const buttons = buttonsIn(group);
-    buttons[buttons.indexOf(event.target as HTMLButtonElement) + by]?.focus();
-  });
-  group.addEventListener("focusin", event => buttonsIn(group).forEach(button => { button.tabIndex = button === event.target ? 0 : -1; }));
 }
 
 function pictures(): HTMLElement {

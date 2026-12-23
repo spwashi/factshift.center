@@ -92,7 +92,10 @@ test('every cloth has its two pictures and a note on where it comes from, and ev
   const at = path => new URL(`../src/images/${path}`, import.meta.url);
   const note = readFileSync(at('cloth.spw'), 'utf8');
   assert.equal(parse(note).issues?.length ?? 0, 0, 'the note reads');
-  assert.deepEqual(Object.values(CLOTH_OF).sort(), [...CLOTHS].sort(), 'one cloth each');
+  assert.deepEqual(Object.values(CLOTH_OF), CLOTHS.slice(0, 5), 'one cloth each');
+  const strip = readFileSync(at('cloths.webp'));
+  assert.equal(strip.toString('latin1', 12, 16), 'VP8 ', 'a plain webp keeps its size where this reads it');
+  assert.deepEqual([strip.readUInt16LE(26), strip.readUInt16LE(28)], [CLOTHS.length * 96, 192], 'a square of each, by night over by day');
   for (const cloth of CLOTHS) for (const dye of ['night', 'day']) {
     const file = `cloth/${cloth}-${dye}.webp`;
     assert.ok(note.includes(`.${cloth}{`) && note.includes(`"${file}"`) && existsSync(at(file)), file);
@@ -112,6 +115,6 @@ test('a scrap is the color of its cloth, lighter or darker, and never far from i
   assert.equal(toned('#808080', 0), '#808080');
   assert.equal(toned('#808080', 1), '#ffffff');
   assert.equal(toned('#808080', -1), '#000000');
-  assert.equal(scrapColor('a', 'body', 'day'), scrapColor('a', 'body', 'day'));
-  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => scrapColor(`s${i}`, 'mode', 'night'))).size === 4);
+  assert.equal(scrapColor('a', 'silk', 'day'), scrapColor('a', 'silk', 'day'));
+  assert.ok(new Set(Array.from({ length: 40 }, (_, i) => scrapColor(`s${i}`, 'tile', 'night'))).size === 4);
 });

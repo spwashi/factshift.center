@@ -13,6 +13,7 @@ import { set } from "../nodes/ui/circle";
 import { bracePath, vesselPath, type Pair } from "../../../ts/simulation/view/braces";
 import { CHAR } from "../../../ts/simulation/view/faces";
 import { clip } from "../../util/fit-text";
+import type { Box } from "../../../ts/simulation/view/framing";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
 // The handle in a container's lower right corner that resizes it, and the
@@ -100,6 +101,14 @@ function cornerTitle(d: FactshiftRegion): string {
   if (pairOf(d) || isBody(d) || d.id.endsWith(':items')) return '';
   // What a line left unread is said in the box it has. The line at the corner still says all of it.
   return d.id.endsWith(':rest') ? clip(d.title, Math.floor((d.width - 12) / (TAB_SIZE * CHAR))) : d.title;
+}
+/** Where a container's own words stand, a count over its rim or a title in its corner, for whatever has to keep clear of them. */
+export function wordsBox(d: FactshiftRegion): Box | null {
+  const count = tabText(d, false);
+  const text = count || cornerTitle(d);
+  const width = text.length * TAB_SIZE * CHAR;
+  if (!text) return null;
+  return count ? { x: d.x + TAB_INSET + 8, y: d.y - TAB_H, width, height: TAB_H } : { x: d.x + 6, y: d.y + 3, width: Math.min(width, d.width - 12), height: 15 };
 }
 // When each container's corner was last tapped, by the container.
 const lastTaps = new Map<string, number>();

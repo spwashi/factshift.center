@@ -1,15 +1,26 @@
 #>cloth
 ^"factshift.cloth"[print]{
-  says: "Five prints a quilt is cut from, each dyed for a dark table and for a pale one."
-  why: "What holds a word picks its cloth, so a quilt is read the way its line is."
+  says: "Twelve prints a quilt is cut from, each dyed for a dark table and for a pale one."
+  why: "What holds a word picks its cloth, one for each pair of braces. A rule can pick another, and swatches gives one to each mark."
   art: "Spwashi, rendered in Midjourney v9, 2026-12"
-  @used_by[canvas]{ "../ts/simulation/view/cloth.ts"; "../js/simulation/quilt.ts"; "../stylesheets/aspects/patchwork.scss" }
+  @used_by[canvas]{ "../ts/simulation/view/cloth.ts"; "../js/simulation/quilt.ts"; "../stylesheets/aspects/patchwork.scss"; "../../.spw/shaders/swatches.spw" }
 
   .silk{ holds: "a word in the open line"; "cloth/silk-night.webp"; "cloth/silk-day.webp"; "raw silk unwinding from cocoons, loose pale threads not yet woven" }
   .honeycomb{ holds: "{ } what a body has in it"; "cloth/honeycomb-night.webp"; "cloth/honeycomb-day.webp"; "honeycomb wax built from thousands of tiny flakes, some cells capped, some holding honey" }
   .tile{ holds: "[ ] what there is to choose among"; "cloth/tile-night.webp"; "cloth/tile-day.webp"; "glazed tiles, sand patterns made by sound on a plate, curving into okra stars and carp scales" }
   .rings{ holds: "( ) the scene it is in"; "cloth/rings-night.webp"; "cloth/rings-day.webp"; "precipitate rings growing outward through clear gel, each farther from the last by the same ratio" }
   .roots{ holds: "< > what it is about"; "cloth/roots-night.webp"; "cloth/roots-day.webp"; "branching fungus threads through rich soil, moss green, with a few amber junctions" }
+
+  "These seven no brace picks."
+  .leaf{ mark: "& subject"; "cloth/leaf-night.webp"; "cloth/leaf-day.webp"; "leaf skin under a microscope, interlocking cells and tiny paired pores" }
+  .scales{ mark: "@ perspective"; "cloth/scales-night.webp"; "cloth/scales-day.webp"; "blue butterfly scales in rows, their color shifting with the angle of light" }
+  .lacquer{ mark: ". ground"; "cloth/lacquer-night.webp"; "cloth/lacquer-day.webp"; "lacquer sanded back through dozens of thin layers, revealed like a map" }
+  .wing{ mark: "! action"; "cloth/wing-night.webp"; "cloth/wing-day.webp"; "overlapping cicada wings and shed shells, clear membranes with fine veins" }
+  .amber{ mark: "= configuration"; "cloth/amber-night.webp"; "cloth/amber-day.webp"; "amber syrup from above, bright lines and a few trapped bubbles" }
+  .pearl{ mark: "* value"; "cloth/pearl-night.webp"; "cloth/pearl-day.webp"; "blister pearls and nacre inside an oyster shell" }
+  .violet{ mark: "? wonder"; "cloth/violet-night.webp"; "cloth/violet-day.webp"; "a very quiet dark violet ground, extremely fine pale threads branching, almost empty" }
+
+  .swatches{ "cloths.webp"; "a square of each, by night over by day, for a word's card" }
 
   =made{
     "each is 640 pixels square and repeats; a patch turns its print one of eight ways, chosen by its word"

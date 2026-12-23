@@ -1,0 +1,27 @@
+#:shader
+~#says: "Every mark on a cloth of its own. On a quilt, twelve prints for the twelve marks a word can begin with, each picked for what its mark does."
+
+// A plate of sand, drawn on by sound.
+^node[vibration]{ =cloth[tile] }
+// Almost empty, with threads going out into it.
+^node[wonder]{ =cloth[violet] }
+// Raw silk, not yet woven.
+^node[potential]{ =cloth[silk] }
+// Thousands of flakes that make one comb.
+^node[ascension]{ =cloth[honeycomb] }
+// The skin of the thing itself, close.
+^node[subject]{ =cloth[leaf] }
+// What was fluid, set.
+^node[configuration]{ =cloth[amber] }
+// Wings, and the shells they left.
+^node[action]{ =cloth[wing] }
+// Scales whose color is where you stand.
+^node[perspective]{ =cloth[scales] }
+// Threads through soil, under everything.
+^node[substrate]{ =cloth[roots] }
+// A shell that kept adding to what it kept.
+^node[value]{ =cloth[pearl] }
+// Layers, sanded back until the lowest shows.
+^node[ground]{ =cloth[lacquer] }
+// Rings, each farther out by the same ratio.
+^node[measure]{ =cloth[rings] }

@@ -1566,7 +1566,9 @@ function readUnderRules(reading: string, viewport: Parameters<typeof stageBoxFor
   carryAcrossEdit(existing.filter(node => isReading(node.kind)), read.nodes, previousReadingLine, reading);
   previousReadingLine = reading;
   shadeLine(read.nodes, read.regions, box);
-  read.regions.push({ id: `${READING_KIND}:frame`, title: "read under the rules", x: box.x - 8, y: box.y - 8, width: box.w + 16, height: box.h + 16, fill: "none", stroke: "rgba(245, 222, 179, 0.22)", effects: {}, outline: true });
+  // Round what is drawn, with a row over it for the title.
+  const { left, right, top: first, bottom } = extentOf(read);
+  read.regions.push({ id: `${READING_KIND}:frame`, title: "read under the rules", x: left - 22, y: first - 26, width: right - left + 44, height: bottom - first + 44, fill: "none", stroke: "rgba(245, 222, 179, 0.22)", effects: {}, outline: true });
   return read;
 }
 

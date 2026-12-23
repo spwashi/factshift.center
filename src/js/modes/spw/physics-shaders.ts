@@ -99,6 +99,15 @@ export function turnPhysics(by: 1 | -1 = 1): { name: string; lead: string } {
 /** How many rules the visit holds. */
 export const ruleCount = (): number => programNow().length;
 
+/** The visit's rules as written, in order. */
+export const rulesNow = (): readonly string[] => programNow();
+
+/** Put other rules in their place; the address follows, and the caller draws what they change. */
+export function setRules(rules: readonly string[]): void {
+  program = [...rules];
+  writeAddress();
+}
+
 /** Put every rule down, and the line a rule in hand reads; the address follows. Returns how many there were. */
 export function clearRules(): number {
   const count = programNow().length;

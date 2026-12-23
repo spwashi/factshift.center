@@ -1,0 +1,59 @@
+// A word's cloth on its card (ui/dress.ts): twelve squares of what a patch can
+// be cut from, the steps outward from this word, and the rule that comes of it.
+#runtime-card .card-cloth {
+  display: grid;
+  gap: .4rem;
+  margin: .1rem 0 .4rem;
+  button {
+    margin: 0;
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    color: #f1e6cb;
+  }
+  button:focus-visible { outline: 2px solid #fff0b8; outline-offset: 2px; }
+  .cloth-swatches {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    button {
+      aspect-ratio: 1;
+      padding: 0;
+      background: url("/images/cloths.webp") calc(var(--nth) * 100% / 11) 0 / 1200% 200%;
+      border-color: rgb(241 230 203 / .16);
+      &[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--menu-surface-solid), 0 0 0 3px #fff0b8; }
+    }
+  }
+  .cloth-reach {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 .1rem;
+    button {
+      padding: .15rem .45rem;
+      &:hover { border-color: rgb(241 230 203 / .3); }
+      &[aria-pressed="true"] { border-color: #f1e6cb; font-weight: 700; }
+    }
+    small { opacity: .7; font-weight: 400; }
+  }
+  .cloth-why {
+    margin: 0;
+    min-height: 1.9rem;
+    line-height: 1.9rem;
+    color: #d8cdb2;
+  }
+  .cloth-rule {
+    min-height: 1.9rem;
+    margin-left: -.3rem;
+    padding: 0 .3rem;
+    color: #a9c7a2;
+    text-align: left;
+    &:hover { border-color: rgb(241 230 203 / .3); }
+  }
+  @media (pointer: coarse) {
+    :is(.cloth-why, .cloth-rule) { min-height: 44px; line-height: 44px; }
+  }
+}
+body:is([data-table="shell"], [data-table="husk"]) #runtime-card .cloth-swatches button { background-position-y: 100%; }
+@media (forced-colors: active) {
+  #runtime-card .card-cloth button { forced-color-adjust: none; }
+}

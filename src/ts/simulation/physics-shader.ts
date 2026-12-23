@@ -27,6 +27,7 @@
 //           =color     a mark's colour, by name (wonder, action, anchor, …), or own
 //           %vivid     how much colour it shows: 0 grey, 1 its own, 2 twice as vivid
 //           =light     warm draws it near, cool sets it far, as a painter's air does
+//           =cloth     what its patch is cut from, on a quilt (view/cloth.ts), or own, what its braces pick
 //   weighs  %value     how much it weighs: its mass and how firmly its seat holds it
 //           %mass      its mass alone      %hold  its seat's hold alone
 //   acts    %act       how hard the operators it leads with act on it (operator-physics.ts)
@@ -55,6 +56,7 @@
 // Pure: imports only the pinned reader, for its settings line and its glyph
 // names. The canvas paints a mark with its own palette (physics-shaders.ts).
 import { glyphsOfClass, readSettingsLine, SPOKEN_NAMES, type SettingsVocabulary } from '../../js/vendor/spw-reader/reader.min.js'
+import { CLOTHS, type Cloth } from './view/cloth.ts'
 
 /** The marks a word can lead with: the reader's acts and particles, longest first, so #> reads before #. */
 const MARKS = [...glyphsOfClass('particle'), ...glyphsOfClass('act')].sort((a, b) => b.length - a.length)
@@ -83,6 +85,7 @@ export const SHADER_VOCAB: SettingsVocabulary = Object.freeze({
   color: { kind: 'choice', choices: ['own', ...Object.keys(MARK_NAMES)], marks: ['='], says: 'a mark\'s colour, by its name' },
   vivid: { kind: 'number', range: [0, 2], marks: ['%'], says: 'how much colour it shows' },
   light: { kind: 'choice', choices: [...LIGHTS], marks: ['='], says: 'warm draws it near, cool sets it far' },
+  cloth: { kind: 'choice', choices: ['own', ...CLOTHS], marks: ['='], says: 'what its patch is cut from, on a quilt' },
   value: { kind: 'number', range: [0.2, 5], marks: ['%'], says: 'how much it weighs' },
   mass: { kind: 'number', range: [0.2, 5], marks: ['%'], says: 'its mass alone' },
   hold: { kind: 'number', range: [0, 4], marks: ['%'], says: 'its seat\'s hold alone' },
@@ -95,7 +98,7 @@ export const SHADER_VOCAB: SettingsVocabulary = Object.freeze({
 
 /** The four channels, each term in the one it belongs to: for a reader of a rule, and the receipt. */
 export const CHANNELS: Readonly<Record<'shows' | 'weighs' | 'acts' | 'sits', readonly string[]>> = Object.freeze({
-  shows: ['salience', 'scale', 'color', 'vivid', 'light'],
+  shows: ['salience', 'scale', 'color', 'vivid', 'light', 'cloth'],
   weighs: ['value', 'mass', 'hold'],
   acts: ['act', 'room', 'heat'],
   sits: ['toward', 'pull'],
@@ -107,6 +110,7 @@ export interface ShadeValues {
   color?: string
   vivid?: number
   light?: Light
+  cloth?: 'own' | Cloth
   value?: number
   mass?: number
   hold?: number
