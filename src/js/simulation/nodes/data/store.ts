@@ -2,6 +2,7 @@ import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 import { getSpwashiItem, setSpwashiItem } from "../../../spwashi/storage";
 import { getAllNodes } from "./selectors/multiple";
+import { savedKeyOf, savedStateFor } from "../../../../ts/simulation/saved-state";
 
 let pendingNodeCacheHandle: number | null = null;
 
@@ -23,8 +24,8 @@ export function cacheNodes(
 }
 
 /**
- * Keep every node now, not on the next turn: a reinit that follows at once
- * builds its nodes from this cache, so a size changed just before it holds.
+ * Keep every node now, not on the next turn: the page may be left at once, and
+ * a size changed just before is still there on the way back.
  */
 export function cacheNodesNow(): void {
   if (pendingNodeCacheHandle !== null) window.clearTimeout(pendingNodeCacheHandle);
@@ -35,11 +36,18 @@ export const cacheNode = (node: FactshiftSimulationNode): void => {
   cacheNodes([node]);
 }
 
-export const readNodePosition = (
-  node: Pick<FactshiftSimulationNode, "id">,
-): Partial<FactshiftSimulationNode> => {
-  const nodes = getSpwashiItem<FactshiftSimulationNode[]>('nodes') || [];
-  const readNode = nodes.find(n => n.id === node.id);
-  if (readNode) return readNode;
-  return {};
+// A node meets what was saved of it once a visit, when it first comes to the
+// canvas. After that the node in hand is the newer of the two.
+const met = new Set<string>();
+
+/** What was saved of each of these nodes that has not met it yet. The list is read once, and only when one asks. */
+export function savedStatesOf(nodes: FactshiftSimulationNode[]): Array<Partial<FactshiftSimulationNode>> {
+  let saved: Map<string, FactshiftSimulationNode> | null = null;
+  return nodes.map(node => {
+    const key = savedKeyOf(node);
+    if (met.has(key)) return {};
+    met.add(key);
+    saved ??= new Map((getSpwashiItem<FactshiftSimulationNode[]>('nodes') || []).map(each => [String(each.id), each]));
+    return savedStateFor(node, saved.get(String(node.id)));
+  });
 }
