@@ -9,7 +9,7 @@ import { getHeldLine, onHeldLine, setHeldLine } from "../modes/spw/held-line";
 import { setTableWord, tableWord } from "../modes/spw/reading";
 import { ensureSpwashiInterface } from "../spwashi/interface";
 
-const NEXT = "Drag a word to move it, or onto another to link them. Double-tap one to rewrite it.";
+const NEXT = "Drag a word to move it, or onto another to link them. Double-tap one to rewrite it, or the table to write another.";
 const NEXT_MS = 14000;
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]>, ...inside: (Node | string)[]): HTMLElementTagNameMap[K] => {

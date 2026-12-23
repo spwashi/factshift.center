@@ -8,7 +8,7 @@ import type { NodeEnterSelection, NodeGroupSelection } from "../ui/selection";
 import { headFigure, keepPaper, paperFor, titleRows } from "../attr/paper";
 import { nodeLabel } from "../attr/label";
 import { figureOf } from "../../../../ts/simulation/view/marks";
-import { isSubject, lookOf, markLook, sheetOf } from "../../../../ts/simulation/view/slip";
+import { isLooseWord, isSubject, lookOf, markLook, sheetOf, slipCut } from "../../../../ts/simulation/view/slip";
 import { isAsked } from "../../asked";
 import { shareDatum } from "../../../util/bound-datum";
 import { tieOf } from "../link-confirm";
@@ -71,7 +71,7 @@ function dressOf(node: FactshiftSimulationNode): string {
   const { text, wrap, image } = node;
   return [
     node.id, node.kind, node.form, node.name, node.caption, node.r, node.frame, node.selected, node.braceRoot, node.rides?.edge,
-    node.colorindex, node.color, node.stroke, node.strokeWidth, node.salience, node.weight, markLook(), node.vivid, node.light, node.layer, node.url,
+    node.colorindex, node.color, node.stroke, node.strokeWidth, node.salience, node.weight, markLook(), slipCut(), node.vivid, node.light, node.layer, node.url,
     node.placed, node.wordPin, node.absent, node.sown, isAsked(node), tieOf(node.id), showsWhole(node), getSpwashiNodeImageHref(node),
     node.set, text?.fontSize, text?.fx, text?.fy, text?.color, wrap?.chars, wrap?.lines, image?.r, image?.offsetX, image?.offsetY,
   ].join('\u0001');
@@ -94,7 +94,8 @@ function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
   set(group, 'data-mark', mark?.ink);
   const head = look === 'slip' ? headFigure(node, titleRows(node, whole)) : null;
   set(group, 'data-head', head ? figureOf(head.sigil)?.ink : null);
-  set(group, 'data-placed', node.placed ? '' : null);
+  // A loose word is always where it was put; the ring is for a word away from its seat.
+  set(group, 'data-placed', node.placed && !isLooseWord(node) ? '' : null);
   set(group, 'data-word-pin', node.wordPin ? '' : null);
   set(group, 'data-absent', node.absent ? '' : null);
   set(group, 'data-tie', tieOf(node.id));

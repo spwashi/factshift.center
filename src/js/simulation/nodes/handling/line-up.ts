@@ -24,7 +24,7 @@ function stanceOf(node: FactshiftSimulationNode): Stance {
   return { id: String(node.id), edge: left + (size * CLOSE) / 2, base: (node.y ?? 0) + (paper.row ?? 0) + size * 0.35, left, right: left + sheet.w };
 }
 
-const isType = (node: FactshiftSimulationNode): boolean => Boolean(node.set) && !node.rides && lookOf(node) === "slip";
+const isType = (node: FactshiftSimulationNode): boolean => !node.rides && lookOf(node) === "slip";
 
 /** Draw what a page of type says about the word in hand: the edge and the baseline it shares, or the blank it would fill (type-draft.ts). */
 export function showLines(paths: string[]): void {
@@ -51,7 +51,7 @@ export function lineUp(node: FactshiftSimulationNode, all: readonly FactshiftSim
   const around = all.filter(each => each !== node && !isHeld(each));
   const others = around.filter(isType);
   // Its words and the marks they wear: an edge passes beside them, never over one.
-  const boxes: Box[] = around.filter(each => each.set && lookOf(each) !== "disc").map(each => {
+  const boxes: Box[] = around.filter(each => lookOf(each) !== "disc").map(each => {
     const { w, h } = paperOn(each);
     return { x: (each.x ?? 0) - w / 2, y: (each.y ?? 0) - h / 2, width: w, height: h };
   });

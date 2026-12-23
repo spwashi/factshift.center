@@ -1,7 +1,7 @@
 import { setDocumentMode } from "../modes";
 import { getSpwashiItem, setSpwashiItem } from "../spwashi/storage";
 import { focalNextAction, getLastTool, handleTapLabel, setLastTool, syncFocalActions } from "./focal-actions";
-import { addEditableNode } from "../simulation/editable-node";
+import { writeWord } from "../simulation/editable-node";
 import { getSelectedNodes } from "../simulation/selection";
 import { isSpwashiMinimalismEnabled } from "../spwashi/ui";
 import { refreshKeystrokeStates } from "./keystroke-states";
@@ -249,7 +249,7 @@ let carryOffset = { x: 0, y: 0 };
 /**
  * The lens by keyboard, the same moves as its swipes: the arrows step through
  * the tool's levels (tool-steps.ts), ← from nothing to the tool menu; with
- * nothing to step through, ↓ is the primary menu and ↑ a new node at the lens;
+ * nothing to step through, ↓ is the primary menu and ↑ a new word at the lens;
  * Enter or Space is the tap; Escape returns to the handle.
  */
 function lensKeys(event: KeyboardEvent): void {
@@ -274,7 +274,7 @@ function lensKeys(event: KeyboardEvent): void {
     case 'ArrowUp':
       event.preventDefault();
       if (canStep()) stepTool('up');
-      else if (at) addEditableNode(at.left + at.width / 2, at.top - 24);
+      else if (at) writeWord(at.left + at.width / 2, at.top - 24);
       return;
     case 'Enter':
     case ' ':
@@ -419,13 +419,13 @@ export const lensGestures: GestureMap = {
       },
     },
     up: {
-      name: () => (canStep() ? stepName('up') : 'new node'),
+      name: () => (canStep() ? stepName('up') : 'new word'),
       track: (event) => {
         if (canStep()) slideTool(event, 'up');
       },
       act: (event) => {
         if (canStep()) endSlide();
-        else if (event) addEditableNode(event.clientX, event.clientY);
+        else if (event) writeWord(event.clientX, event.clientY);
       },
     },
   },

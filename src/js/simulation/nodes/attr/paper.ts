@@ -3,9 +3,9 @@
 // (ui/text.ts, ui/paper.ts) and the lines (edges.ts) after, and all three get
 // the same answer.
 import { clip } from "../../../util/fit-text";
-import { titleLines } from "./title-lines";
+import { titleLines, type Wrap } from "./title-lines";
 import { getNodeText } from "./colors";
-import { CLOSE, hangOf, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
+import { hangOf, isLooseWord, lookOf, markLook, markRuns, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
 import { figureOf } from "../../../../ts/simulation/view/marks";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
@@ -14,6 +14,16 @@ export const WORD_TITLE = 20;
 export const NESTED_WORD_TITLE = 15;
 export const PART_TITLE = 14;
 const SLOT_TITLE = 13;
+const LOOSE_TITLE = 15;
+// Something longer than a word is read as a note.
+const NOTE: Wrap = { chars: 28, lines: 6 };
+
+/** How a note wraps to stand in a table this wide, when that is narrower than it would be. */
+export function noteWithin(name: string, width: number): Wrap | undefined {
+  let { chars } = NOTE;
+  while (chars > 10 && paperFor({ name, wrap: { ...NOTE, chars } }).w > width) chars -= 1;
+  return chars < NOTE.chars ? { ...NOTE, chars } : undefined;
+}
 // A mode's label is cut past this many characters, brackets included.
 const MODE_CHARS = 24;
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
@@ -33,6 +43,7 @@ function roleTitleSize(node: FactshiftSimulationNode): number {
   if (role === 'part' || role === 'literal') return PART_TITLE;
   if (role === 'scene' || role === 'concept') return SLOT_TITLE;
   if (role === 'charge') return 12;
+  if (isLooseWord(node)) return LOOSE_TITLE;
   return clamp(Math.round((node.r ?? 14) * 0.8), 11, 16);
 }
 
@@ -41,6 +52,7 @@ export function titleRows(node: FactshiftSimulationNode, whole = false): Run[][]
   const text = getNodeText(node);
   if (!text) return [];
   if (lookOf(node) !== 'slip') return titleLines(text, node.wrap, whole).map(line => [{ text: line }]);
+  if (isLooseWord(node)) return noteRows(titleLines(text, node.wrap ?? NOTE, whole));
   const role = roleOf(node.kind);
   // The ( ) and the < > are drawn as tall as the slip (rects/region-rects.ts), so they are not written on it again.
   if (role === 'scene' || role === 'concept') return titleLines(text.replace(/^[(<]([\s\S]*)[)>]$/, '$1'), node.wrap, whole).map(line => [{ text: line }]);
@@ -57,6 +69,9 @@ export function titleRows(node: FactshiftSimulationNode, whole = false): Run[][]
   return lines.map((line, index) => [{ text: line, tone: node.form === 'binding' && !index ? 'lead' as const : tone }]);
 }
 
+/** A loose word reads its marks as a part does; a note is only its words. */
+const noteRows = (lines: string[]): Run[][] => (lines.length === 1 ? [runsOf(lines[0])] : lines.map(text => [{ text }]));
+
 /** With marks shown as figures, the one printed at the head of a slip whose name starts with a mark (@rain), a little taller than its letters. */
 export function headFigure(node: FactshiftSimulationNode, rows: Run[][], size = titleSize(node)): { sigil: string; size: number } | null {
   if (markLook() !== 'figures') return null;
@@ -69,7 +84,8 @@ export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
   if (lookOf(node) === 'tab') return tabOf((node.r ?? 16) * 2, String(node.name ?? ''), titleSize(node));
   const rows = titleRows(node, whole);
   const size = titleSize(node);
-  const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, node.r, node.set ? CLOSE : undefined);
+  // A loose word is as large as it is said, not as the disc it might have been.
+  const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, isLooseWord(node) ? 0 : node.r);
   const hang = rows.length === 1 ? hangOf(rows[0]) : null;
   if (hang?.before || hang?.after) paper.hang = { before: hang.before * size, after: hang.after * size };
   return headFigure(node, rows, size) ? { ...paper, w: paper.w + Math.round(size * 1.2) } : paper;

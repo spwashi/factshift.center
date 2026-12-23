@@ -36,7 +36,7 @@ import { isLayoutMode, isLayoutScale, type LayoutMode, type LayoutScale } from '
 import { DEPTHS, reachOf, type DepthWord } from '../../../ts/simulation/depth-reach';
 import { REFERENCE_READINGS, type ReferenceReading } from '../../../ts/simulation/references';
 import { TABLES, type Table } from '../../../ts/simulation/view/tables';
-import { MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
+import { cutClose, MARK_LOOKS, markLook, setMarkLook, type MarkLook } from '../../../ts/simulation/view/slip';
 import {
   isContrastMode,
   isPaletteMode,
@@ -115,6 +115,7 @@ const choices = {
 };
 // The layout makes room for a mark as it is shown, so this one is known before the first line is laid out.
 setMarkLook(kept('marks', MARK_LOOKS));
+cutClose(choices.layout === 'typeset');
 
 /** Container labels show on the page through one attribute (region-rects.scss). */
 function paintLabels(): void {
@@ -225,6 +226,7 @@ export const layoutMode = (): LayoutMode => choices.layout;
 export function setLayoutMode(next: LayoutMode): LayoutMode {
   choices.layout = isLayoutMode(next) ? next : 'auto';
   write('layout', choices.layout === 'auto' ? '' : choices.layout);
+  cutClose(choices.layout === 'typeset');
   if (choices.layout === 'auto') delete document.body.dataset.layout;
   else document.body.dataset.layout = choices.layout;
   return choices.layout;

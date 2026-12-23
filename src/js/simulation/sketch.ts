@@ -8,16 +8,19 @@ import { removeNodeEdges } from "./edges/data/set";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { getSelectedNodes, clearSelection } from "./selection";
 
-/** Create a node at (x, y) in simulation coordinates. */
-export function quickAddNode(x: number, y: number): FactshiftSimulationNode {
+/** Create a node at (x, y) in simulation coordinates; one with no name is numbered. */
+export function quickAddNode(x: number, y: number, name = '', wrap?: FactshiftSimulationNode['wrap']): FactshiftSimulationNode {
   const baseIndex = getNodeCollection().length;
   const node: FactshiftSimulationNode = {
     id: `sketch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name: '',
+    name,
     x,
     y,
     fx: x,
     fy: y,
+    // A word written here was put here: a link drawn from it leaves it where it is.
+    ...(name ? { placed: true } : {}),
+    ...(wrap ? { wrap } : {}),
   };
   const normalized = NODE_MANAGER.normalize(node, baseIndex);
   const processed = processNode(normalized, baseIndex);

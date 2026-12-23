@@ -16,7 +16,7 @@ import { readBefore, type Written } from "../../../ts/simulation/view/reading-or
 import { CLOSE, lookOf, sheetOf } from "../../../ts/simulation/view/slip";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 import { getDragMode } from "./drag-mode";
-import { isFreeForLine, settle, wordOf } from "./free-drop";
+import { isFreeForLine, partOf, settle, wordOf } from "./free-drop";
 import { getNodeCollection } from "./management/collection";
 import { paperOn, titleSize } from "./attr/paper";
 import { showLines } from "./handling/line-up";
@@ -171,7 +171,7 @@ export function draftAt(node: FactshiftSimulationNode, at: { x: number; y: numbe
   const move: Move = { from, into, index: readBefore(wordsIn(into, from), at) };
   if (move.index !== draft.move.index || move.into.join() !== draft.move.into.join()) {
     draft.move = move;
-    draft.line = moveInLine(editLine, getHeldLine(), move, from ? "" : wordOf(node));
+    draft.line = moveInLine(editLine, getHeldLine(), move, from ? "" : partOf(node));
     if (draft.line === getHeldLine()) {
       putBack(draft);
       draft.seat = node.anchor;

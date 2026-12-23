@@ -11,12 +11,15 @@ import { removeNodeEdges } from "../edges/data/set";
 import { removeNodeFromCollection } from "./management/mutation";
 import { regionAt } from "./anatomy-drop";
 import { sayNearHandle } from "../../ui/handle-said";
+import { asPart } from "../../../ts/spw/plain-words";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 const isAnatomy = (node: FactshiftSimulationNode) => String(node.id ?? "").startsWith("anatomy:");
 
 /** A node's name as a word of a line: trimmed, its spaces and colons (node:0, an unnamed node's) joined. */
 export const wordOf = (node: FactshiftSimulationNode) => String(node.name ?? node.identity ?? "").trim().replace(/[\s:]+/g, "_");
+/** The same, as one part of a body: a note keeps its words, quoted where they would read as anything else. */
+export const partOf = (node: FactshiftSimulationNode) => (/\s/.test(String(node.name ?? "").trim()) && asPart(String(node.name))) || wordOf(node);
 
 /** Whether this node, carried, could join the held line. */
 export function isFreeForLine(node: FactshiftSimulationNode): boolean {
@@ -63,7 +66,7 @@ export function dropFreeIntoLine(node: FactshiftSimulationNode, at: { x: number;
       const count = partsOf(slots.body).length;
       const { x, width } = into.region;
       const index = Math.max(0, Math.min(count, Math.round(((at.x - x) / Math.max(width, 1)) * count)));
-      parts.splice(index, 0, name);
+      parts.splice(index, 0, partOf(node));
       said = `${name} into { }`;
     } else if (into.role === "scene") {
       slots.scene = slots.scene ? `${slots.scene}.${name}` : name;

@@ -13,8 +13,8 @@ const MOST = 14
 
 const SPOKEN = /[\p{L}\p{N}\p{Extended_Pictographic}]/u
 
-/** One word or phrase as a line writes it, quoted when it would read as anything else. A closing ? or ! stays: it is a mark. */
-function piece(typed: string): string {
+/** One word or phrase as a line writes it in a body, quoted when it would read as anything else. A closing ? or ! stays: it is a mark. */
+export function asPart(typed: string): string {
   const text = typed.trim().replace(/^[.,;:]+|[.,;:]+$/g, '').trim()
   if (!SPOKEN.test(text)) return ''
   const { whole, parts } = readLine(`{${text}, x}`)
@@ -32,7 +32,7 @@ export function lineOfWords(typed: string): string {
   const list = after.split(/[,;]\s+/)
   const said = list.length > 1 ? list : after.split(/(?<=[.!?])\s+(?=\p{Lu})/u)
   const words = said.length > 1 ? said : after.split(' ')
-  const parts = (words.length > MOST ? [after] : words).map(piece).filter(Boolean)
+  const parts = (words.length > MOST ? [after] : words).map(asPart).filter(Boolean)
   const name = head.split(' ').map(word => word.replace(/[^\p{L}\p{N}'_-]/gu, '')).filter(Boolean).join('-')
   const line = parts.length ? `${name}{${parts.join(list.length > 1 ? ', ' : '; ')}}` : name
   return line && readLine(line).whole ? line : `{"${text.replace(/["`]/g, '')}"}`

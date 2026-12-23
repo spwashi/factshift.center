@@ -1,5 +1,5 @@
-// Names typed where they belong. ↑ from the lens adds a node named in place;
-// a double-tap renames a node; a spawned slot opens with its placeholder (·)
+// Words typed where they belong. Two taps on the table, or ↑ from the lens,
+// write a loose one; two on a node rename it; a spawned slot opens with its placeholder (·)
 // ready to fill. A node that is part of the held line is renamed in the line
 // itself (held-line.ts), so the title, the reading and the anatomy follow,
 // and its editor holds its whole composition: a part written water{rain}
@@ -9,7 +9,8 @@ import { quickAddNode } from "./sketch";
 import { svgPoint } from "./selection";
 import { onStageView, stageScale } from "./camera";
 import { shapeOf } from "./nodes/ui/paper";
-import { removeNodeFromCollection } from "./nodes/management/mutation";
+import { noteWithin, paperFor } from "./nodes/attr/paper";
+import { layWord, rowRound, type WordRow } from "../../ts/simulation/view/word-row";
 import { getNodeCollection } from "./nodes/management/collection";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { editLine, segmentsOf } from "../modes/spw/line-anatomy";
@@ -20,10 +21,14 @@ export const PLACEHOLDER = "·";
 
 /** A one-line field on a node, or at a point; it settles with the typed value, or null on Escape. */
 export function openNameEditor(
-  { on, x = innerWidth / 2, y = innerHeight / 2, value = '', label = 'Name', onSettle, step, walk = false }: {
+  { on, x = innerWidth / 2, y = innerHeight / 2, value = '', label = 'Name', placeholder = 'name', from = 'middle', onSettle, onEnter, step, walk = false }: {
     /** The node it names, by id: the field lies on its slip and goes where it goes. */
     on?: unknown;
-    x?: number; y?: number; value?: string; label?: string; onSettle: (value: string | null) => void;
+    x?: number; y?: number; value?: string; label?: string; placeholder?: string; onSettle: (value: string | null) => void;
+    /** Whether `x` is the middle of the field or where it starts. */
+    from?: "start" | "middle";
+    /** Settled by Enter, just before it is. */
+    onEnter?: () => void;
     /** Walk to another title once this one settles: Tab (+1), Shift+Tab (-1), and Enter when walking. */
     step?: (by: 1 | -1) => void; walk?: boolean;
   },
@@ -33,11 +38,11 @@ export function openNameEditor(
   input.id = "node-name-editor";
   input.type = "text";
   input.value = value;
-  input.placeholder = "name";
+  input.placeholder = placeholder;
   input.setAttribute("aria-label", label);
   input.setAttribute("autocapitalize", "off");
   input.setAttribute("autocorrect", "off");
-  input.setAttribute("enterkeyhint", "done");
+  input.setAttribute("enterkeyhint", onEnter ? "next" : "done");
   input.spellcheck = false;
   const seat = () => {
     const group = on === undefined ? null : document.querySelector(`#simulation g.node-group[data-node-id="${CSS.escape(String(on))}"]`);
@@ -51,7 +56,8 @@ export function openNameEditor(
       if (title) input.style.setProperty("--type", `${Math.round(parseFloat(getComputedStyle(title).fontSize) * stageScale())}px`);
     }
     const half = input.offsetWidth / 2 + 8;
-    input.style.left = `${Math.min(Math.max(at.x, half), window.innerWidth - half)}px`;
+    const middle = from === "start" ? at.x + input.offsetWidth / 2 : at.x;
+    input.style.left = `${Math.min(Math.max(middle, half), window.innerWidth - half)}px`;
     input.style.top = `${Math.max(at.y, 40)}px`;
   };
   seat();
@@ -68,6 +74,7 @@ export function openNameEditor(
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
+      onEnter?.();
       settle(input.value.trim());
       if (walk) step?.(1);
     } else if (event.key === "Tab" && step) {
@@ -81,6 +88,8 @@ export function openNameEditor(
     event.stopPropagation();
   });
   input.addEventListener("blur", () => settle(input.value.trim()));
+  // A field held by where it starts keeps that place as it grows.
+  if (from === "start") input.addEventListener("input", seat);
   input.focus({ preventScroll: true });
   input.select();
 }
@@ -200,34 +209,38 @@ export function renameNode(node: FactshiftSimulationNode, { walk = false, at }: 
   });
 }
 
-export function addEditableNode(clientX: number, clientY: number): void {
+/**
+ * Write a loose word on the table: a blank slip opens where a hand asked for
+ * it. Enter lays the word down and opens the next slip beside it, or on a row
+ * below (word-row.ts), so a thought can be put down a word at a time. Enter on
+ * a blank slip, Escape, or a tap elsewhere is the end of it.
+ */
+export function writeWord(clientX: number, clientY: number, row?: WordRow): void {
   const svg = document.querySelector<SVGSVGElement>("#simulation");
   if (!svg) return;
   const frame = svg.getBoundingClientRect();
-  const x = Math.min(Math.max(clientX, frame.left + 24), frame.right - 24);
-  const y = Math.min(Math.max(clientY, frame.top + 24), frame.bottom - 24);
-  const at = svgPoint(svg, x, y);
-  const node = quickAddNode(at.x, at.y);
-  // It arrives named from the names word (node:3), selected: Enter keeps
-  // the name, typing replaces it, and an emptied name takes the node back.
+  const x = row ? row.at : Math.min(Math.max(clientX, frame.left + 24), frame.right - 24);
+  const y = Math.min(Math.max(row ? row.y : clientY, frame.top + 24), frame.bottom - 24);
+  let goesOn = false;
   openNameEditor({
-    on: node.id,
     x,
     y,
-    value: String(node.name ?? ""),
-    label: "Name the new node",
+    from: row ? "start" : "middle",
+    label: "Write a word",
+    placeholder: "a word",
+    onEnter: () => { goesOn = true; },
     onSettle: (value) => {
-      // A reinit rebuilds the collection, so the node on the canvas is found by
-      // its id, not by the object quickAddNode returned.
-      const live = getNodeCollection().find(each => each.id === node.id);
-      if (!live) return;
-      if (value) {
-        live.name = value;
-        live.identity = value;
-      } else {
-        removeNodeFromCollection(live);
-      }
-      reinitSpwashi();
+      if (!value) return;
+      const scale = stageScale();
+      const wrap = noteWithin(value, frame.width / scale - 16);
+      const paper = paperFor({ name: value, wrap });
+      const size = { w: paper.w * scale, h: paper.h * scale };
+      const line = paperFor({ name: "a" }).h * scale;
+      const laid = layWord(row ?? rowRound(x, y, size.w), size, { left: frame.left, right: frame.right, bottom: frame.bottom, line });
+      const at = svgPoint(svg, laid.x, laid.y);
+      quickAddNode(at.x, at.y, value, wrap);
+      const { next } = laid;
+      if (goesOn && next) requestAnimationFrame(() => writeWord(next.at, next.y, next));
     },
   });
 }

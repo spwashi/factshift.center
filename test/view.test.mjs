@@ -16,7 +16,7 @@ test('each of the twelve marks has its own figure, inside its box', () => {
   assert.equal(figureOf('constructor'), undefined, 'a word is not a mark, whatever objects call it');
 });
 
-test('a line is drawn on paper, and everything else is a disc', () => {
+test('words are drawn on paper, and everything else is a disc', () => {
   for (const role of ['word', 'part', 'scene', 'concept', 'charge', 'literal']) assert.equal(lookOf({ kind: `anatomy + ${role}`, name: 'garden' }), 'slip');
   assert.equal(lookOf({ kind: 'reading + word', name: 'garden' }), 'slip');
   assert.equal(lookOf({ kind: 'anatomy + part + resonant', name: 'rain' }), 'slip', 'a word that echoes is still a word');
@@ -26,7 +26,10 @@ test('a line is drawn on paper, and everything else is a disc', () => {
   assert.equal(lookOf({ kind: 'anatomy + word', name: 'a', braceRoot: true }), 'disc');
   assert.equal(lookOf({ kind: 'anatomy + mode', name: 'care', form: 'mode' }), 'disc');
   assert.equal(lookOf({ kind: 'nominal', name: 'garden' }), 'disc');
-  assert.equal(lookOf({ name: 'garden' }), 'disc');
+  assert.equal(lookOf({ name: 'garden' }), 'slip', 'a loose word is a slip of its own');
+  assert.equal(lookOf({ name: 'what the garden is for' }), 'slip');
+  for (const name of ['node:3', 'seed:0', '*', '', undefined]) assert.equal(lookOf({ name }), 'disc', `${name} says nothing yet`);
+  assert.equal(lookOf({ name: 'garden', image: { href: 'data:,' } }), 'disc', 'a picture is a picture');
 });
 
 test('a slip fits its words, and a grown node gets more paper around the same type', () => {

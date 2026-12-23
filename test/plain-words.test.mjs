@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FIRST_LINES, lineOfWords } from '../src/ts/spw/plain-words.ts';
+import { asPart, FIRST_LINES, lineOfWords } from '../src/ts/spw/plain-words.ts';
 import { readLine } from '../src/js/modes/spw/open-forms.ts';
 
 test('what someone types becomes words to move', () => {
@@ -30,4 +30,11 @@ test('whatever is typed, the canvas can read it', () => {
     const line = lineOfWords(typed);
     assert.ok(!line || readLine(line).whole, `${typed} \u2192 ${line}`);
   }
+});
+
+test('a loose note joins a body in its own words, quoted where they would read as anything else', () => {
+  assert.equal(asPart('rain'), 'rain');
+  assert.equal(asPart('what the garden is for'), 'what the garden is for');
+  assert.equal(asPart('salt, heat'), '"salt, heat"', 'one note stays one part');
+  assert.equal(asPart('  '), '');
 });

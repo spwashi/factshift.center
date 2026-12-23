@@ -4,7 +4,7 @@ import { initCamera } from "./camera";
 import { initStagePinch, pinchAteClick } from "./pinch";
 import { referenceHoldMs } from "../ui/reference-timing";
 import { closeVerbRing, openVerbRing, releaseVerbRing, trackVerbRing } from "./nodes/verb-ring";
-import { addEditableNode, openNameEditor, PLACEHOLDER, writeSlot } from "./editable-node";
+import { openNameEditor, PLACEHOLDER, writeSlot, writeWord } from "./editable-node";
 import { getHeldLine, setHeldLine } from "../modes/spw/held-line";
 import { compoundOf, editLine } from "../modes/spw/line-anatomy";
 import { drag, zoom } from "d3";
@@ -26,9 +26,7 @@ import {
   hitTestSelected,
   getSelectedNodes,
   clearSelection,
-  svgPoint,
 } from "./selection";
-import { quickAddNode } from "./sketch";
 
 const nodeG_offset = {x: 0, y: 0};
 const nodeG_transform = {x: 0, y: 0};
@@ -40,11 +38,11 @@ const nodeG_transform = {x: 0, y: 0};
 // The canvas's ring: each brace where its container sits as a line reads, top
 // to bottom (line-anatomy.ts): { } body below and to the right, ( ) below and
 // to the left, < > concept straight below at the end, [ ] mode above, and a
-// loose node up and to the right.
+// loose word up and to the right.
 
 const CANVAS_VERBS = [
   { verb: 'mode', label: '[ ]', angle: -90 },
-  { verb: 'node', label: 'node', angle: -45 },
+  { verb: 'node', label: 'word', angle: -45 },
   { verb: 'definition', label: '{ }', angle: 45 },
   { verb: 'concept', label: '< >', angle: 90 },
   { verb: 'scene', label: '( )', angle: 135 },
@@ -54,11 +52,11 @@ const CANVAS_VERBS = [
  * A container spawned into the held line with a placeholder (·) to fill: a
  * new part in the definition, or a scene, concept or mode where there was
  * none. Its name field opens where it appeared; Escape leaves the · showing,
- * an honest gap. "node" adds a loose node, named in place.
+ * an honest gap. "word" writes a loose one there.
  */
 function spawnInLine(verb: string, at: { x: number; y: number }): void {
   if (verb === 'node') {
-    addEditableNode(at.x, at.y);
+    writeWord(at.x, at.y);
     return;
   }
   const line = getHeldLine() || PLACEHOLDER;
@@ -94,14 +92,13 @@ let interaction: Interaction = 'idle';
 function initSelectionEvents(svg: SimulationElements["svg"]): void {
   const svgEl = svg.node()!;
 
-  // Double-click on SVG background → create node at position
+  // Two taps on the table write a loose word there.
   svgEl.addEventListener('dblclick', (e: MouseEvent) => {
     // ignore if clicking on a node element
     const target = e.target as Element;
     if (target.closest('g.node-group')) return;
 
-    const pt = svgPoint(svgEl, e.clientX, e.clientY);
-    quickAddNode(pt.x, pt.y);
+    writeWord(e.clientX, e.clientY);
     logMainEvent('sketch:add-node');
   });
 

@@ -1,7 +1,8 @@
 // How a line is drawn. A word is written on a slip as wide as its letters; each
 // mark written on it stands against the slip's edge, in the order the line has
-// them, so the row reads as the line does. What is not a line's (a loose node, a
-// picture, a brace read as a particle) stays a disc with its name under it.
+// them, so the row reads as the line does. A loose word is a slip of its own.
+// What says nothing yet (a numbered node, a picture, a brace read as a
+// particle) stays a disc with its name under it.
 //
 // Shared: the layout makes room for the same paper the renderer draws, and the
 // lines between words stop at its edge.
@@ -46,6 +47,8 @@ export interface Drawn {
   caption?: unknown
   frame?: unknown
   braceRoot?: unknown
+  image?: { href?: string | null }
+  r?: number
 }
 
 // A monospace character, and a line to the next, in ems.
@@ -78,6 +81,10 @@ const TALL = 0.86
 const WIDE = 1.5
 /** On a page of type (typeset.ts) a slip is cut close to its word, so a mark hangs by the letter. */
 export const CLOSE = 0.7
+let cut = WIDE
+/** How close every slip is cut to its word. */
+export const slipCut = (): number => cut
+export const cutClose = (close: boolean): void => void (cut = close ? CLOSE : WIDE)
 
 const ROLE = /^(?:anatomy|reading) \+ (word|part|scene|concept|charge|literal|before|after)(?: \+|$)/
 const MARK = /^[~?!*.^#@&=%$]$/
@@ -85,13 +92,17 @@ const MARK = /^[~?!*.^#@&=%$]$/
 /** The slot a node has in its line, or '' for one no line holds. */
 export const roleOf = (kind: unknown): string => ROLE.exec(String(kind ?? ''))?.[1] ?? ''
 
+/** A word on the table that no line holds. A picture is not one, nor a node known only by its number (node:3) or a mark, nor a point with no size. */
+export const isLooseWord = (node: Drawn): boolean =>
+  !node.kind && !node.image?.href && node.r !== 0 && /[\p{L}\p{N}]/u.test(String(node.name ?? '')) && !/^\S*:\d+$/.test(String(node.name))
+
 /** A line's own word, and not one inside its body. */
 export const isSubject = (node: { kind?: unknown; id?: unknown }): boolean =>
   roleOf(node.kind) === 'word' && !/:part\d/.test(String(node.id ?? ''))
 
 export function lookOf(node: Drawn): Look {
   const role = roleOf(node.kind)
-  if (!role) return 'disc'
+  if (!role) return isLooseWord(node) ? 'slip' : 'disc'
   if (role === 'before' || role === 'after') return MARK.test(String(node.name ?? '')) ? 'tab' : 'disc'
   // A body with no word to its name hangs from a dot: there is nothing to write.
   if (node.braceRoot || node.name === '·') return 'disc'
@@ -104,7 +115,7 @@ export function lookOf(node: Drawn): Look {
  * The paper a title needs. The type keeps its size, so a node grown by a hand
  * (a larger `r`) is given more paper around the same words, never louder ones.
  */
-export function paperOf(chars: number, lines: number, size: number, r = 0, wide = WIDE): Paper {
+export function paperOf(chars: number, lines: number, size: number, r = 0, wide = cut): Paper {
   const least = lines * size * LEAD + size * TALL
   const h = Math.max(least, r * 1.2)
   return { w: Math.round(chars * size * CHAR + size * wide + (h - least)), h: Math.round(h), row: lines > 1 ? -((lines - 1) * size * LEAD) / 2 : 0 }

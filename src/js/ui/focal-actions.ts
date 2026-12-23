@@ -71,7 +71,7 @@ export function syncFocalActions(): void {
         'aria-label',
         stepExpr
           ? `Stepping ${stepExpr}. Up or down between siblings, right enters, left backs out.`
-          : `Lens (${spw}): tap, ${label}. Arrows: modes, menu, tool, new node.`,
+          : `Lens (${spw}): tap, ${label}. Arrows: modes, menu, tool, new word.`,
       );
     }
   }
