@@ -238,16 +238,18 @@ export function operatorForce(
         break
       default: break
     }
+    // In a seat a mark leans half as far, so its slip stays between its container's rims.
+    const lean = node.anchor ? 0.5 : 1
     for (const act of acts) switch (act) {
-      case '.': node.vy = (node.vy ?? 0) + settle * gain * alpha; break
-      case '^': node.vy = (node.vy ?? 0) - lift * gain * alpha; break
+      case '.': node.vy = (node.vy ?? 0) + settle * lean * gain * alpha; break
+      case '^': node.vy = (node.vy ?? 0) - lift * lean * gain * alpha; break
       case '*':
         node.vx = (node.vx ?? 0) * heavy ** gain
         node.vy = (node.vy ?? 0) * heavy ** gain
         break
       case '$':
         node.vx = (node.vx ?? 0) * mass ** gain
-        node.vy = (node.vy ?? 0) * mass ** gain + settle * 0.55 * gain * alpha
+        node.vy = (node.vy ?? 0) * mass ** gain + settle * 0.55 * lean * gain * alpha
         break
       case '~': applyAnchorShare(node, alpha, -LOOSE * gain); break
       case '=': applyAnchorShare(node, alpha, gain); break

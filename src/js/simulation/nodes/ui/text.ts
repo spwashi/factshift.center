@@ -1,123 +1,65 @@
 import { getNodeText } from "../attr/colors";
-import { titleLines } from "../attr/title-lines";
+import { headFigure, paperFor, titleRows, titleSize } from "../attr/paper";
+import { figureOf } from "../../../../ts/simulation/view/marks";
+import { LEAD, lookOf, type Look, type Paper } from "../../../../ts/simulation/view/slip";
 import { createTextDragBehavior } from "../handling/text";
+import { set } from "./circle";
+import { tabInside } from "./paper";
 import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
-type TextLineDatum = {
-  node: FactshiftSimulationNode
-  i: number
-  text: string
-};
-
-// A title sits one gap below its circle and is sized by the node's role, not
-// its radius, so a grown node does not shout and a small one is still read:
-// the line's word 16 (a nested one 13), a part 13, a scene or a concept 12, a
-// charge 11, any other node 11 to 16 by its size. A title set on the node
-// keeps its size, between 10 and 20. A long title ends in an ellipsis unless
-// its node is selected or titles are being named (tap-mode.ts); its whole
-// text is its tooltip. A node that asks to wrap (a sentence, a field, a dated
-// entry: line-anatomy.ts) wraps at spaces instead (attr/title-lines.ts).
+// What a node says and where. On a slip the words are written on the paper, a
+// row at a time about its middle; on a tab the sigil stands beside its figure;
+// under a disc the title hangs one gap below, sized by the node's role and not
+// its radius, so a grown node does not shout and a small one is still read
+// (attr/paper.ts). A long title ends in an ellipsis unless its node is selected
+// or titles are being named (tap-mode.ts); its whole text is its tooltip.
+const SVG = 'http://www.w3.org/2000/svg';
 const GAP = 4;
-const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
-/** A title's size: its role's, grown or shrunk with how much a shader has it show (physics-shader.ts). */
-function titleSize(node: FactshiftSimulationNode): number {
-  const base = roleTitleSize(node);
-  return node.salience === undefined ? base : clamp(Math.round(base * Math.sqrt(node.salience)), 9, 24);
-}
-
-function roleTitleSize(node: FactshiftSimulationNode): number {
-  if (node.text?.fontSize) return clamp(node.text.fontSize, 10, 20);
-  const kind = String(node.kind ?? '');
-  const nested = String(node.id ?? '').split(':').length > 2;
-  if (kind.endsWith('+ word')) return nested ? 13 : 16;
-  if (kind.endsWith('+ part')) return 13;
-  if (kind.endsWith('+ scene') || kind.endsWith('+ concept')) return 12;
-  if (kind.endsWith('+ charge')) return 11;
-  return clamp(Math.round((node.r ?? 14) * 0.8), 11, 16);
-}
-
-const showsWhole = (node: FactshiftSimulationNode) =>
+/** Whether a node says all of its title: it is selected, or titles are being named. */
+export const showsWhole = (node: FactshiftSimulationNode): boolean =>
   Boolean(node.selected) || document.body?.dataset.tapMode === 'names';
 
-function getNodeTextLines(node: FactshiftSimulationNode): TextLineDatum[] {
-  const text = getNodeText(node);
-  if (!text) return [];
-  return titleLines(text, node.wrap, showsWhole(node)).map((line, i) => ({ node, i, text: line }));
-}
+const reachBelow = (node: FactshiftSimulationNode) => (node.r ?? 0) + GAP;
 
-// A node with a [ ] mode wears a frame this far past its circle (join.ts);
-// its title sits one gap below the frame, not across the frame's edge.
-const FRAME_PAD = 12;
-const reachBelow = (node: FactshiftSimulationNode) => (node.r ?? 0) + (node.frame ? FRAME_PAD : 0) + GAP;
-
-/** The first line's baseline: one gap below the circle (or its frame), the size's ascent lower. */
-const titleY = (node: FactshiftSimulationNode) =>
-  (node.y ?? 0) + (node.text?.fy ?? 0) + reachBelow(node) + titleSize(node) * 0.8;
-
-/** How far below a node's center its title ends, so a line leaving it downward can start past the title (edges.ts). */
+/** How far below a node's center its drawing ends, so a line leaving it downward can start past it (edges.ts). */
 export function titleBottom(node: FactshiftSimulationNode): number {
-  const lines = getNodeTextLines(node).length;
-  return (node.text?.fy ?? 0) + reachBelow(node) + (lines ? titleSize(node) * (1 + 1.2 * (lines - 1)) + GAP : 0);
+  if (lookOf(node) !== 'disc') return paperFor(node, showsWhole(node)).h / 2;
+  const lines = titleRows(node, showsWhole(node)).length;
+  return (node.text?.fy ?? 0) + reachBelow(node) + (lines ? titleSize(node) * (1 + LEAD * (lines - 1)) + GAP : 0);
 }
 
-function getNodeHref(node: FactshiftSimulationNode): string | null {
-  return node.url ?? null;
+export function makeText(label: NodeGroupSelection) {
+  const text = label.append('a').attr('target', '_blank').append('text').call(createTextDragBehavior());
+  text.append('title');
 }
 
-// Function to create text elements and add drag interactions
-export function makeText(g: NodeGroupSelection) {
-    const a = g.append('a')
-        .attr('href', getNodeHref)
-        .attr('target', d => '_blank');
-
-    const text = a.append('text')
-        .attr('x', d => d.x ?? 0)
-        .attr('font-size', d => titleSize(d))
-        .call(createTextDragBehavior());
-    text.append('title').text(d => getNodeText(d) ?? '');
-
-    text.selectAll('tspan')
-        .data(d => getNodeTextLines(d))
-        .join(
-            enter => enter.append('tspan')
-                .attr('text-anchor', 'middle')
-                .attr('dy', d => (d.i ? '1.2em' : 0))
-                .attr('dx', 0)
-                .text(d => d.text),
-            update => update
-                .text(d => d.text),
-            exit => exit.remove()
-        );
-
-    return g;
-}
-
-// Function to update text elements and tspan content
-export function updateNodeTextSvg(g: NodeGroupSelection) {
-    const a = g.select('a')
-        .attr('href', getNodeHref);
-
-    const text = a.select('text')
-        .attr('x', d => (d.x ?? 0) + (d.text?.fx ?? 0))
-        .attr('y', d => titleY(d))
-        .attr('font-size', d => titleSize(d));
-    text.select('title').text(d => getNodeText(d) ?? '');
-
-    text.selectAll('tspan')
-        .data(d => getNodeTextLines(d))
-        .join(
-            enter => enter.append('tspan')
-                .attr('text-anchor', 'middle')
-                .attr('dy', d => (d.i ? '1.2em' : 0))
-                .attr('dx', 0)
-                .text(d => d.text),
-            update => update.text(d => d.text),
-            exit => exit.remove()
-        )
-        .attr('fill', d => d.node.text?.color || 'var(--text-color)')
-        .attr('x', d => (d.node.x ?? 0) + (d.node.text?.fx ?? 0));
-
-    return g;
+export function drawText(label: SVGGElement, node: FactshiftSimulationNode, look: Look, paper: Paper): void {
+  const link = label.firstElementChild as SVGAElement;
+  const text = link.firstElementChild as SVGTextElement;
+  const size = look === 'tab' ? Math.round(paper.h * 0.46) : titleSize(node);
+  const rows = titleRows(node, showsWhole(node));
+  set(link, 'href', node.url);
+  (text.firstElementChild as SVGTitleElement).textContent = getNodeText(node) ?? '';
+  text.setAttribute('font-size', String(size));
+  const printed = look === 'slip' ? headFigure(node, rows, size) : null;
+  const x = look === 'tab' ? tabInside(paper, node.rides?.edge).sigil : look === 'slip' ? (printed ? printed.size * 0.62 : 0) : node.text?.fx ?? 0;
+  // The first row's baseline: a slip's rows stand about its middle, a disc's title one gap below it.
+  const y = look === 'disc' ? (node.text?.fy ?? 0) + reachBelow(node) + size * 0.8 : size * 0.35 - ((rows.length - 1) * size * LEAD) / 2;
+  const spans: SVGTSpanElement[] = [];
+  rows.forEach((row, line) => row.forEach((run, at) => {
+    const span = document.createElementNS(SVG, 'tspan');
+    if (!at) {
+      span.setAttribute('x', String(Math.round(x * 10) / 10));
+      span.setAttribute('y', String(Math.round((y + line * size * LEAD) * 10) / 10));
+    }
+    if (run.tone) span.dataset.tone = run.tone;
+    if (run.tone === 'mark' || look === 'tab') span.dataset.mark = figureOf(run.text)?.ink ?? '';
+    if (node.text?.color) span.setAttribute('fill', node.text.color);
+    span.textContent = run.text;
+    spans.push(span);
+  }));
+  while (text.lastElementChild instanceof SVGTSpanElement) text.lastElementChild.remove();
+  text.append(...spans);
 }

@@ -20,13 +20,9 @@ function getImageOffsetY(node: FactshiftSimulationNode): number {
   return node.image?.offsetY ?? 0;
 }
 
-function getImageCenterX(node: FactshiftSimulationNode): number {
-  return (node.x ?? 0) + getImageOffsetX(node);
-}
-
-function getImageCenterY(node: FactshiftSimulationNode): number {
-  return (node.y ?? 0) + getImageOffsetY(node);
-}
+// Where the node is, its group's transform says (render/join.ts); a picture only says how far it sits from there.
+const getImageCenterX = getImageOffsetX;
+const getImageCenterY = getImageOffsetY;
 
 function getImageHref(node: FactshiftSimulationNode): string | null {
   return getSpwashiNodeImageHref(node) ?? null;

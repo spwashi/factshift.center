@@ -15,7 +15,7 @@ export interface SlotWrap {
 
 // text.ts's size for a scene's and a concept's title, a monospace
 // character's width in ems, and a wrapped title's next line in ems.
-export const SLOT_TITLE = 12;
+export const SLOT_TITLE = 13;
 const CHAR = 0.6;
 const LINE_H = 1.2;
 const SLOT_LINES = { scene: 2, concept: 3 } as const;

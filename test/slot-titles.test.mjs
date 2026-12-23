@@ -5,8 +5,8 @@ import { SLOT_TITLE, roomForSceneTitle, slotTitleExtra, slotWrap } from "../src/
 
 // A phone's document map cell is 288px, 276px inside; a ( ) band is half of it, a < > band 0.6.
 test("a scene wraps over two lines and a concept over three, as wide as its band", () => {
-  assert.deepEqual(slotWrap("scene", 276 * 0.5), { chars: 17, lines: 2 });
-  assert.deepEqual(slotWrap("concept", 276 * 0.6), { chars: 20, lines: 3 });
+  assert.deepEqual(slotWrap("scene", 276 * 0.5), { chars: 15, lines: 2 });
+  assert.deepEqual(slotWrap("concept", 276 * 0.6), { chars: 19, lines: 3 });
 });
 
 test("a narrow band still wraps at words, not at every other word", () => {

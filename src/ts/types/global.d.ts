@@ -118,6 +118,8 @@ export interface FactshiftSimulationNode extends SimulationNodeDatum {
   form?: string
   /** A place the node is drawn back to, wherever it is: a syntax slot's home on the canvas */
   anchor?: { x: number; y: number; strength: number }
+  /** A mark's tab: the word it stands against, which edge, and how many tabs are nearer (view/slip.ts) */
+  rides?: { on: string; edge: 'before' | 'after'; index: number }
   /** One of a pair of braces read as particles: its partner, its signed charge (+ opens, − closes), its depth (particles.ts) */
   particle?: { pair: string; q: number; depth: number }
   /** Placed by a hand: it stays where it was let go (fx, fy) until thrown or loosened */

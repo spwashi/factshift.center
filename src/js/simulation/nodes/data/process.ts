@@ -1,3 +1,4 @@
+import { elbowRoom } from "../attr/paper";
 import md5 from "md5";
 import {getNextUrlSearchParams} from "../../../util/next-url";
 import {getDocumentDataIndex}   from "../../../modes/dataindex/util";
@@ -98,7 +99,7 @@ export function processNode(
   node.fx              = node.fx !== undefined ? node.fx :  fx;
   node.fy              = node.fy !== undefined ? node.fy :  fy;
   node.r               = node.r || r;
-  node.collisionRadius = (r ?? 0) * 1.3;
+  node.collisionRadius = elbowRoom({ ...node, r: node.r ?? r });
   node.text            = node.text || {};
   node.text.fontSize   = fontSize;
   node.image           = node.image || {};

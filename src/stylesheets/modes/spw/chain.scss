@@ -20,8 +20,7 @@
 #simulation[data-lit] {
   g.node-group, g.region-group, line { transition: opacity .15s; }
   g.node-group:not(.lit), g.region-group:not(.lit), line { opacity: .28; }
-  g.node-group.lit circle { stroke: var(--accent-color-main); stroke-width: 3px; }
-  g.region-group.lit rect:first-child { stroke: var(--accent-color-main); }
+  g.region-group.lit { --rim: var(--accent-color-main); }
 }
 @media (prefers-reduced-motion: reduce) {
   #spw-container .spw-paint[data-lit] span,

@@ -16,16 +16,18 @@
 
 @for $i from 0 through 12 {
   [data-colorindex=spwashi-datum-#{$i}] {
-    fill: var(--node-color-#{$i});
+    --hue: var(--node-color-#{$i});
+    fill: var(--hue);
   }
+  // A line is thin and the table is dark, so it is drawn a step lighter than its slot.
   [data-colorindex=spwashi-stroke-#{$i}] {
-    stroke: var(--node-color-#{$i});
+    stroke: color-mix(in oklab, var(--node-color-#{$i}) 68%, #f4ecd9);
     stroke-width: 2.5px;
   }
   body [data-dataindex=spwashi-datum-#{$i}] {
     background: var(--node-color-#{$i});
   }
-  html:has(body[data-dataindex=spwashi-datum-#{$i}]) body {
+  html > body[data-dataindex=spwashi-datum-#{$i}] {
     box-shadow: inset 0 0 0 5px color-mix(in oklab, var(--node-color-#{$i}) 70%, transparent);
   }
   [data-dataindex=spwashi-datum-#{$i}] svg [data-colorindex=spwashi-datum-#{$i}] {
@@ -56,24 +58,12 @@ body[data-scene-light=cool] { --scene-tint: var(--light-cool); --scene-amount: 1
 @supports (color: oklch(from red l c h)) {
   @for $i from 0 through 12 {
     [data-colorindex=spwashi-datum-#{$i}] {
-      fill: color-mix(in oklab,
+      --hue: color-mix(in oklab,
         color-mix(in oklab,
           oklch(from var(--node-color-#{$i}) l calc(c * var(--vivid, 1) * var(--scene-vivid, 1)) h),
           var(--light-tint, #808080) var(--light-amount, 0%)),
         var(--scene-tint, #808080) var(--scene-amount, 0%));
     }
-  }
-}
-
-// A mark's seat beside its word wears the language's colour for that mark, so
-// ? reads apart from ! and ~ apart from @ at a glance, as they do on spw.quest
-// and spwashi.com. The host carries the colours (factshift.center's shell
-// resolves --spw-op-<type> from the site's dark material); without them a
-// seat keeps its colour index. The sigil-to-type table is the language's.
-$mark-types: ("~": potential, "?": wonder, "!": action, "*": value, ".": ground, "^": integration, "#": vibration, "@": perspective, "&": subject, "=": binding, "%": normalize, "$": substrate);
-@each $sigil, $type in $mark-types {
-  g.node-group:is([data-node-kind$="+ before"], [data-node-kind$="+ after"])[data-node-name="#{$sigil}"] > g.node-shape circle {
-    fill: var(--spw-op-#{$type}, var(--node-color-5));
   }
 }
 
@@ -83,40 +73,16 @@ $mark-types: ("~": potential, "?": wonder, "!": action, "*": value, ".": ground,
   }
 }
 
-// Device- and contrast-aware legibility: crisp node rings & strokes under high
-// contrast (`=contrast[high]` or OS preference) and slightly firmer edges on coarse touch displays.
-@media (pointer: coarse) {
-  svg g.node-group > g.node-shape circle {
-    stroke-width: 2px;
-  }
+// High contrast (`=contrast[high]` or the reader's own preference): firm rings
+// and edges, plain paper, and nothing left to a tint.
+@mixin firm {
+  svg g.node-group { --ring: var(--accent-color-main, #f5deb3); --ring-w: 2.25px; --sheet-share: 88%; }
+  svg :is(line.link, line.region-tie) { stroke-opacity: .95; }
+  svg g.region-group { --rim-w: 3.5px; }
 }
-
+body[data-contrast="high"] { @include firm; }
 @media (prefers-contrast: more) {
-  body:not([data-contrast="normal"]) {
-    svg g.node-group > g.node-shape circle {
-      stroke: var(--accent-color-main, #f5deb3);
-      stroke-width: 2.25px;
-    }
-    svg line.link {
-      stroke-opacity: 0.95;
-    }
-    svg g.region-group > rect {
-      stroke-width: 1.75px;
-    }
-  }
-}
-
-body[data-contrast="high"] {
-  svg g.node-group > g.node-shape circle {
-    stroke: var(--accent-color-main, #f5deb3);
-    stroke-width: 2.25px;
-  }
-  svg line.link {
-    stroke-opacity: 0.95;
-  }
-  svg g.region-group > rect {
-    stroke-width: 1.75px;
-  }
+  body:not([data-contrast="normal"]) { @include firm; }
 }
 
 // Subtle role-palette mode indicator: when `=palette[role]` is chosen, keep prompt marks uniform.

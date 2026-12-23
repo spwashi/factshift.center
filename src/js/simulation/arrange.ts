@@ -8,6 +8,8 @@
 // A figure keeps to the stage, and as far out from under the open tool's
 // window as the stage allows, so a phone sees the figure form. Every move glides
 // a moment (at once with reduced motion), and what it moved can be put back.
+import { paperFor } from "./nodes/attr/paper";
+import { lookOf } from "../../ts/simulation/view/slip";
 import { easeCubicInOut, packEnclose, packSiblings } from "d3";
 import type { FactshiftSimulationNode } from "../../ts/types/global";
 import { getHeldLine } from "../modes/spw/held-line";
@@ -54,6 +56,7 @@ export function inLineOrder(nodes: FactshiftSimulationNode[]): FactshiftSimulati
 /** The room a node takes: its circle, and its name hung below it. */
 function footOf(node: FactshiftSimulationNode): Foot {
   const r = node.r ?? 10;
+  if (lookOf(node) !== "disc") return { ...paperFor(node), r };
   let label = { width: 0, height: 0 };
   const id = String(node.id ?? "");
   try {
@@ -63,9 +66,7 @@ function footOf(node: FactshiftSimulationNode): Foot {
     // Not drawn yet: its name's length stands in.
   }
   if (!label.width && node.name) label = { width: String(node.name).length * 7.5, height: 16 };
-  // A node with a [ ] mode wears it as a square a little wider than its circle (join.ts).
-  const circle = node.frame ? 2 * r + 24 : 2 * r;
-  return { w: Math.max(circle, label.width), h: 2 * r + (label.height ? label.height + 4 : 0), r };
+  return { w: Math.max(2 * r, label.width), h: 2 * r + (label.height ? label.height + 4 : 0), r };
 }
 
 /** Lines of feet laid along one axis, wrapped to the room, the lines stacked across it; centered on 0. */

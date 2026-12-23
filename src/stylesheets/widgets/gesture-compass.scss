@@ -247,10 +247,7 @@ body[data-hand-on="frame"] #simulation {
   outline: 2px dashed var(--accent-color-main);
   outline-offset: -2px;
 }
-g.region-group[data-hand] > rect {
-  stroke: var(--accent-color-main);
-  stroke-width: 2px;
-}
+g.region-group[data-hand] { --rim: var(--accent-color-main); --rim-w: 3px; }
 #gesture-map {
   position: fixed;
   z-index: 21;

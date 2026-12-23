@@ -1,3 +1,5 @@
+import { elbowRoom } from "../attr/paper";
+import { gapTo } from "../ui/paper";
 import { isHandLively } from "../hand-feel";
 import { MARK_REACH, lightSpike, setDown, showSpikes } from "../../../ui/stage-marks";
 import { markNear } from "../../../../ts/simulation/stage-mark";
@@ -325,14 +327,14 @@ function handleSuperpowerAction(
     }
     case 'grow': {
       node.r = Math.min(MAX_R, (node.r ?? 20) * (1 + 0.1 * intent));
-      node.collisionRadius = node.r * 1.3;
+      node.collisionRadius = elbowRoom(node);
       node.mass = deriveMass(node.r);
       invalidateWellCache();
       break;
     }
     case 'shrink': {
       node.r = Math.max(MIN_R, (node.r ?? 20) * (1 - 0.1 * intent));
-      node.collisionRadius = node.r * 1.3;
+      node.collisionRadius = elbowRoom(node);
       node.mass = deriveMass(node.r);
       invalidateWellCache();
       break;
@@ -585,14 +587,14 @@ export function createCircleDragBehavior() {
             const steps = 1 + reachPastRing(at.x, at.y) / AMOUNT_STEP;
             const factor = verb === 'grow' ? 1 + 0.1 * steps : Math.max(0.1, 1 - 0.1 * steps);
             node.r = Math.min(MAX_R, Math.max(MIN_R, ringBaseR * factor));
-            node.collisionRadius = node.r * 1.3;
+            node.collisionRadius = elbowRoom(node);
             ringResized = true;
             sayAmount(verb, `×${(node.r / ringBaseR).toFixed(1)}`);
             getSpwashiSimulationState().internalTicker?.();
           } else {
             if (ringResized) {
               node.r = ringBaseR;
-              node.collisionRadius = node.r * 1.3;
+              node.collisionRadius = elbowRoom(node);
               getSpwashiSimulationState().internalTicker?.();
             }
             ringResized = false;
@@ -635,15 +637,16 @@ export function createCircleDragBehavior() {
           let nearest = Infinity;
           for (const g of document.querySelectorAll<SVGGElement>('g.node-group')) {
             if (g === dragGroup || (carried && g.classList.contains('selected'))) continue;
-            const circle = g.querySelector('circle')?.getBoundingClientRect();
-            if (!circle || !circle.width) continue;
+            // Over the word it stands on, a mark's tab is only going back.
+            if (node.rides && g.getAttribute('data-node-id') === node.rides.on) continue;
+            const gap = gapTo(g, point);
+            if (gap === null) continue;
             // A part dropped on another part of its own body takes its place
             // (a reorder), never a link: siblings are not targets. The ring's
             // link verb or "linked in a row" links them.
             const sibling = container && /^(.*):part\d+$/.exec(g.getAttribute('data-node-id') ?? '')?.[1] === container;
             if (sibling) continue;
-            const gap = Math.hypot(point.x - (circle.left + circle.width / 2), point.y - (circle.top + circle.height / 2));
-            if (gap < circle.width / 2 + 6 && gap < nearest) {
+            if (gap < 6 && gap < nearest) {
               nearest = gap;
               under = g;
             }
@@ -738,7 +741,7 @@ export function createCircleDragBehavior() {
           } else if (verb === 'grow' || verb === 'shrink') {
             // Already at the size the reach gave it.
             markGestureFound(`node:${verb}`);
-            node.collisionRadius = (node.r ?? 20) * 1.3;
+            node.collisionRadius = elbowRoom(node);
             node.mass = deriveMass(node.r ?? 20);
             invalidateWellCache();
             // The reinit builds its nodes from the cache: keep the size first.
@@ -813,7 +816,8 @@ export function createCircleDragBehavior() {
 
         const carried = [node, ...groupOffsets.map(({ node: groupedNode }) => groupedNode)];
         for (const each of carried) {
-          if (!moved) {
+          // A mark's tab goes back to its word (riding.ts).
+          if (!moved || each.rides) {
             if (!each.placed) each.fx = each.fy = undefined;
           } else if (thrown) {
             each.placed = false;

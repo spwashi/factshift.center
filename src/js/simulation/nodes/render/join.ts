@@ -1,34 +1,32 @@
 import { applyLineVerb } from "../line-verbs";
-import { getNodeStrokeColor } from "../attr/colors";
 import { getSpwashiNodeImageHref } from "../../../spwashi/simulation-state";
-import { makeCircle, updateCircle } from "../ui/circle";
+import { drawDisc, layCast, makeShapes, set } from "../ui/circle";
 import { makeImage, updateNodeImage } from "../ui/image";
-import { makeRect } from "../ui/rect";
-import { makeText, updateNodeTextSvg } from "../ui/text";
+import { drawFigure, layPaper } from "../ui/paper";
+import { drawText, makeText, showsWhole } from "../ui/text";
 import type { NodeEnterSelection, NodeGroupSelection } from "../ui/selection";
+import { headFigure, keepPaper, paperFor, titleRows } from "../attr/paper";
 import { nodeLabel } from "../attr/label";
-import { clip } from "../../../util/fit-text";
+import { figureOf } from "../../../../ts/simulation/view/marks";
+import { lookOf } from "../../../../ts/simulation/view/slip";
 import { isAsked } from "../../asked";
+import { shareDatum } from "../../../util/bound-datum";
 import { tieOf } from "../link-confirm";
+import { select } from "d3";
 import type { SimulationElements } from "../../basic";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
 type WrapperSelection = SimulationElements["wrapper"];
 
-// A frame's label is cut past this many characters, brackets included.
-const FRAME_LABEL_CHARS = 24;
-
 export function updateNodes(
   g: WrapperSelection,
   nodes: FactshiftSimulationNode[],
 ): void {
-  const wrapperSelection = g
-      .select('.simulation-nodes')
+  g.select('.simulation-nodes')
       .selectAll<SVGGElement, FactshiftSimulationNode>('g.node-group')
-      .data(nodes, d => d.id ?? '');
-
-  wrapperSelection.join(enterNodes, updateJoinedNodes, removeNodes)
-    .classed('brace-root', d => Boolean(d.braceRoot));
+      .data(nodes, d => d.id ?? '')
+      .join(enterNodes, update => update, exit => exit.remove())
+      .each(drawNode);
 }
 
 function enterNodes(enter: NodeEnterSelection): NodeGroupSelection {
@@ -39,99 +37,88 @@ function enterNodes(enter: NodeEnterSelection): NodeGroupSelection {
     .on('keydown.braces', (event: KeyboardEvent, node) => {
       if (event.key !== 'b' || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
       if (applyLineVerb(node, 'turn')) event.preventDefault();
-    })
-    .attr('aria-label', nodeLabel)
-    .attr('data-word-pin', d => (d.wordPin ? '' : null))
-    .attr('data-absent', d => (d.absent ? '' : null))
-    .attr('data-sown', d => (d.sown === undefined ? null : ''))
-    .style('--sown', d => (d.sown === undefined ? null : String(d.sown)))
-    .attr('data-node-id', d => d.id ?? null)
-    .attr('data-node-kind', d => d.kind ?? null)
-    .attr('data-node-form', d => d.form ?? null)
-    .attr('data-node-name', d => d.name ?? null);
+    });
 
-  const image = outerG.append('g').classed('node-image', true);
-  const node = outerG.append('g').classed('node-shape', true);
-  const text = outerG.append('g').classed('node-label', true);
-
-  makeImage(image);
-  makeCircle(node);
-  makeRect(node);
-  node.append('text').classed('node-frame-label', true);
-  makeText(text);
+  makeImage(outerG.append('g').classed('node-image', true));
+  makeShapes(outerG.append('g').classed('node-shape', true));
+  makeText(outerG.append('g').classed('node-label', true));
 
   return outerG;
 }
 
-function nodeTransform(d: FactshiftSimulationNode): string | null {
-  const angle = d.angle;
-  if (!angle) return null;
-  return `rotate(${angle}, ${d.x ?? 0}, ${d.y ?? 0})`;
+// What each group last drew. A tick that only moves a node writes one
+// transform; its shape and its words are drawn again when they change.
+interface Drawing { of?: FactshiftSimulationNode; place: string; dress: string }
+const drawings = new WeakMap<SVGGElement, Drawing>();
+const near = (value: number | undefined): number => Math.round((value ?? 0) * 20) / 20;
+
+function drawNode(this: SVGGElement, node: FactshiftSimulationNode): void {
+  let last = drawings.get(this);
+  if (!last) drawings.set(this, last = { place: '', dress: '' });
+  const place = `translate(${near(node.x)} ${near(node.y)})${node.angle ? ` rotate(${near(node.angle)})` : ''}`;
+  if (place !== last.place) this.setAttribute('transform', last.place = place);
+  const dress = dressOf(node);
+  if (last.of !== node) shareDatum(this, node);
+  if (last.of !== node || dress !== last.dress) {
+    last.of = node;
+    last.dress = dress;
+    drawDress(this, node);
+  }
 }
 
-function updateJoinedNodes(outerG: NodeGroupSelection): NodeGroupSelection {
-  outerG
-    .classed('selected', d => !!d.selected)
-    .classed('asked', isAsked)
-    .classed('has-image', d => Boolean(getSpwashiNodeImageHref(d)))
-    .attr('data-placed', d => (d.placed ? '' : null))
-    .attr('data-word-pin', d => (d.wordPin ? '' : null))
-    .attr('data-absent', d => (d.absent ? '' : null))
-    .attr('data-tie', d => tieOf(d.id))
-    .style('--salience', d => (d.salience === undefined ? null : String(d.salience)))
-    // A reading's light (physics-shader.ts): how vivid, and warm or cool; shine.scss draws it.
-    .style('--vivid', d => (d.vivid === undefined ? null : String(d.vivid)))
-    .attr('data-light', d => d.light ?? null)
-    .attr('data-node-id', d => d.id ?? null)
-    .attr('data-node-kind', d => d.kind ?? null)
-    .attr('data-node-form', d => d.form ?? null)
-    .attr('data-node-name', d => d.name ?? null)
-    .attr('data-node-layer', d => d.layer?.join(' ') ?? null)
-    .attr('aria-label', nodeLabel)
-    .attr('transform', nodeTransform);
-
-  const update = outerG.select<SVGGElement>('g.node-shape');
-  const image = outerG.select<SVGGElement>('g.node-image');
-  const text = outerG.select<SVGGElement>('g.node-label');
-
-  updateCircle(update);
-  updateNodeTextSvg(text);
-  updateNodeImage(image);
-
-  // A node with a [ ] mode wears it as a frame: a square around the circle,
-  // labelled with the mode at its top edge. Other nodes keep an empty rect.
-  // A long mode is cut like a title, both brackets kept ([careful…observation]),
-  // unless the node is selected; a node whose title already says its mode (a
-  // question, ?["…"]) sets frameTitle instead.
-  const frameHalf = (d: FactshiftSimulationNode): number => (d.r ?? 0) + 12;
-  const frameLabel = (d: FactshiftSimulationNode): string => {
-    if (!d.frame) return '';
-    if (typeof d.frameTitle === 'string') return d.frameTitle;
-    const label = `[${d.frame}]`;
-    return d.selected ? label : clip(label, FRAME_LABEL_CHARS);
-  };
-  update
-      .select('rect')
-      .attr('stroke-width', d => (d.frame ? '1.5px' : '1px'))
-      .attr('stroke', d => (d.frame ? null : getNodeStrokeColor(d)))
-      .style('stroke', d => (d.frame ? 'var(--accent-color-main)' : null))
-      .attr('fill', 'none')
-      .attr('width', d => (d.frame ? frameHalf(d) * 2 : 0))
-      .attr('height', d => (d.frame ? frameHalf(d) * 2 : 0))
-      .attr('x', d => (d.x ?? 0) - (d.frame ? frameHalf(d) : (d.r ?? 0)))
-      .attr('y', d => (d.y ?? 0) - (d.frame ? frameHalf(d) : (d.r ?? 0)));
-  update
-      .select('text.node-frame-label')
-      .text(frameLabel)
-      .attr('x', d => (d.x ?? 0) - frameHalf(d))
-      .attr('y', d => (d.y ?? 0) - frameHalf(d) - 4)
-      .style('fill', 'var(--accent-color-main)')
-      .attr('font-family', 'monospace')
-      .attr('font-size', 12);
-
-  return outerG;
+/** Everything a node's drawing is made from, but where it is. */
+function dressOf(node: FactshiftSimulationNode): string {
+  const { text, wrap, image } = node;
+  return [
+    node.id, node.kind, node.form, node.name, node.caption, node.r, node.frame, node.selected, node.braceRoot, node.rides?.edge,
+    node.colorindex, node.color, node.stroke, node.strokeWidth, node.salience, node.vivid, node.light, node.layer, node.url,
+    node.placed, node.wordPin, node.absent, node.sown, isAsked(node), tieOf(node.id), showsWhole(node), getSpwashiNodeImageHref(node),
+    text?.fontSize, text?.fx, text?.fy, text?.color, wrap?.chars, wrap?.lines, image?.r, image?.offsetX, image?.offsetY,
+  ].join('\u0001');
 }
 
-function removeNodes(remove: NodeGroupSelection): void {
-  remove.remove();
+function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
+  const picture = Boolean(getSpwashiNodeImageHref(node));
+  const look = picture ? 'disc' : lookOf(node);
+  const whole = showsWhole(node);
+  const paper = paperFor(node, whole);
+  const mark = look === 'tab' ? figureOf(node.name) : undefined;
+  keepPaper(node, paper);
+
+  group.classList.toggle('selected', Boolean(node.selected));
+  group.classList.toggle('asked', isAsked(node));
+  group.classList.toggle('has-image', picture);
+  group.classList.toggle('brace-root', Boolean(node.braceRoot));
+  set(group, 'data-look', look);
+  set(group, 'data-mark', mark?.ink);
+  const head = look === 'slip' ? headFigure(node, titleRows(node, whole)) : null;
+  set(group, 'data-head', head ? figureOf(head.sigil)?.ink : null);
+  set(group, 'data-placed', node.placed ? '' : null);
+  set(group, 'data-word-pin', node.wordPin ? '' : null);
+  set(group, 'data-absent', node.absent ? '' : null);
+  set(group, 'data-tie', tieOf(node.id));
+  set(group, 'data-sown', node.sown === undefined ? null : '');
+  // A reading's light (physics-shader.ts): how vivid, and warm or cool; shine.scss draws it.
+  set(group, 'data-light', node.light);
+  set(group, 'data-node-id', node.id === undefined ? null : String(node.id));
+  set(group, 'data-node-kind', node.kind);
+  set(group, 'data-node-form', node.form);
+  set(group, 'data-node-name', node.name);
+  set(group, 'data-node-layer', node.layer?.join(' '));
+  set(group, 'aria-label', nodeLabel(node));
+  for (const [name, value] of [['--sown', node.sown], ['--salience', node.salience], ['--vivid', node.vivid]] as const) {
+    if (value === undefined) group.style.removeProperty(name);
+    else group.style.setProperty(name, String(value));
+  }
+
+  const [image, shape, label] = group.children as unknown as SVGGElement[];
+  const [cast, disc, sheet] = shape.children as unknown as [SVGRectElement, SVGCircleElement, SVGRectElement];
+  const r = node.r ?? 1;
+  if (look === 'disc') layCast(cast, 2 * r, 2 * r, r);
+  else layCast(cast, paper.w, paper.h, 3);
+  drawDisc(disc, node);
+  layPaper(sheet, look === 'disc' ? { w: 0, h: 0 } : paper, node);
+  drawFigure(shape, node, look, paper, head);
+  drawText(label, node, look, paper);
+  updateNodeImage(select<SVGGElement, FactshiftSimulationNode>(image) as unknown as NodeGroupSelection);
 }

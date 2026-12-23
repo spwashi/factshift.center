@@ -1,57 +1,61 @@
-/* At rest each operator wears its reading, on any node whose name it marks
-   (the name's first character): the line's word, a map's dot, a line drawn
-   whole, a free node. Stroke and fill only, so a capture reads it still. */
-g.node-group[data-node-name^="~"] circle { stroke: var(--accent-color-main); stroke-width: 2px; stroke-dasharray: 5 4; fill-opacity: .75; }   /* a path held open */
-g.node-group[data-node-name^="?"] circle { stroke: var(--accent-color-main); stroke-width: 3px; fill-opacity: .3; }                          /* open, not yet filled */
-g.node-group[data-node-name^="!"] circle { stroke: var(--accent-color-main); stroke-width: 4px; }                                            /* a move made */
-g.node-group[data-node-name^="*"] circle { stroke: var(--accent-color-main); stroke-width: 2px; filter: drop-shadow(0 0 6px var(--accent-color-main)); } /* weight */
-g.node-group[data-node-name^="."] circle { filter: brightness(.8) drop-shadow(0 5px 0 rgba(0, 0, 0, .35)); }                           /* on the ground */
-g.node-group[data-node-name^="^"] circle { filter: brightness(1.15) drop-shadow(0 -5px 4px rgba(255, 255, 255, .25)); }                /* lifted */
-g.node-group[data-node-name^="#"] circle { stroke: var(--accent-color-main); stroke-width: 6px; stroke-dasharray: 1 3; }                     /* a name that rings */
-g.node-group[data-node-name^="@"] circle { stroke: var(--accent-color-main); stroke-width: 2px; stroke-dasharray: 2 3; }                     /* looking from */
-g.node-group[data-node-name^="&"] circle { stroke: var(--accent-color-main); stroke-width: 3px; stroke-dasharray: 14 3; }                    /* held as one subject */
-g.node-group[data-node-name^="="] circle { stroke: currentColor; stroke-width: 3px; }                                                         /* kept, under a name */
-g.node-group[data-node-name^="%"] circle { stroke: var(--accent-color-main); stroke-width: 2px; stroke-dasharray: 8 3 2 3; }                 /* a ruler */
-g.node-group[data-node-name^="$"] circle { filter: saturate(.4) brightness(.85); stroke: currentColor; stroke-width: 1px; }                  /* what carries the charge */
+/* A disc with a mark at the head of its name (a map's dot, a loose node) wears
+   the mark as a ring, a stroke that says what it does. A slip has the mark's
+   figure on it instead (aspects/paper.scss). */
+@mixin ring($color, $width, $dash: none) { --ring: #{$color}; --ring-w: #{$width}; --ring-dash: #{$dash}; }
+g.node-group[data-look="disc"]:not(.selected, [data-placed], [data-link-target], [data-kb-focus], [data-dragging]) {
+  &[data-node-name^="~"] { @include ring(var(--accent-color-main), 2px, 5 4); }   /* a path held open */
+  &[data-node-name^="?"] { @include ring(var(--accent-color-main), 3px); }        /* open, not yet filled */
+  &[data-node-name^="!"] { @include ring(var(--accent-color-main), 4px); }        /* a move made */
+  &[data-node-name^="*"] { @include ring(var(--accent-color-main), 5px); }        /* weight */
+  &[data-node-name^="#"] { @include ring(var(--accent-color-main), 6px, 1 3); }   /* a name that rings */
+  &[data-node-name^="@"] { @include ring(var(--accent-color-main), 2px, 2 3); }   /* looking from */
+  &[data-node-name^="&"] { @include ring(var(--accent-color-main), 3px, 14 3); }  /* held as one subject */
+  &[data-node-name^="="] { @include ring(var(--table-ink), 3px); }                /* kept, under a name */
+  &[data-node-name^="%"] { @include ring(var(--accent-color-main), 2px, 8 3 2 3); } /* a ruler */
+  &[data-node-name^="$"] { @include ring(var(--table-ink), 1px); }                /* what carries the charge */
+}
+g.node-group[data-look="disc"][data-node-name^="?"] > .node-shape > circle { fill-opacity: .3; }
 
 /* A held operator key plays on the word's node (modes/spw/operator-field.ts),
    each operator a motion that says what it does, for as long as the key is
    held. Reduced motion keeps the ring and drops the travel. */
-g.node-group[data-operator-play] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 3px;
-  transform-box: fill-box;
-  transform-origin: center;
+g.node-group[data-operator-play] {
+  --ring: var(--accent-color-main);
+  --ring-w: 3px;
+  > :is(.node-shape, .node-label) {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   /* ~ potential: a path held open, its edge running and never closing. */
-  g.node-group[data-operator-play="potential"] circle {
+  g.node-group[data-operator-play="potential"] > .node-shape > :is(circle, .paper) {
     stroke-dasharray: 6 5;
     animation: op-run 1.2s linear infinite;
   }
   /* ? wonder: tilting one way and back, asking. */
-  g.node-group[data-operator-play="wonder"] circle { animation: op-tilt 1.1s ease-in-out infinite; }
+  g.node-group[data-operator-play="wonder"] > :is(.node-shape, .node-label) { animation: op-tilt 1.1s ease-in-out infinite; }
   /* ! action: a sharp beat. */
-  g.node-group[data-operator-play="action"] circle { animation: op-beat .45s ease-out infinite; }
+  g.node-group[data-operator-play="action"] > :is(.node-shape, .node-label) { animation: op-beat .45s ease-out infinite; }
   /* * value: weight, glowing. */
-  g.node-group[data-operator-play="value"] circle { animation: op-glow 1s ease-in-out infinite alternate; }
+  g.node-group[data-operator-play="value"] > .node-shape > :is(circle, .paper) { animation: op-glow 1s ease-in-out infinite alternate; }
   /* . ground: settling down and staying. */
-  g.node-group[data-operator-play="ground"] circle { animation: op-settle .5s ease-out forwards; }
+  g.node-group[data-operator-play="ground"] > :is(.node-shape, .node-label) { animation: op-settle .5s ease-out forwards; }
   /* ^ ascension: lifted. */
-  g.node-group[data-operator-play="ascension"] circle { animation: op-lift .9s ease-in-out infinite alternate; }
+  g.node-group[data-operator-play="ascension"] > :is(.node-shape, .node-label) { animation: op-lift .9s ease-in-out infinite alternate; }
   /* # vibration: a fine tremor. */
-  g.node-group[data-operator-play="vibration"] circle { animation: op-tremor .12s linear infinite; }
+  g.node-group[data-operator-play="vibration"] > :is(.node-shape, .node-label) { animation: op-tremor .12s linear infinite; }
   /* @ perspective: a ring looking outward. */
-  g.node-group[data-operator-play="perspective"] circle { animation: op-look 1.2s ease-out infinite; }
+  g.node-group[data-operator-play="perspective"] > .node-shape > :is(circle, .paper) { animation: op-look 1.2s ease-out infinite; }
   /* & subject: a double beat, two held as one. */
-  g.node-group[data-operator-play="subject"] circle { animation: op-double 1s ease-out infinite; }
+  g.node-group[data-operator-play="subject"] > :is(.node-shape, .node-label) { animation: op-double 1s ease-out infinite; }
   /* = configuration: kept still, its edge doubled. */
-  g.node-group[data-operator-play="configuration"] circle { stroke-width: 5px; stroke-dasharray: none; }
+  g.node-group[data-operator-play="configuration"] > .node-shape > :is(circle, .paper) { stroke-width: 5px; stroke-dasharray: none; }
   /* % measure: breathing between two sizes, weighed. */
-  g.node-group[data-operator-play="measure"] circle { animation: op-breathe 1.6s ease-in-out infinite; }
+  g.node-group[data-operator-play="measure"] > :is(.node-shape, .node-label) { animation: op-breathe 1.6s ease-in-out infinite; }
   /* $ substrate: the charge underneath, flickering. */
-  g.node-group[data-operator-play="substrate"] circle { animation: op-flicker 1.4s steps(6) infinite; }
+  g.node-group[data-operator-play="substrate"] > :is(.node-shape, .node-label) { animation: op-flicker 1.4s steps(6) infinite; }
 }
 
 @keyframes op-run { to { stroke-dashoffset: -22; } }

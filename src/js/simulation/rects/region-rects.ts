@@ -4,10 +4,12 @@ import { FLICK_PX, QUICK_MS, flickBody, isHeldBody, zoneOf, type Zone } from "..
 import { handOn } from "../../ui/hand-on";
 import { isPinching, pinchedRecently, stageScale } from "../pinch";
 import { framedRegionId, onFramedRegion } from "../../modes/spw/tree-place";
-import { boundDatum } from "../../util/bound-datum";
+import { boundDatum, shareDatum } from "../../util/bound-datum";
 import { displacedSeats, type BodySeat } from "./body-seats";
 import { toggleNodeSelection } from "../selection";
 import { getNodeColor, getNodeText } from "../nodes/attr/colors";
+import { set } from "../nodes/ui/circle";
+import { bracePath, vesselPath, type Pair } from "../../../ts/simulation/view/braces";
 import { clip } from "../../util/fit-text";
 import type { FactshiftRegion, FactshiftSimulationNode } from "../../../ts/types/global";
 
@@ -18,29 +20,26 @@ const MIN_W = 80;
 const MIN_H = 60;
 // Two taps on the corner within this put the container back.
 const DOUBLE_TAP_MS = 320;
-// A body is a well: a rim, a darker lip just inside it, and its name on a
-// tab that sits across the rim in the chrome's own material (the corner
-// boxes' dark ground, outline and monospace). It reads as a labelled tray,
-// with no braces in its name (an image model reads an empty pair as a
-// malformed permutation). Folded to its literal (brace-folds.ts), the well
-// closes into a raised card and its tab says "as written".
+// A container has the shape of its braces (view/braces.ts): the pair the line
+// writes stands at either end, as tall as what it holds, and the room between
+// is a shallow well. A body's tab rises from its rim, says how many parts it
+// holds, and folds it to its literal (brace-folds.ts); folded, only the tab is
+// left, on the literal's own slip.
 const TAB_SIZE = 11;
-const TAB_H = 18;
-const TAB_INSET = 12;
-const LIP = 3;
+const TAB_H = 17;
+const TAB_INSET = 20;
+const FOLD_H = 26;
 const isBody = (d: FactshiftRegion): boolean => /:definition$/.test(d.id) && !d.empty;
 const isFramed = (d: FactshiftRegion): boolean => Boolean(d.id) && d.id === framedRegionId();
-
-const NOT_BOUNDARY = ".region-lip, .region-tab, .region-fold-hit, .region-resize";
-
-/** The region's own perimeter. A rect already on the canvas, from before this class existed, is claimed here too. */
-function markBoundary(group: SVGGElement): void {
-  if (group.querySelector(":scope > rect.region-boundary")) return;
-  for (const rect of group.querySelectorAll<SVGRectElement>(":scope > rect")) {
-    if (rect.matches(NOT_BOUNDARY)) continue;
-    rect.classList.add("region-boundary");
-    return;
-  }
+const PAIRS: Record<string, Pair> = { definition: '{', items: '[', 'scene-region': '(', 'concept-region': '<' };
+/**
+ * The braces a container is drawn as. Read as particles, or folded, its braces
+ * are nodes or words instead; a path (home ~> topics) is written with none.
+ */
+function pairOf(d: FactshiftRegion): Pair | null {
+  const slot = /:(definition|items|scene-region|concept-region)$/.exec(d.id)?.[1] ?? '';
+  if (d.outline || d.fold?.folded || (slot === 'items' && !d.title.includes('[ ]'))) return null;
+  return PAIRS[slot] ?? null;
 }
 
 // The outside stays available to the hand. This path sits above the ink
@@ -61,8 +60,8 @@ function shadeOutside(content: SVGGElement, body?: FactshiftRegion): void {
   }
   const { x, y, width, height } = body;
   const w = width - 24;
-  const h = height - 17;
-  const opening = `M${x + 12},${y - 12}h${w}q17 0 17 17v${h}q0 17 -17 17h-${w}q-17 0 -17 -17v-${h}q0 -17 17 -17Z`;
+  const h = height - 12;
+  const opening = `M${x + 12},${y - 17}h${w}q17 0 17 17v${h}q0 17 -17 17h-${w}q-17 0 -17 -17v-${h}q0 -17 17 -17Z`;
   const d = "M-50000,-50000H50000V50000H-50000Z" + opening;
   if (shade.getAttribute("d") !== d) shade.setAttribute("d", d);
 }
@@ -73,7 +72,6 @@ function paintFramedBoundary(): void {
   const id = framedRegionId();
   let body: FactshiftRegion | undefined;
   document.querySelectorAll<SVGGElement>("g.region-group").forEach(group => {
-    markBoundary(group);
     const region = boundDatum<FactshiftRegion>(group);
     group.classList.toggle("region-framed", Boolean(id) && region?.id === id);
     if (region?.id === id && isHeldBody(region)) body = region;
@@ -87,30 +85,89 @@ const framedSlot = globalThis as { __factshiftFramedBoundary?: () => void };
 framedSlot.__factshiftFramedBoundary?.();
 framedSlot.__factshiftFramedBoundary = onFramedRegion(paintFramedBoundary);
 paintFramedBoundary();
-const isScene = (d: FactshiftRegion): boolean => /:scene-region$/.test(d.id) && !d.empty;
-const isConcept = (d: FactshiftRegion): boolean => /:concept-region$/.test(d.id) && !d.empty;
-const isBinding = (d: FactshiftRegion): boolean => /:binding$/.test(d.id);
-const isExpression = (d: FactshiftRegion): boolean => /:expression$/.test(d.id);
-const isReading = (d: FactshiftRegion): boolean => /:reading$/.test(d.id);
-const isUnread = (d: FactshiftRegion): boolean => /:rest$/.test(d.id);
-const tabWidth = (d: FactshiftRegion): number => (isBody(d) ? d.title.length * TAB_SIZE * 0.62 + 16 : 0);
-const showBraceShoulders = (d: FactshiftRegion): boolean => isBody(d) && !d.fold?.folded && !d.outline;
-const braceMidY = (d: FactshiftRegion): number => d.y + d.height / 2 + 6;
-// The tab is also where a tap folds the body and opens it again (file-map.ts):
-// a band around it, at least the 24px a pointer target needs.
-const FOLD_H = 26;
-const foldX = (d: FactshiftRegion): number => d.x + TAB_INSET - 4;
-const foldY = (d: FactshiftRegion): number => d.y - FOLD_H / 2;
-const foldWidth = (d: FactshiftRegion): number => (d.fold ? tabWidth(d) + 8 : 0);
-// A container's label, the body's tab, a scene's ( ), a set's [ ]: shown or
-// hidden by this browser's reading (reading.ts, container labels).
-const isContainerLabel = (d: FactshiftRegion): boolean => /:(definition|scene-region|items)$/.test(d.id);
-const titleX = (d: FactshiftRegion): number => (isBody(d) ? d.x + TAB_INSET + 7 : d.x + 6);
-const titleY = (d: FactshiftRegion): number => (isBody(d) ? d.y + TAB_SIZE * 0.35 : d.y + 14);
+/** What a body's tab says: how many it holds, whose they are once a hand or an eye is on it, or that it is folded. */
+function tabText(d: FactshiftRegion, near: boolean): string {
+  if (!isBody(d)) return '';
+  const count = Number(/(\d+) \}$/.exec(d.title)?.[1] ?? 1);
+  if (d.fold?.folded) return 'folded';
+  if (near && d.fold?.word) return `${clip(d.fold.word, 18)} · ${count}`;
+  return d.width < 150 ? String(count) : `${count} ${count === 1 ? 'part' : 'parts'}`;
+}
+/** A region with no braces of its own is titled in its corner; a pair needs no words. */
+const cornerTitle = (d: FactshiftRegion): string => (pairOf(d) || isBody(d) || d.id.endsWith(':items') ? '' : d.title);
 // When each container's corner was last tapped, by the container.
 const lastTaps = new Map<string, number>();
 
 type GroupSelection = Selection<SVGGElement, unknown, BaseType, unknown>;
+
+// What each group last drew: a region that has not changed is not drawn again.
+const drawings = new WeakMap<SVGGElement, string>();
+const owners = new WeakMap<SVGGElement, FactshiftSimulationNode>();
+const drawnFor = new WeakMap<SVGGElement, FactshiftRegion>();
+const KINDS = ['definition', 'items', 'scene-region', 'concept-region', 'binding', 'expression', 'reading', 'rest'];
+const CLASS: Record<string, string> = { definition: 'region-body', items: 'region-set', 'scene-region': 'region-scene', 'concept-region': 'region-concept', binding: 'region-binding', expression: 'region-expression', reading: 'region-reading', rest: 'region-unread' };
+
+function drawRegion(group: SVGGElement, d: FactshiftRegion, owner: FactshiftSimulationNode | undefined): void {
+  if (drawnFor.get(group) !== d) {
+    drawnFor.set(group, d);
+    shareDatum(group, d);
+  }
+  const near = group.hasAttribute('data-near') || isFramed(d) || Boolean(owner?.selected);
+  const color = owner ? owner.color || getNodeColor(owner) : '';
+  const dress = [d.x, d.y, d.width, d.height, d.title, d.fill, d.stroke, d.empty, d.outline, d.fixed, d.fold?.word, d.fold?.folded, near, isFramed(d), owner?.selected, color].join('\u0001');
+  if (drawings.get(group) === dress) return;
+  drawings.set(group, dress);
+  if (owner) owners.set(group, owner);
+  else owners.delete(group);
+
+  const kind = KINDS.find(each => d.id.endsWith(':' + each));
+  const pair = pairOf(d);
+  const body = isBody(d);
+  for (const each of KINDS) group.classList.toggle(CLASS[each], each === kind && (!d.empty || !pair));
+  group.classList.toggle('document-cell', d.id.startsWith('world-cell:'));
+  group.classList.toggle('document-head', d.id.startsWith('world-head:'));
+  group.classList.toggle('region-empty', Boolean(d.empty));
+  group.classList.toggle('region-outline', Boolean(d.outline));
+  group.classList.toggle('region-fixed', Boolean(d.fixed));
+  group.classList.toggle('region-framed', isFramed(d));
+  group.classList.toggle('region-folded', Boolean(d.fold?.folded));
+  // A container's words, shown or hidden by this browser's reading (reading.ts, container labels).
+  group.classList.toggle('region-label', body);
+  group.classList.toggle('owned-body', body && Boolean(owner));
+  group.classList.toggle('owner-selected', Boolean(owner?.selected));
+  set(group, 'data-pair', pair);
+  if (color) group.style.setProperty('--owner-color', color);
+  else group.style.removeProperty('--owner-color');
+
+  const [boundary, shape, lip, open, close, tab, title, fold, resize] = group.children as unknown as SVGElement[];
+  const box = (element: Element, x: number, y: number, width: number, height: number) => {
+    element.setAttribute('x', String(x));
+    element.setAttribute('y', String(y));
+    element.setAttribute('width', String(Math.max(0, width)));
+    element.setAttribute('height', String(Math.max(0, height)));
+  };
+  box(boundary, d.x, d.y, d.width, d.height);
+  set(boundary, 'fill', pair ? 'transparent' : d.fill || 'none');
+  if (!pair && d.stroke && !kind) group.style.setProperty('--own-rim', d.stroke);
+  else group.style.removeProperty('--own-rim');
+  const vessel = pair ? vesselPath(pair, d.x, d.y, d.width, d.height) : null;
+  set(shape, 'd', vessel);
+  set(lip, 'd', body ? vessel : null);
+  set(open, 'd', pair && bracePath(pair, 'open', d.x, d.y, d.height));
+  set(close, 'd', pair && bracePath(pair, 'close', d.x + d.width, d.y, d.height));
+
+  // The tab stands on the rim, so it covers nothing the body holds.
+  const text = tabText(d, near);
+  const inset = d.fold?.folded ? 6 : TAB_INSET;
+  const width = text ? text.length * TAB_SIZE * 0.6 + 16 : 0;
+  box(tab, d.x + inset, d.y - TAB_H, width, text ? TAB_H : 0);
+  title.textContent = text || cornerTitle(d);
+  title.setAttribute('x', String(text ? d.x + inset + 8 : d.x + 6));
+  title.setAttribute('y', String(text ? d.y - 5 : d.y + 14));
+  box(fold, d.x + inset - 4, d.y - TAB_H - 4, d.fold ? width + 8 : 0, d.fold ? FOLD_H : 0);
+  resize.setAttribute('x', String(d.x + d.width - HANDLE));
+  resize.setAttribute('y', String(d.y + d.height - HANDLE));
+}
 
 export function updateRegionRects(
   g: GroupSelection,
@@ -133,86 +190,23 @@ export function updateRegionRects(
   const contentNode = regionLayer.node()?.parentElement;
   if (contentNode instanceof SVGGElement) shadeOutside(contentNode, regions.find(d => isFramed(d) && isHeldBody(d)));
   const byId = new Map(nodes.map(node => [String(node.id), node]));
-  const owner = (d: FactshiftRegion) => isBody(d) && d.heldBy ? byId.get(d.heldBy) : undefined;
   regionLayer
     .selectAll<SVGGElement, FactshiftRegion>('g.region-group')
     .data(regions, d => d.id)
     .join(
       enter => {
-        const group = enter.append('g')
-          .classed('region-group', true)
-          .classed('document-cell', d => d.id.startsWith('world-cell:'))
-          .classed('document-head', d => d.id.startsWith('world-head:'))
-          .classed('region-empty', d => Boolean(d.empty))
-          .classed('region-outline', d => Boolean(d.outline))
-          .classed('region-fixed', d => Boolean(d.fixed))
-          .classed('region-framed', isFramed)
-          .classed('region-folded', d => Boolean(d.fold?.folded))
-          .classed('region-body', isBody)
-          .classed('region-scene', isScene)
-          .classed('region-concept', isConcept)
-          .classed('region-binding', isBinding)
-          .classed('region-expression', isExpression)
-          .classed('region-reading', isReading)
-          .classed('region-unread', isUnread)
-          .classed('region-label', isContainerLabel);
-
-        group.append('rect')
-          .classed('region-boundary', true)
-          .attr('x', d => d.x)
-          .attr('y', d => d.y)
-          .attr('width', d => d.width)
-          .attr('height', d => d.height)
-          .attr('fill', d => d.fill || 'none')
-          .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
-          .attr('stroke-width', 2)
-          .attr('stroke-dasharray', '6 3')
-          .attr('rx', d => (isBody(d) ? 14 : isScene(d) ? 20 : isConcept(d) ? 6 : 0));
-
-        // A body's lip, just inside its rim, its tab, and opening/closing Spw brace shoulders.
-        group.append('rect')
-          .classed('region-lip', true)
-          .attr('x', d => d.x + LIP)
-          .attr('y', d => d.y + LIP)
-          .attr('width', d => (isBody(d) ? Math.max(0, d.width - 2 * LIP) : 0))
-          .attr('height', d => (isBody(d) ? Math.max(0, d.height - 2 * LIP) : 0))
-          .attr('rx', 11);
-        group.append('text')
-          .classed('region-brace', true)
-          .classed('region-brace-open', true)
-          .attr('x', d => d.x + 8)
-          .attr('y', braceMidY)
-          .text(d => (showBraceShoulders(d) ? '{' : ''));
-        group.append('text')
-          .classed('region-brace', true)
-          .classed('region-brace-close', true)
-          .attr('x', d => d.x + d.width - 8)
-          .attr('y', braceMidY)
-          .attr('text-anchor', 'end')
-          .text(d => (showBraceShoulders(d) ? '}' : ''));
-        group.append('rect')
-          .classed('region-tab', true)
-          .attr('x', d => d.x + TAB_INSET)
-          .attr('y', d => d.y - TAB_H / 2)
-          .attr('width', tabWidth)
-          .attr('height', d => (isBody(d) ? TAB_H : 0))
-          .attr('rx', TAB_H / 2);
-
-        group.append('text')
-          .classed('region-title', true)
-          .attr('x', titleX)
-          .attr('y', titleY)
-          .attr('fill', 'var(--mainmenu-text-color, #f5deb3)')
-          .attr('font-size', '11px')
-          .attr('font-family', 'monospace')
-          .text(d => d.title);
-
-        group.append('rect')
-          .classed('region-fold-hit', true)
-          .attr('x', foldX)
-          .attr('y', foldY)
-          .attr('width', foldWidth)
-          .attr('height', d => (d.fold ? FOLD_H : 0));
+        const group = enter.append('g').classed('region-group', true);
+        group.append('rect').classed('region-boundary', true);
+        for (const part of ['region-shape', 'region-lip', 'region-brace region-brace-open', 'region-brace region-brace-close']) group.append('path').attr('class', part);
+        group.append('rect').classed('region-tab', true);
+        group.append('text').classed('region-title', true).attr('font-size', TAB_SIZE);
+        group.append('rect').classed('region-fold-hit', true)
+          .on('pointerenter pointerleave', function (event: PointerEvent) {
+            const group = (this as SVGRectElement).parentElement as unknown as SVGGElement;
+            group.toggleAttribute('data-near', event.type === 'pointerenter');
+            const region = boundDatum<FactshiftRegion>(group);
+            if (region) drawRegion(group, region, owners.get(group));
+          });
 
         // Its lower right corner resizes it; let go, a line's container keeps
         // its new size and its parts settle into it (region-overrides.ts).
@@ -220,8 +214,6 @@ export function updateRegionRects(
         let resized = false;
         group.append('rect')
           .classed('region-resize', true)
-          .attr('x', d => d.x + d.width - HANDLE)
-          .attr('y', d => d.y + d.height - HANDLE)
           .attr('width', HANDLE)
           .attr('height', HANDLE)
           .call(
@@ -311,78 +303,10 @@ export function updateRegionRects(
 
         return group;
       },
-      update => {
-        update
-          .classed('region-empty', d => Boolean(d.empty))
-          .classed('region-outline', d => Boolean(d.outline))
-          .classed('region-fixed', d => Boolean(d.fixed))
-          .classed('region-framed', isFramed)
-          .classed('region-folded', d => Boolean(d.fold?.folded))
-          .classed('region-body', isBody)
-          .classed('region-scene', isScene)
-          .classed('region-concept', isConcept)
-          .classed('region-binding', isBinding)
-          .classed('region-expression', isExpression)
-          .classed('region-reading', isReading)
-          .classed('region-unread', isUnread)
-          .classed('region-label', isContainerLabel);
-        update.each(function () { markBoundary(this as SVGGElement); });
-        // The rect keeps the region's latest appearance. Framing only adds a class, so taking that class off reveals these attributes without another tick.
-        update.select(':scope > rect.region-boundary')
-          .attr('x', d => d.x)
-          .attr('y', d => d.y)
-          .attr('width', d => d.width)
-          .attr('height', d => d.height)
-          .attr('fill', d => d.fill || 'none')
-          .attr('stroke', d => d.stroke || 'var(--standard-outline, #f5deb3)')
-          .attr('stroke-width', 2)
-          .attr('stroke-dasharray', '6 3')
-          .attr('rx', d => (isBody(d) ? 14 : isScene(d) ? 20 : isConcept(d) ? 6 : 0));
-
-        update.select('.region-lip')
-          .attr('x', d => d.x + LIP)
-          .attr('y', d => d.y + LIP)
-          .attr('width', d => (isBody(d) ? Math.max(0, d.width - 2 * LIP) : 0))
-          .attr('height', d => (isBody(d) ? Math.max(0, d.height - 2 * LIP) : 0));
-        update.select('.region-brace-open')
-          .attr('x', d => d.x + 8)
-          .attr('y', braceMidY)
-          .text(d => (showBraceShoulders(d) ? '{' : ''));
-        update.select('.region-brace-close')
-          .attr('x', d => d.x + d.width - 8)
-          .attr('y', braceMidY)
-          .text(d => (showBraceShoulders(d) ? '}' : ''));
-        update.select('.region-tab')
-          .attr('x', d => d.x + TAB_INSET)
-          .attr('y', d => d.y - TAB_H / 2)
-          .attr('width', tabWidth)
-          .attr('height', d => (isBody(d) ? TAB_H : 0));
-
-        update.select('text.region-title')
-          .attr('x', titleX)
-          .attr('y', titleY)
-          .text(d => d.title);
-
-        update.select('.region-fold-hit')
-          .attr('x', foldX)
-          .attr('y', foldY)
-          .attr('width', foldWidth)
-          .attr('height', d => (d.fold ? FOLD_H : 0));
-
-        update.select('.region-resize')
-          .attr('x', d => d.x + d.width - HANDLE)
-          .attr('y', d => d.y + d.height - HANDLE);
-
-        return update;
-      },
+      update => update,
       exit => exit.remove()
     )
-    .classed('owned-body', d => Boolean(owner(d)))
-    .classed('owner-selected', d => Boolean(owner(d)?.selected))
-    .style('--owner-color', d => {
-      const node = owner(d);
-      return node ? node.color || getNodeColor(node) : null;
-    });
+    .each(function (d) { drawRegion(this, d, d.heldBy ? byId.get(d.heldBy) : undefined); });
 
   // Separate from the aria-hidden boundaries, below the live nodes.
   const data = displacedSeats(regions, byId);

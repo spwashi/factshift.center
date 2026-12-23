@@ -1,49 +1,15 @@
-// ── statements drawn by their form (line-forms.ts, line-anatomy.ts) ─────
-// A line's parts that are text (a field, a sentence, a dated entry) are
-// small dots under their words; their first line says what kind of text it
-// is: a field's name in the accent, an entry's stamp quieter than what was
-// done. A reference to another file is a ring, not a body: it points away.
-// A question (?["…"]) is titled by its sentence, its frame left unlabelled.
-g.node-group[data-node-form="binding"] > g.node-label tspan:first-of-type {
-  fill: var(--accent-color-main);
-}
-g.node-group[data-node-form="entry"] > g.node-label tspan:first-of-type {
-  opacity: .7;
-  font-size: .85em;
-}
-g.node-group[data-node-form="tags"] > g.node-label text {
-  opacity: .75;
-}
-g.node-group[data-node-form="reference"] circle {
-  fill-opacity: .25;
-  stroke-dasharray: 3 2;
-  stroke-width: 2px;
-}
-g.node-group:is([data-node-form="prose"], [data-node-form="binding"], [data-node-form="entry"]) circle {
-  filter: none;
-}
-// A body folded to its braces (brace-folds.ts) reads as source: its words in
-// the monospace the prompt is typed in, under a small dot like any text.
-g.node-group[data-node-form="literal"] > g.node-label text {
-  font-family: monospace;
-}
-g.node-group[data-node-form="literal"] circle {
-  filter: none;
-}
 // Braces read as particles (reading.ts, particles.ts): the glyph is the
 // particle, in the accent, over a dot faint enough to say only where its
 // center is. A [ ] mode's atom is as wide as its word and wears the word
 // inside it, so garden bonded to [care] reads across like the line it came
 // from, and its bond meets the atom's edge rather than striking the word.
-g.node-group[data-node-form="particle"] circle {
-  fill-opacity: .1;
-  stroke-opacity: .25;
-  filter: none;
-}
-g.node-group[data-node-form="particle"] > g.node-label text {
-  fill: var(--accent-color-main);
-  font-family: monospace;
-  font-weight: 700;
+g.node-group[data-node-form="particle"] {
+  > g.node-shape > .cast { display: none; }
+  > g.node-shape > circle { fill-opacity: .1; }
+  > g.node-label text {
+    fill: var(--accent-color-main);
+    font-weight: 700;
+  }
 }
 g.node-group[data-node-form="particle"]:is([data-node-name="{"], [data-node-name="["], [data-node-name="("], [data-node-name="<"]) > g.node-label text {
   fill: var(--spw-brace-open, var(--node-color-3, #0bb1a9));
@@ -51,16 +17,7 @@ g.node-group[data-node-form="particle"]:is([data-node-name="{"], [data-node-name
 g.node-group[data-node-form="particle"]:is([data-node-name="}"], [data-node-name="]"], [data-node-name=")"], [data-node-name=">"]) > g.node-label text {
   fill: var(--spw-brace-close, var(--node-color-4, #d4a259));
 }
-g.node-group[data-node-form="mode"] circle {
-  fill-opacity: .18;
-  filter: none;
-}
-g.node-group[data-node-form="mode"] > g.node-label text {
-  font-family: monospace;
-}
-// Folded and read as particles, the literal is a faint bubble with its words
-// on it, closed on by its braces (line-anatomy.ts).
-body[data-particles="on"] g.node-group[data-node-form="literal"] circle {
-  fill-opacity: .05;
-  stroke-opacity: .2;
+g.node-group[data-node-form="mode"] {
+  > g.node-shape > .cast { display: none; }
+  > g.node-shape > circle { fill-opacity: .22; }
 }

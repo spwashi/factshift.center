@@ -29,7 +29,7 @@ const getSpwashiRegions = () => ensureSpwashiInterface().regions ?? [];
 export function seatLooseNodes(nodes: FactshiftSimulationNode[]): string {
   const parameters = getSpwashiParameters();
   const mark = stageMarkNow();
-  const { width = window.innerWidth * 0.9, height = window.innerHeight * 0.9 } = parameters;
+  const { width = window.innerWidth, height = window.innerHeight } = parameters;
   const box = lineBox(getSpwashiRegions());
   const present = getNodeCollection().filter(node => !nodes.includes(node) && node.x != null && node.y != null);
   const occupied = present.map(node => ({ x: node.x ?? 0, y: node.y ?? 0, r: stageExtent(node) }));

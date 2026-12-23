@@ -9,13 +9,15 @@
 //              (edges.ts; not a force)              the region's nearest edge
 //   accesses   a.b: b read on a, object access;   short, light, thin solid
 //              a[x].b: b read inside a[x]
-//   follows    a;b or a ~> b: the next in order   short, light, thin dashed
-//   relays     a ~> b or x -> y across a path      long, loose, dash-dot
+//   follows    a;b: the next in order              short, light, an arrow
+//   relays     a ~> b or x -> y across a path      long, loose, a dashed arrow: a
+//                                                    path held open and gone along
 //   stages     the word staged in its scene        long, loose, dashed
-//   applies    ( ) to the expression it follows   dashed, drawn to an outline of
-//              (edges.ts; not a force)              the word with its body
-//   refers     < > to its line's whole reading    long dashes, drawn to an
-//              (edges.ts; not a force)              outline of all the rest
+//   applies    ( ) to the expression it follows   drawn to what stands over it;
+//              (edges.ts; not a force)              selected, to an outline of the
+//                                                   word with its body
+//   refers     < > to its line's whole reading    the same, and its outline goes
+//              (edges.ts; not a force)              round all the rest
 //   goes       the word going toward its concept   long, loose, dashed
 //   charges    a charge on its word                close, firm, dotted
 //   bond       two expressions joined (~ ^ & @)    long, strong, thick
@@ -37,6 +39,8 @@ export interface Pull {
   strength: number;
   width: number;
   dash: string;
+  /** Its line ends in an arrow, the way the line goes. */
+  way?: true;
 }
 
 /** Semantic palette indices keyed by link relation so ties and seams are visually distinct. */
@@ -47,8 +51,8 @@ export const RELATION_COLORINDEX: Readonly<Record<Relation, number>> = Object.fr
   follows: 6,
   relays: 12,
   binds: 2,
-  stages: 7,
-  applies: 7,
+  stages: 12,
+  applies: 12,
   refers: 8,
   goes: 8,
   charges: 5,
@@ -70,13 +74,13 @@ export const RELATIONS: Readonly<Record<Relation, Pull>> = Object.freeze({
   holds: { distance: 140, strength: 0.02, width: 1.5, dash: '' },
   defines: { distance: 0, strength: 0, width: 1.5, dash: '' },
   accesses: { distance: 48, strength: 0.4, width: 1.5, dash: '' },
-  follows: { distance: 72, strength: 0.08, width: 1.4, dash: '6 3' },
-  relays: { distance: 92, strength: 0.04, width: 1.5, dash: '2 4 6 4' },
+  follows: { distance: 72, strength: 0.08, width: 1.5, dash: '', way: true },
+  relays: { distance: 92, strength: 0.04, width: 1.5, dash: '6 4', way: true },
   binds: { distance: 56, strength: 0.25, width: 1.5, dash: '2 2' },
   stages: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
-  applies: { distance: 0, strength: 0, width: 1.5, dash: '6 4' },
-  refers: { distance: 0, strength: 0, width: 1.5, dash: '12 5' },
-  goes: { distance: 150, strength: 0.03, width: 1, dash: '6 4' },
+  applies: { distance: 0, strength: 0, width: 1.5, dash: '' },
+  refers: { distance: 0, strength: 0, width: 1.5, dash: '' },
+  goes: { distance: 150, strength: 0.03, width: 1, dash: '6 4', way: true },
   charges: { distance: 40, strength: 0.4, width: 1, dash: '2 3' },
   bond: { distance: 180, strength: 0.25, width: 3, dash: '' },
   resonance: { distance: 120, strength: 0.02, width: 1, dash: '1 6' },

@@ -3,6 +3,7 @@
 // slowly and the node stays where it was put; throw it and it goes home along
 // this line. The line lights while a release would be a throw.
 import { homeOfNode } from "../../../ts/simulation/forces";
+import { seatOnWord } from "./riding";
 import type { FactshiftSimulationNode } from "../../../ts/types/global";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -20,6 +21,7 @@ function ensureTether(): Tether | null {
   g.setAttribute("aria-hidden", "true");
   const line = document.createElementNS(SVG, "line");
   const mark = document.createElementNS(SVG, "circle");
+  mark.setAttribute("r", "5");
   const text = document.createElementNS(SVG, "text");
   g.append(line, mark, text);
   layer.append(g);
@@ -32,7 +34,8 @@ export function showTether(node: FactshiftSimulationNode, throwing = false): voi
   const parts = ensureTether();
   if (!parts) return;
   const { g, line, mark, text } = parts;
-  const home = homeOfNode(node, { placed: false });
+  const seat = seatOnWord(node);
+  const home = seat ? { ...seat, reason: "slot" } : homeOfNode(node, { placed: false });
   const x = node.x ?? 0;
   const y = node.y ?? 0;
   line.setAttribute("x1", String(x));
@@ -41,11 +44,10 @@ export function showTether(node: FactshiftSimulationNode, throwing = false): voi
   line.setAttribute("y2", String(home.y));
   mark.setAttribute("cx", String(home.x));
   mark.setAttribute("cy", String(home.y));
-  mark.setAttribute("r", "5");
   text.setAttribute("x", String(home.x + 9));
   text.setAttribute("y", String(home.y - 9));
-  text.textContent = home.label;
-  g.dataset.reason = home.reason;
+  if (text.textContent !== home.label) text.textContent = home.label;
+  if (g.dataset.reason !== home.reason) g.dataset.reason = home.reason;
   g.toggleAttribute("data-throw", throwing);
   g.style.display = "";
 }

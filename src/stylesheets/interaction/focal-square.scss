@@ -123,13 +123,8 @@ body[data-handle] #focal-square {
   cursor: grabbing;
 }
 
-/* A node being dragged is ringed, and the hand reads as carrying it. */
+/* A node being dragged is ringed (aspects/paper.scss), and the hand reads as carrying it. */
 g.node-group > g.node-shape circle { cursor: grab; }
-g.node-group[data-dragging] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 3px;
-  cursor: grabbing;
-}
 
 /* The lens: the tool's gesture surface, a faint light square at the handle's
    corner. The handle shows or hides it; a tap on it toggles the tool, and a
@@ -278,14 +273,7 @@ body[data-handle] #tool-lens {
 
 /* A landmark that answered an act, lit for --ephemeral-hold in its own
    material: the node that acted, the body the camera framed, the hash. */
-g.node-group[data-said] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 3px;
-}
-g.region-group[data-said] > rect {
-  stroke: var(--accent-color-main);
-  stroke-width: 2px;
-}
+g.region-group[data-said] { --rim: var(--accent-color-main); --rim-w: 3px; }
 #title-md5[data-said] {
   color: var(--accent-color-main);
 }

@@ -1,0 +1,85 @@
+// What is written on a node, row by row, and the paper it takes (view/slip.ts).
+// The layout (line-anatomy.ts) asks before a node exists, the renderer
+// (ui/text.ts, ui/paper.ts) and the lines (edges.ts) after, and all three get
+// the same answer.
+import { clip } from "../../../util/fit-text";
+import { titleLines } from "./title-lines";
+import { getNodeText } from "./colors";
+import { lookOf, paperOf, roleOf, runsOf, tabOf, widestRow, wordRows, type Paper, type Run } from "../../../../ts/simulation/view/slip";
+import type { FactshiftSimulationNode } from "../../../../ts/types/global";
+
+// The type a line is set in, by role.
+export const WORD_TITLE = 20;
+export const NESTED_WORD_TITLE = 15;
+export const PART_TITLE = 14;
+const SLOT_TITLE = 13;
+// A mode's label is cut past this many characters, brackets included.
+const MODE_CHARS = 24;
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+/** A title's size: its role's, grown or shrunk with how much a shader has it show (physics-shader.ts). */
+export function titleSize(node: FactshiftSimulationNode): number {
+  const base = roleTitleSize(node);
+  return node.salience === undefined ? base : clamp(Math.round(base * Math.sqrt(node.salience)), 9, 24);
+}
+
+function roleTitleSize(node: FactshiftSimulationNode): number {
+  if (node.text?.fontSize) return clamp(node.text.fontSize, 10, 22);
+  const role = roleOf(node.kind);
+  if (role === 'word') return String(node.id ?? '').split(':').length > 2 ? NESTED_WORD_TITLE : WORD_TITLE;
+  if (role === 'part' || role === 'literal') return PART_TITLE;
+  if (role === 'scene' || role === 'concept') return SLOT_TITLE;
+  if (role === 'charge') return 12;
+  return clamp(Math.round((node.r ?? 14) * 0.8), 11, 16);
+}
+
+/** The rows a node's title is drawn in. `whole` says all of it: the node is selected, or titles are being named. */
+export function titleRows(node: FactshiftSimulationNode, whole = false): Run[][] {
+  const text = getNodeText(node);
+  if (!text) return [];
+  if (lookOf(node) !== 'slip') return titleLines(text, node.wrap, whole).map(line => [{ text: line }]);
+  const role = roleOf(node.kind);
+  // The ( ) and the < > are drawn as tall as the slip (rects/region-rects.ts), so they are not written on it again.
+  if (role === 'scene' || role === 'concept') return titleLines(text.replace(/^[(<]([\s\S]*)[)>]$/, '$1'), node.wrap, whole).map(line => [{ text: line }]);
+  const plain = (node.caption === undefined || node.caption === node.name) && (!node.form || node.form === 'item');
+  if (role === 'word' && plain) {
+    const mode = !node.frame ? '' : whole ? `[${node.frame}]` : clip(`[${node.frame}]`, MODE_CHARS);
+    return wordRows(titleLines(text, node.wrap, whole).join(' '), mode);
+  }
+  const lines = titleLines(text, node.wrap, whole);
+  if (plain) return lines.length === 1 ? [runsOf(lines[0])] : lines.map(line => [{ text: line }]);
+  // A field's name stands over its value in another ink, and a mark's mode is said in the mode's.
+  const tone = node.form === 'operator' ? 'mode' as const : undefined;
+  return lines.map((line, index) => [{ text: line, tone: node.form === 'binding' && !index ? 'lead' as const : tone }]);
+}
+
+/** The figure printed at the head of a slip whose name starts with a mark (@rain): the mark's own, a little taller than its letters. */
+export function headFigure(node: FactshiftSimulationNode, rows: Run[][], size = titleSize(node)): { sigil: string; size: number } | null {
+  const first = rows[0]?.[0];
+  return first?.tone === 'mark' && lookOf(node) === 'slip' ? { sigil: first.text, size: size * 1.2 } : null;
+}
+
+/** The paper a node is drawn on: a slip as wide as its title, a tab as tall as its word's slip. */
+export function paperFor(node: FactshiftSimulationNode, whole = false): Paper {
+  if (lookOf(node) === 'tab') return tabOf((node.r ?? 16) * 2);
+  const rows = titleRows(node, whole);
+  const size = titleSize(node);
+  const paper = paperOf(widestRow(rows), Math.max(1, rows.length), size, node.r);
+  return headFigure(node, rows, size) ? { ...paper, w: paper.w + Math.round(size * 1.2) } : paper;
+}
+
+/**
+ * How far off a node keeps its neighbors. A disc keeps a little more than its
+ * rim. A slip has been given its room by the layout, so it asks only for its own
+ * height, and a tab asks for none: it stands on its word.
+ */
+export function elbowRoom(node: FactshiftSimulationNode): number {
+  const look = lookOf(node);
+  return look === 'tab' && node.rides ? 0 : look === 'disc' ? (node.r ?? 0) * 1.3 : paperFor(node).h / 2;
+}
+
+// What each node was last drawn on. The lines and the tabs ask on every frame,
+// and a title is only measured again when it is drawn again (render/join.ts).
+const drawn = new WeakMap<FactshiftSimulationNode, Paper>();
+export const keepPaper = (node: FactshiftSimulationNode, paper: Paper): void => void drawn.set(node, paper);
+export const paperOn = (node: FactshiftSimulationNode): Paper => drawn.get(node) ?? paperFor(node);

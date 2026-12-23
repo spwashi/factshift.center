@@ -325,10 +325,10 @@ export function initCanvasSettings(): void {
         const params = new URLSearchParams(window.location.search);
         const fixedSize = params.has('size');
         if (!fixedSize && !params.has('width')) {
-          spwashi.parameters.width = Math.round(window.innerWidth * 0.9);
+          spwashi.parameters.width = window.innerWidth;
         }
         if (!fixedSize && !params.has('height')) {
-          spwashi.parameters.height = Math.round(window.innerHeight * 0.9);
+          spwashi.parameters.height = window.innerHeight;
         }
         initSvgProperties(simulationElements.svg);
         const next = currentDeviceContext();

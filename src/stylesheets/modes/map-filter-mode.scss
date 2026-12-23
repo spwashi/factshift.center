@@ -136,17 +136,13 @@
 // solid; a scene or concept it shares with the line in hand, filled. A lens
 // that answered is the word's frame, drawn heavier on a lit node.
 body[data-mode=map] {
-  .region-group[data-lit] rect:not(.region-resize) {
-    stroke: var(--accent-color-main, #f5deb3);
-    stroke-dasharray: none;
-    stroke-width: 2.5px;
-    fill: color-mix(in oklab, var(--accent-color-main, #f5deb3) 12%, transparent);
+  .region-group[data-lit] {
+    --rim: var(--accent-color-main, #f5deb3);
+    --rim-w: 3px;
+    --well: color-mix(in oklab, var(--accent-color-main, #f5deb3) 12%, transparent);
   }
-  .region-group[data-lit="same"] rect:not(.region-resize) {
-    fill: color-mix(in oklab, var(--accent-color-main, #f5deb3) 26%, transparent);
-  }
-  g.node-group.asked > g.node-shape rect {
-    stroke-width: 3px;
+  .region-group[data-lit="same"] {
+    --well: color-mix(in oklab, var(--accent-color-main, #f5deb3) 26%, transparent);
   }
 }
 @media (pointer: coarse) {

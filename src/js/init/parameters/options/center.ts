@@ -10,8 +10,8 @@ export function center(searchParameters: URLSearchParams) {
     parameters.startPos = {x, y};
     forces.centerPos = {x, y};
   } else {
-    const width = parameters.width ?? window.innerWidth * 0.9;
-    const height = parameters.height ?? window.innerHeight * 0.9;
+    const width = parameters.width ?? window.innerWidth;
+    const height = parameters.height ?? window.innerHeight;
     const x = width / 2;
     const y = height / 2;
     parameters.startPos = {x, y};

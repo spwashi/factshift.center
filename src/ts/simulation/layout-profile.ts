@@ -172,7 +172,7 @@ export const DEFAULT_LINE_LAYOUT: Omit<LineLayoutProfile, 'box' | 'device' | 'mo
   primedR: 30,
   nestedPrimedR: 20,
   bandGap: 24,
-  nestedBandGap: 12,
+  nestedBandGap: 24,
   ringMinR: 52,
   pathStep: 28,
   nestedMinW: 150,
@@ -274,7 +274,7 @@ export function stageBoxForLine(
         : full.hasScene && full.hasConcept
           ? 22
           : DEFAULT_LINE_LAYOUT.bandGap
-  const nestedBandGap = Math.round((compact ? 9 : DEFAULT_LINE_LAYOUT.nestedBandGap) * preferred)
+  const nestedBandGap = Math.max(21, Math.round((compact ? 21 : DEFAULT_LINE_LAYOUT.nestedBandGap) * preferred))
   const ringMinR = device === 'phone'
     ? Math.max(38, Math.round(44 + Math.min(full.partCount, 5) * 1.5))
     : device === 'landscape-short'

@@ -1,0 +1,199 @@
+// The table a line is laid on, and the paper it is written on.
+//
+// The canvas is a dark plaster table under one lamp. A word is a slip of paper;
+// a mark is a tab of its own color on the slip's edge; a container has the shape
+// of its braces, pressed a little into the table (interaction/region-rects.scss).
+// What stands up casts a shadow, what holds is sunk, and all of it follows one
+// light: --cast-x and --cast-y say where a shadow falls.
+//
+// A state never draws. It says what ring its node wears (--ring, --ring-w,
+// --ring-dash), and the shape, a slip or a disc, draws it once, below.
+
+:root {
+  --table: #101917;
+  --table-lit: #2a4038;
+  --table-far: #0a1110;
+  --table-ink: #ece5d3;
+
+  --sheet: #f4ecd9;
+  --sheet-ink: #1d2423;
+  // How much of a slip is plain paper; the rest is its node's color.
+  --sheet-share: 72%;
+
+  --cast: #020807;
+  --cast-x: 0px;
+  --cast-y: 3px;
+
+  // The slots of a line, one color each wherever they are: the prompt's words
+  // (modes/spw/window.scss) and the canvas's containers.
+  --tone-mark: #f29a7e;
+  --tone-mode: #a9c7a2;
+  --tone-body: #d8c195;
+  --tone-part: #ecaa63;
+  --tone-scene: #a3bdd6;
+  --tone-concept: #c2d27f;
+}
+
+// The marks' inks where they are printed on paper: the language's own hues, a
+// step darker than the site prints them by day, since a slip is tinted.
+$mark-inks: (
+  vibration: hsl(180 74% 20%), wonder: hsl(268 54% 41%), potential: hsl(214 66% 34%), integration: hsl(36 82% 25%),
+  subject: hsl(188 46% 25%), binding: hsl(24 52% 29%), action: hsl(176 74% 20%), perspective: hsl(176 74% 20%),
+  substrate: hsl(220 38% 33%), value: hsl(160 48% 23%), ground: hsl(42 20% 27%), normalize: hsl(95 32% 25%)
+);
+// And their colors as tabs, bright enough for dark ink. The host carries its
+// own (--spw-op-<ink>); these are the same marks without it.
+$mark-tabs: (
+  vibration: hsl(180 62% 62%), wonder: hsl(268 48% 72%), potential: hsl(214 58% 68%), integration: hsl(36 70% 64%),
+  subject: hsl(188 42% 64%), binding: hsl(24 48% 66%), action: hsl(176 58% 58%), perspective: hsl(176 58% 58%),
+  substrate: hsl(220 38% 72%), value: hsl(160 42% 62%), ground: hsl(42 24% 68%), normalize: hsl(95 30% 66%)
+);
+
+body {
+  background:
+    radial-gradient(ellipse 78vmax 62vmax at 50% 30%, var(--table-lit), transparent 72%),
+    url("../../images/plaster.webp") 0 0 / 512px,
+    var(--table);
+  background-blend-mode: normal, soft-light, normal;
+}
+body[data-contrast="high"] { background: var(--table-far); }
+@media (prefers-contrast: more) {
+  body:not([data-contrast="normal"]) { background: var(--table-far); }
+}
+
+// ── a node: a slip, a tab, or a disc ───────────────────────────────────────
+
+g.node-group, .link-seal {
+  --ring: rgb(255 255 255 / .42);
+  --ring-w: .75px;
+  --ring-dash: none;
+}
+g.node-group[data-look="disc"] {
+  --ring: transparent;
+  --ring-w: 0;
+  > .node-shape > .paper { display: none; }
+  > .node-label text { fill: var(--table-ink); }
+}
+g.node-group:not([data-look="disc"]) > .node-shape > circle { display: none; }
+
+#simulation {
+  .cast {
+    fill: var(--cast);
+    fill-opacity: .42;
+    // A wider, fainter edge round the same shadow: two steps read as soft, and nothing is blurred.
+    stroke: var(--cast);
+    stroke-opacity: .16;
+    stroke-width: 4px;
+    transform: translate(var(--cast-x), var(--cast-y));
+    pointer-events: none;
+  }
+  .paper {
+    rx: 3px;
+    fill: color-mix(in oklab, var(--sheet) var(--sheet-share), var(--own-color, var(--hue, var(--sheet))));
+    cursor: grab;
+  }
+  g.node-group > .node-shape > :is(circle, .paper), .link-seal > .paper {
+    stroke: var(--ring);
+    stroke-width: var(--ring-w);
+    stroke-dasharray: var(--ring-dash);
+  }
+  g.node-group:not([data-look="disc"]) > .node-label text, .link-seal text { fill: var(--sheet-ink); }
+  .link-seal text { text-anchor: middle; font-weight: 700; }
+  .node-label text { text-anchor: middle; }
+  [data-node-kind$="+ word"] > .node-label text { font-weight: 700; }
+  tspan[data-tone="mode"] { fill: hsl(104 36% 23%); font-weight: 500; }
+  tspan[data-tone="lead"] { fill: hsl(24 64% 27%); font-weight: 700; }
+  .figure-line { fill: none; stroke: var(--sheet-ink); stroke-linecap: round; stroke-linejoin: round; }
+  .figure-solid { fill: var(--sheet-ink); }
+  :is(.figure-line, .figure-solid) { pointer-events: none; }
+
+  [data-look="tab"] text { font-weight: 700; }
+  @each $ink, $color in $mark-tabs {
+    [data-mark="#{$ink}"]:is(g) > .paper, [data-mark="#{$ink}"]:is(g) > .node-shape > .paper { fill: var(--spw-op-#{$ink}, #{$color}); }
+  }
+  @each $ink, $color in $mark-inks {
+    g[data-head="#{$ink}"] { --head-ink: #{$color}; }
+  }
+  tspan[data-tone="mark"] { fill: var(--head-ink); font-weight: 700; }
+  // A slip whose name starts with a mark has the mark's figure printed at its head.
+  g[data-look="slip"] {
+    .figure-line { stroke: var(--head-ink, var(--sheet-ink)); }
+    .figure-solid { fill: var(--head-ink, var(--sheet-ink)); }
+  }
+}
+
+// ── what a slip says by its form (line-forms.ts) ───────────────────────────
+// An entry's stamp is quieter than what was done, tags than names. A reference
+// is thinner paper: it points away. A folded body reads as source.
+g.node-group[data-node-form="entry"] > .node-label tspan:first-of-type { opacity: .72; }
+g.node-group[data-node-form="reference"] { --sheet-share: 82%; --ring: var(--sheet-ink); --ring-w: 1px; --ring-dash: 4 3; }
+g.node-group:is([data-node-form="prose"], [data-node-form="tags"], [data-node-form="literal"]) { --sheet-share: 84%; }
+
+// ── a node's states: which ring it wears ───────────────────────────────────
+
+g.node-group {
+  outline: none; // the ring says it
+  &[data-placed] { --ring: var(--table-ink); --ring-w: 2px; }
+  &[data-word-pin] { --ring: var(--table-ink); --ring-w: 4px; }
+  &.asked { --ring: var(--accent-color-main); --ring-w: 3px; }
+  &[data-said], &[data-pinched] { --ring: var(--accent-color-main); --ring-w: 3px; }
+  &.selected {
+    --ring: var(--accent-color-main);
+    --ring-w: 3.5px;
+    --sheet-share: 84%;
+    // Lifted off the table: its shadow falls farther from it.
+    > .node-shape > .cast { transform: translate(calc(var(--cast-x) * 2.6), calc(var(--cast-y) * 2.6)); }
+  }
+  &[data-kb-focus], &:focus-visible { --ring: var(--accent-color-main); --ring-w: 3px; --ring-dash: 3 2; }
+  &[data-dragging] { --ring: var(--accent-color-main); --ring-w: 3px; .paper, circle { cursor: grabbing; } }
+  // A dash is something about to happen: what a release, or the next tap, would join.
+  &[data-tie] { --ring: var(--accent-color-main); --ring-w: 3px; --ring-dash: 5 4; }
+  &[data-tie="gather"] { --ring-dash: 2 3; }
+  &[data-link-target="link"] { --ring: var(--accent-color-main); --ring-w: 4px; --ring-dash: 5 4; }
+  &[data-link-target="unlink"] { --ring: #e8a0a0; --ring-w: 4px; --ring-dash: 2 4; }
+  &[data-link-target="into"] { --ring: var(--accent-color-main); --ring-w: 4px; --ring-dash: 1 3; }
+  &[data-line-lean="slot"] { --ring: var(--accent-color-main); --ring-w: 4px; --ring-dash: 2 2; }
+}
+body[data-linking] g.node-group {
+  > .node-shape > :is(circle, .paper) { cursor: crosshair; }
+  &.selected { --ring-dash: 5 4; }
+}
+#simulation[data-lit] g.node-group.lit { --ring: var(--accent-color-main); --ring-w: 3px; }
+
+// ── the lines between ──────────────────────────────────────────────────────
+
+#simulation {
+  :is(line.link, line.region-tie) {
+    stroke-width: var(--tie-width, 2);
+    stroke-linecap: round;
+    pointer-events: none;
+    &.selected-tie { stroke: #fff0b8; stroke-width: calc(var(--tie-width, 2) + 1.5); }
+  }
+  // One stem ties a word to its body, always. A part sits inside the body, which
+  // says whose it is, so its own line is drawn only for a reader who asks for
+  // lines (Reading, box connection).
+  line.region-tie[data-relation="defines"] { stroke: var(--owner, var(--tone-body)); --tie-width: 2.5; }
+  line.region-tie[data-relation="applies"] { stroke: var(--tone-scene); }
+  line.region-tie[data-relation="refers"] { stroke: var(--tone-concept); }
+  :is(line.link, line.link-hit)[data-relation="holds"] { display: var(--holds, none); }
+}
+body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
+
+// Forced colors: the reader's own two, and no table. A slip is an outlined box
+// and a mark's tab a filled one, so the two are still told apart.
+@media (forced-colors: active) {
+  body { background: Canvas; }
+  g.node-group, .link-seal { --ring: CanvasText; --ring-w: 1.5px; }
+  g.node-group:is(.selected, [data-kb-focus], :focus-visible) { --ring: Highlight; --ring-w: 4px; }
+  #simulation {
+    .cast { display: none; }
+    .paper { fill: Canvas; }
+    g.node-group { --head-ink: CanvasText; }
+    g.node-group > .node-label :is(text, tspan) { fill: CanvasText; }
+    :is(g[data-look="tab"] > .node-shape, g.link-seal) > :is(.paper, circle) { fill: CanvasText; }
+    :is(g[data-look="tab"] > .node-shape, g.link-seal) > .figure-line { stroke: Canvas; }
+    :is(g[data-look="tab"] > .node-shape, g.link-seal) > .figure-solid { fill: Canvas; }
+    :is(g[data-look="tab"] > .node-label, g.link-seal) :is(text, tspan) { fill: Canvas; }
+    :is(line.link, line.region-tie) { stroke: CanvasText; }
+  }
+}

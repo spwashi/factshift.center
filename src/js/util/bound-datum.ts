@@ -8,3 +8,12 @@
 export function boundDatum<T>(element: Element | null | undefined): T | undefined {
   return (element as (Element & { __data__?: T }) | null | undefined)?.__data__;
 }
+
+/**
+ * Hand a group's datum on to everything drawn in it. A shape keeps the datum it
+ * was made with, so when a line is read again and its nodes are new objects, a
+ * tap on the shape would otherwise find the one that is gone.
+ */
+export function shareDatum(group: Element, datum: unknown): void {
+  for (const element of group.querySelectorAll<Element & { __data__?: unknown }>('*')) element.__data__ = datum;
+}

@@ -76,16 +76,16 @@
   --spw-muted: color-mix(in oklab, var(--mainmenu-text-color) 58%, transparent);
   --spw-accent: var(--accent-color-main);
   --spw-rule: color-mix(in oklab, var(--standard-outline) 45%, transparent);
-  /* The slots' tones (line-paint.ts), taken from the canvas: the word in the
-     ink, parts as its orange part nodes, the concept as its olive node; the
-     mark and a join, which act, in a warm coral; the lens and the scene in
-     the two cool tones; seams and braces quieter than what they hold. */
-  --spw-tone-mark: #f29a7e;
-  --spw-tone-mode: #a9c7a2;
-  --spw-tone-body: #d8c195;
-  --spw-tone-part: #ecaa63;
-  --spw-tone-scene: #a3bdd6;
-  --spw-tone-concept: #c2d27f;
+  /* The slots' tones (line-paint.ts), one with the canvas's containers
+     (aspects/paper.scss): the word in the ink; the mark and a join, which act,
+     in a warm coral; the lens and the scene in the two cool tones; seams and
+     braces quieter than what they hold. */
+  --spw-tone-mark: var(--tone-mark);
+  --spw-tone-mode: var(--tone-mode);
+  --spw-tone-body: var(--tone-body);
+  --spw-tone-part: var(--tone-part);
+  --spw-tone-scene: var(--tone-scene);
+  --spw-tone-concept: var(--tone-concept);
   --spw-tone-seam: color-mix(in oklab, var(--spw-ink) 50%, transparent);
   --spw-line-font: 1.15rem;
   display: grid;

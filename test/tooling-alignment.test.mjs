@@ -46,7 +46,7 @@ test('OPERATORS registry covers all 12 canonical operators with siteType, family
 });
 
 test('RELATIONS and RELATION_COLORINDEX distinguish relays, binds, accesses, and follows', () => {
-  assert.notEqual(RELATIONS.accesses.dash, RELATIONS.follows.dash);
+  assert.notEqual(RELATIONS.accesses.way, RELATIONS.follows.way, 'an order points the way it goes; an access does not');
   assert.notEqual(RELATIONS.relays.dash, RELATIONS.follows.dash);
   assert.notEqual(RELATIONS.binds.dash, RELATIONS.holds.dash);
   assert.equal(relationOf({ kind: 'relays', source: 0, target: 1 }), 'relays');

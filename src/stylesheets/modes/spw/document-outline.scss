@@ -86,7 +86,7 @@
     font: 600 12px monospace;
     transform: translate(5px, 6px);
   }
-  &.region-framed > rect.region-boundary {
+  &.region-framed:not([data-pair]) > rect.region-boundary {
     fill: #15221fca;
     stroke: #acf2ce;
     stroke-width: 2px;

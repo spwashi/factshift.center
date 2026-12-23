@@ -44,13 +44,24 @@
         <svg id="simulation"
              role="group"
              data-metaphysics=".field · The Drafting Field"
-             data-spw-expression=".field[gravitational]{ { limestone, grid, tokens } &amp; (cohesion ~ separation) ~> %settle }<plane>"
+             data-spw-expression=".field[gravitational]{ { plaster, lamp, paper } &amp; (cohesion ~ separation) ~> %settle }<plane>"
              aria-label="Force simulation canvas">
+            <defs>
+                <linearGradient id="well-depth" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#000" stop-opacity=".5"/>
+                    <stop offset=".14" stop-color="#000" stop-opacity=".16"/>
+                    <stop offset=".6" stop-color="#000" stop-opacity="0"/>
+                    <stop offset="1" stop-color="#f4ecd9" stop-opacity=".07"/>
+                </linearGradient>
+                <marker id="way-on" viewBox="0 0 9 10" refX="7.5" refY="5" markerWidth="9" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+                    <path d="M1.5 1L7.5 5L1.5 9" fill="none" stroke="context-stroke" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                </marker>
+            </defs>
             <g class="simulation-content" data-layer="scene">
                 <g class="simulation-rects"
                    data-layer="rects"
                    data-metaphysics="^vessel · The Folded Vessels"
-                   data-spw-expression="^vessel[nested]{ { rim, lip, tab } &amp; (well ~ card) ~> =depth(chamber) }<containment>"
+                   data-spw-expression="^vessel[nested]{ { brace, well, tab } &amp; (open ~ folded) ~> =depth(chamber) }<containment>"
                    aria-hidden="true"></g>
                 <g class="simulation-edges" data-layer="edges" aria-hidden="true"></g>
                 <g class="simulation-nodes" data-layer="nodes"></g>

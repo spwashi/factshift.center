@@ -8,90 +8,6 @@
   pointer-events: none;
 }
 
-// ── keyboard focus ring ─────────────────────────────────────────
-g.node-group {
-  outline: none; // suppress default browser outline on SVG
-
-  &[data-kb-focus] > g.node-shape circle {
-    stroke: var(--accent-color-main);
-    stroke-width: 2;
-    stroke-dasharray: 3 2;
-    filter: drop-shadow(0 0 6px var(--accent-color-main));
-  }
-
-  &[data-kb-focus] > g.node-label text {
-    fill: var(--accent-color-main);
-  }
-}
-
-// ── selected node indicators ────────────────────────────────────
-g.node-group.asked > g.node-shape circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 2.5px;
-}
-
-g.node-group.selected {
-  > g.node-shape circle {
-    filter:
-      drop-shadow(0 0 4px var(--accent-color-main))
-      drop-shadow(0 0 8px rgba(245, 222, 179, 0.4));
-  }
-
-  > g.node-shape circle[data-selected] {
-    stroke: var(--accent-color-main) !important;
-    stroke-width: 3 !important;
-  }
-
-  > g.node-label text {
-    fill: var(--accent-color-main);
-  }
-}
-
-// ── a link in two taps, armed (circle.ts armLink) ────────────────
-// The node it starts from wears the "will connect" dash; every other node
-// takes a crosshair, since the next one tapped ends the link.
-body[data-linking] g.node-group > g.node-shape circle { cursor: crosshair; }
-body[data-linking] g.node-group.selected > g.node-shape circle[data-selected] {
-  stroke-dasharray: 5 4;
-}
-
-// ── a node a dragged node would link to ─────────────────────────
-// Dashed, so it reads as "will connect" and not as selected.
-g.node-group[data-link-target="unlink"] circle {
-  stroke: #e8a0a0;
-  stroke-width: 4px;
-  stroke-dasharray: 2 4;
-}
-g.node-group[data-link-target="link"] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 4px;
-  stroke-dasharray: 5 4;
-}
-g.node-group[data-tie] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 3px;
-  stroke-dasharray: 5 4;
-}
-g.node-group[data-tie="gather"] circle {
-  stroke-dasharray: 2 3;
-}
-
-// ── a node a pinch is resizing (pinch.ts) ───────────────────────
-// A solid accent ring, as a dragged node's, while the fingers are down.
-g.node-group[data-pinched] > g.node-shape circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 3px;
-  stroke-dasharray: none;
-}
-
-// ── a node placed by hand ───────────────────────────────────────
-// It stays where it was let go: a thin solid light ring, apart from the
-// selection's glow and the link target's dashes. Thrown, it loses the ring.
-g.node-group[data-placed] > g.node-shape circle {
-  stroke: rgba(245, 222, 179, 0.75);
-  stroke-width: 2px;
-}
-
 // ── the line to a held node's home (home-tether.ts) ─────────────
 // Faint while a release would keep the node where it is; lit while a release
 // would throw it home.
@@ -133,26 +49,19 @@ g.node-group .node-label * {
   pointer-events: none;
 }
 
-// When a node represents a local image, let the circularly clipped picture show
-// through while the transparent circle above it continues to take taps & drags.
+// A local picture is clipped to its node's disc; the clear disc over it takes the taps and drags.
 g.node-group.has-image {
   .node-image-backdrop {
     fill: var(--form-background, #222);
   }
   > g.node-shape > circle {
     fill: transparent;
-    stroke-width: 2.5px;
-  }
-  &.selected > g.node-shape > circle {
-    stroke: var(--accent-color-main);
-    stroke-width: 3.5px;
+    stroke: var(--ring);
+    stroke-width: max(2.5px, var(--ring-w));
   }
 }
 
 // ── links: drawn by relation (relations.ts), tapped to be named ─────────
-#simulation :is(line.link, line.region-tie) {
-  pointer-events: none;
-}
 #simulation line.link[data-relation="drawn"] {
   stroke: var(--accent-color-main);
 }
@@ -194,20 +103,6 @@ g.node-group.has-image {
   }
 }
 
-// A part slid along an ordered body leans toward the seat a release would
-// take (anatomy-drop.ts). The ring leaves when the hand leaves. The line
-// changes only on that release. A physics collision does not wear this.
-g.node-group[data-line-lean="slot"] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 4px;
-  stroke-dasharray: 2 2;
-}
-// A free node carried over a word of the line goes into its [mode] (free-drop.ts).
-g.node-group[data-link-target="into"] circle {
-  stroke: var(--accent-color-main);
-  stroke-width: 4px;
-  stroke-dasharray: 1 3;
-}
 // In names (tap-mode.ts) every title reads as one to type in.
 body[data-tap-mode="names"] g.node-group > g.node-label text {
   text-decoration: underline dotted;
@@ -215,19 +110,10 @@ body[data-tap-mode="names"] g.node-group > g.node-label text {
 }
 
 // ── a word pinned across lines (identity-pins.ts) ───────────────
-// A hand's pin is a ring; a word's is a double ring, and where the held line
-// does not say the word, the mark that stands in for it is faint.
-g.node-group[data-word-pin] > g.node-shape circle {
-  stroke: rgba(245, 222, 179, 0.9);
-  stroke-width: 3px;
-  paint-order: stroke;
-  outline: 1px solid rgba(245, 222, 179, 0.35);
-  outline-offset: 2px;
-}
+// Where the held line does not say the word, the mark that stands in for it is faint.
 g.node-group[data-absent] { opacity: .4; }
 /* A node a physics shader has show less fades with it, never past legible (physics-shader.ts). */
 g.node-group[style*="--salience"] { opacity: clamp(.4, var(--salience), 1); }
-g.node-group[data-absent] > g.node-shape circle { fill: none; stroke-dasharray: 2 3; }
 
 // ── the stage's marks (stage-marks.ts) ──────────────────────────
 // A cross of spike tape where loose nodes rest; the nine areas only while
@@ -293,18 +179,6 @@ body[data-hand="lively"] g.node-group[data-dragging] > g.node-shape { transition
 }
 
 #simulation {
-  :is(line.link, line.region-tie) {
-    stroke-width: var(--tie-width, 2);
-    &.selected-tie {
-      stroke: #fff0b8;
-      stroke-width: calc(var(--tie-width, 2) + 1.5);
-      filter: drop-shadow(0 1px 1px #171b22);
-    }
-  }
-  line.region-tie[data-relation="defines"]:not(.selected-tie) {
-    stroke: #b4d7ed;
-    stroke-dasharray: 7 3;
-  }
   .pull-contours {
     pointer-events: none;
     fill: none;

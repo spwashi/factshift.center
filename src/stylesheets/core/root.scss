@@ -1,9 +1,7 @@
 :root {
-  --html-background: #3a1919;
-  --body-background: #72706b;
-  --body-grid-dot: color-mix(in srgb, #1c1b18 22%, transparent);
-  --form-background: #201f1d;
-  --mainmenu-background: #201f1d;
+  --html-background: #0a1110;
+  --form-background: #17211e;
+  --mainmenu-background: #17211e;
   --mainmenu-text-color: #f5deb3;
   --accent-color-main: #f5deb3;
   --accent-color-hover: #c5b99f;
@@ -44,10 +42,10 @@
 
   --link-stroke-color: rgba(127, 255, 255, .36);
 
-  --node-input-container-background: #201f1d;
-  --show-keystroke-options-background: #201f1d;
-  --keystroke-options-hover-background: #2e2c29;
-  --keystroke-options-border: #201f1d;
+  --node-input-container-background: #17211e;
+  --show-keystroke-options-background: #17211e;
+  --keystroke-options-hover-background: #24322d;
+  --keystroke-options-border: #17211e;
   --spw-container-text-color: white;
 
   --focal-x: 0px;
@@ -85,20 +83,7 @@ html {
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--body-background);
-  background-image:
-    radial-gradient(circle at 50% 42%, color-mix(in srgb, #ffffff 8%, transparent) 0%, transparent 64%),
-    radial-gradient(var(--body-grid-dot) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px;
-  box-shadow: inset rgba(18, 17, 15, .48) 0 0 1.4rem;
-}
-body[data-contrast="high"] {
-  background-image: none;
-}
-@media (prefers-contrast: more) {
-  body:not([data-contrast="normal"]) {
-    background-image: none;
-  }
+  /* What it is made of, and how it is lit: aspects/paper.scss. */
 }
 main {
   display: flex;

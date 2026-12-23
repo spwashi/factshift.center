@@ -5,35 +5,52 @@ import {
 import type { NodeGroupSelection } from "./selection";
 import type { FactshiftSimulationNode } from "../../../../ts/types/global";
 
-function getNodeColorIndexAttr(node: FactshiftSimulationNode): string | null {
+export function nodeColorKey(node: FactshiftSimulationNode): string | null {
   if (node.color) return null;
   return 'spwashi-datum-' + ((node.colorindex ?? 0) % 13);
 }
 
-export function makeCircle(g: NodeGroupSelection) {
-  return g
-      .append('circle')
-      .attr('data-colorindex', getNodeColorIndexAttr)
-      .attr('r', d => d.r ?? 1)
-      .attr('fill', d => d.color ?? null)
-      .attr('cx', d => d.x ?? 0)
-      .attr('cy', d => d.y ?? 0)
-      .call(createCircleDragBehavior())
+/**
+ * The two shapes a node can be, each taking the same taps and drags: a disc, or
+ * the paper a line's word is written on (view/slip.ts). A drag is measured on
+ * the layer the nodes lie on, since a node's own group moves with it.
+ */
+export function makeShapes(shape: NodeGroupSelection) {
+  const touched = createCircleDragBehavior().container(function () {
+    return (this.closest('g.simulation-nodes') ?? this.parentNode) as SVGGElement;
+  });
+  shape.append('rect').classed('cast', true);
+  shape.append('circle')
+      .call(touched)
       .on('click', handleCircleInteraction)
       .on('keydown', handleCircleInteraction);
+  shape.append('rect')
+      .classed('paper', true)
+      .call(touched as never)
+      .on('click', handleCircleInteraction as never)
+      .on('keydown', handleCircleInteraction as never);
 }
 
-export function updateCircle(update: NodeGroupSelection) {
-  update
-      .select('circle')
-      .attr('stroke', d => d.stroke ?? null)
-      .attr('stroke-width', d => d.strokeWidth ?? 5)
-      .attr('fill', d => d.color ?? null)
-      .attr('data-colorindex', getNodeColorIndexAttr)
-      .attr('data-selected', d => d.selected ? '' : null)
-      .attr('cx', d => d.x ?? 0)
-      .attr('r', d => d.r ?? 1)
-      .attr('cy', d => d.y ?? 0);
+export function drawDisc(circle: SVGCircleElement, node: FactshiftSimulationNode): void {
+  circle.setAttribute('r', String(node.r ?? 1));
+  circle.setAttribute('stroke-width', String(node.strokeWidth ?? 5));
+  set(circle, 'stroke', node.stroke);
+  set(circle, 'fill', node.color);
+  set(circle, 'data-colorindex', nodeColorKey(node));
+  set(circle, 'data-selected', node.selected ? '' : null);
+}
 
-  return update;
+/** The shadow under a shape: the same outline, moved by the light (aspects/paper.scss), with nothing to blur. */
+export function layCast(cast: SVGRectElement, w: number, h: number, round: number): void {
+  cast.setAttribute('x', String(-w / 2));
+  cast.setAttribute('y', String(-h / 2));
+  cast.setAttribute('width', String(w));
+  cast.setAttribute('height', String(h));
+  cast.setAttribute('rx', String(round));
+}
+
+/** Write an attribute, or take it off when there is nothing to say. */
+export function set(element: Element, name: string, value: string | null | undefined): void {
+  if (value === null || value === undefined) element.removeAttribute(name);
+  else element.setAttribute(name, value);
 }

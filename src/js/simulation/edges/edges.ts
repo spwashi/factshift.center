@@ -8,6 +8,11 @@ import {getLinkCollection, replaceLinkCollection} from "./management";
 import { getNodeCollection } from "../nodes/management/collection";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
 import { titleBottom } from "../nodes/ui/text";
+import { leave } from "../nodes/riding";
+import { engrave, layPaper, tabInside } from "../nodes/ui/paper";
+import { layCast, set } from "../nodes/ui/circle";
+import { lookOf, tabOf, type Spot } from "../../../ts/simulation/view/slip";
+import { figureOf } from "../../../ts/simulation/view/marks";
 import type {
   FactshiftRegion,
   FactshiftSimulationLink,
@@ -19,14 +24,6 @@ function getLinkNode(
   node: FactshiftSimulationLink["source"] | FactshiftSimulationLink["target"],
 ): FactshiftSimulationNode | null {
   return typeof node === "object" && node !== null ? node : null;
-}
-
-function getLinkX(node: FactshiftSimulationLink["source"] | FactshiftSimulationLink["target"]): number {
-  return getLinkNode(node)?.x ?? 0;
-}
-
-function getLinkY(node: FactshiftSimulationLink["source"] | FactshiftSimulationLink["target"]): number {
-  return getLinkNode(node)?.y ?? 0;
 }
 
 function getLinkEndpointId(
@@ -89,11 +86,81 @@ function init(nodes: FactshiftSimulationNode[]): FactshiftSimulationLink[] {
   );
 }
 
+const pointsOn = (link: FactshiftSimulationLink): boolean => Boolean(pullOf(link).way);
+
+/** The two ends of a line: each at the edge of what it joins, never under it or across its words. */
+function endsOf(link: FactshiftSimulationLink): [Spot, Spot] {
+  const source = getLinkNode(link.source);
+  const target = getLinkNode(link.target);
+  const at = (node: FactshiftSimulationNode | null): Spot => ({ x: node?.x ?? 0, y: node?.y ?? 0 });
+  if (!source || !target) return [at(source), at(target)];
+  const gap = pointsOn(link) ? 5 : 0;
+  return [leave(source, at(target), gap), leave(target, at(source), gap)];
+}
+
+/** Move a line, if it moved. */
+function stretch(line: SVGLineElement, [from, to]: [Spot, Spot]): void {
+  const at = [from.x, from.y, to.x, to.y].map(value => Math.round(value * 10) / 10);
+  const place = at.join(' ');
+  if (places.get(line) === place) return;
+  places.set(line, place);
+  (['x1', 'y1', 'x2', 'y2'] as const).forEach((name, index) => line.setAttribute(name, String(at[index])));
+}
+const places = new WeakMap<SVGLineElement, string>();
+
+/** What a line looks like, written again only when that changes: a frame moves a few lines and redresses none. */
+interface LineDress { relation: string | null; classes: Record<string, boolean>; color?: string | null; width?: number; dash?: string; points?: boolean }
+const dresses = new WeakMap<SVGLineElement, string>();
+function dressLine(line: SVGLineElement, dress: LineDress): void {
+  const key = JSON.stringify(dress);
+  if (dresses.get(line) === key) return;
+  dresses.set(line, key);
+  for (const [name, on] of Object.entries(dress.classes)) line.classList.toggle(name, on);
+  set(line, 'data-relation', dress.relation);
+  set(line, 'data-colorindex', dress.color);
+  set(line, 'stroke-dasharray', dress.dash || null);
+  set(line, 'marker-end', dress.points ? 'url(#way-on)' : null);
+  if (dress.width === undefined) line.style.removeProperty('--tie-width');
+  else line.style.setProperty('--tie-width', String(dress.width));
+}
+
+// The mark two expressions are joined by (a@b), worn at the middle of the line between them.
+const BOND_MARK: Record<string, string> = { perspective: '@', potential: '~', ascension: '^', subject: '&' };
+const SEAL = tabOf(28);
+
+function sealBonds(edges: Selection<SVGGElement, unknown, null, undefined>, links: FactshiftSimulationLink[]): void {
+  const markOf = (link: FactshiftSimulationLink) => BOND_MARK[String((link as { bond?: string }).bond ?? '')];
+  edges
+    .selectAll<SVGGElement, FactshiftSimulationLink>('g.link-seal')
+    .data(links.filter(markOf), getLinkKey)
+    .join(enter => {
+      const seal = enter.append('g').classed('link-seal', true)
+        .on('click', (event: MouseEvent, d) => openLinkCard(d, { x: event.clientX, y: event.clientY }));
+      seal.append('rect').classed('cast', true).each(function () { layCast(this, SEAL.w, SEAL.h, 3); });
+      seal.append('rect').classed('paper', true).attr('rx', 3).each(function () { layPaper(this, SEAL); });
+      seal.append('text').attr('font-size', 13).attr('x', tabInside(SEAL).sigil).attr('y', 13 * 0.35);
+      return seal;
+    })
+    .each(function (link) {
+      const mark = markOf(link);
+      const [from, to] = endsOf(link);
+      this.dataset.mark = figureOf(mark)?.ink ?? '';
+      this.setAttribute('transform', `translate(${Math.round((from.x + to.x) / 2)} ${Math.round((from.y + to.y) / 2)})`);
+      const text = this.querySelector('text')!;
+      if (text.textContent === mark) return;
+      text.textContent = mark;
+      const inside = tabInside(SEAL);
+      engrave(this, mark, inside.size, inside.figure, 0);
+    });
+}
+
 function update(
   g: Selection<SVGGElement, unknown, null, undefined>,
-  links: FactshiftSimulationLink[],
+  all: FactshiftSimulationLink[],
 ): void {
-  const edges = g.select('.simulation-edges');
+  const edges = g.select<SVGGElement>('.simulation-edges') as unknown as Selection<SVGGElement, unknown, null, undefined>;
+  // A tab stands on its word, so nothing is drawn between them.
+  const links = all.filter(link => !getLinkNode(link.target)?.rides);
   // The line drawn: its relation's width and dash (relations.ts), its colour.
   edges
     .selectAll<SVGLineElement, FactshiftSimulationLink>('line.link')
@@ -103,16 +170,11 @@ function update(
       updateSelection => updateSelection,
       exit => exit.remove(),
     )
-    .attr('data-relation', d => relationOf(d))
-    .classed('selected-tie', d => Boolean(getLinkNode(d.source)?.selected || getLinkNode(d.target)?.selected))
-    .style('--tie-width', d => String(pullOf(d).width))
-    .attr('stroke-dasharray', d => pullOf(d).dash || null)
-    .attr('data-colorindex', d => 'spwashi-stroke-' + d.colorindex)
-    .classed('body-spoke', bodySpoke)
-    .attr('x1', d => getLinkX(d.source))
-    .attr('y1', d => getLinkY(d.source))
-    .attr('x2', d => getLinkX(d.target))
-    .attr('y2', d => getLinkY(d.target));
+    .each(function (d) {
+      const { width, dash } = pullOf(d);
+      dressLine(this, { relation: relationOf(d), classes: { 'selected-tie': isPicked(d), 'body-spoke': bodySpoke(d) }, color: 'spwashi-stroke-' + d.colorindex, width, dash, points: pointsOn(d) });
+      stretch(this, endsOf(d));
+    });
   // Over each, a wide line no one sees, to be tapped: a tap names the link.
   edges
     .selectAll<SVGLineElement, FactshiftSimulationLink>('line.link-hit')
@@ -124,14 +186,16 @@ function update(
       updateSelection => updateSelection,
       exit => exit.remove(),
     )
-    .classed('body-spoke', bodySpoke)
-    .attr('x1', d => getLinkX(d.source))
-    .attr('y1', d => getLinkY(d.source))
-    .attr('x2', d => getLinkX(d.target))
-    .attr('y2', d => getLinkY(d.target));
-  updateRegionTies(edges as unknown as Selection<SVGGElement, unknown, null, undefined>);
-  drawEdgeField(links);
+    .each(function (d) {
+      dressLine(this, { relation: relationOf(d), classes: { 'selected-tie': isPicked(d), 'body-spoke': bodySpoke(d) } });
+      stretch(this, endsOf(d));
+    });
+  updateRegionTies(edges);
+  sealBonds(edges, links);
+  drawEdgeField(all);
 }
+
+const isPicked = (link: FactshiftSimulationLink): boolean => Boolean(getLinkNode(link.source)?.selected || getLinkNode(link.target)?.selected);
 
 /**
  * A word's { } region is tied to it by one line, from the word to the
@@ -139,22 +203,29 @@ function update(
  * same way to an outline of the expression it applies to (tie: applies). A
  * tie is drawn, not a force: the parts are held by their slots in the region.
  */
+// How far an outline stands off what it goes round (line-anatomy.ts OUTLINE_PAD).
+const OUTLINE_ROOM = 10;
 function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined>): void {
   const regions = ((ensureSpwashiInterface().regions ?? []) as FactshiftRegion[]).filter(region => region.heldBy && !region.empty);
   const byId = new Map(getNodeCollection().map(node => [String(node.id), node]));
   const ties = regions
     .map(region => ({ region, word: byId.get(String(region.heldBy)) }))
     .filter((tie): tie is { region: FactshiftRegion; word: FactshiftSimulationNode } => Boolean(tie.word));
-  const edgeOf = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }) => ({
-    x: Math.min(Math.max(word.x ?? 0, region.x), region.x + region.width),
-    y: Math.min(Math.max(word.y ?? 0, region.y), region.y + region.height),
-  });
-  // A tie that leaves its word downward starts below the word's title, so
-  // the line never strikes through the name it ties (text.ts titleBottom).
-  const startOf = (tie: { region: FactshiftRegion; word: FactshiftSimulationNode }) => {
-    if (tie.word.braceRoot) return tie.word.y ?? 0;
-    const below = (tie.word.y ?? 0) + titleBottom(tie.word);
-    return edgeOf(tie).y > below ? below : tie.word.y ?? 0;
+  // An outline a ( ) or a < > reaches for is drawn while the slot is selected
+  // (region-rects.scss). At rest the tie goes on to what stands inside it.
+  const nearest = ({ region, word }: (typeof ties)[number]): Spot => {
+    const inset = region.outline && !word.selected ? (region.tie === 'refers' ? OUTLINE_ROOM * 2 : OUTLINE_ROOM) : 0;
+    const clamp = (value: number, from: number, size: number) => Math.min(Math.max(value, from + inset), from + size - inset);
+    return { x: clamp(word.x ?? 0, region.x, region.width), y: clamp(word.y ?? 0, region.y, region.height) };
+  };
+  // A tie leaves its word at the slip's edge. A disc's title hangs under it,
+  // so a tie that goes down starts below the name and never strikes it.
+  const spanOf = (tie: (typeof ties)[number]): [Spot, Spot] => {
+    const to = nearest(tie);
+    const { word } = tie;
+    if (lookOf(word) !== 'disc') return [leave(word, to), to];
+    const below = (word.y ?? 0) + titleBottom(word);
+    return [{ x: word.x ?? 0, y: !word.braceRoot && to.y > below ? below : word.y ?? 0 }, to];
   };
   const asLink = ({ region, word }: { region: FactshiftRegion; word: FactshiftSimulationNode }): FactshiftSimulationLink =>
     ({ source: word, target: { name: region.tieName ?? (region.title.split(' ')[0] === '{' ? '{ }' : region.title) } as FactshiftSimulationNode, kind: `anatomy + ${region.tie ?? 'defines'}` });
@@ -167,16 +238,13 @@ function updateRegionTies(edges: Selection<SVGGElement, unknown, null, undefined
         if (hit) line.on('click', (event: MouseEvent, tie) => openLinkCard(asLink(tie), { x: event.clientX, y: event.clientY }));
         return line;
       })
-      .attr('data-colorindex', tie => (hit ? null : `spwashi-stroke-${RELATION_COLORINDEX[tie.region.tie ?? 'defines'] ?? 6}`))
-      .classed('body-connector', tie => tie.region.id.endsWith(':definition') && (tie.region.tie ?? 'defines') === 'defines')
-      .attr('data-relation', tie => (hit ? null : tie.region.tie ?? 'defines'))
-      .classed('selected-tie', tie => !hit && Boolean(tie.word.selected))
-      .style('--tie-width', tie => hit ? null : String(RELATIONS[tie.region.tie ?? 'defines'].width))
-      .attr('stroke-dasharray', tie => (hit ? null : RELATIONS[tie.region.tie ?? 'defines'].dash || null))
-      .attr('x1', tie => tie.word.x ?? 0)
-      .attr('y1', tie => startOf(tie))
-      .attr('x2', tie => edgeOf(tie).x)
-      .attr('y2', tie => edgeOf(tie).y);
+      .each(function (tie) {
+        const relation = tie.region.tie ?? 'defines';
+        const classes = { 'body-connector': tie.region.id.endsWith(':definition') && relation === 'defines', 'selected-tie': !hit && Boolean(tie.word.selected) };
+        const { width, dash } = RELATIONS[relation];
+        dressLine(this, hit ? { relation: null, classes } : { relation, classes, color: `spwashi-stroke-${RELATION_COLORINDEX[relation] ?? 6}`, width, dash });
+        stretch(this, spanOf(tie));
+      });
   }
 }
 

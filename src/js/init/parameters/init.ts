@@ -17,8 +17,8 @@ export function initParameters(): void {
   spwashi.parameters.initialStory           ??= undefined;
   spwashi.parameters.perspective            ??= undefined;
   spwashi.parameters.dataIndex              ??= null;
-  spwashi.parameters.width                  ??= window.innerWidth * .9;
-  spwashi.parameters.height                 ??= window.innerHeight * .9;
+  spwashi.parameters.width                  ??= window.innerWidth;
+  spwashi.parameters.height                 ??= window.innerHeight;
   spwashi.parameters.startPos               ??= {};
   spwashi.parameters.startPos.x             ??= spwashi.parameters.width / 2;
   spwashi.parameters.startPos.y             ??= spwashi.parameters.height / 2;

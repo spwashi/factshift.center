@@ -1,216 +1,149 @@
-.region-group rect {
-  stroke-dasharray: 6 3;
-  cursor: move;
+// A container has the shape of its braces (region-rects.ts, view/braces.ts): the
+// pair stands at either end in its slot's tone, the prompt's own, and between
+// them the table is pressed in a little. A region with no braces of its own (a
+// binding, a note, a map's cell) is a plain outline.
+//
+// A state says what the rim is (--rim, --rim-w, --rim-dash) and how deep the
+// well reads (--well); the drawing below reads them once.
+.region-group {
+  --tone: var(--accent-color-main);
+  --rim: var(--tone);
+  --rim-w: 3px;
+  --rim-dash: none;
+  --well: rgb(0 0 0 / .24);
+  text { pointer-events: none; }
+  > .region-boundary { cursor: move; pointer-events: all; }
+  > .region-shape { fill: var(--well); pointer-events: none; }
+  > .region-lip { fill: url(#well-depth); pointer-events: none; }
+  > .region-brace {
+    fill: none;
+    stroke: var(--rim);
+    stroke-width: var(--rim-w);
+    stroke-dasharray: var(--rim-dash);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  &:not([data-pair]) > .region-boundary {
+    stroke: var(--own-rim, color-mix(in oklab, var(--rim) 52%, transparent));
+    stroke-width: 1.25px;
+    stroke-dasharray: var(--rim-dash);
+    rx: 8px;
+  }
+  > .region-title {
+    fill: var(--table-ink);
+    font-family: var(--font-family);
+  }
 }
-.region-group text {
-  pointer-events: none;
-}
-/* The corner that resizes a container (region-rects.ts): a solid square in
-   the lower right, quiet until a pointer is over it. */
-.region-group rect.region-resize {
-  fill: color-mix(in oklab, var(--accent-color-main, #f5deb3) 12%, transparent);
-  stroke: color-mix(in oklab, var(--accent-color-main, #f5deb3) 45%, transparent);
-  stroke-width: 1;
-  stroke-dasharray: none;
+.region-group[data-pair="["] { --tone: var(--tone-mode); }
+.region-group[data-pair="("] { --tone: var(--tone-scene); }
+.region-group[data-pair="<"] { --tone: var(--tone-concept); }
+.region-group[data-pair="{"], .region-body { --tone: var(--tone-body); }
+.region-binding { --tone: var(--tone-part); }
+.region-expression { --tone: var(--tone-scene); }
+.region-reading { --tone: var(--tone-concept); }
+
+/* The corner that resizes a container: three short strokes in the lower right,
+   there for a pointer that comes near and always for a finger. */
+.region-group > .region-resize {
+  fill: transparent;
+  stroke: none;
   cursor: nwse-resize;
-  @media (hover: hover) {
-    &:hover {
-      fill: color-mix(in oklab, var(--accent-color-main, #f5deb3) 30%, transparent);
-    }
-  }
 }
-/* A slot its line has not filled shows only while potentiated: a drag that
-   could fill it is under way (circle.ts sets data-line-drag). */
-.region-group.region-empty {
-  display: none;
-}
-body[data-line-drag] .region-group.region-empty {
-  display: inline;
-}
-/* An outline of a word with its body, which a ( ) applies to (line-anatomy.ts):
-   a hairline, drawn only; nothing to move, resize or drop into. */
-.region-group.region-outline {
-  pointer-events: none;
-  rect {
-    stroke-dasharray: none;
-    stroke-width: 1;
-  }
-  rect.region-resize {
-    display: none;
-  }
+@media (hover: hover) {
+  .region-group > .region-resize:hover { fill: color-mix(in oklab, var(--tone) 26%, transparent); rx: 8px; }
 }
 
-.region-group.region-scene > rect:first-child {
-  stroke: color-mix(in oklab, var(--node-color-12, #5688b5) 62%, transparent);
-  stroke-dasharray: 5 3;
+/* A slot its line has not filled shows only while potentiated: a drag that
+   could fill it is under way (circle.ts sets data-line-drag). Dashed, since
+   nothing has settled it. */
+.region-group.region-empty {
+  display: none;
+  --rim: color-mix(in oklab, var(--tone) 62%, transparent);
+  --rim-dash: 5 6;
+  --well: rgb(0 0 0 / .1);
 }
-.region-group.region-concept > rect:first-child {
-  stroke: color-mix(in oklab, var(--node-color-8, #6d822e) 65%, transparent);
-  stroke-dasharray: 2 3;
+body[data-line-drag] .region-group.region-empty { display: inline; }
+
+/* What a ( ) or a < > reaches (line-anatomy.ts): drawn while the slot is
+   picked, so at rest the page is only what the line wrote. */
+.region-group:is(.region-expression, .region-reading) {
+  display: none;
+  pointer-events: none;
+  > .region-resize { display: none; }
+  &.owner-selected { display: inline; --rim-dash: none; }
 }
-.region-group.region-binding > rect:first-child {
-  stroke: color-mix(in oklab, var(--node-color-4, #d4a259) 68%, transparent);
-  stroke-dasharray: 8 2 2 2;
-}
-.region-group.region-expression > rect:first-child {
-  stroke: color-mix(in oklab, var(--accent-color-main, #f5deb3) 50%, transparent);
-  filter: drop-shadow(0 0 3px color-mix(in oklab, var(--accent-color-main, #f5deb3) 22%, transparent));
-}
-.region-group.region-reading > rect:first-child {
-  stroke: color-mix(in oklab, var(--node-color-3, #0bb1a9) 55%, transparent);
-}
-.region-group.region-unread > rect:first-child {
-  stroke: color-mix(in oklab, var(--standard-outline, #f5deb3) 36%, transparent);
-  stroke-dasharray: 2 4;
-  fill: color-mix(in oklab, var(--mainmenu-background, #222) 28%, transparent);
-}
+.region-group.region-outline { pointer-events: none; > .region-resize { display: none; } }
+
+/* A path has no braces to draw: its steps and their arrows are the whole of it. */
+.region-set:not([data-pair]) > .region-boundary { stroke: none; fill: transparent; }
+
+/* Where the reading stopped, kept as written. */
+.region-group.region-unread { --rim: var(--table-ink); --rim-dash: 2 4; }
 
 // A region the map lays out (file-map.ts) has no corner and does not move.
 .region-group.region-fixed {
-  rect { cursor: default; }
-  .region-resize { display: none; }
+  > .region-boundary { cursor: default; }
+  > .region-resize { display: none; }
 }
 
-// Attention on the perimeter, only while this region is framed. The stroke is
-// screen-constant, so magnification does not thicken it. The authored rect
-// returns when the class leaves.
-.region-group.region-framed > rect.region-boundary {
-  stroke: var(--accent-color-main, #f5deb3);
-  stroke-width: 1.75px;
-  vector-effect: non-scaling-stroke;
-}
+// A body wears a little of its word's color, so whose it is needs no line.
+.region-body.owned-body { --well: color-mix(in oklab, var(--owner-color) 17%, rgb(0 0 0 / .34)); }
 
-// A body's title folds it to its braces as written and opens it again
-// (brace-folds.ts): an unseen band around its tab, and the tab brightens
-// while a pointer is over it.
-.region-group rect.region-fold-hit {
+// Its tab rises from the rim in the well's own shade: how many parts it holds,
+// and where a tap folds it to its braces as written (brace-folds.ts).
+.region-body {
+  > .region-tab {
+    fill: color-mix(in oklab, var(--tone) 24%, var(--table));
+    rx: 4px;
+    pointer-events: none;
+  }
+  > .region-title { font-weight: 600; }
+}
+.region-group > .region-fold-hit {
   fill: transparent;
   stroke: none;
   cursor: pointer;
 }
-@media (hover: hover) {
-  .region-group:has(> rect.region-fold-hit:hover) > text {
-    fill: var(--mainmenu-text-color, #f5deb3);
-  }
+.region-body[data-near] > .region-tab { fill: color-mix(in oklab, var(--tone) 42%, var(--table)); }
+// Folded, only the tab is left, standing on the slip the body became.
+.region-body.region-folded {
+  > .region-boundary { stroke: none; fill: none; pointer-events: none; }
+  > .region-resize { display: none; }
+}
+// Read as particles, the pair is two nodes with a charge between them, and the well steps back.
+.region-body.region-outline > .region-boundary {
+  stroke: color-mix(in oklab, var(--tone) 34%, transparent);
+  stroke-dasharray: 3 4;
 }
 
-// A body is a well (region-rects.ts): sunk a little below the ground, with a
-// solid rim and a darker lip just inside it, so it reads as something that
-// holds without a brace in its name. Its name sits on a tab across the rim,
-// in the corner boxes' material: their dark ground, their outline, their
-// monospace. Folded to its literal, the well closes into a raised card: a
-// lighter face, a firmer rim, a shadow under it, and no lip.
-.region-group.region-body {
-  > rect:first-child {
-    fill: rgba(18, 17, 15, .18);
-    stroke: color-mix(in oklab, var(--accent-color-main) 52%, transparent);
-    stroke-width: 1.25px;
-    stroke-dasharray: none;
-  }
-  > rect.region-lip {
-    fill: none;
-    stroke: rgba(14, 13, 12, .34);
-    stroke-width: 2px;
-    stroke-dasharray: none;
-    pointer-events: none;
-  }
-  > rect.region-tab {
-    fill: var(--mainmenu-background);
-    stroke: color-mix(in oklab, var(--standard-outline) 74%, transparent);
-    stroke-width: 1px;
-    stroke-dasharray: none;
-    pointer-events: none;
-  }
-  > text.region-title {
-    fill: var(--mainmenu-text-color);
-    font-family: var(--font-family);
-    font-weight: 600;
-    letter-spacing: .04em;
-  }
-  > text.region-brace {
-    font-family: var(--font-family);
-    font-size: 18px;
-    font-weight: 700;
-    opacity: .74;
-    pointer-events: none;
-  }
-  > text.region-brace-open {
-    fill: var(--spw-brace-open, var(--node-color-3, #0bb1a9));
-  }
-  > text.region-brace-close {
-    fill: var(--spw-brace-close, var(--node-color-4, #d4a259));
-  }
+// Picked, or framed by the camera: a firmer pair. The width is the screen's, so
+// coming closer does not thicken it.
+#simulation .region-body.owner-selected { --rim: #fff0b8; --rim-w: 4px; }
+.region-group.region-framed {
+  --rim: var(--table-ink);
+  > .region-brace, &:not([data-pair]) > .region-boundary { stroke-width: 3px; vector-effect: non-scaling-stroke; }
 }
-// When braces are rendered as charged particles, soften the enclosing well rim so the dipole leads.
-.region-group.region-body.region-outline {
-  > rect:first-child {
-    fill: rgba(18, 17, 15, .07);
-    stroke-dasharray: 3 4;
-    stroke-opacity: .38;
-  }
-  > rect.region-lip {
-    display: none;
-  }
+#simulation .body-shade { fill: rgb(6 11 10 / 46%); }
+@media (forced-colors: active), (prefers-contrast: more) {
+  #simulation .body-shade { display: none; }
 }
-.region-group.region-body.region-folded {
-  > rect:first-child {
-    fill: color-mix(in oklab, var(--accent-color-main) 16%, rgba(28, 26, 24, .34));
-    stroke: color-mix(in oklab, var(--accent-color-main) 76%, transparent);
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .38));
-  }
-  > rect.region-lip {
-    display: none;
-  }
-}
-@media (hover: hover) {
-  .region-group.region-body:has(> rect.region-fold-hit:hover) > rect.region-tab {
-    stroke: var(--standard-outline);
-  }
-}
-// Container labels hidden (reading.ts): the material stays and the words go,
-// for a still an image model reads.
-body[data-container-labels="hidden"] .region-group.region-label > :is(text.region-title, rect.region-tab) {
+body[data-contrast="high"] #simulation .body-shade { display: none; }
+
+// Container labels hidden (reading.ts): the shapes stay and the words go, for a
+// still an image model reads.
+body[data-container-labels="hidden"] .region-group.region-label > :is(.region-title, .region-tab) {
   display: none;
-}
-
-// Hide the matching hit target as well as the stroke. Scene and concept
-// outlines have different relations and keep their own connectors.
-body[data-box-cue] {
-  --body-connector: none;
-  &[data-box-cue="line"], &[data-box-cue="both"],
-  &[data-box-cue="auto"][data-contrast="high"] { --body-connector: inline; }
-}
-@media (prefers-contrast: more) {
-  body[data-box-cue="auto"]:not([data-contrast="normal"]) { --body-connector: inline; }
-}
-#simulation :is(.body-connector, .body-spoke) { display: var(--body-connector, inline); }
-#simulation line.region-tie.body-connector { stroke-dasharray: 6 4; }
-
-body:not([data-box-cue="line"]) .region-body.owned-body {
-  > .region-tab { stroke: var(--owner-color); stroke-width: 2px; }
-  &:not(.region-framed) > .region-boundary {
-    stroke: color-mix(in oklab, var(--owner-color) 78%, white);
-  }
-  &:not(.region-outline, .region-folded) > .region-boundary {
-    fill: color-mix(in oklab, var(--owner-color) 14%, rgb(0 0 0 / .24));
-  }
-}
-#simulation .region-body.owner-selected > .region-boundary {
-  stroke-width: 3px;
-  stroke: var(--mainmenu-text-color);
-}
-@media (forced-colors: active) {
-  #simulation :is(.body-connector, .body-spoke) { display: inline; }
-  #simulation line.region-tie.body-connector { stroke: CanvasText; }
 }
 
 #simulation .brace-root:not(.selected, :hover, :focus-within) {
   opacity: .42;
 }
+// The written place of a part a hand has pulled out of its body.
 #simulation .body-seat {
   cursor: pointer;
-  rect { fill: #242521; stroke: #e7dcc0; stroke-dasharray: 4 3; }
-  text { fill: #fff1ce; font: 12px monospace; }
+  rect { fill: var(--table); stroke: var(--tone-body); stroke-dasharray: 4 3; }
+  text { fill: var(--table-ink); font: 12px var(--font-family); }
   &:hover rect, &:focus-visible rect, &[aria-pressed="true"] rect {
     stroke-width: 2px;
     stroke-dasharray: none;
@@ -218,32 +151,24 @@ body:not([data-box-cue="line"]) .region-body.owned-body {
   &[aria-pressed="true"] text { font-weight: bold; text-decoration: underline; }
 }
 
-#simulation .body-shade { fill: rgb(12 18 21 / 38%); }
-#simulation .region-body.region-framed > rect.region-boundary {
-  stroke: var(--mainmenu-text-color, wheat);
-  stroke-width: 2.5px;
+// The inspection preview colors only the scenario's own pair. It never changes
+// the region's geometry or the physical links between its members.
+body[data-mode="node"] #simulation .region-body[data-resource-preview] {
+  --rim: color-mix(in oklab, var(--resource-color) calc(32% + 68% * var(--resource-coverage, 0)), transparent);
+  --rim-w: 4px;
 }
-#simulation .region-body.region-framed > rect.region-tab {
-  stroke: var(--mainmenu-text-color, wheat);
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-@media (forced-colors: active), (prefers-contrast: more) {
-  #simulation .body-shade { display: none; }
-}
-body[data-contrast="high"] #simulation .body-shade { display: none; }
-
-// The inspection preview colors only the scenario's own perimeter. It never
-// changes the region's geometry or the physical links between its members.
-body[data-mode="node"]:has(#node-card-inspect[open]) #simulation .region-body[data-resource-preview] > rect.region-lip {
-  stroke: var(--resource-color);
-  stroke-opacity: calc(.32 + .68 * var(--resource-coverage, 0));
-  stroke-width: 3px;
-}
-body[data-mode="node"]:has(#node-card-inspect[open]) #simulation .region-body[data-resource-preview="covered"] {
-  --resource-color: #83cba7;
-}
-body[data-mode="node"]:has(#node-card-inspect[open]) #simulation .region-body[data-resource-preview="short"] {
+body[data-mode="node"] #simulation .region-body[data-resource-preview="covered"] { --resource-color: #83cba7; }
+body[data-mode="node"] #simulation .region-body[data-resource-preview="short"] {
   --resource-color: #f2bb70;
-  > rect.region-lip { stroke-dasharray: 5 4; }
+  --rim-dash: 5 6;
+}
+
+@media (forced-colors: active) {
+  #simulation .region-group {
+    --rim: CanvasText;
+    > :is(.region-shape, .region-lip) { fill: none; }
+    > .region-tab { fill: Canvas; stroke: CanvasText; }
+    > .region-title { fill: CanvasText; }
+    &.owner-selected { --rim: Highlight; }
+  }
 }

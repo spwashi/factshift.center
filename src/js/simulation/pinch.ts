@@ -16,6 +16,7 @@
 // (initLensPinch): a pinch begun on it, or a trackpad's pinch over it,
 // magnifies the stage around the screen's middle. The page itself never
 // zooms: the stage takes its own touches (touch-action: none).
+import { gapTo } from "./nodes/ui/paper";
 import { getSelectedNodes } from "./selection";
 import { getAllNodes } from "./nodes/data/selectors/multiple";
 import { cacheNodesNow } from "./nodes/data/store";
@@ -227,11 +228,8 @@ function nodeAround(at: { x: number; y: number }): FactshiftSimulationNode | und
   let nearest: string | null = null;
   let gap = AROUND;
   document.querySelectorAll<SVGGElement>('#simulation g.node-group').forEach((group) => {
-    const circle = group.querySelector(':scope > g.node-shape circle');
-    if (!circle) return;
-    const box = circle.getBoundingClientRect();
-    const past = Math.hypot(box.left + box.width / 2 - at.x, box.top + box.height / 2 - at.y) - box.width / 2;
-    if (past < gap) {
+    const past = gapTo(group, at);
+    if (past !== null && past < gap) {
       gap = past;
       nearest = group.getAttribute('data-node-id');
     }

@@ -1,6 +1,7 @@
 import { simulationElements } from '../../../js/simulation/basic'
 import { getNodeLayerOpacity } from '../../domains/layers'
 import { updateRegionRects } from '../../../js/simulation/rects/region-rects'
+import { seatTabs } from '../../../js/simulation/nodes/riding'
 import { getSpwashiState } from '../../spwashi/state'
 
 import type {
@@ -53,8 +54,10 @@ export function createSimulationFrameRenderer(
   return scene => {
     calculateRects(scene.rects)
     applyZEncoding(scene.nodes)
-    managers.edge.updateLinks(simulationElements.wrapper, scene.edges)
+    // The tabs go where their words are, the slips are drawn, and the lines meet the slips' edges.
+    seatTabs(scene.nodes)
     managers.node.updateNodes(simulationElements.wrapper, scene.nodes)
+    managers.edge.updateLinks(simulationElements.wrapper, scene.edges)
     managers.rect.updateRects(simulationElements.wrapper, scene.rects)
     const regions = getSpwashiState().regions ?? []
     updateRegionRects(simulationElements.wrapper, regions, scene.nodes)
