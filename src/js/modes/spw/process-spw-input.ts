@@ -157,15 +157,9 @@ export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | un
       void openSpwTreePath(text);
       return;
     }
-    if (classified.kind === 'spw-script') {
-      event.preventDefault();
-      const loaded = loadSpwText(text, 'pasted');
-      if (loaded > 0) {
-        spwInput.value = getHeldLine();
-        const refNote = classified.references.length > 0 ? ` · +${classified.references.length} refs` : '';
-        sayNearHandle(`~paste[script] · ${loaded} expr${refNote}`);
-      }
-    }
+    // Keep pasted documents in the editor until the reader chooses Run.
+    // Native paste retains the selection, whitespace, and undo history.
+
   };
   spwInput.onkeydown = (event: KeyboardEvent) => {
     if ((event.metaKey || event.ctrlKey) && event.shiftKey) {
