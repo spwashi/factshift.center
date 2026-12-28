@@ -67,7 +67,7 @@ export interface Stage<N extends StageNode, L extends StageLink, R extends Stage
 const kindHas = (kind: unknown, part: string): boolean => String(kind ?? "").split(" + ").includes(part);
 const endId = (end: unknown): string => String(typeof end === "object" && end ? (end as StageNode).id : end);
 /** The map's own: its nodes and its regions, and a held line's anatomy, which the map takes the place of. */
-const isMapId = (id: unknown): boolean => /^(map|world):/.test(String(id ?? ""));
+const isMapId = (id: unknown): boolean => /^(map|world|field|field-bloom):/.test(String(id ?? ""));
 export const isMapRegionId = (id: string): boolean => /^(map-cluster|world-cell|world-head|world):/.test(id);
 const isLineOwn = (kind: unknown, id: unknown): boolean =>
   kindHas(kind, "anatomy") || kindHas(kind, "reading") || /^(anatomy|reading)(:|$)/.test(String(id ?? ""));

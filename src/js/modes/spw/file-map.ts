@@ -4,10 +4,10 @@
 // tap on a line goes in: its anatomy is held, slots and parts and all. The
 // thread's map button comes back out and steps through the features, then
 // off (TOOLS.md, what d3 offers here).
-import { documentOutline } from "./document-outline";
+import { documentOutline, type DocumentOutlineHandle } from "./document-outline";
 import { enclosingBody, framedRegionId } from "./tree-place";
 import { group } from "d3";
-import { readLineSlots } from "./line-slots";
+import { partsOf, readLineSlots } from "./line-slots";
 import { FORM_NAMES, captionOf, formOf } from "./line-forms";
 import { foldHeldBody, getHeldLine, onHeldLine, setHeldLine } from "./held-line";
 import { bodyPathOf } from "./brace-folds";
@@ -26,19 +26,24 @@ import { shapeOf } from "../mapfilter/shape";
 import { readLine } from "./open-forms.ts";
 import { layoutMode, paletteMode, referencesWord } from "./reading";
 import { expressionRows, mapGridForViewport } from "../../../ts/simulation/layout-profile";
-import { markColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
+import { markColorIndex, partColorIndex, wordColorIndex } from "../../../ts/simulation/expression-palette";
 import { extractReferences } from "../../../ts/simulation/references";
+import { applyFieldDial, buildDocumentField, type FieldLens, type FieldNodeMeta } from "../../../ts/simulation/document-field";
+import { clearFieldHulls, setFieldHulls } from "../../simulation/field-hulls";
+import { initializeForces, invalidateWellCache } from "../../../ts/simulation/forces";
 import { boundDatum } from "../../util/bound-datum";
 import { headerLine, isMapRegionId, readFrames, restoreAside, setAsideForMap, type MapEntry, type Stage } from "./map-stage";
 import type { FactshiftRegion, FactshiftSimulationLink, FactshiftSimulationNode } from "../../../ts/types/global";
 
-// "shape" gathers the lines built alike (~·[]{,}<>, mapfilter/shape.ts).
-// "whole" draws every line whole at once, each in its own cell: the file as one world.
-export type MapFeature = "operator" | "lens" | "frame" | "shape" | "whole";
-export const MAP_FEATURES: readonly MapFeature[] = ["operator", "lens", "frame", "shape", "whole"];
+// "field" is the interpretive d3 physics constellation (derived gravity wells,
+// live reference springs, dynamic polygonHull membranes, in-place focal bloom,
+// Order <-> Field tension dial, and four interpretive lenses).
+// "whole" draws every line literally in its own grid cell.
+export type MapFeature = "field" | "operator" | "lens" | "frame" | "shape" | "whole";
+export const MAP_FEATURES: readonly MapFeature[] = ["field", "operator", "lens", "frame", "shape", "whole"];
 
 const NAME_BY_SIGIL = new Map<string, string>(OPERATORS.map(op => [op.sigil, op.name]));
-const isMapId = (id: unknown) => /^(map|world):/.test(String(id ?? ""));
+const isMapId = (id: unknown) => /^(map|world|field|field-bloom):/.test(String(id ?? ""));
 const isMapRegion = (region: FactshiftRegion) => isMapRegionId(region.id);
 const endId = (end: unknown) => String(typeof end === "object" && end ? (end as FactshiftSimulationNode).id : end);
 
@@ -48,12 +53,20 @@ let feature: MapFeature | null = null;
 let occurrences: Array<{ index: number; line: string; frame: string }> = [];
 // The line held when the map opened, held again when it is put away.
 let returnTo = "";
+let currentLines: string[] = [];
+let currentFile = "";
+let fieldBlend = 0.72;
+let fieldLens: FieldLens = "topology";
+let fieldMeta: FieldNodeMeta[] = [];
+let fieldLinks: FactshiftSimulationLink[] = [];
+let fieldStage: { width: number; height: number } = { width: 1200, height: 800 };
+let bloomedIndex = -1;
 
 export const mapFeature = (): MapFeature | null => feature;
 
-/** Cells of the document map while every line is drawn. Empty for a grouping, and once a line is held. */
+/** Cells of the document map while the document is open in field or whole view. */
 export function documentMapOccurrences(): Array<{ index: number; line: string; frame: string }> {
-  return feature === "whole" ? occurrences.map(cell => ({ ...cell })) : [];
+  return feature === "whole" || feature === "field" ? occurrences.map(cell => ({ ...cell })) : [];
 }
 
 /** A word without its marks, as a file's lines name each other: .verse, ^chorus and verse are one name. */
@@ -86,7 +99,7 @@ function headOf(line: string): string {
   return head || line;
 }
 
-let removeOutline: (() => void) | undefined;
+let outlineHandle: DocumentOutlineHandle | undefined;
 
 type MapStage = Stage<FactshiftSimulationNode, FactshiftSimulationLink, FactshiftRegion>;
 // What the stage held that the map is drawn over, set aside while it is shown (map-stage.ts).
@@ -105,12 +118,16 @@ function drawMap(nodes: FactshiftSimulationNode[], links: FactshiftSimulationLin
 
 /** Leave the map: its nodes and its regions go, what it set aside comes back, the camera comes back, and the canvas is the line's again. */
 function clearMap(): void {
-  removeOutline?.();
-  if (framedRegionId() || removeOutline) {
+  outlineHandle?.remove();
+  clearFieldHulls();
+  bloomedIndex = -1;
+  fieldMeta = [];
+  fieldLinks = [];
+  if (framedRegionId() || outlineHandle) {
     showWhole(null);
     resetStageView();
   }
-  removeOutline = undefined;
+  outlineHandle = undefined;
   const spwashi = ensureSpwashiInterface();
   const stage: MapStage = {
     nodes: getNodeCollection().filter(node => !isMapId(node.id)),
@@ -122,6 +139,161 @@ function clearMap(): void {
   replaceNodeCollection(back.nodes);
   replaceLinkCollection(back.links);
   spwashi.regions = back.regions;
+}
+
+/** Collapse any in-place focal bloom in the Document Field, restoring the host disc's free seat. */
+function collapseBloom(reheat = true): void {
+  if (bloomedIndex < 0) return;
+  const prevId = `field:L${bloomedIndex}`;
+  const prevMeta = fieldMeta[bloomedIndex];
+  bloomedIndex = -1;
+  const spwashi = ensureSpwashiInterface();
+  const nodes = getNodeCollection().filter(n => !String(n.id ?? "").startsWith("field-bloom:"));
+  for (const n of nodes) {
+    if (String(n.id) === prevId) {
+      n.fx = null;
+      n.fy = null;
+      n.selected = false;
+      if (prevMeta) n.collisionRadius = prevMeta.baseRadius + 16;
+    }
+  }
+  const links = (spwashi.links ?? []).filter(l => !String(endId(l.source)).startsWith("field-bloom:") && !String(endId(l.target)).startsWith("field-bloom:"));
+  replaceNodeCollection(nodes);
+  replaceLinkCollection(links);
+  outlineHandle?.sync(-1);
+  if (reheat) reinitSpwashi();
+}
+
+/**
+ * In-place focal bloom: unfold a document line's `[mode]`, `(scene)`, `<concept>`,
+ * and `{ }` body parts radially around its disc while neighbors smoothly give
+ * way via `forceCollide` and all cross-line citation links stay live.
+ */
+function bloomFieldLine(index: number, zoom = false): void {
+  if (feature !== "field") {
+    focusCell(index);
+    return;
+  }
+  const same = bloomedIndex === index;
+  collapseBloom(false);
+  if (same || index < 0 || index >= shown.length) {
+    reinitSpwashi();
+    return;
+  }
+  const spwashi = ensureSpwashiInterface();
+  const baseNodes = getNodeCollection();
+  const hostId = `field:L${index}`;
+  const host = baseNodes.find(n => String(n.id) === hostId);
+  if (!host) return;
+  bloomedIndex = index;
+
+  const hx = host.x ?? fieldStage.width / 2;
+  const hy = host.y ?? fieldStage.height / 2;
+  const hr = host.r ?? 24;
+  host.fx = hx;
+  host.fy = hy;
+  host.selected = true;
+  host.collisionRadius = hr + 88;
+
+  const line = shown[index];
+  const slots = readLineSlots(line);
+  const petals: Array<{ suffix: string; label: string; colorindex: number; role: string }> = [];
+  if (slots.mode) petals.push({ suffix: "mode", label: `[${clip(slots.mode, 18)}]`, colorindex: 9, role: "mode" });
+  if (slots.scene) petals.push({ suffix: "scene", label: `(${clip(slots.scene, 18)})`, colorindex: 12, role: "scene" });
+  if (slots.body) {
+    partsOf(slots.body).slice(0, 8).forEach((part, i) => {
+      petals.push({ suffix: `part${i}`, label: clip(part, 18), colorindex: partColorIndex(part, paletteMode()), role: "part" });
+    });
+  }
+  if (slots.concept) petals.push({ suffix: "concept", label: `<${clip(slots.concept, 18)}>`, colorindex: 8, role: "concept" });
+
+  const bloomNodes: FactshiftSimulationNode[] = [];
+  const bloomLinks: FactshiftSimulationLink[] = [];
+  const ring = hr + 64;
+  petals.forEach((petal, i) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, petals.length);
+    const px = hx + Math.cos(angle) * ring;
+    const py = hy + Math.sin(angle) * ring;
+    const pid = `field-bloom:L${index}:${petal.suffix}`;
+    bloomNodes.push(NODE_MANAGER.processNode({
+      id: pid,
+      identity: pid,
+      name: petal.label,
+      kind: `map + field + ${petal.role}`,
+      r: petal.role === "concept" ? 18 : 14,
+      collisionRadius: 24,
+      mass: 0.9,
+      charge: -90,
+      colorindex: petal.colorindex,
+      x: px,
+      y: py,
+      anchor: { x: px, y: py, strength: 0.14 },
+    } as FactshiftSimulationNode, baseNodes.length + i));
+    bloomLinks.push({
+      source: hostId,
+      target: pid,
+      kind: "field + holds",
+      colorindex: petal.colorindex,
+      distance: ring,
+      strength: 0.52,
+    } as FactshiftSimulationLink);
+  });
+
+  replaceNodeCollection([...baseNodes, ...bloomNodes]);
+  replaceLinkCollection([...(spwashi.links ?? []), ...bloomLinks]);
+  reinitSpwashi();
+  outlineHandle?.sync(index);
+  if (zoom) {
+    const pad = ring + 90;
+    zoomToBox({ x: hx - pad, y: hy - pad, width: pad * 2, height: pad * 2 }, 24);
+  }
+}
+
+/** Retune Order <-> Field tension or interpretive physics lens live without rebuilding DOM. */
+function retuneField(nextBlend: number, nextLens: FieldLens): void {
+  if (feature !== "field") return;
+  fieldBlend = Math.max(0, Math.min(1, nextBlend));
+  fieldLens = nextLens;
+  const nodes = getNodeCollection().filter(n => String(n.id ?? "").startsWith("field:L"));
+  const nextHulls = applyFieldDial(nodes, fieldLinks, fieldMeta, fieldStage, { blend: fieldBlend, lens: fieldLens });
+  setFieldHulls(nextHulls, (_group, box) => zoomToBox(box, 28));
+  invalidateWellCache();
+  initializeForces();
+  const sim = ensureSpwashiInterface().simulationState.instance;
+  sim?.alpha(0.42).restart();
+}
+
+/** Interpretive Document Field: derived gravity wells, real cross-line springs, soft hulls, and focal bloom. */
+function drawField(entries: MapEntry[], width: number, height: number): string {
+  fieldStage = { width, height };
+  const graph = buildDocumentField(entries, fieldStage, { blend: fieldBlend, lens: fieldLens, palette: paletteMode() });
+  fieldMeta = graph.meta;
+  fieldLinks = graph.links;
+  bloomedIndex = -1;
+
+  setFieldHulls(graph.hullGroups, (_group, box) => zoomToBox(box, 28));
+  if (entries.length > 1) {
+    outlineHandle = documentOutline(occurrences, {
+      mode: "field",
+      blend: fieldBlend,
+      lens: fieldLens,
+      onToggleMode: () => { if (goIn) showFileMap(currentLines, "whole", goIn, currentFile); },
+      onBlend: (next) => retuneField(next, fieldLens),
+      onLens: (next) => retuneField(fieldBlend, next),
+      getActiveIndex: () => bloomedIndex,
+      focus: (index) => bloomFieldLine(index, true),
+      read: enterCell,
+      fit: () => { collapseBloom(); resetStageView(); },
+    });
+  }
+  drawMap(graph.nodes, graph.links, []);
+  reinitSpwashi();
+  const { hubs, ties, orphans } = graph.stats;
+  const parts = [`${entries.length} lines`, fieldLens];
+  if (hubs) parts.push(`${hubs} hub${hubs === 1 ? "" : "s"}`);
+  if (ties) parts.push(`${ties} tie${ties === 1 ? "" : "s"}`);
+  if (orphans) parts.push(`${orphans} rim`);
+  return parts.join(" · ");
 }
 
 /** Every line whole at once, each laid out in its own cell, and each cell a region the camera can frame. */
@@ -220,7 +392,15 @@ function drawWhole(entries: MapEntry[], width: number, height: number): string {
   const cross = naming.filter(link => ids.has(String(link.target)));
   links.push(...cross);
   // The outline's strip lies over the stage: it is there before the map is framed.
-  if (entries.length > 1) removeOutline = documentOutline(occurrences, { focus: focusCell, read: enterCell, fit: resetStageView });
+  if (entries.length > 1) {
+    outlineHandle = documentOutline(occurrences, {
+      mode: "whole",
+      onToggleMode: () => { if (goIn) showFileMap(currentLines, "field", goIn, currentFile); },
+      focus: focusCell,
+      read: enterCell,
+      fit: resetStageView,
+    });
+  }
   drawMap(nodes, links, regions);
   reinitSpwashi();
   const refNote = cross.length ? ` · ${cross.length} tie${cross.length === 1 ? "" : "s"}` : "";
@@ -250,16 +430,23 @@ export function showFileMap(lines: string[], by: MapFeature | null, hold: (line:
     return "no lines in the thread to map";
   }
   shown = entries.map(entry => entry.line);
+  currentLines = [...lines];
+  currentFile = file;
   occurrences = entries.map((entry, index) => ({ index, line: entry.line, frame: entry.frame }));
   // The map stands in for the line. The address keeps it, so a copy is still the scene.
   setHeldLine("", { address: true, title: false, retain: true });
   clearMap();
   // A file's map is titled for the file, so each file's map has its own hash and kept frames; the thread's is the document map.
-  setTitleText(by === "whole" ? (file ? `map · ${file}` : "Document map") : `map · by ${by}`);
+  setTitleText(by === "field" ? (file ? `field · ${file}` : "Document field") : by === "whole" ? (file ? `map · ${file}` : "Document map") : `map · by ${by}`);
 
   const spwashi = ensureSpwashiInterface();
   const width = spwashi.parameters.width ?? window.innerWidth;
   const height = spwashi.parameters.height ?? window.innerHeight;
+  if (by === "field") {
+    goIn = hold;
+    restoreMap = () => showFileMap(lines, "field", hold, file);
+    return drawField(entries, width, height);
+  }
   if (by === "whole") {
     goIn = hold;
     restoreMap = () => showFileMap(lines, "whole", hold, file);
@@ -325,18 +512,20 @@ function focusCell(index: number): void {
 function enterCell(index: number): void {
   const line = shown[index];
   if (!line || !goIn) return;
-  const whole = feature === "whole";
+  const fromDoc = feature === "whole" || feature === "field";
+  const wasField = feature === "field";
   feature = null;
   occurrences = [];
   clearMap();
   goIn(line);
-  if (whole) {
+  if (fromDoc) {
     back = document.createElement("button");
     back.id = "document-back";
-    back.textContent = `‹ Map · ${index + 1} / ${shown.length}`;
+    back.textContent = `‹ ${wasField ? "Field" : "Map"} · ${index + 1} / ${shown.length}`;
     back.onclick = () => {
       restoreMap();
-      focusCell(index);
+      if (wasField) bloomFieldLine(index, true);
+      else focusCell(index);
       document.querySelector<HTMLButtonElement>("#document-nav button")?.focus();
     };
     document.body.append(back);
@@ -384,13 +573,39 @@ export function initFileMap(): void {
       } else zoomToBox(region);
       return;
     }
-    const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"], g.node-group[data-node-id^="world:"]');
+    const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="map:"], g.node-group[data-node-id^="world:"], g.node-group[data-node-id^="field:"], g.node-group[data-node-id^="field-bloom:"]');
     if (!group || !goIn) return;
-    // map:<i> is a line's dot; world:L<i>:… is any node of a line drawn whole.
     const id = group.getAttribute("data-node-id") ?? "";
+    // In Document Field: tapping a field disc blooms its anatomy in place; tapping a bloom petal enters full single-line mode.
+    if (id.startsWith("field:L")) {
+      const index = Number(/^field:L(\d+)/.exec(id)?.[1]);
+      if (Number.isNaN(index)) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      bloomFieldLine(index);
+      return;
+    }
+    if (id.startsWith("field-bloom:L")) {
+      const index = Number(/^field-bloom:L(\d+)/.exec(id)?.[1]);
+      if (Number.isNaN(index)) return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      enterCell(index);
+      return;
+    }
+    // map:<i> is a line's dot; world:L<i>:… is any node of a line drawn whole.
     const index = id.startsWith("map:") ? Number(id.slice(4)) : Number(/^world:L(\d+)/.exec(id)?.[1]);
     const line = shown[index];
     if (!line) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    enterCell(index);
+  }, true);
+  document.addEventListener("dblclick", (event) => {
+    const group = (event.target as Element | null)?.closest?.('g.node-group[data-node-id^="field:L"]');
+    if (!group || !goIn) return;
+    const index = Number(/^field:L(\d+)/.exec(group.getAttribute("data-node-id") ?? "")?.[1]);
+    if (Number.isNaN(index)) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     enterCell(index);

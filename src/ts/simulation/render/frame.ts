@@ -4,6 +4,7 @@ import { updateRegionRects } from '../../../js/simulation/rects/region-rects'
 import { seatTabs } from '../../../js/simulation/nodes/riding'
 import { updateQuilt } from '../../../js/simulation/quilt'
 import { updateRaked } from '../../../js/simulation/raked'
+import { updateFieldHulls } from '../../../js/simulation/field-hulls'
 import { getSpwashiState } from '../../spwashi/state'
 
 import type {
@@ -63,6 +64,7 @@ export function createSimulationFrameRenderer(
     managers.rect.updateRects(simulationElements.wrapper, scene.rects)
     const regions = getSpwashiState().regions ?? []
     updateRegionRects(simulationElements.wrapper, regions, scene.nodes)
+    updateFieldHulls()
     updateQuilt()
     updateRaked()
   }

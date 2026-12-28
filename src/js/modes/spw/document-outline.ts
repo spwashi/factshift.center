@@ -1,17 +1,56 @@
 import { framedRegionId, onFramedRegion } from "./tree-place";
+import { FIELD_LENSES, FIELD_LENS_SAYS, type FieldLens } from "../../../ts/simulation/document-field";
 
 type Cell = { index: number; line: string; frame: string };
-type Actions = { focus: (index: number) => void; read: (index: number) => void; fit: () => void };
+type Actions = {
+  focus: (index: number) => void;
+  read: (index: number) => void;
+  fit: () => void;
+  mode?: "field" | "whole";
+  blend?: number;
+  lens?: FieldLens;
+  onToggleMode?: () => void;
+  onBlend?: (blend: number) => void;
+  onLens?: (lens: FieldLens) => void;
+  getActiveIndex?: () => number;
+};
 
-export function documentOutline(cells: Cell[], actions: Actions) {
+export interface DocumentOutlineHandle {
+  remove: () => void;
+  sync: (activeIndex?: number) => void;
+}
+
+export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlineHandle {
+  const isField = actions.mode === "field";
   const bar = document.createElement("nav");
   bar.id = "document-nav";
+  bar.className = isField ? "mode-field" : "mode-whole";
   bar.setAttribute("aria-label", "Document");
-  bar.innerHTML = `<button aria-haspopup="dialog">☰ Outline</button>
-    <button aria-label="Previous expression">‹</button><output></output>
-    <button aria-label="Next expression">›</button><button>Read</button><button>Fit</button>`;
-  const [open, prev, next, read, fit] = bar.querySelectorAll("button");
-  const position = bar.querySelector("output")!;
+
+  const modeBtnHtml = actions.onToggleMode
+    ? `<button class="doc-mode" title="${isField ? "Switch to literal multi-line sheet" : "Switch to interpretive d3 field"}">${isField ? "Sheet" : "Field"}</button>`
+    : "";
+  const dialHtml = isField && actions.onBlend
+    ? `<label class="doc-dial" title="Slide between written file order and derived semantic field"><span>Order</span><input type="range" min="0" max="100" step="2" value="${Math.round((actions.blend ?? 0.72) * 100)}" aria-label="Order to Field tension"><span>Field</span></label>`
+    : "";
+  const lensHtml = isField && actions.onLens
+    ? `<select class="doc-lens" aria-label="Interpretive physics lens" title="Switch which derived d3 force leads">${FIELD_LENSES.map(l => `<option value="${l}" title="${FIELD_LENS_SAYS[l]}"${l === (actions.lens ?? "topology") ? " selected" : ""}>${l}</option>`).join("")}</select>`
+    : "";
+
+  bar.innerHTML = `<div class="doc-row"><button class="doc-outline-btn" aria-haspopup="dialog">☰ Outline</button>
+    <button class="doc-prev" aria-label="Previous expression">‹</button><output class="doc-pos"></output>
+    <button class="doc-next" aria-label="Next expression">›</button><button class="doc-read">Read</button>${modeBtnHtml}<button class="doc-fit">Fit</button></div>${(dialHtml || lensHtml) ? `<div class="doc-row doc-physics">${dialHtml}${lensHtml}</div>` : ""}`;
+
+  const open = bar.querySelector<HTMLButtonElement>(".doc-outline-btn")!;
+  const prev = bar.querySelector<HTMLButtonElement>(".doc-prev")!;
+  const next = bar.querySelector<HTMLButtonElement>(".doc-next")!;
+  const read = bar.querySelector<HTMLButtonElement>(".doc-read")!;
+  const fit = bar.querySelector<HTMLButtonElement>(".doc-fit")!;
+  const modeBtn = bar.querySelector<HTMLButtonElement>(".doc-mode");
+  const dial = bar.querySelector<HTMLInputElement>(".doc-dial input");
+  const lensSelect = bar.querySelector<HTMLSelectElement>(".doc-lens");
+  const position = bar.querySelector<HTMLOutputElement>(".doc-pos")!;
+
   const dialog = document.createElement("dialog");
   dialog.id = "document-outline";
   dialog.setAttribute("aria-label", "Document outline");
@@ -24,21 +63,38 @@ export function documentOutline(cells: Cell[], actions: Actions) {
   document.body.append(bar, dialog);
   let at = -1;
 
-  function sync() {
-    const id = framedRegionId();
-    at = Number(/^(?:world-cell:|world:L)(\d+)/.exec(id)?.[1] ?? -1);
+  function sync(explicitIndex?: number) {
+    if (typeof explicitIndex === "number") {
+      at = explicitIndex;
+    } else if (actions.getActiveIndex) {
+      at = actions.getActiveIndex();
+    } else {
+      const id = framedRegionId();
+      at = Number(/^(?:world-cell:|world:L)(\d+)/.exec(id)?.[1] ?? -1);
+    }
     position.textContent = at < 0 ? `${cells.length} lines` : `${at + 1} / ${cells.length}`;
     prev.disabled = at <= 0;
     next.disabled = at >= cells.length - 1;
     read.hidden = at < 0;
-    if (at >= 0) read.title = cells[at].line;
+    if (at >= 0 && cells[at]) read.title = cells[at].line;
   }
-  const unsubscribe = onFramedRegion(sync);
+  const unsubscribe = onFramedRegion(() => sync());
   sync();
-  prev.onclick = () => actions.focus(at - 1);
-  next.onclick = () => actions.focus(at + 1);
-  read.onclick = () => actions.read(at);
+  prev.onclick = () => actions.focus(at <= 0 ? 0 : at - 1);
+  next.onclick = () => actions.focus(at < 0 ? 0 : Math.min(cells.length - 1, at + 1));
+  read.onclick = () => { if (at >= 0) actions.read(at); };
   fit.onclick = actions.fit;
+  if (modeBtn && actions.onToggleMode) modeBtn.onclick = actions.onToggleMode;
+  if (dial && actions.onBlend) {
+    dial.oninput = () => actions.onBlend!(Number(dial.value) / 100);
+  }
+  if (lensSelect && actions.onLens) {
+    lensSelect.onchange = () => {
+      const val = lensSelect.value as FieldLens;
+      lensSelect.title = FIELD_LENS_SAYS[val] ?? "";
+      actions.onLens!(val);
+    };
+  }
 
   function results() {
     const query = search.value.trim().toLowerCase();
@@ -80,7 +136,7 @@ export function documentOutline(cells: Cell[], actions: Actions) {
     results();
     dialog.showModal();
     search.select();
-    list.querySelector("[aria-current]")?.scrollIntoView({block: "center"});
+    list.querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
   };
   dialog.querySelector("button")!.onclick = () => dialog.close();
   search.oninput = results;
@@ -94,10 +150,13 @@ export function documentOutline(cells: Cell[], actions: Actions) {
     dialog.close();
     actions.focus(Number(row.dataset.index));
   };
-  return () => {
-    unsubscribe();
-    dialog.close();
-    dialog.remove();
-    bar.remove();
+  return {
+    sync,
+    remove: () => {
+      unsubscribe();
+      dialog.close();
+      dialog.remove();
+      bar.remove();
+    },
   };
 }

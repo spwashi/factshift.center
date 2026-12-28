@@ -197,7 +197,7 @@ export function loadSpwText(text: string, from: string, opts: { ingest?: boolean
     // The map is titled for the file: its frame, or its path's last part; a paste or a typed run has neither.
     const frame = frameOf(expressions);
     const titled = frame ? `#>${frame}` : from.includes("/") ? from.split("/").filter(Boolean).at(-1) ?? "" : "";
-    const summary = showFileMap(expressions, "whole", line => hold(line, true), titled);
+    const summary = showFileMap(expressions, "field", line => hold(line, true), titled);
     render();
     sayNearHandle(`file · ${summary}`);
   } else {
