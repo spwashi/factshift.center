@@ -9,6 +9,7 @@
   .stage{ "table-stage.webp"; "the empty middle of an ornamental page frame: curtain folds, roots, a mossy stage edge, four small lamps" }
   .threads{ "table-threads.webp"; "a very quiet dark violet ground, fine pale fungus threads, low contrast, meant to sit behind text" }
   .shell{ "table-shell.webp"; "a very quiet pale ground of fine lime plaster, tiny crushed shell flecks, meant to sit behind text" }
+  .focus{ "table-focus.webp"; "a charcoal ground crossed by a brass thread and a teal bead, generated with OpenAI ImageGen" }
   .husk{ "table-husk.webp"; "overlapping corn husks lit from behind, long parallel veins, quiet and minimal" }
   .looks{ "looks.webp"; "the canvas photographed on each table, bare and then in its mat, for the buttons that choose them" }
 
@@ -18,6 +19,7 @@
     "mat-stage.webp"; "the frame the stage was cut from, its middle cleared: four corners at their own size, plain molding between them"
     "mat-threads.webp"; "dark soil with threads through it"
     "mat-shell.webp"; "nacre in low ridges"
+    "mat-focus.webp"; "an oxblood frame with curled brass corners, generated with OpenAI ImageGen"
     "mat-husk.webp"; "a board pressed from mycelium and husk"
   }
 

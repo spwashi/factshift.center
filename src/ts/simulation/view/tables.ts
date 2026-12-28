@@ -2,7 +2,7 @@
 // it (aspects/tables.scss), and the words an image prompt says it in, so a
 // prompt describes the table the line is on. The grounds are the creator's own
 // renders (images/tables.spw).
-export const TABLES = ['plaster', 'stage', 'threads', 'shell', 'husk'] as const
+export const TABLES = ['plaster', 'stage', 'threads', 'shell', 'husk', 'focus'] as const
 export type Table = typeof TABLES[number]
 
 /** The tables of day: pale, with dark ink (aspects/tables.scss names the same ones). */
@@ -24,6 +24,7 @@ export const TABLE_WORDS: Readonly<Record<Table, TableWords>> = {
   stage: { says: 'A painted stage, teal into indigo', ground: 'worn painted stage floor in teal running into indigo, gouache over plaster', tones: '#0d2525 to #1d2b38', ink: 'cream-ink' },
   threads: { says: 'Quiet violet crossed by fine fungus threads', ground: 'quiet dark violet ground crossed by very fine pale fungus threads', tones: '#2b2036 to #4a3650', ink: 'cream-ink' },
   shell: { says: 'Pale lime plaster with flecks of shell', ground: 'pale lime plaster table with tiny flecks of crushed shell in even daylight', tones: '#dcd2c2 to #f0e9db', ink: 'umber-ink' },
+  focus: { says: 'A thread of brass on charcoal', ground: 'a quiet charcoal surface crossed by one fine brass thread and a small teal bead', tones: '#24211f to #55514d', ink: 'cream-ink' },
   husk: { says: 'Corn husks lit from behind', ground: 'overlapping corn husks lit from behind, long parallel veins in cream and pale green', tones: '#dfc79a to #f3ecd6', ink: 'umber-ink' },
 }
 

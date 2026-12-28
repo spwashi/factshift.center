@@ -63,9 +63,17 @@ body[data-table="husk"] {
   background: url("/images/table-husk.webp") center / cover, var(--table);
 }
 
+body[data-table="focus"] {
+  --table: #292523;
+  --table-lit: transparent;
+  --table-far: #171513;
+  --table-ink: #f1e6cb;
+  background: linear-gradient(rgb(15 12 11 / .32), rgb(15 12 11 / .32)), url("/images/table-focus.webp") center / cover, var(--table);
+}
+
 // A table's picture, for whatever opens or chooses one: the canvas photographed
 // small, one column a table, bare in the first row and in its mat in the second.
-$tables: (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4);
+$tables: (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4, focus: 5);
 @each $table, $nth in $tables {
   body[data-table="#{$table}"], [data-word="#{$table}"] { --nth: #{$nth}; }
 }

@@ -59,6 +59,11 @@ body[data-table="stage"] #canvas-mat {
   box-shadow: none;
 }
 
+body[data-table="focus"] #canvas-mat {
+  border-color: #35151a;
+  border-image: url("/images/mat-focus.webp") 105 / var(--mat) stretch;
+}
+
 // What has left the line: a slip tucked under the mat, legible, with one end out.
 .left-scope {
   position: fixed;
