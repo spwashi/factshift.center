@@ -57,6 +57,79 @@
     border-bottom: none;
     border-top: var(--tool-bezel) solid color-mix(in srgb, #2a2825 94%, black);
   }
+  & > section > .tool-window-bar {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    width: 100%;
+    padding: 0 0 .35rem;
+    margin: 0 0 .35rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--menu-border) 55%, transparent);
+    font: 600 .72rem/1 var(--font-family);
+    letter-spacing: .04em;
+    color: var(--mainmenu-text-color);
+    flex: 0 0 auto;
+    .tool-window-title {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      margin-right: auto;
+      padding: .15rem .35rem;
+      min-height: 1.55rem;
+      border: none;
+      border-radius: var(--menu-control-radius);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      cursor: pointer;
+      &:hover { background: var(--menu-hover); }
+    }
+    .tool-window-sigil {
+      color: var(--accent-color-main);
+      font-weight: 700;
+    }
+    .tool-window-min,
+    .tool-window-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.55rem;
+      min-height: 1.55rem;
+      padding: 0;
+      border: 1px solid color-mix(in srgb, var(--menu-border) 70%, transparent);
+      border-radius: var(--menu-control-radius);
+      background: transparent;
+      color: inherit;
+      font: 700 .85rem/1 var(--font-family);
+      cursor: pointer;
+      &:hover {
+        background: var(--menu-hover);
+        border-color: var(--menu-border-strong);
+      }
+    }
+  }
+  & > section[data-minimized] {
+    width: max-content !important;
+    min-width: 0 !important;
+    max-height: none;
+    padding: .3rem .45rem !important;
+    border-bottom-width: .4rem;
+    overflow: hidden;
+    & > :not(.tool-window-bar) {
+      display: none !important;
+    }
+    & > .tool-window-bar {
+      margin: 0;
+      padding: 0;
+      border-bottom: none;
+    }
+  }
+  &[data-open-y="down"] > section[data-minimized] {
+    border-bottom-width: 0;
+    border-top-width: .4rem;
+  }
 }
 label[for=mode-selector], #mode-selector {
   display: none !important;

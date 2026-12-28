@@ -21,6 +21,9 @@
 // room it had when it opened). Marks the body with data-tool-window while a
 // window is open.
 
+import { setDocumentMode } from "../modes";
+import { MODE_SIGILS } from "../modes/sigils";
+
 const MARGIN = 0.5; // rem: kept clear between the tool and the screen's edge
 const FLOOR_W = 16; // rem: a window with less room than this moves the handle instead
 const FLOOR_H = 8;
@@ -118,11 +121,66 @@ export function syncLensDirection(x: number, y: number): void {
   if (container && !opened) orient(container, toward);
 }
 
+function ensureWindowBar(panel: HTMLElement): void {
+  if (panel.querySelector(":scope > .tool-window-bar")) return;
+  const mode = panel.dataset.modeAction || panel.id.replace(/-mode-container$|-container$/, "") || "tool";
+  const sigil = MODE_SIGILS[mode] ?? "@";
+  const bar = document.createElement("div");
+  bar.className = "tool-window-bar";
+  const title = document.createElement("button");
+  title.type = "button";
+  title.className = "tool-window-title";
+  title.innerHTML = `<span class="tool-window-sigil" aria-hidden="true">${sigil}</span><span>${mode}</span>`;
+  title.title = "Minimize or restore this panel";
+
+  const minBtn = document.createElement("button");
+  minBtn.type = "button";
+  minBtn.className = "tool-window-min";
+  minBtn.textContent = "−";
+  minBtn.setAttribute("aria-label", `Minimize ${mode} panel`);
+  minBtn.setAttribute("aria-expanded", "true");
+  minBtn.title = "Minimize panel to pill";
+
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "tool-window-close";
+  closeBtn.textContent = "×";
+  closeBtn.setAttribute("aria-label", `Close ${mode} panel`);
+  closeBtn.title = "Close panel";
+
+  const toggleMinimize = () => {
+    const next = !panel.hasAttribute("data-minimized");
+    panel.toggleAttribute("data-minimized", next);
+    minBtn.textContent = next ? "+" : "−";
+    minBtn.setAttribute("aria-expanded", String(!next));
+    minBtn.setAttribute("aria-label", next ? `Restore ${mode} panel` : `Minimize ${mode} panel`);
+    minBtn.title = next ? "Restore panel" : "Minimize panel to pill";
+    sync();
+  };
+
+  title.addEventListener("click", toggleMinimize);
+  minBtn.addEventListener("click", toggleMinimize);
+  closeBtn.addEventListener("click", () => {
+    panel.removeAttribute("data-minimized");
+    setDocumentMode(null, false);
+  });
+
+  bar.append(title, minBtn, closeBtn);
+  panel.prepend(bar);
+}
+
 function sync(): void {
   const panel = openToolWindow();
   const root = document.documentElement;
   const container = document.querySelector<HTMLElement>("#mode-container");
   if (panel !== opened && panel && container) {
+    ensureWindowBar(panel);
+    panel.removeAttribute("data-minimized");
+    const minBtn = panel.querySelector<HTMLButtonElement>(":scope > .tool-window-bar .tool-window-min");
+    if (minBtn) {
+      minBtn.textContent = "−";
+      minBtn.setAttribute("aria-expanded", "true");
+    }
     // Opening: the direction and the room it has now are what it keeps.
     const x = focal("x");
     const y = focal("y");
@@ -141,6 +199,7 @@ function sync(): void {
   }
   opened = panel;
   document.body.toggleAttribute("data-tool-window", Boolean(panel));
+  document.body.toggleAttribute("data-tool-minimized", Boolean(panel?.hasAttribute("data-minimized")));
   if (panel) {
     const { width, height } = panel.getBoundingClientRect();
     root.style.setProperty("--window-w", `${width}px`);

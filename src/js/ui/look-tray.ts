@@ -17,10 +17,13 @@ import { buttonsIn, make, rove } from "./make";
 // A pointer on its way somewhere is not asking to see everything it crosses.
 const REST_MS = 90;
 const SAID_MS = 1800;
-/** Core instrument rows shown first. */
+/** Core instrument rows shown immediately when the look tray opens. */
 const PRIMARY_ROWS: readonly [Exclude<LookChoice, "table">, string][] = [
   ["frame", "frame"],
   ["slips", "nodes"],
+];
+/** Fine controls folded into a collapsed disclosure so the tray stays compact. */
+const FINE_ROWS: readonly [Exclude<LookChoice, "table">, string][] = [
   ["edges", "edges"],
   ["type", "type"],
   ["layout", "layout"],
@@ -145,6 +148,15 @@ function pinchRow(): HTMLElement {
   return row;
 }
 
+function fineControls(): HTMLDetailsElement {
+  const details = document.createElement("details");
+  details.className = "look-detour look-fine";
+  const summary = document.createElement("summary");
+  summary.textContent = "Fine controls";
+  details.append(summary, ...FINE_ROWS.map(words));
+  return details;
+}
+
 function detour(): HTMLDetailsElement {
   const details = document.createElement("details");
   details.className = "look-detour";
@@ -214,7 +226,7 @@ function show(): void {
     button.setAttribute("aria-pressed", String(isOn));
     button.tabIndex = isOn ? 0 : -1;
   }
-  const summary = open.querySelector<HTMLElement>(".look-detour > summary");
+  const summary = open.querySelector<HTMLElement>(".look-detour:not(.look-fine) > summary");
   if (summary) {
     const usingDetour = now.table !== "bench" || now.patchwork !== "none" || now.lines !== "smooth";
     summary.textContent = usingDetour ? `Tables & textiles · ${now.table}` : "Tables & textiles";
@@ -238,7 +250,7 @@ export function initLookTray(): void {
   const button = document.querySelector<HTMLElement>("#look-open");
   if (!open || !button || open.childElementCount) return;
   before = lookNow();
-  open.append(presets(), ...PRIMARY_ROWS.map(words), pinchRow(), detour(), foot());
+  open.append(presets(), ...PRIMARY_ROWS.map(words), pinchRow(), fineControls(), detour(), foot());
   // Its keys are its own: the page's arrows walk the canvas, and its Escape puts a tool away.
   open.addEventListener("keydown", event => {
     event.stopPropagation();

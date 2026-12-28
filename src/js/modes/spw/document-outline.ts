@@ -37,10 +37,20 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
     ? `<select class="doc-lens" aria-label="Interpretive physics lens" title="Switch which derived d3 force leads">${FIELD_LENSES.map(l => `<option value="${l}" title="${FIELD_LENS_SAYS[l]}"${l === (actions.lens ?? "topology") ? " selected" : ""}>${l}</option>`).join("")}</select>`
     : "";
 
-  bar.innerHTML = `<div class="doc-row"><button class="doc-outline-btn" aria-haspopup="dialog">☰ Outline</button>
-    <button class="doc-prev" aria-label="Previous expression">‹</button><output class="doc-pos"></output>
-    <button class="doc-next" aria-label="Next expression">›</button><button class="doc-read">Read</button>${modeBtnHtml}<button class="doc-fit">Fit</button></div>${(dialHtml || lensHtml) ? `<div class="doc-row doc-physics">${dialHtml}${lensHtml}</div>` : ""}`;
+  bar.innerHTML = `<div class="doc-drawer" hidden>
+      <div class="doc-row"><button class="doc-outline-btn" aria-haspopup="dialog">☰ Outline</button>
+        <button class="doc-prev" aria-label="Previous expression">‹</button><output class="doc-pos"></output>
+        <button class="doc-next" aria-label="Next expression">›</button>${modeBtnHtml}<button class="doc-fit">Fit</button></div>${(dialHtml || lensHtml) ? `<div class="doc-row doc-physics">${dialHtml}${lensHtml}</div>` : ""}
+    </div>
+    <div class="doc-pill">
+      <button class="doc-toggle" aria-expanded="false" title="Expand or collapse document controls"><span class="doc-pill-label"></span><span class="doc-caret" aria-hidden="true">▴</span></button>
+      <button class="doc-read" hidden>Read</button>
+    </div>`;
 
+  const drawer = bar.querySelector<HTMLElement>(".doc-drawer")!;
+  const toggle = bar.querySelector<HTMLButtonElement>(".doc-toggle")!;
+  const pillLabel = bar.querySelector<HTMLElement>(".doc-pill-label")!;
+  const caret = bar.querySelector<HTMLElement>(".doc-caret")!;
   const open = bar.querySelector<HTMLButtonElement>(".doc-outline-btn")!;
   const prev = bar.querySelector<HTMLButtonElement>(".doc-prev")!;
   const next = bar.querySelector<HTMLButtonElement>(".doc-next")!;
@@ -62,6 +72,30 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
   const list = dialog.querySelector("section")!;
   document.body.append(bar, dialog);
   let at = -1;
+  let expanded = false;
+
+  function setExpanded(yes: boolean) {
+    expanded = yes;
+    drawer.hidden = !expanded;
+    bar.toggleAttribute("data-expanded", expanded);
+    toggle.setAttribute("aria-expanded", String(expanded));
+    caret.textContent = expanded ? "▾" : "▴";
+  }
+
+  toggle.onclick = () => setExpanded(!expanded);
+
+  const onOutside = (event: PointerEvent) => {
+    if (expanded && !bar.contains(event.target as Node)) setExpanded(false);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && expanded && !dialog.open) {
+      event.stopPropagation();
+      setExpanded(false);
+      toggle.focus();
+    }
+  };
+  document.addEventListener("pointerdown", onOutside, { passive: true });
+  window.addEventListener("keydown", onKey);
 
   function sync(explicitIndex?: number) {
     if (typeof explicitIndex === "number") {
@@ -72,7 +106,9 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
       const id = framedRegionId();
       at = Number(/^(?:world-cell:|world:L)(\d+)/.exec(id)?.[1] ?? -1);
     }
-    position.textContent = at < 0 ? `${cells.length} lines` : `${at + 1} / ${cells.length}`;
+    const summary = at < 0 ? `${cells.length} lines` : `${at + 1} / ${cells.length}`;
+    position.textContent = summary;
+    pillLabel.textContent = `${isField ? (lensSelect?.value || "field") : "sheet"} · ${summary}`;
     prev.disabled = at <= 0;
     next.disabled = at >= cells.length - 1;
     read.hidden = at < 0;
@@ -83,7 +119,7 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
   prev.onclick = () => actions.focus(at <= 0 ? 0 : at - 1);
   next.onclick = () => actions.focus(at < 0 ? 0 : Math.min(cells.length - 1, at + 1));
   read.onclick = () => { if (at >= 0) actions.read(at); };
-  fit.onclick = actions.fit;
+  fit.onclick = () => { actions.fit(); setExpanded(false); };
   if (modeBtn && actions.onToggleMode) modeBtn.onclick = actions.onToggleMode;
   if (dial && actions.onBlend) {
     dial.oninput = () => actions.onBlend!(Number(dial.value) / 100);
@@ -93,6 +129,7 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
       const val = lensSelect.value as FieldLens;
       lensSelect.title = FIELD_LENS_SAYS[val] ?? "";
       actions.onLens!(val);
+      sync();
     };
   }
 
@@ -148,12 +185,15 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
     const row = (event.target as Element).closest("button");
     if (!row) return;
     dialog.close();
+    setExpanded(false);
     actions.focus(Number(row.dataset.index));
   };
   return {
     sync,
     remove: () => {
       unsubscribe();
+      document.removeEventListener("pointerdown", onOutside);
+      window.removeEventListener("keydown", onKey);
       dialog.close();
       dialog.remove();
       bar.remove();
