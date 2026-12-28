@@ -289,15 +289,23 @@ export function stageBoxForLine(
       ? 22
       : DEFAULT_LINE_LAYOUT.pathStep
 
-  const nestedMinW = device === 'phone' ? 124 : compact ? 136 : DEFAULT_LINE_LAYOUT.nestedMinW
-  const nestedMaxW = device === 'phone'
+  const baseNestedMinW = device === 'phone' ? 124 : compact ? 136 : DEFAULT_LINE_LAYOUT.nestedMinW
+  const baseNestedMaxW = device === 'phone'
     ? Math.max(160, Math.round(w * 0.88))
     : device === 'wide' && full.hasNested
       ? 310
       : DEFAULT_LINE_LAYOUT.nestedMaxW
+  // Scale nested container widths harmoniously with =scale[close|room|wide] so larger nodes get matching container room.
+  const nestedMinW = Math.min(Math.round(w * 0.85), Math.round(baseNestedMinW * preferred))
+  const nestedMaxW = Math.min(Math.round(w * 0.94), Math.max(nestedMinW, Math.round(baseNestedMaxW * preferred)))
 
-  // Narrow phones give the { } body slightly wider horizontal share so wrapped lines breathe.
-  const definitionX = device === 'phone' ? 0.03 : device === 'compact' ? 0.05 : DEFAULT_LINE_LAYOUT.definitionX
+  // Narrow phones and `wide` scale give the { } body slightly wider horizontal share so wrapped lines breathe.
+  const baseDefX = device === 'phone' ? 0.03 : device === 'compact' ? 0.05 : DEFAULT_LINE_LAYOUT.definitionX
+  const definitionX = viewport.scale === 'wide'
+    ? Math.max(0.02, Number((baseDefX * 0.72).toFixed(3)))
+    : viewport.scale === 'close'
+      ? Math.min(0.14, Number((baseDefX * 1.18).toFixed(3)))
+      : baseDefX
   const definitionW = 1 - definitionX * 2
 
   return {

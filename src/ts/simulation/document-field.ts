@@ -15,7 +15,8 @@ import { readLineSlots, partsOf } from "../../js/modes/spw/line-slots";
 import { captionOf, formOf } from "../../js/modes/spw/line-forms";
 import { extractReferences } from "./references";
 import { markColorIndex, wordColorIndex, type PaletteMode } from "./expression-palette";
-import { FIELD_LENS_PROFILES, type FieldLensKey } from "./brace-physics-profile.ts";
+import { BRACE_PAIR_PROFILES, FIELD_LENS_PROFILES, type FieldLensKey } from "./brace-physics-profile.ts";
+import { EVEN_TUNE, SCENE_WORDS } from "./scene-tune.ts";
 import type { MapEntry } from "../../js/modes/spw/map-stage";
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../types/global";
 
@@ -76,6 +77,7 @@ export interface FieldOptions {
   blend?: number;
   lens?: FieldLens;
   palette?: PaletteMode;
+  scene?: string;
 }
 
 const bareWord = (word: string): string =>
@@ -265,11 +267,15 @@ export function buildDocumentField(
     const cadenceT = count <= 1 ? 0.5 : index / (count - 1);
 
     const isHeavyRole = leadMark === "*" || leadMark === "$" || leadMark === "#>" || (entry.headers.length > 0 && inD > 0);
-    const baseMass = Number((1 + inD * 0.9 + (isHeavyRole ? 1.15 : 0)).toFixed(2));
+    const braceWeight = (slots.mode ? BRACE_PAIR_PROFILES["["].fieldWeight : 0)
+      + (slots.body ? BRACE_PAIR_PROFILES["{"].fieldWeight : 0)
+      + (slots.scene ? BRACE_PAIR_PROFILES["("].fieldWeight : 0)
+      + (slots.concept ? BRACE_PAIR_PROFILES["<"].fieldWeight : 0);
+    const baseMass = Number((1 + inD * 0.9 + (isHeavyRole ? 1.15 : 0) + braceWeight).toFixed(2));
     if (baseMass > 2) hubs += 1;
     if (degree === 0) orphans += 1;
 
-    const baseRadius = Math.round(Math.min(42, Math.max(16, 17 + Math.sqrt(inD) * 7.5 + Math.min(bodyParts.length, 6) * 1.4 + (entry.headers.length ? 3 : 0))));
+    const baseRadius = Math.round(Math.min(42, Math.max(16, 17 + Math.sqrt(inD) * 7.5 + Math.min(bodyParts.length, 6) * 1.4 + (entry.headers.length ? 3 : 0) + braceWeight * 2.5)));
     const baseCharge = -(140 + baseRadius * 4.5 + (leadMark === "?" || leadMark === "!" ? 90 : 0));
 
     // Initial seed blends gently between order seat and orbital radius so settling feels calm, not explosive.
@@ -319,22 +325,23 @@ export function buildDocumentField(
     } as FactshiftSimulationNode);
   }
 
-  const hullGroups = applyFieldDial(nodes, links, meta, stage, { blend, lens });
+  const hullGroups = applyFieldDial(nodes, links, meta, stage, { blend, lens, scene: options.scene });
   return { nodes, links, meta, hullGroups, stats: { hubs, ties, shared, orphans } };
 }
 
 /**
  * Re-tune anchor pull, vertical/horizontal stratification, mass, and link
- * tension in place for a `(blend, lens)` setting. Returns active hull groups.
+ * tension in place for a `(blend, lens, scene)` setting. Returns active hull groups.
  */
 export function applyFieldDial(
   nodes: readonly FactshiftSimulationNode[],
   links: readonly FactshiftSimulationLink[],
   meta: readonly FieldNodeMeta[],
   stage: FieldStage,
-  { blend, lens }: { blend: number; lens: FieldLens },
+  { blend, lens, scene }: { blend: number; lens: FieldLens; scene?: string },
 ): FieldHullGroup[] {
   const b = Math.max(0, Math.min(1, blend));
+  const tune = (scene && SCENE_WORDS[scene]?.tune) || EVEN_TUNE;
   const padX = Math.max(72, Math.min(130, stage.width * 0.1));
   const padY = Math.max(88, Math.min(132, stage.height * 0.14));
   const usableW = Math.max(260, stage.width - padX * 2);
@@ -388,14 +395,14 @@ export function applyFieldDial(
 
     node.anchor = { x: targetX, y: targetY, strength: strengthX, rise: strengthY };
     node.mass = Number(Math.max(1, m.baseMass * massScale).toFixed(2));
-    node.charge = Math.round(m.baseCharge * (0.45 + 0.75 * b));
+    node.charge = Math.round(m.baseCharge * (0.45 + 0.75 * b) * tune.push);
   }
 
   for (const link of links) {
     const ext = link as FactshiftSimulationLink & { fieldRole?: FieldLinkRole; baseStrength?: number; baseDistance?: number };
     if (!ext.fieldRole || ext.baseStrength == null) continue;
     const role = ext.fieldRole;
-    let mult = 0.2 + 0.8 * b;
+    let mult = (0.2 + 0.8 * b) * tune.cohesion;
     if (lens === "topology") {
       mult *= role === "ref" || role === "names" ? 1.25 : role === "cadence" ? 0.35 : 0.7;
     } else if (lens === "altitude") {

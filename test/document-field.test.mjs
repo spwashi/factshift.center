@@ -88,3 +88,20 @@ test('buildHullGeometry builds smooth rounded optical membranes from 1, 2, or N 
   assert.match(d, /^M[\d.-]+,[\d.-]+(?:Q[\d.-]+,[\d.-]+ [\d.-]+,[\d.-]+){4}Z$/);
   assert.equal(smoothClosedPath([[0, 0], [10, 10]]), '');
 });
+
+test('document-field couples to @scene tune and brace container richness', () => {
+  const sample = [
+    { line: 'hub[core]{alpha, beta}', frame: 'core', headers: [] },
+    { line: '~ref{alpha}@hub', frame: 'core', headers: [] },
+  ];
+  const quiet = buildDocumentField(sample, { width: 1200, height: 800 }, { blend: 1, lens: 'topology', scene: 'hush' });
+  const lively = buildDocumentField(sample, { width: 1200, height: 800 }, { blend: 1, lens: 'topology', scene: 'carnival' });
+  // Hush pushes much less strongly than carnival on the exact same document.
+  assert.ok(Math.abs(quiet.nodes[0].charge ?? 0) < Math.abs(lively.nodes[0].charge ?? 0));
+  // Richer multi-brace expressions carry higher baseMass than bare words.
+  const pair = buildDocumentField([
+    { line: 'bare', frame: '', headers: [] },
+    { line: 'rich[mode]{a, b}(scene)<concept>', frame: '', headers: [] },
+  ], { width: 1200, height: 800 }, { blend: 1, lens: 'topology' });
+  assert.ok(pair.meta[1].baseMass > pair.meta[0].baseMass);
+});

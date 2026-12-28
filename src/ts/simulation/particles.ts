@@ -26,9 +26,9 @@
 // would be an ion, a line still owing its closer; the reader keeps those as
 // text, so the canvas draws none.
 import type { FactshiftSimulationNode } from '../types/global'
+import { braceProfileOf } from './brace-physics-profile.ts'
 
 const K = 600
-const NEAREST = 24
 const MOST = 3
 
 export function pairForce(
@@ -48,7 +48,9 @@ export function pairForce(
     const dx = (closer.x ?? 0) - (opener.x ?? 0)
     const dy = (closer.y ?? 0) - (opener.y ?? 0)
     const distance = Math.hypot(dx, dy) || 1
-    const pull = Math.min(MOST, (K * particle.q * -closer.particle.q) / Math.max(distance, NEAREST)) * alpha * shareAt(particle.depth)
+    // Each brace pair carries its own tactile stiffness ([ ] collar > { } well > ( ) sleeve > < > rim).
+    const profile = braceProfileOf(opener.name)
+    const pull = Math.min(MOST * profile.stiffness, (K * profile.stiffness * particle.q * -closer.particle.q) / Math.max(distance, profile.nearestPx)) * alpha * shareAt(particle.depth)
     if (pull <= 0) continue
     const ux = dx / distance
     const uy = dy / distance

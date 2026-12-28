@@ -249,13 +249,21 @@ function bloomFieldLine(index: number, zoom = false): void {
   }
 }
 
+function activeSceneWord(): string {
+  try {
+    return new URLSearchParams(window.location.search).get("scene") || "field";
+  } catch {
+    return "field";
+  }
+}
+
 /** Retune Order <-> Field tension or interpretive physics lens live without rebuilding DOM. */
 function retuneField(nextBlend: number, nextLens: FieldLens): void {
   if (feature !== "field") return;
   fieldBlend = Math.max(0, Math.min(1, nextBlend));
   fieldLens = nextLens;
   const nodes = getNodeCollection().filter(n => String(n.id ?? "").startsWith("field:L"));
-  const nextHulls = applyFieldDial(nodes, fieldLinks, fieldMeta, fieldStage, { blend: fieldBlend, lens: fieldLens });
+  const nextHulls = applyFieldDial(nodes, fieldLinks, fieldMeta, fieldStage, { blend: fieldBlend, lens: fieldLens, scene: activeSceneWord() });
   setFieldHulls(nextHulls, (_group, box) => zoomToBox(box, 28));
   invalidateWellCache();
   initializeForces();
@@ -266,7 +274,7 @@ function retuneField(nextBlend: number, nextLens: FieldLens): void {
 /** Interpretive Document Field: derived gravity wells, real cross-line springs, soft hulls, and focal bloom. */
 function drawField(entries: MapEntry[], width: number, height: number): string {
   fieldStage = { width, height };
-  const graph = buildDocumentField(entries, fieldStage, { blend: fieldBlend, lens: fieldLens, palette: paletteMode() });
+  const graph = buildDocumentField(entries, fieldStage, { blend: fieldBlend, lens: fieldLens, palette: paletteMode(), scene: activeSceneWord() });
   fieldMeta = graph.meta;
   fieldLinks = graph.links;
   bloomedIndex = -1;
