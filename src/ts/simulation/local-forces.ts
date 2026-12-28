@@ -26,6 +26,7 @@
 // forces): alike at every depth, or softer for each body inside a body.
 import type { FactshiftRegion, FactshiftSimulationNode } from '../types/global'
 import { ALONG } from './anchors.ts'
+import { LOCAL_LAW_PROFILES } from './brace-physics-profile.ts'
 
 const SETTLE = 2.4
 const LIFT = 2.4
@@ -39,7 +40,7 @@ const PUSH = 0.6
 const LEVEL = 0.1
 
 /** The marks a body's law is written by. */
-export const LOCAL_MARKS = new Set(['.', '^', '*', '~', '=', '@', '?', '!', '%', '#', '&', '$'])
+export const LOCAL_MARKS = new Set(LOCAL_LAW_PROFILES.map(law => law.mark))
 
 /** The mark a body takes from its word: its first character, when that is one of the laws. */
 export function localMarkOf(word: string): string {

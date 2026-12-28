@@ -7,6 +7,7 @@
 // The tray is a popover, so Escape or a press on the canvas puts it away, and
 // the camera counts it as a tool and shows the line beside it (camera.ts).
 import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type LookChoice } from "../../ts/simulation/view/looks";
+import { LOOK_POSTURES } from "../../ts/ui/control-grammar";
 import { PHOTO_TABLES } from "../../ts/simulation/view/tables";
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
 import { lookNow, setFrameWord, setLayoutMode, setEdgesWord, setLinesWord, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
@@ -61,21 +62,11 @@ function wear(next: Partial<Look>): void {
 
 function presets(): HTMLElement {
   const strip = make("div", { className: "look-presets", label: "Instrument postures" },
-    make("button", {
-      data: { preset: "bench" },
-      title: "Neutral grey optical bench in an oxblood frame with round translucent lenses",
-      onclick: () => wear({ table: "bench", frame: "mat", slips: "disc", edges: "ink", patchwork: "none", lines: "smooth", layout: "auto", type: "mono" }),
-    }, "Optical bench"),
-    make("button", {
-      data: { preset: "veil" },
-      title: "Dim resting labels on the optical bench so brace contours and ties lead",
-      onclick: () => wear({ table: "bench", frame: "mat", slips: "veil", edges: "ink", patchwork: "none", lines: "smooth", layout: "auto" }),
-    }, "Veil"),
-    make("button", {
-      data: { preset: "typeset" },
-      title: "Editorial typeset reading on the neutral ground",
-      onclick: () => wear({ table: "bench", frame: "open", slips: "film", edges: "ink", patchwork: "none", lines: "smooth", layout: "typeset", type: "book" }),
-    }, "Typeset"),
+    ...LOOK_POSTURES.map(posture => make("button", {
+      data: { preset: posture.id },
+      title: posture.title,
+      onclick: () => wear(posture.patch),
+    }, posture.label)),
   );
   strip.setAttribute("role", "group");
   rove(strip);

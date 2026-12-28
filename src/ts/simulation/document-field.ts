@@ -15,16 +15,17 @@ import { readLineSlots, partsOf } from "../../js/modes/spw/line-slots";
 import { captionOf, formOf } from "../../js/modes/spw/line-forms";
 import { extractReferences } from "./references";
 import { markColorIndex, wordColorIndex, type PaletteMode } from "./expression-palette";
+import { FIELD_LENS_PROFILES, type FieldLensKey } from "./brace-physics-profile.ts";
 import type { MapEntry } from "../../js/modes/spw/map-stage";
 import type { FactshiftSimulationLink, FactshiftSimulationNode } from "../types/global";
 
-export type FieldLens = "topology" | "altitude" | "cadence" | "resonance";
+export type FieldLens = FieldLensKey;
 export const FIELD_LENSES: readonly FieldLens[] = ["topology", "altitude", "cadence", "resonance"];
 export const FIELD_LENS_SAYS: Readonly<Record<FieldLens, string>> = Object.freeze({
-  topology: "citation hubs pull neighbors inward; uncited notes drift to the rim",
-  altitude: "operators stratify vertically: ground/substrate low, wonder/projection aloft",
-  cadence: "soft left-to-right reading spine bent vertically by cross-references",
-  resonance: "shared vocabulary and lenses gather across distant frames",
+  topology: FIELD_LENS_PROFILES.topology.says,
+  altitude: FIELD_LENS_PROFILES.altitude.says,
+  cadence: FIELD_LENS_PROFILES.cadence.says,
+  resonance: FIELD_LENS_PROFILES.resonance.says,
 });
 
 export type FieldLinkRole = "ref" | "names" | "resonance" | "cadence";
