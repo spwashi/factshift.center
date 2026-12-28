@@ -1,5 +1,7 @@
-/** The longest single-line expression the canvas writes into `?spw=`. */
-export const SPW_LINE_LIMIT = 4000;
+/** The longest single-line expression the canvas writes into `?spw=` (past this, `#spw64=` carries it). */
+export const SPW_LINE_LIMIT = 400;
+/** Hard cap when reading an incoming `?spw=` query param so long pasted addresses are not sliced mid-brace. */
+export const SPW_QUERY_READ_LIMIT = 4000;
 
 /**
  * The address of a stage. A line in hand is written into ?spw=. An empty hand

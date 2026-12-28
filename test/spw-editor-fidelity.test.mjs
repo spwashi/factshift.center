@@ -4,7 +4,7 @@ import { owed, readPaint } from '../src/js/modes/spw/line-paint.ts';
 import { formatSpw } from '../src/js/modes/spw/line-format.ts';
 import { impliedClosers } from '../src/js/modes/spw/open-forms.ts';
 import { parseSpwExpressions } from '../src/js/modes/spw/spw-tree.ts';
-import { SPW_LINE_LIMIT } from '../src/js/modes/spw/stage-address.ts';
+import { SPW_LINE_LIMIT, SPW_QUERY_READ_LIMIT } from '../src/js/modes/spw/stage-address.ts';
 
 test('owed ignores apostrophes, comments, and arrows in both directions', () => {
   assert.equal(owed("don't{drop}"), '');
@@ -83,6 +83,7 @@ test('formatSpw preserves multi-line blocks instead of double-spacing every line
   assert.equal(formatSpw(block), block);
 });
 
-test('SPW_LINE_LIMIT accommodates rich expressions without mid-brace 400-char truncation', () => {
-  assert.ok(SPW_LINE_LIMIT >= 4000);
+test('SPW_LINE_LIMIT keeps the 400-char query boundary while SPW_QUERY_READ_LIMIT avoids mid-brace truncation', () => {
+  assert.equal(SPW_LINE_LIMIT, 400);
+  assert.ok(SPW_QUERY_READ_LIMIT >= 4000);
 });

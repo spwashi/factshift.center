@@ -13,8 +13,15 @@ import { writeConceptAddress } from "../../ui/concept-history";
 import { regionLandmark, sayNearHandle } from "../../ui/handle-said";
 import { bodyPathOf, clearFolds, foldsAway, setFold, toggleFold } from "./brace-folds";
 import { ensureSpwashiInterface } from "../../spwashi/interface";
-import { stageHref } from "./stage-address";
+import { SPW_LINE_LIMIT, stageHref } from "./stage-address";
 import { holdRule } from "./physics-shaders";
+
+function encodeSpw64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 let heldLine = '';
 /** The last line the stage was holding, so a stand-in (the map) does not forget it. */
@@ -63,8 +70,18 @@ export function setHeldLine(line: string, { project = true, address = true, titl
   if (address) {
     const url = new URL(window.location.href);
     if (line !== before && url.hash.startsWith('#spw64=')) url.hash = '';
-    if (line) url.searchParams.set('spw', line);
-    else if (!retain) url.searchParams.delete('spw');
+    if (line) {
+      // Lines past SPW_LINE_LIMIT travel lossless in #spw64= instead of overflowing ?spw=.
+      if (line.length > SPW_LINE_LIMIT || line.includes('\n')) {
+        url.searchParams.delete('spw');
+        url.hash = `#spw64=${encodeSpw64(line)}`;
+      } else {
+        url.searchParams.set('spw', line);
+      }
+    } else if (!retain) {
+      url.searchParams.delete('spw');
+      if (url.hash.startsWith('#spw64=')) url.hash = '';
+    }
     const left = leaveFrame && line !== before && url.searchParams.has('frame');
     if (left) {
       url.searchParams.delete('frame');

@@ -1,5 +1,6 @@
 import { setHeldLine } from "../modes/spw/held-line";
 import { SPW_LINE_LIMIT } from "../modes/spw/stage-address";
+import { SPW_QUERY_READ_LIMIT } from "../modes/spw/stage-address";
 import {initSimulationRoot} from "../simulation/simulation";
 import {initCallbacks}      from "./callbacks/initCallbacks";
 import {initListeners}      from "./listeners/initListeners";
@@ -49,7 +50,7 @@ function holdSpwLineFromAddress(): void {
   // the same title typed would (domain-enhancements.ts).
   if (title) applyDomainNoveltyForTitle(title);
   const rawSpw = params.get('spw') ?? '';
-  const line = arrivingLine(rawSpw.length <= SPW_LINE_LIMIT ? rawSpw : rawSpw, title);
+  const line = arrivingLine(rawSpw.slice(0, Math.max(SPW_LINE_LIMIT, SPW_QUERY_READ_LIMIT)), title);
   if (!line) return;
   // The held expression is the page's concept, unless ?title= names another.
   setHeldLine(line, { project: false, address: false, title: !title });
