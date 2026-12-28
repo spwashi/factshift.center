@@ -192,7 +192,7 @@ export const INTERFACE_ANATOMY: readonly InterfaceComponentSpec[] = Object.freez
     head: '.field',
     defaultMode: 'gravitational',
     pivotModes: ['gravitational', 'still', 'constellation'],
-    body: '{ plaster, lamp, paper } & (cohesion ~ separation) ~> %settle',
+    body: '{ bench, oxblood, lens } & (cohesion ~ separation) ~> %settle',
     duality: 'cohesion ~ separation',
     defaultLens: 'plane',
     pivotLenses: ['plane', 'stage', 'substrate'],

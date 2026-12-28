@@ -22,7 +22,7 @@
   width: 4.2rem;
   font: 600 .8rem/1 var(--font-family);
 }
-body[data-frame="mat"] #look-open { --in-mat: 100%; }
+body:not([data-frame="open"], [data-frame="box"]) #look-open { --in-mat: 100%; }
 body[data-frame="box"] #look-open { @include walled(5px); }
 // The menu opens over it.
 body[data-interface-depth="hotkey-menu"] #look-open { visibility: hidden; }
@@ -151,6 +151,57 @@ body[data-looks] #mode-container { display: none; }
   #look-tray .look-words button[aria-pressed="true"] { border-color: Highlight; }
 }
 
+#look-tray .look-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .35rem;
+  margin-bottom: .35rem;
+  button {
+    min-height: 2.3rem;
+    padding: .3rem .5rem;
+    border: thin solid var(--menu-border);
+    border-radius: 4px;
+    background: color-mix(in srgb, #4a151b 28%, transparent);
+    color: var(--ink);
+    cursor: pointer;
+    &:hover { background: color-mix(in srgb, #4a151b 46%, transparent); }
+    &[aria-pressed="true"] {
+      border-color: #f3e5ab;
+      background: color-mix(in srgb, #4a151b 72%, #24262b);
+      font-weight: 700;
+    }
+    &:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  }
+}
+
+#look-tray .look-detour {
+  margin-top: .35rem;
+  padding-top: .45rem;
+  border-top: thin solid var(--menu-border);
+  > summary {
+    padding: .25rem 0;
+    color: var(--quiet);
+    cursor: pointer;
+    user-select: none;
+    &:hover { color: var(--ink); }
+    &:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  }
+  &[open] > summary { margin-bottom: .45rem; color: var(--ink); }
+}
+
+#look-tray .look-words button:is([data-word="disc"], [data-word="veil"])::before {
+  content: "";
+  display: inline-block;
+  width: .78em;
+  height: .78em;
+  margin-right: .35em;
+  vertical-align: -1px;
+  border: 1.25px solid #f3e5ab;
+  border-radius: 50%;
+  background: rgb(94 97 102 / .55);
+}
+#look-tray .look-words button[data-word="veil"]::before { border-style: dashed; background: rgb(94 97 102 / .22); }
+
 #look-tray .look-words button:is([data-word="glass"], [data-word="fiber"], [data-word="brass"], [data-word="stitch"])::before {
   content: "";
   display: inline-block;
@@ -172,8 +223,9 @@ body[data-looks] #mode-container { display: none; }
 #look-tray .look-words button[data-word="stitch"]::before { border-top: 2px dashed currentColor; }
 .look-foot button { overflow-wrap: anywhere; min-width: 0; }
 #look-tray .look-studio {
-  grid-column: 1 / -1;
-  min-height: 2.75rem;
+  width: 100%;
+  margin-top: .4rem;
+  min-height: 2.3rem;
   color: var(--ink);
   background: linear-gradient(105deg, #17332e, #231a16);
   border: 1px solid #be955f;

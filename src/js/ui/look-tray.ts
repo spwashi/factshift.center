@@ -1,11 +1,13 @@
-// The look tray: what the canvas is laid on, the edge it has, and how its words
-// are set, picked where they can be seen. The button at the corner is a sample
-// of the look there is. It opens on every table in every frame; pointing at one
-// draws the canvas in it until the pointer leaves, and a press keeps it.
+// The look tray: leads with the spatial/optical instrument (bench, oxblood
+// bezel, round translucent discs, and structural veil) while keeping the
+// photographic tables, patchwork quilts, and raked lines tucked inside an
+// opt-in disclosure so every ?look= address stays reversible without crowding
+// the instrument.
 //
 // The tray is a popover, so Escape or a press on the canvas puts it away, and
 // the camera counts it as a tool and shows the line beside it (camera.ts).
 import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type LookChoice } from "../../ts/simulation/view/looks";
+import { PHOTO_TABLES } from "../../ts/simulation/view/tables";
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
 import { lookNow, setFrameWord, setLayoutMode, setEdgesWord, setLinesWord, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
 import { notifyChanged } from "./canvas-settings";
@@ -14,8 +16,20 @@ import { buttonsIn, make, rove } from "./make";
 // A pointer on its way somewhere is not asking to see everything it crosses.
 const REST_MS = 90;
 const SAID_MS = 1800;
-/** The rows under the pictures, by the name each goes by. */
-const ROWS: readonly [Exclude<LookChoice, "table" | "frame">, string][] = [["slips", "nodes"], ["edges", "edges"], ["patchwork", "patchwork"], ["lines", "lines"], ["type", "type"], ["layout", "layout"], ["marks", "marks"]];
+/** Core instrument rows shown first. */
+const PRIMARY_ROWS: readonly [Exclude<LookChoice, "table">, string][] = [
+  ["frame", "frame"],
+  ["slips", "nodes"],
+  ["edges", "edges"],
+  ["type", "type"],
+  ["layout", "layout"],
+  ["marks", "marks"],
+];
+/** Demoted detour rows tucked inside the collapsed "Tables & textiles" disclosure. */
+const DETOUR_ROWS: readonly [Extract<LookChoice, "patchwork" | "lines">, string][] = [
+  ["patchwork", "patchwork"],
+  ["lines", "lines"],
+];
 
 let before: Look;
 
@@ -41,13 +55,36 @@ function wear(next: Partial<Look>): void {
   show();
 }
 
+function presets(): HTMLElement {
+  const strip = make("div", { className: "look-presets", label: "Instrument postures" },
+    make("button", {
+      data: { preset: "bench" },
+      title: "Neutral grey optical bench in an oxblood frame with round translucent lenses",
+      onclick: () => wear({ table: "bench", frame: "mat", slips: "disc", edges: "ink", patchwork: "none", lines: "smooth", layout: "auto", type: "mono" }),
+    }, "Optical bench"),
+    make("button", {
+      data: { preset: "veil" },
+      title: "Dim resting labels on the optical bench so brace contours and ties lead",
+      onclick: () => wear({ table: "bench", frame: "mat", slips: "veil", edges: "ink", patchwork: "none", lines: "smooth", layout: "auto" }),
+    }, "Veil"),
+    make("button", {
+      data: { preset: "typeset" },
+      title: "Editorial typeset reading on the neutral ground",
+      onclick: () => wear({ table: "bench", frame: "open", slips: "film", edges: "ink", patchwork: "none", lines: "smooth", layout: "typeset", type: "book" }),
+    }, "Typeset"),
+  );
+  strip.setAttribute("role", "group");
+  rove(strip);
+  return strip;
+}
+
 function pictures(): HTMLElement {
-  const { table: tables, frame: frames } = LOOK_CHOICES;
-  const grid = make("div", { className: "look-pictures", label: "Table and frame" });
+  const { frame: frames } = LOOK_CHOICES;
+  const grid = make("div", { className: "look-pictures", label: "Photographic tables and frames" });
   grid.setAttribute("role", "group");
   for (const [row, frame] of frames.entries()) {
     grid.append(make("span", { title: LOOK_SAYS.frame[frame] }, frame));
-    for (const table of tables) {
+    for (const table of PHOTO_TABLES) {
       const picture = make("button", { data: { word: table, frame }, label: `${table}, ${frame}`, title: `${LOOK_SAYS.table[table]}. ${LOOK_SAYS.frame[frame]}.` });
       // Each table's name is printed on it, once, in its own ink.
       if (!row) picture.append(table);
@@ -55,7 +92,7 @@ function pictures(): HTMLElement {
       grid.append(picture);
     }
   }
-  rove(grid, tables.length);
+  rove(grid, PHOTO_TABLES.length);
   let resting: ReturnType<typeof setTimeout> | undefined;
   const lookOf = (target: EventTarget | null) => {
     const { word, frame } = (target as HTMLElement).dataset;
@@ -79,13 +116,27 @@ function pictures(): HTMLElement {
   return grid;
 }
 
-function words([choice, name]: (typeof ROWS)[number]): HTMLElement {
+function words([choice, name]: readonly [Exclude<LookChoice, "table">, string]): HTMLElement {
   const says = LOOK_SAYS[choice] as Readonly<Record<string, string>>;
   const row = make("div", { className: "look-words", data: { choice }, label: name }, make("span", {}, name),
     make("div", {}, ...LOOK_CHOICES[choice].map(word => make("button", { data: { word }, title: says[word], onclick: () => wear(readLook(word)) }, word))));
   row.setAttribute("role", "group");
   rove(row);
   return row;
+}
+
+function detour(): HTMLDetailsElement {
+  const details = document.createElement("details");
+  details.className = "look-detour";
+  const summary = document.createElement("summary");
+  summary.textContent = "Tables & textiles";
+  const studio = make("button", {
+    className: "look-studio",
+    title: "Try glass nodes and brass edges on a framed charcoal table",
+    onclick: () => wear({ table: "focus", frame: "mat", slips: "glass", edges: "brass", layout: "auto" }),
+  }, "Glass studio");
+  details.append(summary, pictures(), ...DETOUR_ROWS.map(words), studio);
+  return details;
 }
 
 function foot(): HTMLElement {
@@ -116,16 +167,31 @@ function foot(): HTMLElement {
 /** Say the look there is, in the tray and on the button that opens it. */
 function show(): void {
   const now = lookNow();
-  document.querySelector("#look-open")?.setAttribute("aria-label", `table and frame: ${now.table}, ${now.frame}, ${now.slips} nodes, ${now.edges} edges`);
+  document.querySelector("#look-open")?.setAttribute("aria-label", `stage and look: ${now.table}, ${now.frame}, ${now.slips} nodes, ${now.edges} edges`);
   const open = tray();
   if (!open?.childElementCount) return;
-  for (const group of open.querySelectorAll<HTMLElement>("[role=group]")) {
+  const activePreset = now.table === "bench" && now.patchwork === "none" && now.lines === "smooth"
+    ? (now.slips === "disc" && now.frame === "mat" && now.layout === "auto" ? "bench"
+      : now.slips === "veil" && now.frame === "mat" ? "veil"
+      : now.layout === "typeset" ? "typeset" : "")
+    : "";
+  for (const button of open.querySelectorAll<HTMLButtonElement>(".look-presets button")) {
+    const isOn = button.dataset.preset === activePreset;
+    button.setAttribute("aria-pressed", String(isOn));
+    button.tabIndex = isOn || (!activePreset && button.dataset.preset === "bench") ? 0 : -1;
+  }
+  for (const group of open.querySelectorAll<HTMLElement>("[role=group]:not(.look-presets)")) {
     const word = now[(group.dataset.choice ?? "table") as LookChoice];
     for (const button of buttonsIn(group)) {
       const isOn = button.dataset.word === word && (button.dataset.frame ?? now.frame) === now.frame;
       button.setAttribute("aria-pressed", String(isOn));
       button.tabIndex = isOn ? 0 : -1;
     }
+  }
+  const summary = open.querySelector<HTMLElement>(".look-detour > summary");
+  if (summary) {
+    const usingDetour = now.table !== "bench" || now.patchwork !== "none" || now.lines !== "smooth";
+    summary.textContent = usingDetour ? `Tables & textiles · ${now.table}` : "Tables & textiles";
   }
   // Its words change and its parts stay, or a press begun on one would end on nothing.
   const link = open.querySelector<HTMLElement>(".look-link")!;
@@ -146,12 +212,7 @@ export function initLookTray(): void {
   const button = document.querySelector<HTMLElement>("#look-open");
   if (!open || !button || open.childElementCount) return;
   before = lookNow();
-  const studio = make("button", {
-    className: "look-studio",
-    title: "Try glass nodes and brass edges on a framed charcoal table",
-    onclick: () => wear({ table: "focus", frame: "mat", slips: "glass", edges: "brass", layout: "auto" }),
-  }, "Glass studio");
-  open.append(studio, pictures(), ...ROWS.map(words), foot());
+  open.append(presets(), ...PRIMARY_ROWS.map(words), detour(), foot());
   // Its keys are its own: the page's arrows walk the canvas, and its Escape puts a tool away.
   open.addEventListener("keydown", event => {
     event.stopPropagation();
@@ -167,7 +228,7 @@ export function initLookTray(): void {
   open.addEventListener("toggle", event => {
     const isOpen = (event as ToggleEvent).newState === "open";
     document.body.toggleAttribute("data-looks", isOpen);
-    if (isOpen) open.querySelector<HTMLElement>(".look-pictures [aria-pressed=true]")?.focus({ preventScroll: true });
+    if (isOpen) open.querySelector<HTMLElement>(".look-presets button[tabindex='0'], .look-words button[aria-pressed=true]")?.focus({ preventScroll: true });
     else tryLook(null);
   });
   // A choice made elsewhere: the feel card, a settings line, the empty table.

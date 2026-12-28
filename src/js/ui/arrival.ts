@@ -1,15 +1,13 @@
-// An empty table, and what can go on it: a blank slip that takes ordinary words
-// (ts/spw/plain-words.ts), a few lines to pick up, and the five tables to lay
-// them on. It is there while the canvas holds nothing and gone once something
-// does. Whoever puts words down this way is told, once, what a word can do.
-import { TABLES, TABLE_WORDS } from "../../ts/simulation/view/tables";
+// An empty optical stage, and what can go on it: a clean input for ordinary
+// words or Spw lines (ts/spw/plain-words.ts) and a few lines to pick up. It is
+// there while the canvas holds nothing and gone once something does. Whoever
+// puts words down this way is told, once, what a node can do.
 import { onStageChanged } from "../../ts/simulation/stage-mark";
 import { FIRST_LINES, lineOfWords } from "../../ts/spw/plain-words";
 import { getHeldLine, onHeldLine, setHeldLine } from "../modes/spw/held-line";
-import { setTableWord, tableWord } from "../modes/spw/reading";
 import { ensureSpwashiInterface } from "../spwashi/interface";
 
-const NEXT = "Drag a word to move it, or onto another to link them. Double-tap one to rewrite it, or the table to write another.";
+const NEXT = "Drag a node to move it, or onto another to link them. Double-tap one to rewrite it, or the stage to write another.";
 const NEXT_MS = 14000;
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLElementTagNameMap[K]>, ...inside: (Node | string)[]): HTMLElementTagNameMap[K] => {
@@ -20,7 +18,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, set: Partial<HTMLEl
 
 let told = false;
 
-/** What can be done now, under the words, until one of them is touched. */
+/** What can be done now, under the nodes, until one of them is touched. */
 function sayNext(): void {
   if (told) return;
   told = true;
@@ -55,20 +53,10 @@ function build(): HTMLFormElement {
   }));
   lines.setAttribute("role", "group");
   lines.setAttribute("aria-label", "Lines to pick up");
-  const tables = make("div", { className: "arrival-tables" }, ...TABLES.map(table => {
-    const button = make("button", { type: "button", title: `${table}: ${TABLE_WORDS[table].says}` });
-    button.dataset.word = table;
-    button.setAttribute("aria-label", table);
-    button.onclick = () => setTableWord(table);
-    return button;
-  }));
-  tables.setAttribute("role", "group");
-  tables.setAttribute("aria-label", "The table");
   const form = make("form", { id: "arrival" },
-    make("label", { htmlFor: "arrival-words" }, "Put some words on the table."),
+    make("label", { htmlFor: "arrival-words" }, "Put a line on the stage."),
     make("div", { className: "arrival-slip" }, words, make("button", { type: "submit" }, "lay out")),
     lines,
-    tables,
   );
   form.onsubmit = event => {
     event.preventDefault();
@@ -77,13 +65,7 @@ function build(): HTMLFormElement {
   return form;
 }
 
-function showTable(): void {
-  document.querySelectorAll<HTMLButtonElement>(".arrival-tables button").forEach(button => {
-    button.setAttribute("aria-pressed", String(button.dataset.word === tableWord()));
-  });
-}
-
-/** Set the table when it is empty, and clear it away when it is not. */
+/** Set the stage when it is empty, and clear it away when it is not. */
 export function initArrival(): void {
   const follow = () => {
     const isEmpty = !getHeldLine() && !(ensureSpwashiInterface().nodes ?? []).length;
@@ -91,13 +73,10 @@ export function initArrival(): void {
     if (!isEmpty) form?.remove();
     else if (!form) {
       document.querySelector("main")?.append(build());
-      showTable();
     }
   };
   onStageChanged(follow);
   onHeldLine(follow);
-  // One chosen at the corner shows here too.
-  new MutationObserver(showTable).observe(document.body, { attributes: true, attributeFilter: ["data-table"] });
   // A line in the address lands a moment after this runs; only an address without one starts empty.
   if (!/[?&](?:spw|identity|in|doFetch)=|#spw64=/.test(window.location.href)) follow();
 }
