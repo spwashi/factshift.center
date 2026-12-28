@@ -7,7 +7,7 @@
 // the camera counts it as a tool and shows the line beside it (camera.ts).
 import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type LookChoice } from "../../ts/simulation/view/looks";
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
-import { lookNow, setFrameWord, setLayoutMode, setLinesWord, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
+import { lookNow, setFrameWord, setLayoutMode, setEdgesWord, setLinesWord, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
 import { notifyChanged } from "./canvas-settings";
 import { buttonsIn, make, rove } from "./make";
 
@@ -15,7 +15,7 @@ import { buttonsIn, make, rove } from "./make";
 const REST_MS = 90;
 const SAID_MS = 1800;
 /** The rows under the pictures, by the name each goes by. */
-const ROWS: readonly [Exclude<LookChoice, "table" | "frame">, string][] = [["patchwork", "patchwork"], ["lines", "lines"], ["type", "type"], ["layout", "layout"], ["slips", "words on"], ["marks", "marks"]];
+const ROWS: readonly [Exclude<LookChoice, "table" | "frame">, string][] = [["slips", "nodes"], ["edges", "edges"], ["patchwork", "patchwork"], ["lines", "lines"], ["type", "type"], ["layout", "layout"], ["marks", "marks"]];
 
 let before: Look;
 
@@ -28,6 +28,7 @@ function wear(next: Partial<Look>): void {
   if (next.table) setTableWord(next.table);
   if (next.frame) setFrameWord(next.frame);
   if (next.patchwork) setPatchworkWord(next.patchwork);
+  if (next.edges) setEdgesWord(next.edges);
   if (next.lines) setLinesWord(next.lines);
   if (next.type) setTypeWord(next.type);
   if (next.slips) setSlipsWord(next.slips);
@@ -115,7 +116,7 @@ function foot(): HTMLElement {
 /** Say the look there is, in the tray and on the button that opens it. */
 function show(): void {
   const now = lookNow();
-  document.querySelector("#look-open")?.setAttribute("aria-label", `table and frame: ${now.table}, ${now.frame}`);
+  document.querySelector("#look-open")?.setAttribute("aria-label", `table and frame: ${now.table}, ${now.frame}, ${now.slips} nodes, ${now.edges} edges`);
   const open = tray();
   if (!open?.childElementCount) return;
   for (const group of open.querySelectorAll<HTMLElement>("[role=group]")) {
@@ -145,7 +146,12 @@ export function initLookTray(): void {
   const button = document.querySelector<HTMLElement>("#look-open");
   if (!open || !button || open.childElementCount) return;
   before = lookNow();
-  open.append(pictures(), ...ROWS.map(words), foot());
+  const studio = make("button", {
+    className: "look-studio",
+    title: "Try glass nodes and brass edges on a framed charcoal table",
+    onclick: () => wear({ table: "focus", frame: "mat", slips: "glass", edges: "brass", layout: "auto" }),
+  }, "Glass studio");
+  open.append(studio, pictures(), ...ROWS.map(words), foot());
   // Its keys are its own: the page's arrows walk the canvas, and its Escape puts a tool away.
   open.addEventListener("keydown", event => {
     event.stopPropagation();
@@ -165,6 +171,6 @@ export function initLookTray(): void {
     else tryLook(null);
   });
   // A choice made elsewhere: the feel card, a settings line, the empty table.
-  new MutationObserver(show).observe(document.body, { attributes: true, attributeFilter: ["data-table", "data-frame", "data-type", "data-layout", "data-slips", "data-marks", "data-patchwork", "data-lines"] });
+  new MutationObserver(show).observe(document.body, { attributes: true, attributeFilter: ["data-table", "data-frame", "data-type", "data-layout", "data-slips", "data-marks", "data-patchwork", "data-lines", "data-edges"] });
   show();
 }

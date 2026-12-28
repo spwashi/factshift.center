@@ -116,6 +116,8 @@ function drawDress(group: SVGGElement, node: FactshiftSimulationNode): void {
   const r = node.r ?? 1;
   if (look === 'disc') layCast(cast, 2 * r, 2 * r, r);
   else layCast(cast, sheetOf(paper).w, paper.h, 3, sheetOf(paper).x);
+  // Keep the original slip as the hit area, even for a round glass word.
+  if (look === 'slip') group.style.setProperty('--bead', Math.min(paper.h, paper.w) * 0.48 + 'px');
   drawDisc(disc, node);
   layPaper(sheet, look === 'disc' ? { w: 0, h: 0 } : look === 'tab' ? holdOf(paper, node.rides?.edge) : paper, node);
   drawFigure(shape, node, look, paper, head);

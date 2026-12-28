@@ -118,3 +118,8 @@ body[data-table="focus"] #canvas-mat {
   #canvas-wall rect { stroke: CanvasText; }
   #canvas-wall path { display: none; }
 }
+
+// The glass table is bound in bookcloth. Preserve the four stamped corners.
+body[data-table="focus"][data-slips="glass"] #canvas-mat {
+  border-image: url("/images/mat-bookcloth.webp") 80 / var(--mat) stretch;
+}

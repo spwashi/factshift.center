@@ -268,3 +268,47 @@ body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
     :is(g[data-look="tab"] > .node-label, g.link-seal) :is(text, tspan) { fill: Canvas; }
   }
 }
+
+// Material changes keep the full slip target and the original relation geometry.
+// Pictures, marks, selected words and the typeset page keep their own treatment.
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  #simulation {
+    g.node-group:is([data-look="slip"], [data-look="disc"]):not(.has-image, .selected, .asked, [data-dragging], [data-kb-focus], [data-tie], [data-link-target], :focus-visible, :hover) {
+      body[data-slips="glass"]:not([data-contrast="high"], [data-layout="typeset"], [data-displaymode="words"]) & {
+        > .node-shape {
+          > .cast { display: none; }
+          > .paper { fill-opacity: 0; stroke: none; }
+          > circle {
+            display: inline;
+            fill: url(#node-glass) #153733;
+            fill-opacity: 1;
+            stroke: #d8ac71;
+            stroke-width: 1.25px;
+          }
+        }
+        &[data-look="slip"] > .node-shape > circle { r: var(--bead); }
+        &[data-look="slip"] > .node-label {
+          transform: translateY(calc(var(--bead) * .66)) scale(.82);
+        }
+        > .node-label text {
+          fill: #fff4d6;
+          paint-order: stroke;
+          stroke: #112622;
+          stroke-width: 3px;
+          stroke-linejoin: round;
+        }
+      }
+      body[data-slips="fiber"]:not([data-contrast="high"], [data-layout="typeset"], [data-displaymode="words"]) & {
+        > .node-shape > :is(circle, .paper) { fill: url(#node-fiber) #353330; fill-opacity: 1; }
+        > .node-label text { fill: #fff4d6; }
+      }
+    }
+  }
+  body[data-edges="brass"]:not([data-contrast="high"]) #simulation :is(path.link, .region-tie):not(.selected-tie) {
+    stroke: color-mix(in oklab, #e7a54d 66%, var(--line-toward));
+    filter: drop-shadow(0 1px 0 #502911);
+  }
+  body[data-edges="stitch"]:not([data-contrast="high"]) #simulation :is(path.link, .region-tie):not(.selected-tie, [stroke-dasharray]) {
+    stroke-dasharray: 5 4;
+  }
+}

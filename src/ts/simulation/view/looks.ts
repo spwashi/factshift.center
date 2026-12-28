@@ -11,7 +11,7 @@ import { TABLES, TABLE_WORDS } from './tables.ts'
 
 export const FRAME_LOOKS = ['open', 'box', 'mat'] as const
 export type FrameLook = typeof FRAME_LOOKS[number]
-export const SLIP_LOOKS = ['film', 'paper'] as const
+export const SLIP_LOOKS = ['film', 'paper', 'glass', 'fiber'] as const
 export type SlipLook = typeof SLIP_LOOKS[number]
 
 export const LOOK_CHOICES = {
@@ -19,6 +19,7 @@ export const LOOK_CHOICES = {
   frame: FRAME_LOOKS,
   patchwork: PATCHWORK_LOOKS,
   lines: LINE_LOOKS,
+  edges: ['ink', 'brass', 'stitch'],
   type: FACES,
   layout: ['auto', 'typeset', 'stack', 'row', 'compact'],
   slips: SLIP_LOOKS,
@@ -41,6 +42,11 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
     plain: 'The same patches in the color each cloth has from far off',
     pattern: 'The same patches on paper, each saying what it is cut from, and by which rule',
   },
+  edges: {
+    ink: 'Use the color of each relation',
+    brass: 'Light the connections like brass wire',
+    stitch: 'Sew the solid connections in short stitches',
+  },
   lines: {
     smooth: 'Nothing is drawn on the table',
     raked: 'Lines raked around the words, and every mark bends them its own way',
@@ -59,6 +65,8 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
   slips: {
     film: 'The table shows through a word, less the more it weighs',
     paper: 'Every word on solid paper',
+    glass: 'Round teal glass nodes with captions at their lower rims',
+    fiber: 'Charcoal fiber under each word',
   },
   marks: {
     letters: 'Each mark as its character, beside its word',

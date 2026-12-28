@@ -134,3 +134,13 @@ test('formatAnatomyGlossary emits all nine live operad expressions cleanly', () 
   assert.match(glossary, /#>seal\[sovereign\]/);
   assert.match(glossary, /!cabinet\[indexed\]/);
 });
+
+test('portrait render follows the material choices on the stage', () => {
+  const { prompt } = buildPromptPacket(
+    { line: 'loom', nodes: ['loom'], table: 'focus', under: { slips: 'glass', edges: 'brass', frame: 'mat' } },
+    { target: 'midjourney', focus: 'drafting-field', aspectRatio: '9:16' },
+  );
+  assert.match(prompt, /teal glass beads.*brass wires.*fitted mat/);
+  assert.match(prompt, /--ar 9:16/);
+  assert.doesNotMatch(prompt, /thin film/);
+});

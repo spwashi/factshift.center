@@ -37,3 +37,9 @@ test('every layout can be said, and every table is in the strip of pictures', ()
   assert.equal(strip.toString('latin1', 12, 16), 'VP8 ', 'a plain webp keeps its size where this reads it');
   assert.deepEqual([strip.readUInt16LE(26), strip.readUInt16LE(28)], [LOOK_CHOICES.table.length * 216, 288]);
 });
+
+test('node and edge materials travel independently of raked lines', () => {
+  const look = { ...first, table: 'focus', frame: 'mat', slips: 'glass', edges: 'brass', lines: 'raked' };
+  assert.deepEqual({ ...first, ...readLook(sayLook(look)) }, look);
+  assert.deepEqual(readLook('fiber.stitch'), { slips: 'fiber', edges: 'stitch' });
+});

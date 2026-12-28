@@ -139,7 +139,7 @@ body[data-looks] #mode-container { display: none; }
     max-height: calc(100dvh - .8rem);
     &:popover-open { grid-template-columns: 1.15fr 1fr; column-gap: 1rem; }
   }
-  #look-tray .look-pictures { grid-row: 1 / span 4; margin: 0; }
+  #look-tray .look-pictures { grid-row: 2 / span 4; margin: 0; }
   .look-foot { grid-column: 1 / -1; }
 }
 @supports not selector(:popover-open) {
@@ -149,4 +149,35 @@ body[data-looks] #mode-container { display: none; }
   #look-open, .look-pictures button { forced-color-adjust: none; }
   #look-tray .look-pictures button[aria-pressed="true"] { outline-color: Highlight; }
   #look-tray .look-words button[aria-pressed="true"] { border-color: Highlight; }
+}
+
+#look-tray .look-words button:is([data-word="glass"], [data-word="fiber"], [data-word="brass"], [data-word="stitch"])::before {
+  content: "";
+  display: inline-block;
+  width: .8em;
+  height: .8em;
+  margin-right: .35em;
+  border: 1px solid #d8ac71;
+  border-radius: 50%;
+  background: url("/images/node-glass.webp") center / cover;
+}
+#look-tray .look-words button[data-word="fiber"]::before { border-radius: 2px; background-image: url("/images/node-fiber.webp"); }
+#look-tray .look-words button:is([data-word="brass"], [data-word="stitch"])::before {
+  height: 0;
+  vertical-align: middle;
+  border: none;
+  border-top: 2px solid #e7a54d;
+  border-radius: 0;
+}
+#look-tray .look-words button[data-word="stitch"]::before { border-top: 2px dashed currentColor; }
+.look-foot button { overflow-wrap: anywhere; min-width: 0; }
+#look-tray .look-studio {
+  grid-column: 1 / -1;
+  min-height: 2.75rem;
+  color: var(--ink);
+  background: linear-gradient(105deg, #17332e, #231a16);
+  border: 1px solid #be955f;
+  border-radius: 4px;
+  cursor: pointer;
+  &:is(:hover, :focus-visible) { outline: 2px solid currentColor; }
 }

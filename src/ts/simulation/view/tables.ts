@@ -29,7 +29,13 @@ export const TABLE_WORDS: Readonly<Record<Table, TableWords>> = {
 }
 
 /** What is between the table and the line: a cloth (cloth.ts), and lines raked on the table or sewn through the cloth (rake.ts). */
-export interface Under { patchwork?: string; lines?: string }
+export interface Under {
+  patchwork?: string
+  lines?: string
+  slips?: string
+  edges?: string
+  frame?: string
+}
 const CLOTH_SAID: Readonly<Record<string, string>> = {
   print: 'a hand-sewn patchwork quilt in small muted prints under the words',
   plain: 'a hand-sewn quilt of plain cloth patches under the words',
@@ -44,5 +50,11 @@ function underSaid({ patchwork = '', lines = '' }: Under): string {
 /** The canvas as a material: the table, what is laid on it, and what a line is there. */
 export function canvasMaterial(table: Table = 'plaster', under: Under = {}): string {
   const { ground, tones, ink } = TABLE_WORDS[table]
-  return `${ground} (${tones}), ${underSaid(under)}words on thin see-through film, the main word on a cut cream paper slip (#f4ecd9) with a short flat shadow, a small typeset mark beside each word, large ${ink} braces, fine drawn ties`
+  const nodes = under.slips === 'glass' ? 'round teal glass beads with gold rims, each word set at the lower rim of a bead'
+    : under.slips === 'fiber' ? 'words on charcoal fiber with fine ivory lettering'
+    : under.slips === 'paper' ? 'words on solid cream paper'
+    : 'words on thin see-through film, the main word on a cut cream paper slip (#f4ecd9) with a short flat shadow'
+  const edges = under.edges === 'brass' ? 'lit brass wires' : under.edges === 'stitch' ? 'short stitched connections' : 'fine drawn ties'
+  const frame = under.frame === 'mat' ? ', a fitted mat around the scene' : under.frame === 'box' ? ', an inset boundary wall' : ''
+  return `${ground} (${tones}), ${underSaid(under)}${nodes}, a small typeset mark beside each word, large ${ink} braces, ${edges}${frame}`
 }

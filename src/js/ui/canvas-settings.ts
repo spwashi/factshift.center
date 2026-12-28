@@ -46,6 +46,7 @@ import {
   marksWord,
   slipsWord,
   patchworkWord,
+  edgesWord,
   linesWord,
   tableWord,
   setTableWord,
@@ -55,6 +56,7 @@ import {
   setMarksWord,
   setSlipsWord,
   setPatchworkWord,
+  setEdgesWord,
   setLinesWord,
   setFrameWord,
 } from '../modes/spw/reading';
@@ -127,6 +129,7 @@ export function readLiveCanvasSettings(): CanvasSettings {
     type: typeWord(),
     slips: slipsWord(),
     patchwork: patchworkWord(),
+    edges: edgesWord(),
     lines: linesWord(),
     frame: frameWord(),
     maxCells: budget.maxCells,
@@ -294,6 +297,7 @@ export function applyCanvasSettingsSource(
   }
   if (patch.slips !== undefined) setSlipsWord(patch.slips);
   if (patch.patchwork !== undefined) setPatchworkWord(patch.patchwork);
+  if (patch.edges !== undefined) setEdgesWord(patch.edges);
   if (patch.lines !== undefined) setLinesWord(patch.lines);
   if (patch.frame !== undefined) setFrameWord(patch.frame);
   if (patch.maxCells !== undefined || patch.maxCost !== undefined) {

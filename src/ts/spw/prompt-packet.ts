@@ -66,14 +66,15 @@ export interface CanvasPromptSnapshot {
 }
 
 /** The canvas as a subject: one line on its table. */
-const fieldSubject = (table: Table = 'plaster'): string =>
+const fieldSubject = (table: Table = 'plaster', under?: Under): string =>
+  under?.slips && under.slips !== 'film' || under?.edges && under.edges !== 'ink' ? 'a field of linked nodes in large drawn braces' :
   `a ${TABLE_WORDS[table].ground}, short words on thin film resting in level rows inside large drawn braces, one cream paper slip above them, fine ink ties between`
 
 // The field is made of whichever table the line is on; every other part of the page is itself on any of them.
 const cueOf = (item: { id: string; materialCue: string }, { table, under }: CanvasPromptSnapshot): string =>
   item.id === 'drafting-field' ? canvasMaterial(table, under) : item.materialCue;
-const subjectOf = (item: { id: string; conceptArtSubject: string }, { table }: CanvasPromptSnapshot): string =>
-  item.id === 'drafting-field' ? fieldSubject(table) : item.conceptArtSubject;
+const subjectOf = (item: { id: string; conceptArtSubject: string }, { table, under }: CanvasPromptSnapshot): string =>
+  item.id === 'drafting-field' ? fieldSubject(table, under) : item.conceptArtSubject;
 
 export interface PivotBasisOptions {
   mode?: string;
@@ -467,7 +468,7 @@ function buildMidjourneyPrompt(
     `Material register: ${canvasMaterial(snapshot.table, snapshot.under)}, smoked dark-glass panels with hairline wheat edges`,
     `Lighting and scene mood (${scene}): ${atmosphere}`,
     snapshot.labelsHidden
-      ? 'Pure geometric materiality with no legible lettering or typography, clean recessed chambers and blank paper slips'
+      ? 'Pure geometric materiality with no legible lettering or typography, clean recessed chambers and unlettered nodes'
       : 'Crisp architectural diagram composition, restrained drafting-plate framing, no cluttered UI chrome',
     `--ar ${ar} --iw ${iw.toFixed(1)}`,
   ];

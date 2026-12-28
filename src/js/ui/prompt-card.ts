@@ -39,7 +39,7 @@ function readCanvasSnapshot() {
     scene: settings.scene,
     palette: settings.palette,
     table: settings.table,
-    under: { patchwork: settings.patchwork, lines: settings.lines },
+    under: { patchwork: settings.patchwork, lines: settings.lines, slips: settings.slips, edges: settings.edges, frame: settings.frame },
     labelsHidden: !containerLabelsShown(),
     scale: stageZoom(),
   };
@@ -226,6 +226,16 @@ export function initPromptCard(): void {
   stillToggle.className = "prompt-still-toggle";
   stillToggle.title = "Hide box text tabs while keeping recessed wells and node color for clean image-model stills";
 
+  const ratio = document.createElement("select");
+  ratio.setAttribute("aria-label", "Midjourney aspect ratio");
+  for (const size of ["16:9", "9:16", "4:5", "1:1", "3:2", "21:9"]) {
+    ratio.add(new Option("Frame " + size, size));
+  }
+  ratio.onchange = () => {
+    if (userEdited) feedback.textContent = "Refresh to apply this frame to a new prompt.";
+    else refresh();
+  };
+
   const preview = document.createElement("textarea");
   preview.className = "prompt-output-field";
   preview.rows = 6;
@@ -270,6 +280,7 @@ export function initPromptCard(): void {
     basisCode,
     anatomyNote,
     stillToggle,
+    ratio,
     preview,
     actionRow,
     feedback,
@@ -334,7 +345,9 @@ export function initPromptCard(): void {
   const refresh = (force = false) => {
     syncStillButton();
     const snapshot = readCanvasSnapshot();
+    ratio.hidden = target !== "midjourney";
     const packet = buildPromptPacket(snapshot, {
+      aspectRatio: ratio.value,
       target,
       focus,
       mode: mode || undefined,

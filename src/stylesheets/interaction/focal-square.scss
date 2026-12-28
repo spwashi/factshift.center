@@ -277,3 +277,12 @@ g.region-group[data-said] { --rim: var(--accent-color-main); --rim-w: 3px; }
 #title-md5[data-said] {
   color: var(--accent-color-main);
 }
+
+@media (forced-colors: none) {
+  body:is([data-slips="glass"], [data-slips="fiber"]) #focal-square[data-focal-status="active"] {
+    color: #fff1cf;
+    border-color: #ddb575;
+    background: radial-gradient(circle, #122c2b 38%, #c8a26d 41%, #39151e 46%, #692d32 75%, #241519);
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  }
+}
