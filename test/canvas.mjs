@@ -5,35 +5,39 @@
 //
 //   import './canvas.mjs'
 //   const { draftAnatomy } = await import('../src/js/modes/spw/line-anatomy.ts')
-import { registerHooks } from 'node:module';
+import * as nodeModule from 'node:module';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const STAND_IN = 'stand-in:';
 const isFile = path => existsSync(path) && statSync(path).isFile();
 
-registerHooks({
-  resolve(specifier, context, next) {
-    if (!context.parentURL?.startsWith('file:') || /^(node|file):/.test(specifier)) return next(specifier, context);
-    if (!/^[./]/.test(specifier)) return { url: `${STAND_IN}${specifier}?for=${encodeURIComponent(context.parentURL)}`, shortCircuit: true };
-    const path = fileURLToPath(new URL(specifier, context.parentURL));
-    const end = ['', '.ts', '.js', '/index.ts', '/index.js'].find(each => isFile(path + each));
-    return end ? { url: pathToFileURL(path + end).href, shortCircuit: true } : next(specifier, context);
-  },
-  load(url, context, next) {
-    if (url.startsWith(STAND_IN)) {
-      // The names this one file asks the package for.
-      const [name, from] = url.slice(STAND_IN.length).split('?for=');
-      const asked = readFileSync(fileURLToPath(decodeURIComponent(from)), 'utf8').matchAll(new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*['"]${name}['"]`, 'g'));
-      const names = [...asked].flatMap(([, list]) => list.split(',')).map(each => each.trim().split(/\s+as\s+/)[0]).filter(each => each && !each.startsWith('type '));
-      return { format: 'module', shortCircuit: true, source: `export default nothing; ${[...new Set(names)].map(each => `export const ${each} = nothing;`).join(' ')}` };
-    }
-    // What the build writes in: files gathered by name (none), and its own settings.
-    const loaded = next(url, context);
-    const text = String(loaded.source ?? '');
-    return text.includes('import.meta.') ? { ...loaded, source: text.replaceAll('import.meta.glob', '(() => ({}))').replaceAll('import.meta.env', '({})') } : loaded;
-  },
-});
+if (typeof nodeModule.registerHooks === 'function') {
+  nodeModule.registerHooks({
+    resolve(specifier, context, next) {
+      if (!context.parentURL?.startsWith('file:') || /^(node|file):/.test(specifier)) return next(specifier, context);
+      if (!/^[./]/.test(specifier)) return { url: `${STAND_IN}${specifier}?for=${encodeURIComponent(context.parentURL)}`, shortCircuit: true };
+      const path = fileURLToPath(new URL(specifier, context.parentURL));
+      const end = ['', '.ts', '.js', '/index.ts', '/index.js'].find(each => isFile(path + each));
+      return end ? { url: pathToFileURL(path + end).href, shortCircuit: true } : next(specifier, context);
+    },
+    load(url, context, next) {
+      if (url.startsWith(STAND_IN)) {
+        // The names this one file asks the package for.
+        const [name, from] = url.slice(STAND_IN.length).split('?for=');
+        const asked = readFileSync(fileURLToPath(decodeURIComponent(from)), 'utf8').matchAll(new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*['"]${name}['"]`, 'g'));
+        const names = [...asked].flatMap(([, list]) => list.split(',')).map(each => each.trim().split(/\s+as\s+/)[0]).filter(each => each && !each.startsWith('type '));
+        return { format: 'module', shortCircuit: true, source: `export default nothing; ${[...new Set(names)].map(each => `export const ${each} = nothing;`).join(' ')}` };
+      }
+      // What the build writes in: files gathered by name (none), and its own settings.
+      const loaded = next(url, context);
+      const text = String(loaded.source ?? '');
+      return text.includes('import.meta.') ? { ...loaded, source: text.replaceAll('import.meta.glob', '(() => ({}))').replaceAll('import.meta.env', '({})') } : loaded;
+    },
+  });
+} else {
+  nodeModule.register('./canvas-hooks.mjs', import.meta.url);
+}
 
 /** Called, read or made new, it is itself; as a value it is empty. */
 const nothing = new Proxy(function () {}, {
