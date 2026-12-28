@@ -23,16 +23,23 @@ test('formatScaleCue identifies cognitive plane and action threshold cleanly', (
   );
 });
 
-test('stage and body threshold classifiers preview and arm transitions', () => {
-  assert.deepEqual(classifyStageThreshold(1.2, { targetName: 'garden' }), {
+test('stage and body threshold classifiers preview and arm octave transitions', () => {
+  // Ordinary resizing (0.68×..1.49×) never arms navigation.
+  assert.deepEqual(classifyStageThreshold(1.35, { targetName: 'garden' }), { armed: false });
+  assert.deepEqual(classifyStageThreshold(0.75, { inEnteredFrame: true, parentName: 'index' }), { armed: false });
+  assert.deepEqual(classifyStageThreshold(1.6, { targetName: 'garden' }), {
     action: '#>keep · garden',
     armed: false,
   });
-  assert.deepEqual(classifyStageThreshold(1.4, { targetName: 'garden' }), {
+  assert.deepEqual(classifyStageThreshold(2.05, { targetName: 'garden' }), {
     action: '#>enter · garden',
     armed: true,
   });
-  assert.deepEqual(classifyStageThreshold(0.6, { inEnteredFrame: true, parentName: 'index' }), {
+  assert.deepEqual(classifyStageThreshold(0.65, { inEnteredFrame: true, parentName: 'index' }), {
+    action: '^near · index',
+    armed: false,
+  });
+  assert.deepEqual(classifyStageThreshold(0.45, { inEnteredFrame: true, parentName: 'index' }), {
     action: '^up · index',
     armed: true,
   });

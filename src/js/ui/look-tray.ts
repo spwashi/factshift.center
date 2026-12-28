@@ -10,6 +10,7 @@ import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type Loo
 import { PHOTO_TABLES } from "../../ts/simulation/view/tables";
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
 import { lookNow, setFrameWord, setLayoutMode, setEdgesWord, setLinesWord, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
+import { getPinchMode, setPinchMode, type PinchMode } from "../simulation/pinch";
 import { notifyChanged } from "./canvas-settings";
 import { buttonsIn, make, rove } from "./make";
 
@@ -125,6 +126,25 @@ function words([choice, name]: readonly [Exclude<LookChoice, "table">, string]):
   return row;
 }
 
+function pinchRow(): HTMLElement {
+  const row = make("div", { className: "look-words", data: { pinchGroup: "1" }, label: "Pinch behavior" }, make("span", {}, "pinch"),
+    make("div", {},
+      make("button", {
+        data: { pinchMode: "scale" },
+        title: "Pinch always scales nodes cleanly without entering them (hold Alt for an octave jump)",
+        onclick: () => { setPinchMode("scale"); show(); },
+      }, "scale"),
+      make("button", {
+        data: { pinchMode: "jump" },
+        title: "Pinch past 2× enters a frame or past 0.5× steps up on release",
+        onclick: () => { setPinchMode("jump"); show(); },
+      }, "jump"),
+    ));
+  row.setAttribute("role", "group");
+  rove(row);
+  return row;
+}
+
 function detour(): HTMLDetailsElement {
   const details = document.createElement("details");
   details.className = "look-detour";
@@ -180,13 +200,19 @@ function show(): void {
     button.setAttribute("aria-pressed", String(isOn));
     button.tabIndex = isOn || (!activePreset && button.dataset.preset === "bench") ? 0 : -1;
   }
-  for (const group of open.querySelectorAll<HTMLElement>("[role=group]:not(.look-presets)")) {
+  for (const group of open.querySelectorAll<HTMLElement>("[role=group]:not(.look-presets):not([data-pinch-group])")) {
     const word = now[(group.dataset.choice ?? "table") as LookChoice];
     for (const button of buttonsIn(group)) {
       const isOn = button.dataset.word === word && (button.dataset.frame ?? now.frame) === now.frame;
       button.setAttribute("aria-pressed", String(isOn));
       button.tabIndex = isOn ? 0 : -1;
     }
+  }
+  const pinchNow: PinchMode = getPinchMode();
+  for (const button of open.querySelectorAll<HTMLButtonElement>("[data-pinch-group] button")) {
+    const isOn = button.dataset.pinchMode === pinchNow;
+    button.setAttribute("aria-pressed", String(isOn));
+    button.tabIndex = isOn ? 0 : -1;
   }
   const summary = open.querySelector<HTMLElement>(".look-detour > summary");
   if (summary) {
@@ -212,7 +238,7 @@ export function initLookTray(): void {
   const button = document.querySelector<HTMLElement>("#look-open");
   if (!open || !button || open.childElementCount) return;
   before = lookNow();
-  open.append(presets(), ...PRIMARY_ROWS.map(words), detour(), foot());
+  open.append(presets(), ...PRIMARY_ROWS.map(words), pinchRow(), detour(), foot());
   // Its keys are its own: the page's arrows walk the canvas, and its Escape puts a tool away.
   open.addEventListener("keydown", event => {
     event.stopPropagation();

@@ -30,16 +30,16 @@ export function classifyStageThreshold(
   scale: number,
   opts: { targetName?: string; inEnteredFrame?: boolean; parentName?: string } = {},
 ): { action?: string; armed: boolean } {
-  if (opts.targetName && scale >= 1.35) {
+  if (opts.targetName && scale >= 2) {
     return { action: `#>enter · ${short(opts.targetName)}`, armed: true };
   }
-  if (opts.targetName && scale >= 1.16) {
+  if (opts.targetName && scale >= 1.5) {
     return { action: `#>keep · ${short(opts.targetName)}`, armed: false };
   }
-  if (opts.inEnteredFrame && scale <= 0.65) {
+  if (opts.inEnteredFrame && scale <= 0.5) {
     return { action: `^up · ${short(opts.parentName || 'root')}`, armed: true };
   }
-  if (opts.inEnteredFrame && scale <= 0.82) {
+  if (opts.inEnteredFrame && scale <= 0.67) {
     return { action: `^near · ${short(opts.parentName || 'root')}`, armed: false };
   }
   return { armed: false };

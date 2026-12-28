@@ -37,15 +37,40 @@ const AROUND = 28;
 const AROUND_SPAN = 240;
 const MIN_R = 6;
 const MAX_R = 160;
-// A spread this wide on a node that can be a page opens it. A pinch this
-// closed on the page, inside an entered frame, steps back to the parent.
-const SPREAD = 1.35;
-const CLOSED = 0.65;
+// Octave thresholds for opt-in logarithmic depth jumps (`jump` mode or Alt+pinch):
+// ordinary node resizing (default `scale` mode) never hijacks into navigation.
+const SPREAD = 2;
+const CLOSED = 0.5;
 
 export type FrameGesture = "enter" | "up" | "resize";
+export type PinchMode = "scale" | "jump";
+export const PINCH_MODE_KEY = "set.pinch-mode/1";
 
-/** What a two-finger scale does to a frame, once it has crossed a threshold. */
-export function frameGesture(scale: number, enterable: boolean, inFrame: boolean, onNode: boolean): FrameGesture {
+/** Persisted pinch mode shared with the peer worker set (`scale` by default). */
+export function getPinchMode(): PinchMode {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(PINCH_MODE_KEY) === "jump" ? "jump" : "scale";
+  } catch {
+    return "scale";
+  }
+}
+
+export function setPinchMode(mode: PinchMode): PinchMode {
+  const next: PinchMode = mode === "jump" ? "jump" : "scale";
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (next === "scale") localStorage.removeItem(PINCH_MODE_KEY);
+      else localStorage.setItem(PINCH_MODE_KEY, next);
+    }
+  } catch {
+    // Storage refused; keep default for this visit.
+  }
+  return next;
+}
+
+/** What a two-finger scale does to a frame on release when logarithmic jumps are enabled. */
+export function frameGesture(scale: number, enterable: boolean, inFrame: boolean, onNode: boolean, allowJump = true): FrameGesture {
+  if (!allowJump) return "resize";
   if (onNode && enterable && scale >= SPREAD) return "enter";
   if (inFrame && !onNode && scale <= CLOSED) return "up";
   return "resize";
@@ -61,6 +86,8 @@ let pinch: {
   scope: Scope;
   onNode: boolean;
   gone: boolean;
+  /** Whether logarithmic octave jumps are active for this gesture (`jump` mode or Alt held). */
+  allowJump: boolean;
   /** A pinch whose middle is on a body, not a node: it resizes or folds the body (body-gestures.ts). */
   body?: BodyPinch;
   scale?: number;
@@ -123,6 +150,7 @@ function sayPinch(
   scope: Scope = 'all',
   scale = 1,
   body?: BodyPinch,
+  allowJump = false,
 ): void {
   if (!note?.isConnected) {
     note = document.body.appendChild(document.createElement('output'));
@@ -149,14 +177,16 @@ function sayPinch(
     note.toggleAttribute('data-armed', cue.armed);
   } else {
     const lead = nodes[0];
-    const targetName = scope === 'node' && lead && canEnter(lead)
+    const targetName = allowJump && scope === 'node' && lead && canEnter(lead)
       ? String(lead.name ?? lead.identity ?? lead.id ?? '').trim()
       : '';
-    const threshold = classifyStageThreshold(scale, {
-      targetName: targetName || undefined,
-      inEnteredFrame: Boolean(framedBy()) && scope !== 'node',
-      parentName: frameParentName(),
-    });
+    const threshold = allowJump
+      ? classifyStageThreshold(scale, {
+          targetName: targetName || undefined,
+          inEnteredFrame: Boolean(framedBy()) && scope !== 'node',
+          parentName: frameParentName(),
+        })
+      : { armed: false };
     const plane = scope === 'node' ? 'node' : scope === 'selection' ? 'selection' : 'canvas';
     const cue = formatScaleCue({
       plane,
@@ -180,11 +210,11 @@ function restoreRadii(): void {
   for (const { node, r } of pinch.nodes) node.r = r;
 }
 
-/** Spread opens an enterable node. A closing pinch on the page steps up. */
+/** On release (never mid-gesture): enter an enterable node or step up when logarithmic jump is armed. */
 function takeFrameGesture(scale: number): boolean {
-  if (!pinch || pinch.gone) return Boolean(pinch?.gone);
+  if (!pinch || pinch.gone || !pinch.allowJump) return Boolean(pinch?.gone);
   const node = pinch.scope === 'node' ? pinch.nodes[0]?.node : undefined;
-  const gesture = frameGesture(scale, Boolean(node && canEnter(node)), Boolean(framedBy()), pinch.onNode);
+  const gesture = frameGesture(scale, Boolean(node && canEnter(node)), Boolean(framedBy()), pinch.onNode, pinch.allowJump);
   if (gesture === 'resize') return false;
   pinch.gone = true;
   restoreRadii();
@@ -218,9 +248,10 @@ export function initStagePinch(svg: SVGSVGElement): void {
     const node = nodeById(first.nodeId ?? second.nodeId) ?? (span <= AROUND_SPAN ? nodeAround(mid) : undefined);
     closeRuntimeCard();
     // Off any node, a pinch on a body is the body's: slow resizes it, quick folds or opens it.
+    const allowJump = getPinchMode() === 'jump' || event.altKey;
     const body = node ? null : bodyAt(mid.x, mid.y);
     if (body) {
-      pinch = { startDistance: Math.max(span, 1), startMid: mid, startView: stageView(), nodes: [], scope: 'node', onNode: false, gone: false, body: beginBodyPinch(body), scale: 1 };
+      pinch = { startDistance: Math.max(span, 1), startMid: mid, startView: stageView(), nodes: [], scope: 'node', onNode: false, gone: false, allowJump, body: beginBodyPinch(body), scale: 1 };
       sayPinch(mid, [], 'all', 1);
       return;
     }
@@ -233,9 +264,11 @@ export function initStagePinch(svg: SVGSVGElement): void {
       scope,
       onNode: scope === 'node',
       gone: false,
+      allowJump,
+      scale: 1,
     };
     markPinched(scope === 'all' ? [] : nodes);
-    sayPinch(mid, nodes, scope);
+    sayPinch(mid, nodes, scope, 1, undefined, allowJump);
   }, true);
 
   svg.addEventListener('pointermove', (event) => {
@@ -246,16 +279,15 @@ export function initStagePinch(svg: SVGSVGElement): void {
     if (!pinch || pointers.size < 2) return;
     const [first, second] = [...pointers.values()];
     const scale = distance(first, second) / pinch.startDistance;
+    pinch.scale = scale;
     if (pinch.body) {
-      pinch.scale = scale;
       moveBodyPinch(pinch.body, scale);
       sayPinch(midpoint(first, second), [], 'all', scale, pinch.body);
       return;
     }
-    if (takeFrameGesture(scale)) return;
     if (pinch.nodes.length) {
       for (const { node, r } of pinch.nodes) node.r = clampR(r * scale);
-      sayPinch(midpoint(first, second), pinch.nodes.map(each => each.node), pinch.scope, scale);
+      sayPinch(midpoint(first, second), pinch.nodes.map(each => each.node), pinch.scope, scale, undefined, pinch.allowJump);
       return;
     }
     const mid = midpoint(first, second);
@@ -268,6 +300,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
     if (pinch && pointers.size < 2) {
       swallowUntil = performance.now() + 400;
       if (pinch.body) endBodyPinch(pinch.body, pinch.scale ?? 1);
+      else takeFrameGesture(pinch.scale ?? 1);
       const resized = pinch.nodes.length > 0 && !pinch.gone;
       pinch = null;
       markPinched([]);
@@ -293,25 +326,27 @@ export function initStagePinch(svg: SVGSVGElement): void {
     scale: number;
     base: Array<{ node: FactshiftSimulationNode; r: number }>;
     gone: boolean;
+    allowJump: boolean;
     body?: BodyPinch;
     last?: number;
   } | null = null;
   svg.addEventListener('wheel', (event) => {
     event.preventDefault();
     if (event.ctrlKey) {
+      const allowJump = getPinchMode() === 'jump' || event.altKey;
       if (!wheeled) {
         const under = (event.target as Element | null)?.closest('g.node-group')?.getAttribute('data-node-id') ?? null;
         // Off any node, a trackpad pinch over a body is the body's (body-gestures.ts).
         const body = under ? null : bodyAt(event.clientX, event.clientY);
         if (body) {
-          wheeled = { nodes: [], scope: 'node', scale: 1, base: [], gone: false, body: beginBodyPinch(body) };
+          wheeled = { nodes: [], scope: 'node', scale: 1, base: [], gone: false, allowJump, body: beginBodyPinch(body) };
           closeRuntimeCard();
         }
       }
       if (wheeled?.body) {
         const held = wheeled;
         const pinchedBody = held.body!;
-        held.scale *= Math.exp(-event.deltaY / 200);
+        held.scale *= Math.exp(-event.deltaY / 320);
         held.last = performance.now();
         moveBodyPinch(pinchedBody, held.scale);
         sayPinch({ x: event.clientX, y: event.clientY }, [], 'all', held.scale, pinchedBody);
@@ -320,7 +355,7 @@ export function initStagePinch(svg: SVGSVGElement): void {
           wheeled = null;
           sayPinch(null);
           endBodyPinch(pinchedBody, held.scale, held.last);
-        }, 250);
+        }, 280);
         return;
       }
       if (!wheeled) {
@@ -331,42 +366,38 @@ export function initStagePinch(svg: SVGSVGElement): void {
           scale: 1,
           base: targets.nodes.map(node => ({ node, r: node.r ?? 20 })),
           gone: false,
+          allowJump,
         };
         closeRuntimeCard();
         markPinched(wheeled.scope === 'all' ? [] : wheeled.nodes);
       }
       if (wheeled.gone) return;
-      const factor = Math.exp(-event.deltaY / 200);
+      if (allowJump) wheeled.allowJump = true;
+      const factor = Math.exp(-event.deltaY / 320);
       wheeled.scale *= factor;
-      const node = wheeled.scope === 'node' ? wheeled.nodes[0] : undefined;
-      const gesture = frameGesture(wheeled.scale, Boolean(node && canEnter(node)), Boolean(framedBy()), wheeled.scope === 'node');
-      if (gesture !== 'resize') {
-        wheeled.gone = true;
-        clearTimeout(settle);
-        for (const { node: each, r } of wheeled.base) each.r = r;
-        sayPinch(null);
-        markPinched([]);
-        if (gesture === 'enter' && node) enterNode(node);
-        else {
-          const href = upHref();
-          if (href) window.location.assign(href);
-        }
-        return;
-      }
       for (const each of wheeled.nodes) each.r = clampR((each.r ?? 20) * factor);
-      sayPinch({ x: event.clientX, y: event.clientY }, wheeled.nodes, wheeled.scope, wheeled.scale);
+      sayPinch({ x: event.clientX, y: event.clientY }, wheeled.nodes, wheeled.scope, wheeled.scale, undefined, wheeled.allowJump);
       clearTimeout(settle);
       settle = setTimeout(() => {
-        if (wheeled?.gone) {
-          wheeled = null;
-          return;
-        }
+        const held = wheeled;
         wheeled = null;
         markPinched([]);
         sayPinch(null);
+        if (!held || held.gone) return;
+        const node = held.scope === 'node' ? held.nodes[0] : undefined;
+        const gesture = frameGesture(held.scale, Boolean(node && canEnter(node)), Boolean(framedBy()), held.scope === 'node', held.allowJump);
+        if (gesture !== 'resize') {
+          for (const { node: each, r } of held.base) each.r = r;
+          if (gesture === 'enter' && node) enterNode(node);
+          else {
+            const href = upHref();
+            if (href) window.location.assign(href);
+          }
+          return;
+        }
         cacheNodesNow();
         reinitSpwashi();
-      }, 250);
+      }, 280);
     } else {
       panBy(-event.deltaX, -event.deltaY);
       clearTimeout(settle);
@@ -430,8 +461,8 @@ export function initLensPinch(lens: HTMLElement): void {
       plane: 'stage',
       label: frameTag || undefined,
       scale: zoom,
-      action: nearHome ? 'home' : zoom > 1.35 ? '#>close' : zoom < 0.7 ? '^wide' : undefined,
-      armed: !nearHome && (zoom >= 1.35 || zoom <= 0.7),
+      action: nearHome ? 'home' : zoom > 2 ? '#>close' : zoom < 0.5 ? '^wide' : undefined,
+      armed: !nearHome && (zoom >= 2 || zoom <= 0.5),
     });
     zoomNote.textContent = cue.text;
     zoomNote.toggleAttribute('data-armed', cue.armed);
@@ -501,7 +532,7 @@ export function initLensPinch(lens: HTMLElement): void {
   window.addEventListener('wheel', (event) => {
     if (!event.ctrlKey || !inScaleRegion(event.clientX, event.clientY)) return;
     event.preventDefault();
-    zoomAround(Math.exp(-event.deltaY / 200), middle());
+    zoomAround(Math.exp(-event.deltaY / 320), middle());
     sayZoom();
     refreshKeystrokeStates();
   }, { passive: false, capture: true });
