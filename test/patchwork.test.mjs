@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { CLOTH, CLOTHS, CLOTH_OF, scrapColor, toned } from '../src/ts/simulation/view/cloth.ts';
 import { nest, noteBy, quiltFor, shareOf } from '../src/ts/simulation/view/patchwork.ts';
 import { TABLES, isPale } from '../src/ts/simulation/view/tables.ts';
@@ -106,7 +107,7 @@ test('every cloth has its two pictures and a note on where it comes from, and ev
 test('cloth is dyed pale for the tables the stylesheets call pale, and for no others', () => {
   const src = new URL('../src/stylesheets/', import.meta.url);
   const pale = `:is(${TABLES.filter(isPale).map(table => `[data-table="${table}"]`).join(', ')})`;
-  for (const file of globSync('**/*.scss', { cwd: src })) {
+  for (const file of globSync('**/*.scss', { cwd: fileURLToPath(src) })) {
     for (const [group] of readFileSync(new URL(file, src), 'utf8').matchAll(/:is\(\[data-table[^)]*\)/g)) assert.equal(group, pale, file);
   }
 });

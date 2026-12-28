@@ -119,3 +119,23 @@ test('a list in brackets with no mark before it is a set, and two lists joined a
   for (const line of ['[care]', '[care]{soil, rain}', '[a][b]', '[a, b]{c}']) assert.equal(formOf(line).kind, 'line', line);
   assert.deepEqual(formOf('[a, b] ~> [c, d]').items, ['[a, b]', '[c, d]']);
 });
+
+test('2026.12.27 readLineGroups keeps paired concentric shells and three-group chamber crawls whole', async () => {
+  const { parse, readLineGroups, readPairedShells, reverseShells } = await import('../src/js/vendor/spw-reader/reader.min.js');
+  const paired = '<({[a]})>,{[(<&>)]}';
+  assert.deepEqual(formOf(paired), { kind: 'path', items: ['<({[a]})>', '{[(<&>)]}'], join: ',' });
+  assert.equal(captionOf('', formOf(paired)), paired);
+  const seq = parse(paired, { eventPolicy: 'none' }).ast.expression;
+  assert.equal(readPairedShells(seq).peers.length, 2);
+  const rev = reverseShells(paired, seq, 0);
+  assert.equal(rev.after, '[{(<a>)}],{[(<&>)]}');
+
+  const crawl = '{ #>seal ~ ^tray }.{ ~loom ~> .field & ^vessel }.{ @reticle & *rack & !cabinet }<field>';
+  const crawlForm = formOf(crawl);
+  assert.equal(crawlForm.kind, 'path');
+  assert.equal(crawlForm.join, '.');
+  assert.deepEqual(crawlForm.items, ['{ #>seal ~ ^tray }', '{ ~loom ~> .field & ^vessel }', '{ @reticle & *rack & !cabinet }<field>']);
+  const groups = readLineGroups(crawl);
+  assert.equal(groups.groups.length, 3);
+  assert.equal(groups.rest, '');
+});

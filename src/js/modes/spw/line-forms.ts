@@ -22,7 +22,7 @@
 // Workbench relation: harmony. The forms are the workbench's file dialect,
 // read at the canvas's grain: enough to draw a statement, never a second parser.
 import { readLine } from "./open-forms.ts";
-import { readNumberForm } from "../../vendor/spw-reader/reader.min.js";
+import { readLineGroups, readNumberForm } from "../../vendor/spw-reader/reader.min.js";
 
 export type Form =
   | { kind: "line" }
@@ -30,7 +30,7 @@ export type Form =
   | { kind: "prose"; text: string; quoted: boolean }
   | { kind: "scalar"; text: string }
   | { kind: "set"; marks: string; items: string[]; register: string }
-  | { kind: "path"; items: string[]; join?: "~>" | "." | "->" }
+  | { kind: "path"; items: string[]; join?: "~>" | "." | "->" | "," | ";" }
   | { kind: "entry"; stamp: string; verb: string; text: string }
   | { kind: "reference"; mark: string; target: string }
   | { kind: "header"; name: string }
@@ -153,10 +153,10 @@ const isAccessChain = (items: string[]): boolean =>
 export const isAccessPath = (form: Form): boolean =>
   form.kind === "path" && form.join === "." && form.items.slice(1).some(item => !/[{[(<]/.test(item));
 
-const JOIN_TEXT = { ".": ".", "~>": " ~> ", "->": " -> " } as const;
+const JOIN_TEXT = { ".": ".", "~>": " ~> ", "->": " -> ", ",": ",", ";": "; " } as const;
 
 /** A path's items written back with its join. */
-export const joinedPath = (items: readonly string[], join: "~>" | "." | "->" = "~>"): string => items.join(JOIN_TEXT[join]);
+export const joinedPath = (items: readonly string[], join: "~>" | "." | "->" | "," | ";" = "~>"): string => items.join(JOIN_TEXT[join]);
 
 /** The binding at the head of a statement, if it is one: the head (marks, name, op) and its value, so head + value is the text. */
 export function bindingOf(text: string): Extract<Form, { kind: "binding" }> | null {
@@ -226,6 +226,18 @@ export function formOf(raw: string): Form {
       const items = splitTightDot(text);
       if (isAccessChain(items)) {
         return { kind: "path", items, join: "." };
+      }
+    }
+  }
+  // Multi-group container peers separated by top-level `,`, `;`, or `.`
+  // (e.g. `<({[a]})>,{[(<&>)]}` or chamber crawls), backed by workbench 2026.12.27 readLineGroups.
+  const single = readLine(text);
+  if (!single.whole && !single.compound) {
+    const grouped = readLineGroups(text);
+    if (grouped.groups.length > 1 && !grouped.rest.trim() && grouped.groups.every(group => /[[{(<]/.test(group.text))) {
+      const mark = grouped.joins[0]?.mark;
+      if (mark && grouped.joins.every(join => join.mark === mark)) {
+        return { kind: "path", items: grouped.groups.map(group => group.text), join: mark };
       }
     }
   }

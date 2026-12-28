@@ -399,4 +399,73 @@ export const SPOKEN_NAMES_SITE: SpokenNames;
 export const SLOT_KEYS: readonly SlotKey[];
 export const SLOT_NAMES: Readonly<Record<SlotKey, { pair: string | null; reader: string; site: string }>>;
 export const BONDS: Readonly<Record<JoinMark, BondName>>;
-export const SPW_PARSER_BUILD: Readonly<{ package: string; version: string; commit: string; source: string }>;
+export const SPW_PARSER_BUILD: Readonly<{ package: string; version: string; commit: string; source: string; release?: string; variant?: string; form?: string }>;
+
+// 2026.12.27 reader additions (spw-seed @ 2600f46dc07d).
+export interface LineGroupJoin {
+  mark: ',' | ';' | '.';
+  start: number;
+  end: number;
+}
+export interface LineGroup {
+  text: string;
+  start: number;
+  end: number;
+  reading: SlotReading;
+}
+export interface LineGroupsReading {
+  source: string;
+  groups: LineGroup[];
+  joins: LineGroupJoin[];
+  rest: string;
+  restStart: number;
+  whole: boolean;
+}
+export function readLineGroups(text: string): LineGroupsReading;
+
+export interface ContainerBoundaryDescriptor {
+  delimiter: '<>' | '()' | '{}' | '[]';
+  slotKind: 'concept' | 'scene' | 'definition' | 'mode';
+  openSide: 'inward';
+  closeSide: 'outward';
+  adhesion: 'projective_conduit' | 'elastic_sleeve' | 'selective_chamber' | 'rigid_collar';
+}
+export interface UniformContainer {
+  kind: 'capsule' | 'scope' | 'body' | 'frame';
+  open: '<' | '(' | '{' | '[';
+  close: '>' | ')' | '}' | ']';
+  span: { start: { offset: number; line: number; column: number }; end: { offset: number; line: number; column: number } };
+  children: unknown[];
+  joinSpans: Array<{ value: string; span: { start: { offset: number }; end: { offset: number } } } | undefined>;
+  boundary: ContainerBoundaryDescriptor;
+  sourceNode: unknown;
+}
+export interface ShellStack {
+  shells: UniformContainer[];
+  nucleus?: unknown;
+  span: { start: { offset: number }; end: { offset: number } };
+}
+export interface PairedShellsView {
+  peers: ShellStack[];
+  joinSpans: Array<{ value: string; span: { start: { offset: number }; end: { offset: number } } } | undefined>;
+}
+export interface ShellTransformResult {
+  kind: 'reverse' | 'permute' | 'fill';
+  before: string;
+  after: string;
+  edit: { start: number; end: number; text: string };
+  peerIndex: number;
+}
+export function asUniformContainer(node: unknown): UniformContainer;
+export function readPairedShells(sequence: unknown): PairedShellsView;
+export function reverseShells(source: string, sequence: unknown, peerIndex: number): ShellTransformResult | null;
+export function fillTypedHole(
+  source: string,
+  target: { start: number; end: number; peerIndex?: number },
+  replacement: string,
+): ShellTransformResult | null;
+export function ancestryAtOffset(
+  root: unknown,
+  offset: number,
+): { offset: number; chain: unknown[]; leaf: unknown; containers: UniformContainer[]; selectionLadder: Array<{ start: number; end: number; nodeType: string; containerKind?: string }> } | null;
+export function extractFileFacts(source: string): { aliases: unknown[]; anchors: unknown[]; citations: unknown[] };

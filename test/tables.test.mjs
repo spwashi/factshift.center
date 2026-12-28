@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { TABLES, TABLE_WORDS, canvasMaterial } from '../src/ts/simulation/view/tables.ts';
 import { buildPromptPacket } from '../src/ts/spw/prompt-packet.ts';
 import { parse } from '../src/js/vendor/spw-reader/reader.min.js';
@@ -55,7 +56,7 @@ test('an image prompt says what is between the table and the line', () => {
 test('a picture is named from the root, so a build carries it', () => {
   // A path relative to a partial is left as written: right on the dev server, missing once built.
   const at = new URL('../src/', import.meta.url);
-  for (const file of globSync('stylesheets/**/*.{scss,css}', { cwd: at })) {
+  for (const file of globSync('stylesheets/**/*.{scss,css}', { cwd: fileURLToPath(at) })) {
     for (const [, url] of readFileSync(new URL(file, at), 'utf8').matchAll(/url\(\s*["']?([^"')]+)/g)) {
       if (/^(?:#|data:|https?:)/.test(url)) continue;
       assert.ok(url.startsWith('/') && (existsSync(new URL(`.${url}`, at)) || existsSync(new URL(`../public${url}`, at))), `${file}: ${url}`);

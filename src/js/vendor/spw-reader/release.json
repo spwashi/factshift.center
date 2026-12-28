@@ -1,12 +1,12 @@
 {
-  "what": "Workbench browser reader with reactant pockets, bracket sides, and key affinity.",
-  "why": "Keep the canvas reader and runtime on the same revision for attached marks, holes, and form queries.",
-  "release": "2026.12.17",
+  "what": "Workbench browser reader with uniform containers, reversible shell turns, multi-group readLineGroups, AST affordances, span-preserving ONF, and FileFactsIR.",
+  "why": "Keep the canvas reader and runtime on the same 2026.12.27 revision as spwashi.com and spw.quest.",
+  "release": "2026.12.27",
   "kind": "release",
   "schema": "spw.parser-release/2",
-  "workbench_revision": "f0fb96953a91dd68270c5d28243fc321bcc46ef6",
+  "workbench_revision": "2600f46dc07df5242e074bac0a49948f83694260",
   "file": "reader.min.js",
-  "bytes": 214483,
-  "sha256": "1b5ca6f2dc9a09f52b8d56e642c852aef284e737e504e97fdcfd8277375e2377",
-  "cut_by": "npm run bundle:parser -- --release 2026.12.17, from a clean checkout at the revision above"
+  "bytes": 240238,
+  "sha256": "2e5c17b47e84c09a3fa19328ca55aa87066c74e41e88092230ffefbe49827c55",
+  "cut_by": "npm run bundle:parser -- --release 2026.12.27, from a clean checkout at the revision above"
 }

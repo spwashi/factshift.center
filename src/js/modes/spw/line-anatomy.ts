@@ -309,7 +309,7 @@ function expressionShapeOf(line: string): ExpressionShape {
       hasMode: false,
       isBinding: false,
       isPath: form.kind === "path",
-      isOrdinal: form.kind === "path",
+      isOrdinal: form.kind === "path" && form.join !== ",",
       isList: true,
     };
   }
@@ -822,7 +822,7 @@ const isStacked = (line: string, width: number, depth: number, path: string): bo
   (activeLayout.stackCompound && depth === 0) || leastWidth(line, width, depth, path) > (width * (1 - activeLayout.compoundGapX)) / 2;
 
 const listTitle = (form: List): string =>
-  form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : isAccessPath(form) ? ". access" : form.join === "." ? ". crawl" : form.join === "->" ? "-> flow" : "~> path";
+  form.kind === "set" ? `${form.marks}[ ]${form.register ? ` ${form.register}` : ""}` : isAccessPath(form) ? ". access" : form.join === "." ? ". crawl" : form.join === "->" ? "-> flow" : form.join === "," ? ", pair" : form.join === ";" ? "; seq" : "~> path";
 /** How wide a list's region may be: a body's share of what its box leaves beside the marks before it. */
 const listRoom = (form: List, width: number): number => (width - roomBefore(listTitle(form))) * activeLayout.definitionW;
 /** The room a part's marks take before its bracket when it is a list, or a name bound to one. */
