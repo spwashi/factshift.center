@@ -13,6 +13,7 @@
 // each row as the parameter it sets (charge, velocityDecay, centerStrength,
 // linkPull) and each choice as its number; this browser keeps the choice.
 import { LOOK_SAYS } from '../../ts/simulation/view/looks';
+import { FEEL_POSTURES, formatSpwLabel } from '../../ts/ui/control-grammar';
 import { getSpwashiForces } from "../spwashi/parameters";
 import { reinitSpwashi } from "../spwashi/simulation-state";
 import { FORCE_DEFAULTS } from "../../ts/simulation/force-config";
@@ -23,8 +24,10 @@ import {
   FLOW_STOPS,
   GATHER_STOPS,
   LAYOUT_CHOICES,
+  NESTED_CHOICES,
   SCALE_CHOICES,
   PALETTE_CHOICES,
+  REFERENCES_CHOICES,
   SPACING_STOPS,
   TIES_STOPS,
 } from "../../ts/memory/settings-doc";
@@ -33,11 +36,17 @@ import {
   contrastMode,
   layoutMode,
   layoutScale,
+  nestedWord,
   paletteMode,
+  particlesOn,
+  referencesWord,
   setContrastMode,
   setLayoutMode,
   setLayoutScale,
+  setNestedWord,
   setPaletteMode,
+  setParticles,
+  setReferencesWord,
 } from "../modes/spw/reading";
 import { getHeldLine, redrawHeldLine } from "../modes/spw/held-line";
 import {
@@ -178,7 +187,7 @@ export function syncPhysicsParams(): void {
     const now = wordFor(feel, feel.read());
     const row = document.querySelector<HTMLElement>(`.node-feel[data-param="${feel.key}"]`);
     const name = row?.querySelector('span');
-    if (name) name.textContent = asParameters ? feel.address : feel.name;
+    if (name) name.textContent = `%${asParameters ? feel.address : feel.name}`;
     row?.querySelectorAll<HTMLButtonElement>('button').forEach(button => {
       button.textContent = shown(feel, button.dataset.word ?? '');
       button.setAttribute('aria-pressed', String(button.dataset.word === now));
@@ -188,15 +197,41 @@ export function syncPhysicsParams(): void {
   toggle?.setAttribute('aria-pressed', String(asParameters));
   const scene = sceneWord();
   lightScene(scene);
+  const forces = getSpwashiForces();
+  const inertia = currentInertiaMode();
+  document.querySelectorAll<HTMLButtonElement>('[data-role="feel-postures"] button').forEach(button => {
+    const posture = FEEL_POSTURES.find(p => p.id === button.dataset.posture);
+    const matches = Boolean(
+      posture
+      && (forces.charge ?? FORCE_DEFAULTS.charge) === posture.charge
+      && (forces.velocityDecay ?? FORCE_DEFAULTS.velocityDecay) === posture.velocityDecay
+      && (forces.centerStrength ?? FORCE_DEFAULTS.centerStrength) === posture.centerStrength
+      && (forces.linkScale ?? 1) === posture.linkScale
+      && scene === posture.scene
+      && inertia === posture.inertia,
+    );
+    button.setAttribute('aria-pressed', String(matches));
+  });
   // The card's title says the feel now, so a folded card still reads it.
   const state = document.querySelector<HTMLElement>('[data-role=feel-state]');
-  if (state) state.textContent = [...feels().map(feel => wordFor(feel, feel.read())), scene].join(' · ');
+  if (state) state.textContent = [...feels().map(feel => wordFor(feel, feel.read())), `@${scene}`].join(' · ');
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="scene"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === scene));
   });
-  const inertia = currentInertiaMode();
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="inertia"] button').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.word === inertia));
+  });
+  const braceVal = particlesOn() ? 'particles' : 'boxes';
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="braces"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === braceVal));
+  });
+  const currentNested = nestedWord();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="nested"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === currentNested));
+  });
+  const currentRefs = referencesWord();
+  document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="references"] button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.word === currentRefs));
   });
   const currentLayout = layoutMode();
   document.querySelectorAll<HTMLButtonElement>('.node-feel[data-param="layout"] button').forEach(button => {
@@ -227,6 +262,50 @@ export function syncPhysicsParams(): void {
 }
 
 export function initPhysicsParams(): void {
+  const postureStrip = document.querySelector<HTMLElement>('[data-role="feel-postures"]');
+  if (postureStrip && !postureStrip.childElementCount) {
+    for (const posture of FEEL_POSTURES) {
+      const button = postureStrip.appendChild(document.createElement('button'));
+      button.type = 'button';
+      button.dataset.posture = posture.id;
+      button.textContent = formatSpwLabel(posture.sigil, posture.key);
+      button.title = posture.title;
+      button.onclick = () => {
+        const currentFeels = feels();
+        const snapshot = {
+          charge: currentFeels[0].read(),
+          velocityDecay: currentFeels[1].read(),
+          centerStrength: currentFeels[2].read(),
+          linkScale: currentFeels[3].read(),
+          scene: sceneWord(),
+          inertia: currentInertiaMode(),
+        };
+        const applyValues = (vals: typeof snapshot) => {
+          currentFeels[0].write(vals.charge); writeAddress(currentFeels[0], vals.charge);
+          currentFeels[1].write(vals.velocityDecay); writeAddress(currentFeels[1], vals.velocityDecay);
+          currentFeels[2].write(vals.centerStrength); writeAddress(currentFeels[2], vals.centerStrength);
+          currentFeels[3].write(vals.linkScale); writeAddress(currentFeels[3], vals.linkScale);
+          writeScene(vals.scene);
+          applyCanvasSettingsSource(`^canvas{ =inertia[${vals.inertia}] }`, { record: false });
+          reinitSpwashi();
+          syncPhysicsParams();
+        };
+        applyValues({
+          charge: posture.charge,
+          velocityDecay: posture.velocityDecay,
+          centerStrength: posture.centerStrength,
+          linkScale: posture.linkScale,
+          scene: posture.scene,
+          inertia: posture.inertia,
+        });
+        sayInNodePanel(`${formatSpwLabel(posture.sigil, posture.key)} · ${posture.title}`);
+        rememberNodeAct(`feel ${posture.id}`, () => {
+          applyValues(snapshot);
+          return `feel restored to previous values`;
+        });
+      };
+    }
+  }
   for (const feel of feels()) {
     const group = document.querySelector<HTMLElement>(`.node-feel[data-param="${feel.key}"] .action-group`);
     if (!group || group.childElementCount) continue;
@@ -356,6 +435,44 @@ export function initPhysicsParams(): void {
       if (!feelCard.open) inertiaScrub.setAttribute('aria-pressed', 'false');
     });
   }
+  wireChoiceRow(
+    'braces',
+    '{} braces',
+    ['boxes', 'particles'] as const,
+    () => (particlesOn() ? 'particles' : 'boxes'),
+    value => { setParticles(value === 'particles'); },
+    {
+      boxes: 'Draw brace pairs as structural containers',
+      particles: 'Draw brace pairs as charged dipole particles with pair-specific stiffness',
+    },
+    true,
+  );
+  wireChoiceRow(
+    'nested',
+    '%nested',
+    NESTED_CHOICES,
+    nestedWord,
+    setNestedWord,
+    {
+      alike: 'Every nested body keeps full parent force strength',
+      softer: 'Each nested level keeps 60% of its parent force strength',
+      faint: 'Each nested level keeps 30% of its parent force strength',
+    },
+    true,
+  );
+  wireChoiceRow(
+    'references',
+    '~refs',
+    REFERENCES_CHOICES,
+    referencesWord,
+    setReferencesWord,
+    {
+      drawn: 'Draw reference lines without pulling nodes together',
+      near: 'Draw reference lines and pull referenced targets nearer',
+      hidden: 'Hide cross-reference lines',
+    },
+    true,
+  );
   wireChoiceRow(
     'layout',
     'layout',

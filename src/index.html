@@ -415,43 +415,58 @@
                 </details>
                 <details class="card" data-group="feel">
                     <summary class="card-header">~feel <span class="node-panel-state" data-role="feel-state"></span></summary>
-                    <!-- Each row a choice of feels; the physics behind them is
-                         in physics-params.ts. -->
+                    <!-- Cognitive arc: ^posture -> primary kinetic axes (% / @ / =) -> brace & tie fold -> layout & palette fold -> ~settings .spw -->
                     <div class="card-body node-feels">
-                        <button type="button" class="node-feel-toggle" aria-pressed="false" title="Show each feel as the parameter it sets">as parameters</button>
-                        <div class="node-feel" data-param="repel"><span>spacing</span><small>How strongly nodes push apart</small><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="drag"><span>flow</span><small>How quickly motion slows</small><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="centering"><span>gather</span><small>How strongly nodes return to center</small><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="link-pull"><span>ties</span><small>How strongly links resist stretching or squeezing</small><div class="action-group"></div></div>
-                        <div class="node-feel">
-                            <span>tie vectors</span>
-                            <div class="action-group" role="group" aria-label="Show tie vectors" id="edge-field-controls">
-                                <button type="button" value="off" aria-pressed="true">off</button>
-                                <button type="button" value="inspect" aria-pressed="false">inspect</button>
-                                <button type="button" value="selection" aria-pressed="false">selected</button>
-                                <button type="button" value="all" aria-pressed="false">all</button>
+                        <div class="node-feel-head">
+                            <div class="node-feel-postures action-group" data-role="feel-postures" role="group" aria-label="Physics postures"></div>
+                            <button type="button" class="node-feel-toggle" aria-pressed="false" title="Show each feel as the parameter it sets">as parameters</button>
+                        </div>
+                        <div class="node-feel" data-param="repel"><span>%spacing</span><small>How strongly nodes push apart</small><div class="action-group"></div></div>
+                        <div class="node-feel" data-param="drag"><span>%flow</span><small>How quickly motion slows</small><div class="action-group"></div></div>
+                        <div class="node-feel" data-param="centering"><span>%gather</span><small>How strongly nodes return to center</small><div class="action-group"></div></div>
+                        <div class="node-feel" data-param="link-pull"><span>%ties</span><small>How strongly links resist stretching or squeezing</small><div class="action-group"></div></div>
+                        <div class="node-feel" data-param="scene"><span>@scene</span><div class="action-group"></div></div>
+                        <div class="node-feel" data-param="inertia"><span>=inertia</span><div class="action-group"></div></div>
+                        <details class="node-feel-fold" data-role="feel-braces-fold">
+                            <summary>{} brace &amp; tie physics</summary>
+                            <div class="node-feel-fold-body">
+                                <div class="node-feel" data-param="braces"><span>{} braces</span><small>Draw containers as structural boxes or charged dipole particles</small><div class="action-group"></div></div>
+                                <div class="node-feel" data-param="nested"><span>%nested</span><small>How much parent force reaches nested bodies</small><div class="action-group"></div></div>
+                                <div class="node-feel" data-param="references"><span>~refs</span><small>How @name and ~#anchor links draw or pull</small><div class="action-group"></div></div>
+                                <div class="node-feel" data-param="box-cue">
+                                    <span>{} box-cue</span>
+                                    <small>Auto matches the box to its node. High contrast adds lines automatically.</small>
+                                    <div class="action-group"></div>
+                                </div>
+                                <div class="node-feel">
+                                    <span>~tie vectors</span>
+                                    <div class="action-group" role="group" aria-label="Show tie vectors" id="edge-field-controls">
+                                        <button type="button" value="off" aria-pressed="true">off</button>
+                                        <button type="button" value="inspect" aria-pressed="false">inspect</button>
+                                        <button type="button" value="selection" aria-pressed="false">selected</button>
+                                        <button type="button" value="all" aria-pressed="false">all</button>
+                                    </div>
+                                    <p class="node-card-line" id="edge-field-note" aria-live="polite">Inward arrows pull. Outward arrows push.</p>
+                                </div>
+                                <div class="node-feel">
+                                    <span>~field contours</span>
+                                    <button type="button" id="edge-contours" aria-pressed="false" aria-describedby="edge-contour-key">Show contours</button>
+                                    <small id="edge-contour-key">Solid cyan for pull, dashed coral for push. Closer lines show faster changes across space.</small>
+                                </div>
+                                <button type="button" data-inertia-scrub aria-pressed="false" title="Use the right edge to preview and choose axis inertia for held lines">Scrub inertia on right edge</button>
                             </div>
-                            <p class="node-card-line" id="edge-field-note" aria-live="polite">Inward arrows pull. Outward arrows push.</p>
-                        </div>
-                        <div class="node-feel">
-                            <span>field contours</span>
-                            <button type="button" id="edge-contours" aria-pressed="false" aria-describedby="edge-contour-key">Show contours</button>
-                            <small id="edge-contour-key">Solid cyan for pull, dashed coral for push. Closer lines show faster changes across space.</small>
-                        </div>
-                        <div class="node-feel" data-param="scene"><span>scene</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="inertia"><span>axis inertia</span><div class="action-group"></div></div>
-                        <button type="button" data-inertia-scrub aria-pressed="false" title="Use the right edge to preview and choose axis inertia for held lines">Scrub inertia on right edge</button>
-                        <div class="node-feel" data-param="layout"><span>layout</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="scale"><span>scale</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="palette"><span>palette</span><div class="action-group"></div></div>
-                        <div class="node-feel" data-param="box-cue">
-                            <span>box connection</span>
-                            <small>Auto matches the box to its node. For braces alone, choose line or both to trace members. High contrast adds lines automatically.</small>
-                            <div class="action-group"></div>
-                        </div>
-                        <div class="node-feel" data-param="contrast"><span>contrast</span><div class="action-group"></div></div>
+                        </details>
+                        <details class="node-feel-fold" data-role="feel-stage-fold">
+                            <summary>=layout &amp; palette</summary>
+                            <div class="node-feel-fold-body">
+                                <div class="node-feel" data-param="layout"><span>=layout</span><div class="action-group"></div></div>
+                                <div class="node-feel" data-param="scale"><span>=scale</span><div class="action-group"></div></div>
+                                <div class="node-feel" data-param="palette"><span>=palette</span><div class="action-group"></div></div>
+                                <div class="node-feel" data-param="contrast"><span>=contrast</span><div class="action-group"></div></div>
+                            </div>
+                        </details>
                         <details class="node-feel-doc" data-role="settings-doc-fold">
-                            <summary>as .spw</summary>
+                            <summary>~settings .spw</summary>
                             <textarea class="node-feel-spw" data-role="settings-spw" rows="3" spellcheck="false" aria-label="Canvas settings as Spw expression or document" placeholder="^canvas{ =scene[field] =palette[operator] =layout[auto] }"></textarea>
                             <div class="action-group node-feel-doc-actions">
                                 <button type="button" data-settings-action="apply">apply</button>

@@ -379,8 +379,46 @@
   details.card:not([open]) > summary.card-header { border-bottom-color: transparent; }
   summary.card-header .node-panel-state { margin-inline-start: auto; }
   .node-card-line { margin: 0; font-size: .85rem; opacity: .8; text-align: center; }
+  .node-feel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .35rem;
+    flex-wrap: wrap;
+  }
+  .node-feel-postures {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: .2rem;
+    button {
+      font-family: monospace;
+      font-size: .72rem;
+      min-height: var(--btn-h-compact);
+      padding: 0 .45rem;
+    }
+  }
+  .node-feel-fold {
+    margin-top: .15rem;
+    padding-top: .3rem;
+    border-top: thin dashed color-mix(in oklab, var(--standard-outline) 50%, transparent);
+    > summary {
+      cursor: pointer;
+      font-family: monospace;
+      font-size: .7rem;
+      font-weight: 600;
+      letter-spacing: .04em;
+      opacity: .8;
+      &:hover { opacity: 1; }
+    }
+    .node-feel-fold-body {
+      display: flex;
+      flex-direction: column;
+      gap: .55rem;
+      margin-top: .45rem;
+    }
+  }
   /* The feel card's toggle: a small chip atop its body, barred when on. */
-  .node-feels > .node-feel-toggle {
+  .node-feels .node-feel-toggle {
     align-self: flex-end;
     min-width: 0;
     height: auto;

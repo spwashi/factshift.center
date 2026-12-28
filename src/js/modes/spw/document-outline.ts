@@ -1,5 +1,6 @@
 import { framedRegionId, onFramedRegion } from "./tree-place";
 import { FIELD_LENSES, FIELD_LENS_SAYS, type FieldLens } from "../../../ts/simulation/document-field";
+import { FIELD_LENS_PROFILES } from "../../../ts/simulation/brace-physics-profile";
 
 type Cell = { index: number; line: string; frame: string };
 type Actions = {
@@ -28,23 +29,23 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
   bar.setAttribute("aria-label", "Document");
 
   const modeBtnHtml = actions.onToggleMode
-    ? `<button class="doc-mode" title="${isField ? "Switch to literal multi-line sheet" : "Switch to interpretive d3 field"}">${isField ? "Sheet" : "Field"}</button>`
+    ? `<button class="doc-mode" title="${isField ? "Switch to literal multi-line sheet" : "Switch to interpretive d3 field"}">${isField ? "^sheet" : "~field"}</button>`
     : "";
   const dialHtml = isField && actions.onBlend
-    ? `<label class="doc-dial" title="Slide between written file order and derived semantic field"><span>Order</span><input type="range" min="0" max="100" step="2" value="${Math.round((actions.blend ?? 0.72) * 100)}" aria-label="Order to Field tension"><span>Field</span></label>`
+    ? `<label class="doc-dial" title="Slide between written file order (=order) and derived semantic field (~field)"><span>=order</span><input type="range" min="0" max="100" step="2" value="${Math.round((actions.blend ?? 0.72) * 100)}" aria-label="Order to Field tension"><span>~field</span></label>`
     : "";
   const lensHtml = isField && actions.onLens
-    ? `<select class="doc-lens" aria-label="Interpretive physics lens" title="Switch which derived d3 force leads">${FIELD_LENSES.map(l => `<option value="${l}" title="${FIELD_LENS_SAYS[l]}"${l === (actions.lens ?? "topology") ? " selected" : ""}>${l}</option>`).join("")}</select>`
+    ? `<select class="doc-lens" aria-label="Interpretive physics lens" title="Switch which derived d3 force leads">${FIELD_LENSES.map(l => `<option value="${l}" title="${FIELD_LENS_SAYS[l]}"${l === (actions.lens ?? "topology") ? " selected" : ""}>${FIELD_LENS_PROFILES[l].label}</option>`).join("")}</select>`
     : "";
 
   bar.innerHTML = `<div class="doc-drawer" hidden>
-      <div class="doc-row"><button class="doc-outline-btn" aria-haspopup="dialog">☰ Outline</button>
+      <div class="doc-row"><button class="doc-outline-btn" aria-haspopup="dialog">☰ outline</button>
         <button class="doc-prev" aria-label="Previous expression">‹</button><output class="doc-pos"></output>
-        <button class="doc-next" aria-label="Next expression">›</button>${modeBtnHtml}<button class="doc-fit">Fit</button></div>${(dialHtml || lensHtml) ? `<div class="doc-row doc-physics">${dialHtml}${lensHtml}</div>` : ""}
+        <button class="doc-next" aria-label="Next expression">›</button>${modeBtnHtml}<button class="doc-fit">.fit</button></div>${(dialHtml || lensHtml) ? `<div class="doc-row doc-physics">${dialHtml}${lensHtml}</div>` : ""}
     </div>
     <div class="doc-pill">
       <button class="doc-toggle" aria-expanded="false" title="Expand or collapse document controls"><span class="doc-pill-label"></span><span class="doc-caret" aria-hidden="true">▴</span></button>
-      <button class="doc-read" hidden>Read</button>
+      <button class="doc-read" hidden>&gt;read</button>
     </div>`;
 
   const drawer = bar.querySelector<HTMLElement>(".doc-drawer")!;
@@ -108,7 +109,8 @@ export function documentOutline(cells: Cell[], actions: Actions): DocumentOutlin
     }
     const summary = at < 0 ? `${cells.length} lines` : `${at + 1} / ${cells.length}`;
     position.textContent = summary;
-    pillLabel.textContent = `${isField ? (lensSelect?.value || "field") : "sheet"} · ${summary}`;
+    const activeLens = (lensSelect?.value || "topology") as FieldLens;
+    pillLabel.textContent = `${isField ? (FIELD_LENS_PROFILES[activeLens]?.label ?? `@${activeLens}`) : "^sheet"} · ${summary}`;
     prev.disabled = at <= 0;
     next.disabled = at >= cells.length - 1;
     read.hidden = at < 0;

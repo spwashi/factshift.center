@@ -7,10 +7,35 @@
 // The tray is a popover, so Escape or a press on the canvas puts it away, and
 // the camera counts it as a tool and shows the line beside it (camera.ts).
 import { LOOK_CHOICES, LOOK_SAYS, inLook, readLook, sayLook, type Look, type LookChoice } from "../../ts/simulation/view/looks";
-import { LOOK_POSTURES } from "../../ts/ui/control-grammar";
 import { PHOTO_TABLES } from "../../ts/simulation/view/tables";
+import { CONTROL_DESCRIPTORS, formatSpwLabel, LOOK_POSTURES } from "../../ts/ui/control-grammar";
+import { CONTRAST_CHOICES, DEPTH_CHOICES, LABELS_CHOICES, PALETTE_CHOICES, SCALE_CHOICES } from "../../ts/memory/settings-doc";
 import { getHeldLine, currentStageHref, redrawHeldLine } from "../modes/spw/held-line";
-import { lookNow, setFrameWord, setLayoutMode, setEdgesWord, setLinesWord, setMarksWord, setPatchworkWord, setSlipsWord, setTableWord, setTypeWord, tryLook } from "../modes/spw/reading";
+import {
+  containerLabelsShown,
+  contrastMode,
+  depthWord,
+  layoutScale,
+  lookNow,
+  paletteMode,
+  particlesOn,
+  setContainerLabels,
+  setContrastMode,
+  setDepthWord,
+  setEdgesWord,
+  setFrameWord,
+  setLayoutMode,
+  setLayoutScale,
+  setLinesWord,
+  setMarksWord,
+  setPaletteMode,
+  setParticles,
+  setPatchworkWord,
+  setSlipsWord,
+  setTableWord,
+  setTypeWord,
+  tryLook,
+} from "../modes/spw/reading";
 import { getPinchMode, setPinchMode, type PinchMode } from "../simulation/pinch";
 import { notifyChanged } from "./canvas-settings";
 import { buttonsIn, make, rove } from "./make";
@@ -18,22 +43,22 @@ import { buttonsIn, make, rove } from "./make";
 // A pointer on its way somewhere is not asking to see everything it crosses.
 const REST_MS = 90;
 const SAID_MS = 1800;
-/** Core instrument rows shown immediately when the look tray opens. */
+/** Core instrument rows shown immediately when the look tray opens (Spw-native labels). */
 const PRIMARY_ROWS: readonly [Exclude<LookChoice, "table">, string][] = [
-  ["frame", "frame"],
-  ["slips", "nodes"],
+  ["frame", formatSpwLabel(CONTROL_DESCRIPTORS.frame.sigil, CONTROL_DESCRIPTORS.frame.key)],
+  ["slips", formatSpwLabel(CONTROL_DESCRIPTORS.slips.sigil, CONTROL_DESCRIPTORS.slips.key)],
 ];
-/** Fine controls folded into a collapsed disclosure so the tray stays compact. */
+/** Brace, layout, and typography combinatorics folded into one coherent disclosure. */
 const FINE_ROWS: readonly [Exclude<LookChoice, "table">, string][] = [
-  ["edges", "edges"],
-  ["type", "type"],
-  ["layout", "layout"],
-  ["marks", "marks"],
+  ["layout", formatSpwLabel(CONTROL_DESCRIPTORS.layout.sigil, CONTROL_DESCRIPTORS.layout.key)],
+  ["edges", formatSpwLabel(CONTROL_DESCRIPTORS.edges.sigil, CONTROL_DESCRIPTORS.edges.key)],
+  ["type", formatSpwLabel(CONTROL_DESCRIPTORS.type.sigil, CONTROL_DESCRIPTORS.type.key)],
+  ["marks", formatSpwLabel(CONTROL_DESCRIPTORS.marks.sigil, CONTROL_DESCRIPTORS.marks.key)],
 ];
 /** Demoted detour rows tucked inside the collapsed "Tables & textiles" disclosure. */
 const DETOUR_ROWS: readonly [Extract<LookChoice, "patchwork" | "lines">, string][] = [
-  ["patchwork", "patchwork"],
-  ["lines", "lines"],
+  ["patchwork", formatSpwLabel(CONTROL_DESCRIPTORS.patchwork.sigil, CONTROL_DESCRIPTORS.patchwork.key)],
+  ["lines", formatSpwLabel(CONTROL_DESCRIPTORS.lines.sigil, CONTROL_DESCRIPTORS.lines.key)],
 ];
 
 let before: Look;
@@ -66,7 +91,7 @@ function presets(): HTMLElement {
       data: { preset: posture.id },
       title: posture.title,
       onclick: () => wear(posture.patch),
-    }, posture.label)),
+    }, formatSpwLabel(posture.sigil, posture.key))),
   );
   strip.setAttribute("role", "group");
   rove(strip);
@@ -120,8 +145,35 @@ function words([choice, name]: readonly [Exclude<LookChoice, "table">, string]):
   return row;
 }
 
+function readingRow<T extends string>(
+  key: string,
+  label: string,
+  options: readonly T[],
+  titles: Readonly<Record<string, string>>,
+  onPick: (value: T) => void,
+  redraw = false,
+): HTMLElement {
+  const row = make("div", { className: "look-words", data: { readingGroup: key }, label },
+    make("span", {}, label),
+    make("div", {}, ...options.map(word => make("button", {
+      data: { word },
+      title: titles[word] ?? `${label}: ${word}`,
+      onclick: () => {
+        onPick(word);
+        if (redraw && getHeldLine()) redrawHeldLine();
+        notifyChanged();
+        show();
+      },
+    }, word))),
+  );
+  row.setAttribute("role", "group");
+  rove(row);
+  return row;
+}
+
 function pinchRow(): HTMLElement {
-  const row = make("div", { className: "look-words", data: { pinchGroup: "1" }, label: "Pinch behavior" }, make("span", {}, "pinch"),
+  const label = formatSpwLabel(CONTROL_DESCRIPTORS.pinch.sigil, CONTROL_DESCRIPTORS.pinch.key);
+  const row = make("div", { className: "look-words", data: { pinchGroup: "1" }, label: "Pinch behavior" }, make("span", {}, label),
     make("div", {},
       make("button", {
         data: { pinchMode: "scale" },
@@ -139,12 +191,90 @@ function pinchRow(): HTMLElement {
   return row;
 }
 
+function primaryAppearanceRows(): HTMLElement[] {
+  return [
+    ...PRIMARY_ROWS.map(words),
+    readingRow(
+      "palette",
+      formatSpwLabel(CONTROL_DESCRIPTORS.palette.sigil, CONTROL_DESCRIPTORS.palette.key),
+      PALETTE_CHOICES,
+      {
+        operator: "Color words, bonds, and marks by canonical Spw operator",
+        role: "Uniform slot-role colors",
+        resonance: "Deterministic accent hues derived from each expression's slotHash",
+      },
+      setPaletteMode,
+      true,
+    ),
+    readingRow(
+      "contrast",
+      formatSpwLabel(CONTROL_DESCRIPTORS.contrast.sigil, CONTROL_DESCRIPTORS.contrast.key),
+      CONTRAST_CHOICES,
+      {
+        auto: "Follow system prefers-contrast",
+        normal: "Standard optical stroke weight",
+        high: "Stronger rings, links, and container borders",
+      },
+      setContrastMode,
+    ),
+    pinchRow(),
+  ];
+}
+
 function fineControls(): HTMLDetailsElement {
   const details = document.createElement("details");
   details.className = "look-detour look-fine";
   const summary = document.createElement("summary");
-  summary.textContent = "Fine controls";
-  details.append(summary, ...FINE_ROWS.map(words));
+  summary.textContent = "{} Brace & layout";
+  details.append(
+    summary,
+    readingRow(
+      "scale",
+      formatSpwLabel(CONTROL_DESCRIPTORS.scale.sigil, CONTROL_DESCRIPTORS.scale.key),
+      SCALE_CHOICES,
+      {
+        close: "Tighter radii and container walls",
+        room: "Balanced default measure",
+        wide: "Larger radii with proportional container breathing room",
+      },
+      setLayoutScale,
+      true,
+    ),
+    readingRow(
+      "braces",
+      formatSpwLabel(CONTROL_DESCRIPTORS.braces.sigil, CONTROL_DESCRIPTORS.braces.key),
+      ["boxes", "particles"] as const,
+      {
+        boxes: "Draw brace pairs as structural containers",
+        particles: "Draw brace pairs as charged opener/closer dipole particles",
+      },
+      value => { setParticles(value === "particles"); },
+      true,
+    ),
+    readingRow(
+      "depth",
+      formatSpwLabel(CONTROL_DESCRIPTORS.depth.sigil, CONTROL_DESCRIPTORS.depth.key),
+      DEPTH_CHOICES,
+      {
+        all: "Unfold every nested body",
+        two: "Unfold two levels; fold deeper bodies into literal cards",
+        one: "Unfold one level; fold inner bodies into literal cards",
+      },
+      setDepthWord,
+      true,
+    ),
+    readingRow(
+      "labels",
+      formatSpwLabel(CONTROL_DESCRIPTORS.labels.sigil, CONTROL_DESCRIPTORS.labels.key),
+      LABELS_CHOICES,
+      {
+        shown: "Show container rim labels and tabs",
+        hidden: "Hide container labels for quieter optical stills",
+      },
+      value => { setContainerLabels(value === "shown"); },
+    ),
+    ...FINE_ROWS.map(words),
+  );
   return details;
 }
 
@@ -203,10 +333,33 @@ function show(): void {
     button.setAttribute("aria-pressed", String(isOn));
     button.tabIndex = isOn || (!activePreset && button.dataset.preset === "bench") ? 0 : -1;
   }
-  for (const group of open.querySelectorAll<HTMLElement>("[role=group]:not(.look-presets):not([data-pinch-group])")) {
+  for (const group of open.querySelectorAll<HTMLElement>("[role=group][data-choice]")) {
     const word = now[(group.dataset.choice ?? "table") as LookChoice];
     for (const button of buttonsIn(group)) {
       const isOn = button.dataset.word === word && (button.dataset.frame ?? now.frame) === now.frame;
+      button.setAttribute("aria-pressed", String(isOn));
+      button.tabIndex = isOn ? 0 : -1;
+    }
+  }
+  const readingValues: Record<string, string> = {
+    palette: paletteMode(),
+    contrast: contrastMode(),
+    scale: layoutScale(),
+    braces: particlesOn() ? "particles" : "boxes",
+    depth: depthWord(),
+    labels: containerLabelsShown() ? "shown" : "hidden",
+  };
+  for (const group of open.querySelectorAll<HTMLElement>("[role=group][data-reading-group]")) {
+    const current = readingValues[group.dataset.readingGroup ?? ""] ?? "";
+    for (const button of buttonsIn(group)) {
+      const isOn = button.dataset.word === current;
+      button.setAttribute("aria-pressed", String(isOn));
+      button.tabIndex = isOn ? 0 : -1;
+    }
+  }
+  for (const group of open.querySelectorAll<HTMLElement>(".look-pictures[role=group]")) {
+    for (const button of buttonsIn(group)) {
+      const isOn = button.dataset.word === now.table && button.dataset.frame === now.frame;
       button.setAttribute("aria-pressed", String(isOn));
       button.tabIndex = isOn ? 0 : -1;
     }
@@ -241,7 +394,7 @@ export function initLookTray(): void {
   const button = document.querySelector<HTMLElement>("#look-open");
   if (!open || !button || open.childElementCount) return;
   before = lookNow();
-  open.append(presets(), ...PRIMARY_ROWS.map(words), pinchRow(), fineControls(), detour(), foot());
+  open.append(presets(), ...primaryAppearanceRows(), fineControls(), detour(), foot());
   // Its keys are its own: the page's arrows walk the canvas, and its Escape puts a tool away.
   open.addEventListener("keydown", event => {
     event.stopPropagation();
@@ -261,6 +414,13 @@ export function initLookTray(): void {
     else tryLook(null);
   });
   // A choice made elsewhere: the feel card, a settings line, the empty table.
-  new MutationObserver(show).observe(document.body, { attributes: true, attributeFilter: ["data-table", "data-frame", "data-type", "data-layout", "data-slips", "data-marks", "data-patchwork", "data-lines", "data-edges"] });
+  new MutationObserver(show).observe(document.body, {
+    attributes: true,
+    attributeFilter: [
+      "data-table", "data-frame", "data-type", "data-layout", "data-slips",
+      "data-marks", "data-patchwork", "data-lines", "data-edges",
+      "data-palette", "data-contrast", "data-scale", "data-particles", "data-container-labels",
+    ],
+  });
   show();
 }
