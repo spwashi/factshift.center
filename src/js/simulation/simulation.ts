@@ -25,6 +25,14 @@ function initNodes(): void {
   assignSpwashiBindings({
     clearCachedNodes: () => {
       setSpwashiItem("nodes", []);
+      setSpwashiItem("parameters.nodes-input", []);
+      setSpwashiItem("parameters.nodes-input-map-fn-string", "");
+      try {
+        window.localStorage.removeItem("factshift.regions");
+        window.localStorage.removeItem("factshift.pins");
+      } catch {
+        // Private window may refuse direct storage access.
+      }
     },
     getNodeImageHref,
     getNode: ((id: unknown, perspective?: unknown) =>

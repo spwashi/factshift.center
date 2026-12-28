@@ -6,7 +6,7 @@
 // row says how much it holds, and forget lets it go on a second press. What
 // happened to leave these is the other face (happened.ts).
 import { ensureSpwashiInterface } from "../../spwashi/interface";
-import { forgetRow, readMemory, type MemoryGroup, type MemoryRow } from "../../../ts/memory/catalog";
+import { forgetGroup, forgetRow, readMemory, type MemoryGroup, type MemoryRow } from "../../../ts/memory/catalog";
 import { formatEvictionSummary, formatMemoryPressure } from "../../../ts/spw/register-memory";
 import {
   forgetSessionParts,
@@ -20,12 +20,12 @@ import { getCurrentSpwPath, getSpwNode } from "../spw/spw-tree";
 import { pressedTwice } from "../../ui/press-twice";
 import { escapeHtml } from "./text";
 
-const REACHES: Array<[MemoryGroup | "visit", string]> = [
-  ["visit", "this visit"],
-  ["page", "this page"],
-  ["made", "made in this browser"],
-  ["habit", "how you like the canvas"],
-  ["other", "also kept"],
+const REACHES: Array<[MemoryGroup | "visit", string, string]> = [
+  ["visit", "this visit", "clears on reload"],
+  ["page", "this page", "saved nodes, frames & prompt (!clear)"],
+  ["made", "authored corpus", "threads, keeps & .spw files (!clear-docs)"],
+  ["habit", "instrument habits", "look, .spw settings, pinch & gestures (!reset)"],
+  ["other", "also kept", "other addresses or keys"],
 ];
 const VISIT_ID = "visit:registers";
 const VISIT_PARTS_ID = "visit:parts";
@@ -105,13 +105,15 @@ export function paintKept(): void {
   if (otherPages?.items) {
     shown = [...shown, { id: "other-pages", group: "other", what: `kept for ${otherPages.pages} other ${otherPages.pages === 1 ? "page" : "pages"}`, amount: `${otherPages.items} ${otherPages.items === 1 ? "thing" : "things"}`, keys: otherPages.keys }];
   }
-  const sections = REACHES.map(([group, heading]) => {
+  const sections = REACHES.map(([group, heading, note]) => {
     const items = group === "visit"
       ? visit
       : shown.filter(row => row.group === group).map(row => rowHtml(row.id, row.what, row.amount));
-    return items.length ? `<section class="memory-reach"><h3>${heading}</h3><ul>${items.join("")}</ul></section>` : "";
+    if (!items.length) return "";
+    const clearLayer = `<button type="button" data-forget-group="${escapeHtml(group)}" title="Forget everything in ${escapeHtml(heading)}">forget layer</button>`;
+    return `<section class="memory-reach"><div class="memory-reach-head"><h3>${heading} <small>${escapeHtml(note)}</small></h3>${clearLayer}</div><ul>${items.join("")}</ul></section>`;
   }).join("");
-  const intro = `<p class="memory-intro">This visit clears on reload. Browser saves stay until forgotten or browser data is cleared.</p>`;
+  const intro = `<p class="memory-intro">Five memory strata: live stage (!empty), this visit (clears on reload), this page (!clear), authored corpus (!clear-docs), and instrument habits (!reset).</p>`;
   const unavailable = reading ? "" : `<p class="memory-none">Browser storage is unavailable; visit registers can still be used.</p>`;
   element.innerHTML = intro + unavailable + (sections || (reading ? `<p class="memory-none">nothing kept yet: lines held, nodes saved and choices made show here</p>` : ""));
 }
@@ -147,6 +149,25 @@ function forget(id: string): void {
   paintKept();
 }
 
+function forgetLayer(group: MemoryGroup | "visit"): void {
+  if (group === "visit") {
+    forgetSessionRegisters();
+    forgetSessionParts();
+    ensureSpwashiInterface().workbench?.contours?.clear();
+    say("forgot this visit's registers, remembered parts, and active contours");
+    paintKept();
+    return;
+  }
+  try {
+    const removed = forgetGroup(window.localStorage, shown, group);
+    say(`forgot ${countWord(removed.length, "key", "keys")} in ${group}; reload or redraw to settle`);
+  } catch {
+    say("could not forget this layer: browser storage is unavailable");
+    return;
+  }
+  paintKept();
+}
+
 export function initKept(): void {
   const element = panel();
   // Forget asks twice: the first press says what it will forget, the second does it.
@@ -156,6 +177,16 @@ export function initKept(): void {
       const summary = formatEvictionSummary(settleSessionRegisters());
       say(summary ? `memory budget enforced: ${summary}` : "within memory budget; nothing dropped");
       paintKept();
+      return;
+    }
+    const layerBtn = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-forget-group]");
+    if (layerBtn) {
+      const group = layerBtn.dataset.forgetGroup as MemoryGroup | "visit";
+      if (!pressedTwice(layerBtn, "forget layer? press again")) {
+        say(`press again to forget everything in ${group}`);
+        return;
+      }
+      forgetLayer(group);
       return;
     }
     const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-forget]");

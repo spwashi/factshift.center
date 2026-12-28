@@ -407,6 +407,16 @@ function drawWhole(entries: MapEntry[], width: number, height: number): string {
   return `${entries.length} line${entries.length === 1 ? "" : "s"}, whole${refNote}`;
 }
 
+/** Dismiss any active document map/field without restoring a previous line. */
+export function dismissFileMap(): void {
+  back?.remove();
+  back = undefined;
+  returnTo = "";
+  feature = null;
+  occurrences = [];
+  clearMap();
+}
+
 /** Draw these lines (in file order) gathered by a feature, a file's when `file` names it; null takes the map away. */
 export function showFileMap(lines: string[], by: MapFeature | null, hold: (line: string) => void, file = ""): string {
   back?.remove();

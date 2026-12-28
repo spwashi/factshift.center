@@ -44,6 +44,25 @@ export interface MemoryReading {
   otherPages: { pages: number; items: number; keys: string[] }
 }
 
+export interface MemoryStratumMeta {
+  id: MemoryGroup | 'stage' | 'visit'
+  title: string
+  reach: string
+  resetVerb: string
+}
+
+/**
+ * The five strata of Factshift memory, ordered from fastest/ephemeral to
+ * slowest/durable so every reset verb and Debug -> Kept section names one scope.
+ */
+export const MEMORY_STRATA: readonly MemoryStratumMeta[] = [
+  { id: 'stage', title: 'live stage', reach: 'on screen now · nodes, links, bloom, camera & held line', resetVerb: '!empty' },
+  { id: 'visit', title: 'this visit', reach: 'clears on tab reload · registers, parts & active contours', resetVerb: 'forget layer' },
+  { id: 'page', title: 'this page', reach: 'saved for this address · nodes, prompt, container frames & pins', resetVerb: '!clear' },
+  { id: 'made', title: 'authored corpus', reach: 'kept in this browser · threads, lines, comparisons & .spw files', resetVerb: '!clear-docs' },
+  { id: 'habit', title: 'instrument habits', reach: 'kept across visits · look, .spw settings, pinch & gestures', resetVerb: '!reset' },
+]
+
 const LINES = ['line', 'lines'] as const
 
 export const MEMORY_KINDS: readonly MemoryKind[] = [
@@ -57,6 +76,7 @@ export const MEMORY_KINDS: readonly MemoryKind[] = [
   { key: 'factshift.saved-at', group: 'made', what: 'when nodes were last kept', time: true },
   { key: 'factshift.title', group: 'habit', what: 'where the title sits' },
   { key: 'factshift.settings', group: 'habit', what: 'canvas settings document (.spw)' },
+  { key: 'factshift.pinch', group: 'habit', what: 'how pinch scales or jumps' },
   { key: 'factshift.reading.', prefix: true, group: 'habit', what: 'how the canvas reads a line' },
   { key: 'factshift.tie', group: 'habit', what: 'how a drop becomes a tie' },
   { key: 'factshift.drag', group: 'habit', what: 'what a drag does' },
@@ -161,4 +181,21 @@ export function readMemory(storage: Readable, pageKey: string): MemoryReading {
 export function forgetRow(storage: Pick<Storage, 'removeItem'>, row: Pick<MemoryRow, 'keys'>): string[] {
   row.keys.forEach(key => storage.removeItem(key))
   return row.keys
+}
+
+/** Remove every key belonging to a single memory stratum group. */
+export function forgetGroup(
+  storage: Pick<Storage, 'removeItem'>,
+  rows: readonly MemoryRow[],
+  group: MemoryGroup,
+): string[] {
+  const removed: string[] = []
+  for (const row of rows) {
+    if (row.group !== group) continue
+    for (const key of row.keys) {
+      storage.removeItem(key)
+      removed.push(key)
+    }
+  }
+  return removed
 }

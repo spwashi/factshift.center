@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amountOf, forgetRow, momentOf, readMemory } from '../src/ts/memory/catalog.ts';
+import { amountOf, forgetGroup, forgetRow, MEMORY_STRATA, momentOf, readMemory } from '../src/ts/memory/catalog.ts';
 
 function storage(entries) {
   const map = new Map(Object.entries(entries));
@@ -62,4 +62,19 @@ test('forgetting a row removes every key it holds', () => {
   const row = readMemory(kept, '/').rows[0];
   forgetRow(kept, row);
   assert.equal(kept.length, 0);
+});
+
+test('memory strata name all five layers and forgetGroup clears one layer without touching others', () => {
+  assert.deepEqual(MEMORY_STRATA.map(s => s.id), ['stage', 'visit', 'page', 'made', 'habit']);
+  const kept = storage({
+    'factshift.talk': '["a"]',
+    'factshift.pinch': 'scale',
+    'factshift.settings': '^look{bench}',
+    '/@parameters.nodes-input': '[{}]',
+  });
+  const reading = readMemory(kept, '/');
+  const removed = forgetGroup(kept, reading.rows, 'habit');
+  assert.deepEqual(removed.sort(), ['factshift.pinch', 'factshift.settings']);
+  assert.equal(kept.has('factshift.talk'), true, 'authored corpus stays untouched');
+  assert.equal(kept.has('/@parameters.nodes-input'), true, 'page saves stay untouched');
 });

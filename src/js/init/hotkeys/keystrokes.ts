@@ -337,12 +337,12 @@ export const initialKeyStrokeOptions: FactshiftKeystrokeOption[] = [
   // Save is a row of its own, never behind a sibling, and there even when the
   // canvas is empty. Clear/reset verbs sit in one clean order: canvas first,
   // then saved storage, then full reset.
-  { family: 'save', spw: '=save', shortcut: 's',  categories: nodeCount, title: 'save canvas', state: saveStatus, callback: saveActiveNodes },
-  { family: 'store', section: '!', spw: '!empty', shortcut: 'k',  categories: nodeCount, title: 'clear canvas', when: hasNodes, callback: clearActiveNodes },
+  { family: 'save', spw: '=save', shortcut: 's',  categories: nodeCount, title: 'save stage to page', state: saveStatus, callback: saveActiveNodes },
+  { family: 'store', section: '!', spw: '!empty', shortcut: 'k',  categories: nodeCount, title: 'clear live stage (keeps saves)', when: () => hasNodes() || Boolean(getHeldLine()), callback: clearActiveNodes },
   { family: 'store', section: '.', spw: '.pins', categories: nodeCount, title: 'unpin all words', when: () => pinnedWords().length > 0, callback: () => { clearPins(); redrawHeldLine(); sayNearHandle('.pins'); } },
-  { family: 'store', section: '!', spw: '!clear', shortcut: '-',  categories: nodeCount, title: 'clear saved nodes', callback: askFirst('Clear the nodes saved in this browser?', clearCachedNodes) },
-  { family: 'store', section: '!', spw: '!clear-docs', categories: nodeCount, title: 'clear saved docs', callback: askFirst('Clear saved .spw files, thread history, and recent lines? Saved snapshots and nodes stay.', clearCachedDocuments) },
-  { family: 'store', section: '!', spw: '!reset', shortcut: '\\', categories: nodeCount, title: 'reset all settings', callback: resetInterface },
+  { family: 'store', section: '!', spw: '!clear', shortcut: '-',  categories: nodeCount, title: 'clear page saves (nodes & frames)', callback: askFirst('Clear saved nodes, container frames, and pinned words for this page? Authored docs and habits stay.', clearCachedNodes) },
+  { family: 'store', section: '!', spw: '!clear-docs', categories: nodeCount, title: 'clear authored docs & threads', callback: askFirst('Clear saved .spw files, threads, kept comparisons, and held prompt? Page node saves and habits stay.', clearCachedDocuments) },
+  { family: 'store', section: '!', spw: '!reset', shortcut: '\\', categories: nodeCount, title: 'reset habits & look (keeps line)', callback: resetInterface },
 
   // ── stage and position: potential ↔ materialized (~ ↔ *) ──
   { family: 'transport', section: '@', spw: '@mark', categories: stagePlace, title: 'spawn point', state: () => stageMarkNow().name, callback: stepStageMark },

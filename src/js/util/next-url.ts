@@ -10,9 +10,10 @@ function copyQueryParam(
 }
 
 export function getNextUrlSearchParams(): URLSearchParams {
-  const queryStr   = window.location.href.split('?')[1] || '';
+  const queryStr   = window.location.search.replace(/^\?/, '');
   const params     = new URLSearchParams(queryStr);
   const nextParams = new URLSearchParams();
+  copyQueryParam(params, nextParams, 'spw');
   copyQueryParam(params, nextParams, 'title');
   copyQueryParam(params, nextParams, 'size');
   copyQueryParam(params, nextParams, 'superpower');
