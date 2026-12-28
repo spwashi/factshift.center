@@ -1,8 +1,10 @@
-// What a line is laid on. A table brings its ground, its ink and its light with
-// it (aspects/tables.scss), and the words an image prompt says it in, so a
-// prompt describes the table the line is on. The grounds are the creator's own
-// renders (images/tables.spw).
-export const TABLES = ['plaster', 'stage', 'threads', 'shell', 'husk', 'focus'] as const
+// What a line is laid on. `bench` is the default neutral-grey optical stage
+// inside Factshift's oxblood bezel (pure CSS, zero wallpaper). The six
+// photographic tables (`PHOTO_TABLES`) stay available as opt-in surfaces
+// (aspects/tables.scss, images/tables.spw).
+export const PHOTO_TABLES = ['plaster', 'stage', 'threads', 'shell', 'husk', 'focus'] as const
+export type PhotoTable = typeof PHOTO_TABLES[number]
+export const TABLES = ['bench', ...PHOTO_TABLES] as const
 export type Table = typeof TABLES[number]
 
 /** The tables of day: pale, with dark ink (aspects/tables.scss names the same ones). */
@@ -20,6 +22,7 @@ export interface TableWords {
 }
 
 export const TABLE_WORDS: Readonly<Record<Table, TableWords>> = {
+  bench: { says: 'Neutral grey optical bench in an oxblood frame', ground: 'calm neutral middle-grey optical bench framed by a deep oxblood bezel with a fine warm wheat hairline', tones: '#46494e to #6f7379', ink: 'ivory-ink' },
   plaster: { says: 'Dark green plaster under one lamp', ground: 'dark green plaster table under one lamp', tones: '#101917 to #2a4038', ink: 'cream-ink' },
   stage: { says: 'A painted stage, teal into indigo', ground: 'worn painted stage floor in teal running into indigo, gouache over plaster', tones: '#0d2525 to #1d2b38', ink: 'cream-ink' },
   threads: { says: 'Quiet violet crossed by fine fungus threads', ground: 'quiet dark violet ground crossed by very fine pale fungus threads', tones: '#2b2036 to #4a3650', ink: 'cream-ink' },
@@ -47,13 +50,15 @@ function underSaid({ patchwork = '', lines = '' }: Under): string {
   return [cloth, raked].filter(Boolean).map(said => `${said}, `).join('')
 }
 
-/** The canvas as a material: the table, what is laid on it, and what a line is there. */
-export function canvasMaterial(table: Table = 'plaster', under: Under = {}): string {
+/** The canvas as a material: the ground, what is laid on it, and what a line is there. */
+export function canvasMaterial(table: Table = 'bench', under: Under = {}): string {
   const { ground, tones, ink } = TABLE_WORDS[table]
   const nodes = under.slips === 'glass' ? 'round teal glass beads with gold rims, each word set at the lower rim of a bead'
     : under.slips === 'fiber' ? 'words on charcoal fiber with fine ivory lettering'
     : under.slips === 'paper' ? 'words on solid cream paper'
-    : 'words on thin see-through film, the main word on a cut cream paper slip (#f4ecd9) with a short flat shadow'
+    : under.slips === 'film' ? 'words on thin see-through film, the main word on a cut cream paper slip (#f4ecd9) with a short flat shadow'
+    : under.slips === 'veil' ? 'round translucent optical lenses whose word labels step back into a quiet veil so brace contours and ties lead'
+    : 'round translucent optical lenses with crisp refractive rims and legible ivory captions'
   const edges = under.edges === 'brass' ? 'lit brass wires' : under.edges === 'stitch' ? 'short stitched connections' : 'fine drawn ties'
   const frame = under.frame === 'mat' ? ', a fitted mat around the scene' : under.frame === 'box' ? ', an inset boundary wall' : ''
   return `${ground} (${tones}), ${underSaid(under)}${nodes}, a small typeset mark beside each word, large ${ink} braces, ${edges}${frame}`

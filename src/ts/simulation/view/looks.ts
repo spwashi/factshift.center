@@ -9,9 +9,9 @@ import { FACES } from './faces.ts'
 import { MARK_LOOKS } from './slip.ts'
 import { TABLES, TABLE_WORDS } from './tables.ts'
 
-export const FRAME_LOOKS = ['open', 'box', 'mat'] as const
+export const FRAME_LOOKS = ['mat', 'box', 'open'] as const
 export type FrameLook = typeof FRAME_LOOKS[number]
-export const SLIP_LOOKS = ['film', 'paper', 'glass', 'fiber'] as const
+export const SLIP_LOOKS = ['disc', 'veil', 'film', 'paper', 'glass', 'fiber'] as const
 export type SlipLook = typeof SLIP_LOOKS[number]
 
 export const LOOK_CHOICES = {
@@ -63,6 +63,8 @@ export const LOOK_SAYS: { readonly [K in LookChoice]: Readonly<Record<Look[K], s
     compact: 'Tighter radii and band gaps',
   },
   slips: {
+    disc: 'Round translucent optical lenses whose clarity follows each mark',
+    veil: 'Quiet word labels at rest so brace contours and ties lead; full ink on focus',
     film: 'The table shows through a word, less the more it weighs',
     paper: 'Every word on solid paper',
     glass: 'Round teal glass nodes with captions at their lower rims',

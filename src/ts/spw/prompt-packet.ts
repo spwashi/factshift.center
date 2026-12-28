@@ -65,10 +65,12 @@ export interface CanvasPromptSnapshot {
   scale?: number;
 }
 
-/** The canvas as a subject: one line on its table. */
-const fieldSubject = (table: Table = 'plaster', under?: Under): string =>
-  under?.slips && under.slips !== 'film' || under?.edges && under.edges !== 'ink' ? 'a field of linked nodes in large drawn braces' :
-  `a ${TABLE_WORDS[table].ground}, short words on thin film resting in level rows inside large drawn braces, one cream paper slip above them, fine ink ties between`
+/** The canvas as a subject: one line on its optical bench or table. */
+const fieldSubject = (table: Table = 'bench', under?: Under): string =>
+  under?.slips && under.slips !== 'film' && under.slips !== 'disc' || under?.edges && under.edges !== 'ink' ? 'a field of linked nodes in large drawn braces' :
+  table === 'bench'
+    ? `a ${TABLE_WORDS[table].ground}, round translucent optical lenses with fine ink ties inside large drawn braces`
+    : `a ${TABLE_WORDS[table].ground}, short words on thin film resting in level rows inside large drawn braces, one cream paper slip above them, fine ink ties between`
 
 // The field is made of whichever table the line is on; every other part of the page is itself on any of them.
 const cueOf = (item: { id: string; materialCue: string }, { table, under }: CanvasPromptSnapshot): string =>

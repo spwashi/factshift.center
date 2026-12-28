@@ -1,6 +1,18 @@
-// The other tables (view/tables.ts). Each says its colors and lays its ground;
-// what stands on it draws from the same names the plaster does (paper.scss).
-// Only the ground of the table chosen is ever fetched.
+// The opt-in photographic tables (view/tables.ts, PHOTO_TABLES). The default
+// ground is `bench` in paper.scss (pure CSS neutral-grey optical well). Only
+// the ground of a photographic table chosen is ever fetched.
+
+body[data-table="plaster"] {
+  --table: #101917;
+  --table-lit: #2a4038;
+  --table-far: #0a1110;
+  --table-ink: #ece5d3;
+  background:
+    radial-gradient(ellipse 78vmax 62vmax at 50% 30%, var(--table-lit), transparent 72%),
+    url("/images/plaster.webp") 0 0 / 512px,
+    var(--table);
+  background-blend-mode: normal, soft-light, normal;
+}
 
 body[data-table="stage"] {
   --table: #122a2b;
@@ -71,8 +83,8 @@ body[data-table="focus"] {
   background: linear-gradient(rgb(15 12 11 / .32), rgb(15 12 11 / .32)), url("/images/table-focus.webp") center / cover, var(--table);
 }
 
-// A table's picture, for whatever opens or chooses one: the canvas photographed
-// small, one column a table, bare in the first row and in its mat in the second.
+// A table's picture, for whatever opens or chooses one: the six photographic
+// tables in looks.webp, plus the pure-CSS neutral optical bench (`bench`).
 $tables: (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4, focus: 5);
 @each $table, $nth in $tables {
   body[data-table="#{$table}"], [data-word="#{$table}"] { --nth: #{$nth}; }
@@ -91,4 +103,13 @@ $tables: (plaster: 0, stage: 1, threads: 2, shell: 3, husk: 4, focus: 5);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent-color-main) 34%, transparent);
   color: var(--on);
   cursor: pointer;
+}
+body:not([data-table]) #look-open,
+[data-word="bench"] {
+  background: radial-gradient(ellipse 76% 68% at 50% 42%, #6f7379, #5e6166 64%, #46494e 100%);
+  box-shadow: inset 0 0 0 5px #4a151b, inset 0 0 0 6px #f3e5ab, 0 0 0 1px color-mix(in oklab, var(--accent-color-main) 44%, transparent);
+}
+body:not([data-table])[data-frame="open"] #look-open,
+[data-word="bench"][data-frame="open"] {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent-color-main) 44%, transparent);
 }

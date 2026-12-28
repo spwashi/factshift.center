@@ -14,41 +14,41 @@
 // draws it once, below.
 
 :root {
-  --table: #101917;
-  --table-lit: #2a4038;
-  --table-far: #0a1110;
-  --table-ink: #ece5d3;
+  --table: #5e6166;
+  --table-lit: #6f7379;
+  --table-far: #46494e;
+  --table-ink: #fbf6e9;
 
   --sheet: #f4ecd9;
   --sheet-ink: #1d2423;
-  // What film is tinted from, and the edge that finds it on the table.
+  // What film is tinted from, and the edge that finds it on the bench.
   --film: #f4ecd9;
-  --film-edge: rgb(244 236 217 / .17);
+  --film-edge: rgb(244 236 217 / .26);
   // What a line's color is drawn a step toward, so a thin one shows.
   --line-toward: #f4ecd9;
   // How much of a slip is plain paper; the rest is its node's color.
   --sheet-share: 72%;
 
-  --cast: #020807;
+  --cast: #111317;
   --cast-x: 0px;
   --cast-y: 3px;
   // How far a container is pressed in, and how dark it is under its upper edge.
-  --press: rgb(0 0 0 / .17);
+  --press: rgb(16 18 22 / .2);
   // And how much of its word's color it wears.
   --owned: 20%;
   --lip: 1;
   // Over what is not being read, while one body is.
-  --shade: rgb(6 11 10 / .46);
+  --shade: rgb(22 24 28 / .48);
   --picked: #fff0b8;
 
   // The slots of a line, one color each wherever they are: the prompt's words
   // (modes/spw/window.scss) and the canvas's containers.
-  --tone-mark: #f29a7e;
-  --tone-mode: #a9c7a2;
-  --tone-body: #d8c195;
-  --tone-part: #ecaa63;
-  --tone-scene: #a3bdd6;
-  --tone-concept: #c2d27f;
+  --tone-mark: #f6b29a;
+  --tone-mode: #bde0b5;
+  --tone-body: #ebd6ac;
+  --tone-part: #f5be82;
+  --tone-scene: #bcd6ef;
+  --tone-concept: #d6e698;
 }
 
 // What a slip is made of. The more a word weighs in its line (--weight, 0 to 1:
@@ -92,10 +92,7 @@ $mark-tabs: (
 
 body {
   background:
-    radial-gradient(ellipse 78vmax 62vmax at 50% 30%, var(--table-lit), transparent 72%),
-    url("/images/plaster.webp") 0 0 / 512px,
-    var(--table);
-  background-blend-mode: normal, soft-light, normal;
+    radial-gradient(ellipse 76vmax 62vmax at 50% 42%, var(--table-lit), var(--table) 62%, var(--table-far) 100%);
 }
 @import "tables";
 body[data-contrast="high"][data-contrast] { background: var(--table-far); }
@@ -269,10 +266,53 @@ body:is([data-box-cue="line"], [data-box-cue="both"]) { --holds: inline; }
   }
 }
 
-// Material changes keep the full slip target and the original relation geometry.
+// Material & optical changes keep the full slip target and original relation geometry.
 // Pictures, marks, selected words and the typeset page keep their own treatment.
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
+  // Default optical bench discs (no data-slips attribute, or data-slips="disc" / "veil"):
+  // round variable-transmittance lenses whose clarity reflects operator fixity.
   #simulation {
+    g.node-group:is([data-look="slip"], [data-look="disc"]):not(.has-image, [data-layout="typeset"]) {
+      body:not([data-slips], [data-contrast="high"], [data-layout="typeset"], [data-displaymode="words"]) &,
+      body:is([data-slips="disc"], [data-slips="veil"]):not([data-contrast="high"], [data-layout="typeset"], [data-displaymode="words"]) & {
+        --lens-alpha: .48;
+        &[data-head="ground"], &[data-head="binding"] { --lens-alpha: .74; }
+        &[data-head="value"], &[data-head="integration"], &[data-head="action"] { --lens-alpha: .56; }
+        &[data-head="potential"], &[data-head="wonder"], &[data-head="perspective"] { --lens-alpha: .36; }
+        &[data-subject] { --lens-alpha: .66; }
+        > .node-shape {
+          > .cast { display: none; }
+          > .paper { fill-opacity: 0; stroke: none; }
+          > circle {
+            display: inline;
+            fill: color-mix(in oklab, var(--own-color, var(--hue, #2b2e33)) 56%, #1c1e22);
+            fill-opacity: var(--lens-alpha);
+            stroke: color-mix(in oklab, var(--mark, #f3e5ab) 72%, #fbf6e9);
+            stroke-width: var(--ring-w, 1.35px);
+          }
+        }
+        &[data-look="slip"] > .node-shape > circle { r: var(--disc-r, var(--bead)); }
+        &:is(.selected, .asked, [data-dragging], [data-kb-focus], [data-tie], [data-link-target], :focus-visible, :hover) > .node-shape > circle {
+          fill-opacity: min(.92, calc(var(--lens-alpha) + .24));
+          stroke: var(--ring, #fff0b8);
+          stroke-width: max(2.25px, var(--ring-w, 2.25px));
+        }
+        > .node-label text {
+          fill: #fbf6e9;
+          paint-order: stroke;
+          stroke: #1b1d21;
+          stroke-width: 3.5px;
+          stroke-linejoin: round;
+        }
+        tspan[data-tone="mode"] { fill: #cbe9c4; }
+        tspan[data-tone="lead"] { fill: #f9cc98; }
+        tspan[data-tone="mark"], tspan[data-tone="sign"] { fill: var(--mark, #f3e5ab); }
+      }
+      // Structural veil: quiet labels at rest so brace contours and ties lead; full ink on focus/hover/select.
+      body[data-slips="veil"]:not([data-contrast="high"], [data-layout="typeset"], [data-displaymode="words"]) &:not(.selected, .asked, [data-dragging], [data-kb-focus], [data-tie], [data-link-target], :focus-visible, :hover) {
+        > .node-label { opacity: .28; transition: opacity 140ms ease-out; }
+      }
+    }
     g.node-group:is([data-look="slip"], [data-look="disc"]):not(.has-image, .selected, .asked, [data-dragging], [data-kb-focus], [data-tie], [data-link-target], :focus-visible, :hover) {
       body[data-slips="glass"]:not([data-contrast="high"], [data-layout="typeset"], [data-displaymode="words"]) & {
         > .node-shape {

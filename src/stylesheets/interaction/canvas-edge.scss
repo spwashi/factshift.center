@@ -4,14 +4,14 @@
 // the husks, its curtains and roots for the stage, and Factshift's maroon.
 
 :root {
-  --edge: 0px;
   --mat: 44px;
+  --edge: var(--mat);
 }
 @media (max-width: 40rem) { :root { --mat: 20px; } }
 @media (max-height: 30rem) { :root { --mat: 22px; } }
-// Whatever stands at the window's corners stands inside the mat.
-body[data-frame="mat"] { --edge: var(--mat); }
-body[data-frame="box"] { --page-margin-x: 1.75rem; --page-margin-y: 1.5rem; }
+// Whatever stands at the window's corners stands inside the mat by default.
+body[data-frame="open"] { --edge: 0px; }
+body[data-frame="box"] { --edge: 0px; --page-margin-x: 1.75rem; --page-margin-y: 1.5rem; }
 // The painted frame has more to show. Its corners are whole numbers of pixels at
 // the usual screen scales, so no hairline opens where one meets the molding.
 body[data-table="stage"] { --mat: 56px; --corners: 144px 180px 252px; }
@@ -28,11 +28,16 @@ body[data-table="stage"] { --mat: 56px; --corners: 144px 180px 252px; }
   position: fixed;
   inset: 0;
   box-sizing: border-box;
-  border: var(--mat) solid #35151a;
-  border-image: url("/images/mat-plaster.webp") 110 / var(--mat) round;
-  // Cut at a slant: a line of the board's own core, then its shadow on the table.
-  box-shadow: inset 0 0 0 1.5px var(--bevel, #cdb88f), inset 0 4px 0 1.5px var(--mat-shade, rgb(0 0 0 / .3));
+  border: var(--mat) solid #4a151b;
+  border-image: none;
+  // Architectural oxblood bezel with a fine warm wheat hairline and inner recess.
+  box-shadow: inset 0 0 0 1.5px var(--bevel, #f3e5ab), inset 0 4px 12px var(--mat-shade, rgb(12 4 6 / .38));
   pointer-events: none;
+}
+body[data-table="plaster"] #canvas-mat {
+  border-color: #35151a;
+  border-image: url("/images/mat-plaster.webp") 110 / var(--mat) round;
+  --bevel: #cdb88f;
 }
 body[data-table="threads"] #canvas-mat {
   border-color: #0c1512;
