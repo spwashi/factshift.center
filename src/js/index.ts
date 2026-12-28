@@ -22,7 +22,7 @@ import {initRoot} from "./init/root";
 import {initSvgEvents} from "./simulation/events";
 import {simulationElements} from "./simulation/basic";
 import {initParameters} from "./init/parameters/init";
-import {loadParameters} from "./init/parameters/read";
+import {initParameterKey, loadParameters} from "./init/parameters/read";
 import {initSite} from "./init/site";
 import {initAnalytics} from "./meta/analytics";
 import {ensureSpwashiInterface} from "./spwashi/interface";
@@ -69,13 +69,15 @@ export async function app(): Promise<void> {
     console.warn('Workbench adapter unavailable:', error);
   }
 
+  const initialSearch = new URLSearchParams(window.location.search);
   initAnalytics();
   initParameters();
+  initParameterKey(initialSearch);
   initRoot();
   initSite();
 
   // initialize context-sensitive parameters
-  loadParameters(new URLSearchParams(window.location.search));
+  loadParameters(initialSearch);
 
   // primary interactive elements
   initSvgEvents(simulationElements.svg);

@@ -53,7 +53,7 @@ export function setHeldLine(line: string, { project = true, address = true, titl
   if (line !== before) holdRule(line, before);
   if (line) retainedLine = line;
   else if (!retain) retainedLine = '';
-  setSpwashiItem('parameters.spw-parse-field', line);
+  if (line || !retain) setSpwashiItem('parameters.spw-parse-field', line);
   if (title) {
     // The heading's text only: its editor stays in it. The tab's title follows the heading (h1.ts).
     setTitleText(line);

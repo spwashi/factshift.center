@@ -15,10 +15,10 @@
 // .spw/caches/factshift-control-alignment: the context chooses the object,
 // never the verb). The tones are the canvas's: parts as its orange part
 // nodes, the concept as its olive node, the word in the ink.
-import { readLine } from "./open-forms.ts";
+import { postfixMarksOf, readLine } from "./open-forms.ts";
 import type { SlotReading } from "../../vendor/spw-reader/reader.min.js";
-import { markToneType } from "../../../ts/simulation/expression-palette";
-import { bindingOf, formOf } from "./line-forms";
+import { markToneType } from "../../../ts/simulation/expression-palette.ts";
+import { bindingOf, formOf } from "./line-forms.ts";
 
 const MARKS = /^[~?!*.^#@&=%$]+/;
 const PARTICLE_PREFIX = /^(?:#>|#:|#!|~#)/;
@@ -26,6 +26,12 @@ const ROOMS = ["mode", "body", "scene", "concept"] as const;
 type Room = (typeof ROOMS)[number];
 const PAIR: Record<Room, string> = { mode: "[ ]", body: "{ }", scene: "( )", concept: "< >" };
 const CLOSER: Record<string, string> = { "[": "]", "{": "}", "(": ")", "<": ">", "((": "))", "<<": ">>" };
+const ROOM_OF_CHAR: Record<string, Room> = {
+  "[": "mode", "]": "mode",
+  "{": "body", "}": "body",
+  "(": "scene", ")": "scene",
+  "<": "concept", ">": "concept",
+};
 const CLOSE_CHARS = new Set(["]", "}", ")", ">"]);
 
 /** A node of the reading, by its span in the text: what a selection can be (line-edit.ts). */
@@ -102,24 +108,36 @@ function paintReading(reading: SlotReading, offset: number, depth: number, paint
 }
 
 /**
- * The closers a line still owes, innermost first.
- * Ignores quoted strings (`"`, `'`, `` ` ``), ignores `>` when part of `~>`, `->`, or `#>`,
- * and pairs double bounds `<< >>` and `(( ))` cleanly.
+ * Scan one slice of Spw text updating an open-brace stack in place.
+ * Respects `"` and `` ` `` strings (with `\` escapes), ignores apostrophes `'`,
+ * ignores `//` and `# ` comments, ignores arrow/header angle marks (`<~`, `<-`,
+ * `~>`, `->`, `#>`, `>>`), and pairs double bounds `<< >>` and `(( ))`.
  */
-export function owed(line: string): string {
-  const open: string[] = [];
-  let quote: string | null = null;
-  for (let at = 0; at < line.length; at += 1) {
-    const char = line[at];
-    const next = line[at + 1];
-    const prev = line[at - 1];
-    if (quote) {
+function scanBraces(text: string, open: string[], quoteState: { quote: string | null }): { commentAt: number } {
+  let commentAt = -1;
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    const next = text[at + 1] ?? "";
+    const prev = text[at - 1] ?? "";
+    if (quoteState.quote) {
       if (char === "\\") at += 1;
-      else if (char === quote) quote = null;
+      else if (char === quoteState.quote) quoteState.quote = null;
       continue;
     }
-    if (char === '"' || char === "'" || char === "`") {
-      quote = char;
+    if (char === "/" && next === "/") {
+      commentAt = at;
+      break;
+    }
+    if (char === "#" && (next === " " || next === "\t" || next === "") && (at === 0 || /\s/.test(prev))) {
+      commentAt = at;
+      break;
+    }
+    if (char === '"' || char === "`") {
+      quoteState.quote = char;
+      continue;
+    }
+    if (char === "<" && (next === "~" || next === "-")) {
+      at += 1;
       continue;
     }
     if ((char === "<" && next === "<") || (char === "(" && next === "(")) {
@@ -134,15 +152,123 @@ export function owed(line: string): string {
         at += 1;
         continue;
       }
+      // `>>[...]` entry prefix or stray `>>` when no `<<` is open: not a closer.
+      if (char === ">") {
+        at += 1;
+        continue;
+      }
     }
     if (char === ">" && (prev === "~" || prev === "-" || prev === "#")) continue;
     if (char === "[" || char === "{" || char === "(" || char === "<") {
       open.push(char);
-    } else if (CLOSE_CHARS.has(char) && CLOSER[open[open.length - 1]] === char) {
-      open.pop();
+    } else if (CLOSE_CHARS.has(char)) {
+      if (char === ">" && open[open.length - 1] !== "<") continue;
+      if (CLOSER[open[open.length - 1]] === char) open.pop();
     }
   }
+  return { commentAt };
+}
+
+/**
+ * The closers a text still owes, innermost first.
+ * Ignores quoted strings (`"`, `` ` ``), ignores comments (`//`, `# `), ignores
+ * apostrophes `'`, ignores arrow/header angles (`<~`, `<-`, `~>`, `->`, `#>`, `>>`),
+ * and pairs double bounds `<< >>` and `(( ))` cleanly across single or multi-line text.
+ */
+export function owed(text: string): string {
+  const open: string[] = [];
+  const quoteState: { quote: string | null } = { quote: null };
+  for (const line of text.split("\n")) {
+    scanBraces(line, open, quoteState);
+  }
   return open.reverse().map(token => CLOSER[token]).join("");
+}
+
+/** Token-level Spw painter for multi-line blocks and multi-group paths without false `t-rest` errors. */
+function paintSpwTokens(code: string, offset: number, baseDepth: number, paint: Paint): void {
+  let depth = baseDepth;
+  let at = 0;
+  while (at < code.length) {
+    const ch = code[at];
+    const next = code[at + 1] ?? "";
+    const prev = code[at - 1] ?? "";
+    if (/\s/.test(ch)) {
+      at += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "`") {
+      const quote = ch;
+      let end = at + 1;
+      while (end < code.length) {
+        if (code[end] === "\\") end += 2;
+        else if (code[end] === quote) {
+          end += 1;
+          break;
+        } else end += 1;
+      }
+      mark(paint, offset + at, offset + Math.min(end, code.length), "said");
+      at = end;
+      continue;
+    }
+    // Arrows (`~>`, `->`, `<~`, `<-`) and `>>` entry lead
+    if (
+      (ch === "~" && next === ">")
+      || (ch === "-" && next === ">")
+      || (ch === "<" && (next === "~" || next === "-"))
+      || (ch === ">" && next === ">")
+    ) {
+      mark(paint, offset + at, offset + at + 2, "seam");
+      at += 2;
+      continue;
+    }
+    // Particle prefixes (`#>`, `#:`, `#!`, `~#`)
+    if ((ch === "#" && (next === ">" || next === ":" || next === "!")) || (ch === "~" && next === "#")) {
+      const opType = markToneType(ch + next);
+      mark(paint, offset + at, offset + at + 2, opType ? `mark op-${opType}` : "mark");
+      at += 2;
+      continue;
+    }
+    // Braces
+    if (ch in ROOM_OF_CHAR) {
+      if (ch === ">" && (prev === "~" || prev === "-" || prev === "#")) {
+        mark(paint, offset + at, offset + at + 1, "seam");
+        at += 1;
+        continue;
+      }
+      const room = ROOM_OF_CHAR[ch];
+      mark(paint, offset + at, offset + at + 1, `${room} brace`);
+      if (ch === "[" || ch === "{" || ch === "(" || ch === "<") depth += 1;
+      else if (depth > 0) depth -= 1;
+      at += 1;
+      continue;
+    }
+    // Seams & punctuation
+    if (ch === "," || ch === ";" || ch === "." || ch === ":" || ch === "=") {
+      mark(paint, offset + at, offset + at + 1, "seam");
+      at += 1;
+      continue;
+    }
+    // Operator marks run
+    const markMatch = code.slice(at).match(MARKS);
+    if (markMatch) {
+      const len = markMatch[0].length;
+      const opType = markToneType(markMatch[0]);
+      mark(paint, offset + at, offset + at + len, opType ? `mark op-${opType}` : "mark");
+      at += len;
+      continue;
+    }
+    // Identifier / word run
+    let end = at + 1;
+    while (
+      end < code.length
+      && !/[\s[\]{}()<>,;:"`=~?!*^#@&%$]/.test(code[end])
+      && !(code[end] === "." && end + 1 < code.length && /[\s[\]{}()<>]/.test(code[end + 1]))
+    ) {
+      end += 1;
+    }
+    mark(paint, offset + at, offset + end, depth > 0 ? "part" : "word");
+    at = end;
+  }
 }
 
 export interface Painted {
@@ -153,50 +279,100 @@ export interface Painted {
   ghosts: Map<number, string>;
 }
 
-/** Read every line of the prompt into tones and regions. */
+/** Read every line of the prompt into tones and regions, tracking braces across multi-line blocks. */
 export function readPaint(text: string): Painted {
   const paint: Paint = { tone: new Array<string>(text.length).fill(""), regions: [], text };
   const ghosts = new Map<number, string>();
+  const lines = text.split("\n");
+
+  // First pass: track comments and brace depth across the whole buffer so
+  // multi-line blocks never trigger phantom expected-brace ghosts or `t-rest`.
+  const open: string[] = [];
+  const quoteState: { quote: string | null } = { quote: null };
+  const lineMeta: Array<{ depthBefore: number; depthAfter: number; commentAt: number }> = [];
+  let lastCodeLineEnd = -1;
+  let scanOffset = 0;
+  for (const line of lines) {
+    const depthBefore = open.length;
+    const { commentAt } = scanBraces(line, open, quoteState);
+    const depthAfter = open.length;
+    lineMeta.push({ depthBefore, depthAfter, commentAt });
+    const codePart = commentAt >= 0 ? line.slice(0, commentAt) : line;
+    if (codePart.trim()) {
+      lastCodeLineEnd = scanOffset + codePart.replace(/\s+$/, "").length;
+    }
+    scanOffset += line.length + 1;
+  }
+
   let offset = 0;
-  for (const line of text.split("\n")) {
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const { depthBefore, depthAfter, commentAt } = lineMeta[i];
     if (line.trim()) {
-      const lead = line.length - line.trimStart().length;
-      paint.regions.push({ start: offset + lead, end: offset + line.trimEnd().length, name: "the line", depth: -1, joint: "", kind: "line" });
-      // A statement the canvas reads by its form (line-forms.ts) is painted
-      // as it is drawn: a binding's name quietly, as the file's name for
-      // what follows, and its value read as a line; a sentence, a set, an
-      // entry or a reference as read whole, not as an unread tail.
-      let from = offset + lead;
-      let said = line.slice(lead);
-      const binding = bindingOf(said);
-      if (binding) {
-        const name = from + binding.marks.length;
-        const bindType = markToneType(binding.marks);
-        mark(paint, from, name, bindType ? `mark op-${bindType}` : "mark");
-        mark(paint, name, name + binding.name.length, "name");
-        mark(paint, name + binding.name.length, from + binding.head.length, "seam");
-        paint.regions.push({ start: from, end: from + binding.head.trimEnd().length, name: `${binding.name} ${binding.op}`, depth: 0, joint: "", kind: "mark" });
-        from += binding.head.length;
-        said = binding.value;
+      if (commentAt >= 0) {
+        mark(paint, offset + commentAt, offset + line.length, "comment");
       }
-      const form = formOf(said);
-      if (form.kind !== "line" && form.kind !== "header") {
-        mark(paint, from, from + said.trimEnd().length, "said");
-        offset += line.length + 1;
-        continue;
-      }
-      const reading = readLine(said);
-      paintReading(reading, from, 0, paint, "");
-      if (!reading.whole) {
-        mark(paint, from + reading.restStart, offset + line.length, "rest", true);
-        for (let at = offset; at < offset + line.length; at += 1) if (!text[at].trim()) paint.tone[at] = "";
-        paint.regions.push({ start: from + reading.restStart, end: offset + line.length, name: "not read yet", depth: 0, joint: "", kind: "rest" });
-        const closers = owed(said);
-        if (closers) ghosts.set(offset + line.replace(/\s+$/, "").length, closers);
+      const codeRaw = commentAt >= 0 ? line.slice(0, commentAt) : line;
+      const codeTrimEnd = codeRaw.replace(/\s+$/, "");
+      if (codeTrimEnd.trim()) {
+        const lead = codeTrimEnd.length - codeTrimEnd.trimStart().length;
+        paint.regions.push({ start: offset + lead, end: offset + codeTrimEnd.length, name: "the line", depth: -1, joint: "", kind: "line" });
+        let from = offset + lead;
+        let said = codeTrimEnd.slice(lead);
+        const binding = bindingOf(said);
+        if (binding) {
+          const name = from + binding.marks.length;
+          const bindType = markToneType(binding.marks);
+          mark(paint, from, name, bindType ? `mark op-${bindType}` : "mark");
+          mark(paint, name, name + binding.name.length, "name");
+          mark(paint, name + binding.name.length, from + binding.head.length, "seam");
+          paint.regions.push({ start: from, end: from + binding.head.trimEnd().length, name: `${binding.name} ${binding.op}`, depth: 0, joint: "", kind: "mark" });
+          from += binding.head.length;
+          said = binding.value;
+        }
+        // Inside or opening/closing a multi-line block: paint tokens cleanly with
+        // real brace/operator tones and zero spurious single-line `t-rest` errors.
+        if (depthBefore > 0 || depthAfter > 0) {
+          paintSpwTokens(said, from, depthBefore, paint);
+          offset += line.length + 1;
+          continue;
+        }
+        const form = formOf(said);
+        if (form.kind === "path" || form.kind === "set") {
+          paintSpwTokens(said, from, 0, paint);
+          offset += line.length + 1;
+          continue;
+        }
+        if (form.kind !== "line" && form.kind !== "header") {
+          mark(paint, from, from + said.trimEnd().length, "said");
+          offset += line.length + 1;
+          continue;
+        }
+        const reading = readLine(said);
+        paintReading(reading, from, 0, paint, "");
+        if (!reading.whole) {
+          const postfix = postfixMarksOf(reading.rest);
+          if (postfix) {
+            const pStart = from + reading.restStart;
+            const opType = markToneType(postfix);
+            mark(paint, pStart, pStart + postfix.length, opType ? `mark op-${opType}` : "mark");
+          } else {
+            mark(paint, from + reading.restStart, offset + codeTrimEnd.length, "rest", true);
+            for (let at = offset; at < offset + codeTrimEnd.length; at += 1) if (!text[at].trim()) paint.tone[at] = "";
+            paint.regions.push({ start: from + reading.restStart, end: offset + codeTrimEnd.length, name: "not read yet", depth: 0, joint: "", kind: "rest" });
+          }
+        }
       }
     }
     offset += line.length + 1;
   }
+
+  // Only emit ghost closers when braces are genuinely still unclosed at EOF.
+  if (open.length && lastCodeLineEnd >= 0) {
+    const closers = [...open].reverse().map(token => CLOSER[token]).join("");
+    if (closers) ghosts.set(lastCodeLineEnd, closers);
+  }
+
   return { tone: paint.tone, regions: paint.regions, ghosts };
 }
 

@@ -56,7 +56,8 @@ export function focusSpwParseField(selectAll = false): void {
 }
 
 export function initSpwParseField(): HTMLInputElement | HTMLTextAreaElement | undefined {
-  const value = getSpwashiItem('parameters.spw-parse-field');
+  const held = getHeldLine();
+  const value = held || getSpwashiItem('parameters.spw-parse-field');
   const spwInput = getSpwParseField();
   if (!spwInput) {
     acknowledgeSpwashiLonging('wondering about spw input');
@@ -245,9 +246,29 @@ export function processSpwInput(inputValue: string | string[]): SpwInputResult {
   });
   const textLines = Array.isArray(inputValue) ? inputValue : inputValue.split('\n');
 
+  // Track brace depth across physical lines so interior lines of a multi-line
+  // Spw block (e.g. `name = "garden"`, `size = 10`, `home`) are never
+  // intercepted and stripped by legacy single-line canvas command handlers.
+  let braceDepth = 0;
+  let quote: string | null = null;
   textLines.forEach(line => {
-    if (nodeIdCacheObj[line]) {
-      sideEffects.nodesIgnored.push(nodeIdCacheObj[line]);
+    const insideBlock = braceDepth > 0 || quote !== null;
+    for (let at = 0; at < line.length; at += 1) {
+      const ch = line[at];
+      const next = line[at + 1] ?? '';
+      if (quote) {
+        if (ch === '\\') at += 1;
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '/' && next === '/') break;
+      if (ch === '"' || ch === '`') quote = ch;
+      else if (ch === '{' || ch === '[' || ch === '(') braceDepth += 1;
+      else if ((ch === '}' || ch === ']' || ch === ')') && braceDepth > 0) braceDepth -= 1;
+    }
+    if (insideBlock || braceDepth > 0) {
+      sideEffects.valueStrings.push(line);
+      sideEffects.liveStrings.push(line);
       return;
     }
     processLine(line, sideEffects);

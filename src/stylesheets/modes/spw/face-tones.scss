@@ -28,6 +28,7 @@
   /* A binding's name (steps = …) is the file's name for what follows, said
      quietly; a sentence, a set or an entry is read whole (line-forms.ts). */
   .t-name { color: var(--spw-muted); font-style: italic; }
+  .t-comment { color: color-mix(in oklab, var(--spw-ink) 44%, transparent); font-style: italic; }
   .t-said { color: var(--spw-ink); }
   .t-rest {
     color: var(--spw-muted);

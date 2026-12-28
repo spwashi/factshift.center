@@ -107,22 +107,26 @@ export function stripSpwInlineComment(line: string): string {
   return stripSpwComments(line).trimEnd();
 }
 
+const TREE_CLOSER: Record<string, string> = { '{': '}', '(': ')', '[': ']', '<': '>' };
+
 /** Split source text into top-level Spw expressions while stripping comments and tracking nested braces/quotes. */
 export function parseSpwExpressions(text: string): string[] {
   const out: string[] = [];
   let buf: string[] = [];
-  let depth = 0;
+  const open: string[] = [];
   let quote: '"' | '`' | null = null;
 
   for (const rawLine of stripSpwComments(text).split('\n')) {
     const stripped: string = rawLine;
     const trimmed = stripped.trim();
     if (!buf.length && (!trimmed || trimmed.startsWith('//') || /^#(\s|$)/.test(trimmed))) continue;
-    buf.push(stripped);
+    buf.push(trimmed);
 
     let escaped = false;
     for (let i = 0; i < stripped.length; i += 1) {
       const ch = stripped[i];
+      const next = stripped[i + 1] ?? '';
+      const prev = stripped[i - 1] ?? '';
       if (escaped) {
         escaped = false;
         continue;
@@ -136,19 +140,25 @@ export function parseSpwExpressions(text: string): string[] {
         continue;
       }
       if (ch === '"' || ch === '`') quote = ch;
-      else if (ch === '{' || ch === '(' || ch === '[') depth += 1;
-      else if ((ch === '}' || ch === ')' || ch === ']') && depth > 0) depth -= 1;
+      else if (ch === '<' && (next === '~' || next === '-')) i += 1;
+      else if (ch === '>' && (prev === '~' || prev === '-' || prev === '#')) continue;
+      else if (ch === '>' && next === '>' && open[open.length - 1] !== '<') i += 1;
+      else if (ch in TREE_CLOSER) open.push(ch);
+      else if (ch === '}' || ch === ')' || ch === ']' || ch === '>') {
+        if (ch === '>' && open[open.length - 1] !== '<') continue;
+        if (open.length && TREE_CLOSER[open[open.length - 1]] === ch) open.pop();
+      }
     }
 
-    if (depth === 0 && quote === null) {
-      const joined = buf.join(' ').replace(/\s+/g, ' ').trim();
+    if (open.length === 0 && quote === null) {
+      const joined = buf.length === 1 ? buf[0] : buf.join(' ').trim();
       if (joined) out.push(joined);
       buf = [];
     }
   }
 
   if (buf.length) {
-    const joined = buf.join(' ').replace(/\s+/g, ' ').trim();
+    const joined = buf.length === 1 ? buf[0] : buf.join(' ').trim();
     if (joined) out.push(joined);
   }
   return out;

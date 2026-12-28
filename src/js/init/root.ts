@@ -40,12 +40,16 @@ const DEMO_SPW_INPUT = [
  * run it through the workbench runtime. Query-string physics, for words.
  */
 function holdSpwLineFromAddress(): void {
+  // A #spw64= script carried by the fragment is read whole by initSpwTalk();
+  // never let a stale ?spw= or delayed projection clobber it on arrival.
+  if (window.location.hash.startsWith('#spw64=')) return;
   const params = new URLSearchParams(window.location.search);
   const title = params.get('title')?.trim() ?? '';
   // A title that names an ecosystem site takes the site's color and feel, as
   // the same title typed would (domain-enhancements.ts).
   if (title) applyDomainNoveltyForTitle(title);
-  const line = arrivingLine(params.get('spw')?.slice(0, SPW_LINE_LIMIT) ?? '', title);
+  const rawSpw = params.get('spw') ?? '';
+  const line = arrivingLine(rawSpw.length <= SPW_LINE_LIMIT ? rawSpw : rawSpw, title);
   if (!line) return;
   // The held expression is the page's concept, unless ?title= names another.
   setHeldLine(line, { project: false, address: false, title: !title });

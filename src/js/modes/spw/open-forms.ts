@@ -81,15 +81,34 @@ function keepMarks(reading: SlotReading): SlotReading {
 export function impliedClosers(text: string): string | null {
   const stack: string[] = [];
   let quote = "";
-  for (const char of text) {
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    const next = text[at + 1] ?? "";
+    const prev = text[at - 1] ?? "";
     if (quote) {
-      if (char === quote) quote = "";
+      if (char === "\\") at += 1;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "/" && next === "/") {
+      const nl = text.indexOf("\n", at + 2);
+      if (nl < 0) break;
+      at = nl;
+      continue;
+    }
+    if (char === "#" && (next === " " || next === "\t" || next === "\n" || next === "") && (at === 0 || /\s/.test(prev))) {
+      const nl = text.indexOf("\n", at + 1);
+      if (nl < 0) break;
+      at = nl;
       continue;
     }
     if (char === '"' || char === "`") quote = char;
-    else if (char in CLOSER) stack.push(char);
+    else if (char === "<" && (next === "~" || next === "-")) {
+      // Arrow tail (<~, <-, <->), not an open concept brace.
+      at += 1;
+    } else if (char in CLOSER) stack.push(char);
     else if (char in OPENER) {
-      // A > that closes nothing is an arrow's head (->, ~>), not a closer.
+      // A > that closes nothing is an arrow's head (->, ~>, #>, >>), not a closer.
       if (char === ">" && stack.at(-1) !== "<") continue;
       if (stack.pop() !== OPENER[char]) return null;
     }

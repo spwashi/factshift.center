@@ -102,30 +102,52 @@ export function fromSpw64(code: string): string {
  * brace in a sentence is not a brace. Comments are left out at any depth: // lines,
  * and whatever the reader tokenizes as a comment (spw-tree.ts stripSpwComments).
  */
+const EXPR_CLOSER: Record<string, string> = { "{": "}", "[": "]", "(": ")", "<": ">" };
+
 export function topLevelExpressions(text: string): string[] {
   const out: string[] = [];
   const open: string[] = [];
   let current = "";
+  let quote = "";
+  let multiline = false;
   for (const raw of stripSpwComments(text).split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("//") || /^#(\s|$)/.test(line)) continue;
-    if (!current) current = line;
-    else {
-      const opened = /[{[(]$/.test(current);
-      const closes = /^[}\])]/.test(line);
-      const joined = /([,;]|~>)$/.test(current) || /^([,;]|~>)/.test(line);
+    if (!current) {
+      current = line;
+      multiline = false;
+    } else {
+      multiline = true;
+      const opened = /[{[(<]$/.test(current);
+      const closes = /^[}\])>]/.test(line);
+      const joined = /([,;]|~>|->|<~)$/.test(current) || /^([,;]|~>|->|<~)/.test(line);
       current += open.at(-1) === "{" && !opened && !closes && !joined ? `; ${line}` : `${opened || closes ? "" : " "}${line}`;
     }
-    let quote = "";
-    for (const char of line) {
+    for (let at = 0; at < line.length; at += 1) {
+      const char = line[at];
+      const next = line[at + 1] ?? "";
+      const prev = line[at - 1] ?? "";
       if (quote) {
-        if (char === quote) quote = "";
-      } else if (char === "`" || char === '"') quote = char;
-      else if ("{[(".includes(char)) open.push(char);
-      else if ("}])".includes(char)) open.pop();
+        if (char === "\\") at += 1;
+        else if (char === quote) quote = "";
+      } else if (char === "`" || char === '"') {
+        quote = char;
+      } else if (char === "<" && (next === "~" || next === "-")) {
+        at += 1;
+      } else if (char === ">" && (prev === "~" || prev === "-" || prev === "#")) {
+        continue;
+      } else if (char === ">" && next === ">" && open.at(-1) !== "<") {
+        at += 1;
+      } else if (char in EXPR_CLOSER) {
+        open.push(char);
+      } else if ("}])>".includes(char)) {
+        if (char === ">" && open.at(-1) !== "<") continue;
+        if (open.length && EXPR_CLOSER[open[open.length - 1]] === char) open.pop();
+      }
     }
-    if (!open.length) {
-      out.push(current.replace(/([{[(])\s+/g, "$1").replace(/\s+([}\])])/g, "$1"));
+    if (!open.length && !quote) {
+      // Preserve single-line expressions byte-for-byte; never strip spaces inside quoted strings.
+      out.push(multiline ? current.trim() : current);
       current = "";
     }
   }
@@ -610,7 +632,7 @@ export function initSpwTalk(): void {
     try {
       const { source: text, snippet } = readQuestSnippet(fromSpw64(match[1]));
       const loaded = loadSpwText(text, "a link", { snippet, focus: snippet ? undefined : match[2] });
-      keepSnippetAddress = Boolean(loaded && snippet);
+      keepSnippetAddress = Boolean(loaded && (snippet || loaded > 1));
       // A shot sent from attention.productions plays as its dailies.
       const sent = readSentShot(text);
       if (sent) rollDailies(sent);

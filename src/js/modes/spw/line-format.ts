@@ -68,9 +68,37 @@ export function showSpwPrint(): void {
   field?.closest<HTMLElement>(".spw-line")?.removeAttribute("data-editing");
 }
 
-/** One source string, each whole expression on its own slots. A line that does not read stays as written. */
+/** One source string, each whole expression on its own slots. Multi-line blocks keep their line breaks intact. */
 export function formatSpw(text: string): string {
-  return text.split("\n").map(line => {
+  const lines = text.split("\n");
+  if (lines.length > 1) {
+    // Check whether any brace opens on one line and closes on another.
+    let depth = 0;
+    let quote = "";
+    let spansLines = false;
+    for (let at = 0; at < text.length; at += 1) {
+      const ch = text[at];
+      const next = text[at + 1] ?? "";
+      if (quote) {
+        if (ch === "\\") at += 1;
+        else if (ch === quote) quote = "";
+        continue;
+      }
+      if (ch === '"' || ch === "`") quote = ch;
+      else if (ch === "{" || ch === "[" || ch === "(") depth += 1;
+      else if ((ch === "}" || ch === "]" || ch === ")") && depth > 0) depth -= 1;
+      else if (ch === "\n" && depth > 0) {
+        spansLines = true;
+        break;
+      } else if (ch === "/" && next === "/") {
+        const nl = text.indexOf("\n", at + 2);
+        if (nl < 0) break;
+        at = nl;
+      }
+    }
+    if (spansLines) return text.trim();
+  }
+  return lines.map(line => {
     const trimmed = line.trim();
     if (!trimmed) return "";
     const reading = readLine(trimmed);
